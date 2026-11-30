@@ -53,6 +53,33 @@ const PIECES = (() => {
       g.userData = { tris: b.tris + sb.tris, spikes, mat }; return g;
     }
   };
+  /* ---- scenery stand-ins: fence, signpost, bounce mushroom, torch, windmill (colours from the environment kit) ---- */
+  const K = { post: 0x8a5a2e, postD: 0x6a3f1e, board: 0xc98a4a, cap: 0xd8402e, capL: 0xf06048, spot: 0xfff4e4, stem: 0xf0e0c0, stone: 0xb8b2a4, stoneD: 0x8f897c, roof: 0xc04030, roofD: 0x8a2a20, sail: 0xf0e4c8, flame: 0xffb030, flameL: 0xfff0a0 };
+  function prop(build, mat, extra) { const g = new THREE.Group(), b = new B(31); build(b); const m = b.mesh(mat); g.add(m); let tris = b.tris; if (extra) tris += extra(g); g.userData.tris = tris; return g; }
+  Object.assign(MAKE, {
+    fence: mat => prop(b => { for (const x of [-1, 0, 1]) b.box([x, 0, 0], [x, .95, 0], .14, .14, K.post, { shade: (c, n) => n.y > .5 ? K.postD : null });
+      for (const y of [.35, .72]) b.box([-1.05, y, 0], [1.05, y, 0], .1, .07, K.board, { shade: (c, n) => n.y < -.5 ? K.postD : null }); }, mat),
+    sign: mat => prop(b => { b.box([0, 0, 0], [0, 1.25, 0], .12, .12, K.post);
+      b.add(new THREE.BoxGeometry(.8, .34, .07), K.board, { pos: [.12, 1.05, 0], shade: (c, n) => Math.abs(n.z) < .5 ? K.postD : null }); b.add(tri3([.52, 1.22, 0], [.52, .88, 0], [.7, 1.05, 0]), K.board);
+      b.add(new THREE.BoxGeometry(.5, .04, .01), K.postD, { pos: [.08, 1.08, .04] }); }, mat),
+    mushroom: mat => { const g = prop(b => { b.beam([0, 0, 0], [0, .45, 0], .16, .13, 6, K.stem);
+      b.add(new THREE.SphereGeometry(.55, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), K.cap, { pos: [0, .42, 0], scl: [1, .62, 1], shade: (c, n) => n.y > .8 ? K.capL : null });
+      for (let i = 0; i < 6; i++) { const a = i * 1.05 + .3; b.add(new THREE.CircleGeometry(.08, 5), K.spot, { pos: [Math.cos(a) * .32, .67, Math.sin(a) * .32], rot: [-Math.PI / 2 + Math.cos(a) * .5, 0, -Math.sin(a) * .5], vary: 0 }); } }, mat);
+      g.userData.squash = g.children[0]; return g; },
+    torch: mat => prop(b => { b.beam([0, 0, 0], [0, 1.3, 0], .07, .06, 5, K.post); b.add(new THREE.CylinderGeometry(.16, .1, .18, 6), K.postD, { pos: [0, 1.36, 0] }); }, mat,
+      g => { const f = new B(32); f.add(new THREE.ConeGeometry(.13, .34, 5), K.flame, { pos: [0, 1.6, 0] }); f.add(new THREE.ConeGeometry(.07, .2, 4), K.flameL, { pos: [0, 1.58, 0], vary: 0 }); const m = f.mesh(glowMat); g.add(m); g.userData.flame = m; return f.tris; }),
+    windmill: mat => { const g = prop(b => {
+        b.add(new THREE.CylinderGeometry(1.25, 1.65, 4.2, 8), K.stone, { pos: [0, 2.1, 0], rot: [0, Math.PI / 8, 0], shade: (c, n) => (Math.floor(c.y / .7) % 2) ? K.stoneD : null });
+        b.add(new THREE.ConeGeometry(1.7, 1.8, 8), K.roof, { pos: [0, 5.1, 0], rot: [0, Math.PI / 8, 0], shade: (c, n) => n.x < -.3 ? K.roofD : null });
+        b.add(new THREE.BoxGeometry(.7, 1.1, .1), K.postD, { pos: [0, .55, 1.6] }); b.add(new THREE.BoxGeometry(.45, .45, .1), 0x6fa8c8, { pos: [0, 2.9, 1.42] }); }, mat,
+        h => { const bl = new B(33), hub = new THREE.Group(); hub.position.set(0, 3.9, 1.55);
+          for (let i = 0; i < 4; i++) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), i * Math.PI / 2);
+            bl.add(new THREE.BoxGeometry(.12, 2.6, .08), K.postD, { pos: new THREE.Vector3(0, 1.35, 0).applyQuaternion(q).toArray(), quat: q });
+            bl.add(new THREE.BoxGeometry(.55, 1.9, .04), K.sail, { pos: new THREE.Vector3(.33, 1.6, .03).applyQuaternion(q).toArray(), quat: q }); }
+          bl.add(new THREE.OctahedronGeometry(.2), K.postD, {}); const m = bl.mesh(mat); hub.add(m); h.add(hub); h.userData.blades = hub; return bl.tris; });
+      g.userData.canopy = { y: 3, r: 2.4 }; return g; }
+  });
+  function tri3(a, b, c) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); return g; }
   const ITEMS = { coin: 'Coin', ember_acorn: 'Ember Acorn', gale_feather: 'Gale Feather', glowcap_lantern: 'Glowcap Lantern', thistle_shield: 'Thistle Shield', star_compass: 'Star Compass' };
   const TRIS = {}; const tris = k => (TRIS[k] ??= MAKE[k]().userData.tris);
   return { MAKE, ITEMS, tris, glowMat };

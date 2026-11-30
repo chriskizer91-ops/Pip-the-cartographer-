@@ -4,17 +4,19 @@
 {
 const ART = window.__ROOMART, $ = id => document.getElementById(id);
 const SAVE_KEY = 'pip.builder.world.v1', OLD_KEY = 'pip.builder.room.v1';
-const PAINTS = ['g', 'd', 'c'];
+const PAINTS = ['g', 'd', 'c', 'b', 'p', 'l', 'm', 'w'];
+const HILLS = { up: 'Raise', down: 'Lower', flat: 'Flatten' };
 const WALLKINDS = ['#', '-', 'x', '.'];
 const WALLNAME = { '#': 'Wall', '-': 'Low wall', 'x': 'Cracked wall', '.': 'Remove' };
 const CATS = {
-  nature: { name: 'Trees', kinds: ['oak', 'pine'] },
+  nature: { name: 'Nature', kinds: ['oak', 'pine', 'bush', 'rock', 'mushroom'] },
+  things: { name: 'Things', kinds: ['fence', 'sign', 'torch', 'windmill'] },
   creatures: { name: 'Creatures', kinds: ['start', 'thornbug'] },
   treasure: { name: 'Treasure', kinds: ['chest', 'coin', 'ember_acorn', 'gale_feather', 'glowcap_lantern', 'thistle_shield', 'star_compass'] },
   traps: { name: 'Traps', kinds: ['spikes'] },
   paths: { name: 'Paths', kinds: ['exit'] }
 };
-const SPACING = { oak: 2.6, pine: 2.1, coin: 1.2 };   // drag-to-scatter gap, in squares
+const SPACING = { oak: 2.6, pine: 2.1, bush: 1.6, rock: 2.2, fence: 2, torch: 3, coin: 1.2 };   // drag-to-scatter gap, in squares
 const LIST = { prop: 'props', foe: 'foes', item: 'items', chest: 'chests', trap: 'traps', exit: 'exits' };
 const kindOf = k => ROOM.PROPS[k] ? 'prop' : ROOM.FOES[k] ? 'foe' : PIECES.ITEMS[k] ? 'item' : k === 'chest' ? 'chest' : k === 'spikes' ? 'trap' : k === 'exit' ? 'exit' : 'start';
 const nameOf = k => k === 'start' ? 'Pip start' : k === 'exit' ? 'Path out' : k === 'chest' ? 'Chest' : k === 'spikes' ? 'Spikes' : (ROOM.PROPS[k] || ROOM.FOES[k])?.name || PIECES.ITEMS[k];
@@ -33,7 +35,7 @@ const game = PLAY.create({ canvas: $('cv'), wrap: $('view'),
 let world = loadSaved(), curId = world.start, room = WORLD.byId(world, curId).room;
 const ver = {};                     // bumps whenever a room changes, so its card on the world map is redrawn
 function setRoom(r) { room = r; WORLD.byId(world, curId).room = r; ver[curId] = (ver[curId] || 0) + 1; }
-let ink = true, tool = 'paint', paint = 'g', brush = 1, wallK = '#', wallBox = false, cat = 'nature', placeK = 'oak', grid = true, sel = null;
+let ink = true, landMode = 'hills', hillK = 'up', hillBrush = 3, tool = 'paint', paint = 'g', brush = 1, wallK = '#', wallBox = false, cat = 'nature', placeK = 'oak', grid = true, sel = null;
 const undo = [], redo = [];
 function loadSaved() {
   try { const t = localStorage.getItem(SAVE_KEY); if (t) return WORLD.parse(t); const o = localStorage.getItem(OLD_KEY); if (o) return WORLD.fromRoom(ROOM.parse(o)); } catch (e) { }
@@ -55,6 +57,13 @@ function sprites() {
   const shot = (mk, half, o = {}) => ({ top: game.snapshot(mk(), { px: 128, half }), icon: game.snapshot(mk(), { px: 96, half: o.ih || half, tilt: o.tilt || 30, lookY: o.ly || 0 }), half, mapIcon: !!o.mapIcon });
   SPR.oak = shot(() => ROOM.PROPS.oak.make(7, MODELS.makeMat({ grain: 9 })), 2.3, { ih: 2.3, ly: 1.9, tilt: 25 });
   SPR.pine = shot(() => ROOM.PROPS.pine.make(9, MODELS.makeMat({ grain: 9 })), 1.75, { ih: 2.2, ly: 2, tilt: 20 });
+  SPR.bush = shot(() => ROOM.PROPS.bush.make(4, MODELS.makeMat({ grain: 9 })), 1.05, { ih: 1.05, ly: .45, tilt: 30 });
+  SPR.rock = shot(() => ROOM.PROPS.rock.make(5, MODELS.makeMat({ grain: 9 })), .95, { ih: .95, ly: .3, tilt: 30 });
+  SPR.mushroom = shot(() => ROOM.PROPS.mushroom.make(1, MODELS.makeMat({ grain: 9 })), .7, { ih: .7, ly: .4, tilt: 25, mapIcon: true });
+  SPR.fence = shot(() => ROOM.PROPS.fence.make(1, MODELS.makeMat({ grain: 9 })), 1.15, { ih: 1.2, ly: .5, tilt: 20 });
+  SPR.sign = shot(() => ROOM.PROPS.sign.make(1, MODELS.makeMat({ grain: 9 })), .75, { ih: .8, ly: .8, tilt: 10, mapIcon: true });
+  SPR.torch = shot(() => ROOM.PROPS.torch.make(1, MODELS.makeMat({ grain: 9 })), .55, { ih: .95, ly: .95, tilt: 10, mapIcon: true });
+  SPR.windmill = shot(() => ROOM.PROPS.windmill.make(1, MODELS.makeMat({ grain: 9 })), 2.6, { ih: 3.3, ly: 3, tilt: 15, mapIcon: true });
   SPR.thornbug = shot(() => { const m = MODELS.makeThornbug(); m.scale.setScalar(ROOM.FOES.thornbug.scale); return m; }, 1.5, { ih: 1.3, ly: .4, tilt: 35 });
   SPR.start = shot(() => MODELS.makePip(), 1.0, { ih: 1.25, ly: 1.05, tilt: 12 });
   SPR.chest = shot(() => PIECES.MAKE.chest(), .65, { ih: .75, ly: .35, tilt: 30 });
@@ -115,7 +124,7 @@ function render() {
   if (ink) {
     INK.desk(ctx, cw, ch); INK.sheet(ctx, W(), D(), toS);
     const [ax, az] = toW(0, 0), [bx, bz] = toW(cw, ch), vis = [Math.max(0, Math.floor(ax)), Math.max(0, Math.floor(az)), Math.min(W(), Math.ceil(bx)), Math.min(D(), Math.ceil(bz))];
-    if (vis[2] > vis[0] && vis[3] > vis[1]) { INK.ground(ctx, room, toS, s, vis); if (grid && s >= 7) INK.pencilGrid(ctx, W(), D(), toS, s); INK.walls(ctx, room, toS, s, vis); }
+    if (vis[2] > vis[0] && vis[3] > vis[1]) { INK.ground(ctx, room, toS, s, vis); INK.heights(ctx, room, toS, s, vis, true); if (grid && s >= 7) INK.pencilGrid(ctx, W(), D(), toS, s); INK.walls(ctx, room, toS, s, vis); }
     INK.border(ctx, W(), D(), toS, s); INK.decor(ctx, room, toS, s);
   } else {
     ctx.fillStyle = '#24301f'; ctx.fillRect(0, 0, cw, ch); ctx.imageSmoothingEnabled = false;
@@ -125,6 +134,7 @@ function render() {
       for (let z = 1; z < D(); z++) { const Y = Math.round(oz + z * s) + .5; ctx.moveTo(ox, Y); ctx.lineTo(ox + W() * s, Y); }
       ctx.strokeStyle = 'rgba(30,20,10,.16)'; ctx.lineWidth = 1; ctx.stroke();
     }
+    INK.heights(ctx, room, toS, s, [0, 0, W(), D()], false);
     ctx.drawImage(WL, ox, oz, W() * s, D() * s);
     ctx.strokeStyle = '#f5e7d3'; ctx.lineWidth = 2; ctx.strokeRect(ox - 1, oz - 1, W() * s + 2, D() * s + 2);
   }
@@ -152,8 +162,9 @@ function render() {
     const sz = Math.max(o.t === 'prop' ? 6 : 20, spr.half * 2 * s * o.sc * (spr.mapIcon ? 1.5 : 1));
     if (on) { ctx.beginPath(); ctx.arc(X, Y, sz * .45 + 4, 0, 7); ctx.fillStyle = 'rgba(255,244,228,.35)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff4e4'; ctx.stroke(); }
     if (o.hidden) { ctx.globalAlpha = .45; }
-    if (ink && o.t === 'prop') INK.tree(ctx, o.k, X, Y + s * .3 * o.sc, Math.max(3, s * (o.k === 'pine' ? .85 : 1.05) * o.sc), o.i * 7 + 3);
-    else if (ink && o.t !== 'trap') { const isz = sz * (o.t === 'start' ? 1.25 : 1.1); ctx.drawImage(spr.icon, X - isz / 2, Y - isz * .62, isz, isz); }
+    if (ink && o.t === 'prop' && (o.k === 'oak' || o.k === 'pine')) INK.tree(ctx, o.k, X, Y + s * .3 * o.sc, Math.max(3, s * (o.k === 'pine' ? .85 : 1.05) * o.sc), o.i * 7 + 3);
+    else if (ink && o.k === 'fence') INK.fence(ctx, X, Y, s, room.props[o.i].rot);
+    else if (ink && o.t !== 'trap') { const isz = sz * (o.t === 'start' ? 1.25 : o.t === 'prop' ? .95 : 1.1); ctx.drawImage(spr.icon, X - isz / 2, Y - isz * .62, isz, isz); }
     else { ctx.save(); ctx.translate(X, Y); ctx.rotate(o.rot); ctx.drawImage(spr.mapIcon ? spr.icon : spr.top, -sz / 2, -sz / 2, sz, sz); ctx.restore(); }
     ctx.globalAlpha = 1;
     if (o.hidden) { ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(X, Y, sz * .5 + 3, 0, 7); ctx.lineWidth = 2; ctx.strokeStyle = '#46c2a8'; ctx.stroke(); ctx.setLineDash([]); }
@@ -164,7 +175,7 @@ function render() {
   }
   // the box being dragged out, or the brush under the mouse
   if (G1 && G1.box) { const [x0, z0, x1, z1] = boxOf(G1.box), [a, b] = toS(x0, z0); ctx.setLineDash([6, 4]); ctx.lineWidth = 3; ctx.strokeStyle = '#fff4e4'; ctx.strokeRect(a, b, (x1 - x0 + 1) * s, (z1 - z0 + 1) * s); ctx.setLineDash([]); }
-  else if (hover && (tool === 'paint' || tool === 'walls') && !(tool === 'paint' ? brush === 'box' : wallBox)) { const n = tool === 'paint' ? brush : 1, h = (n - 1) / 2, [a, b] = toS(Math.floor(hover[0]) - h, Math.floor(hover[1]) - h); ctx.lineWidth = 2; ctx.strokeStyle = '#fff4e4'; ctx.strokeRect(a, b, n * s, n * s); }
+  else if (hover && (tool === 'paint' || tool === 'walls') && !(tool === 'paint' ? brush === 'box' : landMode === 'hills' ? hillBrush === 'box' : wallBox)) { const n = tool === 'paint' ? brush : landMode === 'hills' ? hillBrush : 1, h = (n - 1) / 2, [a, b] = toS(Math.floor(hover[0]) - h, Math.floor(hover[1]) - h); ctx.lineWidth = 2; ctx.strokeStyle = '#fff4e4'; ctx.strokeRect(a, b, n * s, n * s); }
 }
 
 /* ---------- tools ---------- */
@@ -181,19 +192,33 @@ function applyBox() {
   const [x0, z0, x1, z1] = boxOf(G1.box); let any = false;
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     if (tool === 'paint') { if (ROOM.setCell(room, x, z, paint)) { groundCell(x, z); any = true; } }
+    else if (landMode === 'hills') any = hillCell(x, z) || any;   // hills: the whole box goes up, down or flat
     else if (x === x0 || x === x1 || z === z0 || z === z1) any = wallAt(x + .5, z + .5) || any;   // walls: just the outline, a room
   }
   return any;
 }
-function addProp(k, x, z) {
+function addProp(k, x, z, rot) {
   [x, z] = inRoom(snap(x), snap(z));
-  if (room.props.some(p => Math.hypot(p.x - x, p.z - z) < 1.2)) return false;
-  room.props.push({ k, x, z, rot: Math.floor(Math.random() * 8) * 45, s: Math.round((.85 + Math.random() * .35) * 20) / 20, seed: 1 + Math.floor(Math.random() * 9999) });
+  const gap = k === 'fence' ? .9 : k === 'windmill' ? 3.5 : 1.2;
+  if (room.props.some(p => Math.hypot(p.x - x, p.z - z) < (p.k === 'windmill' ? 3.5 : gap))) return false;
+  const natural = ROOM.PROPS[k].occ || k === 'bush' || k === 'rock';
+  room.props.push({ k, x, z, rot: rot ?? (natural ? Math.floor(Math.random() * 8) * 45 : 0), s: natural && k !== 'windmill' ? Math.round((.85 + Math.random() * .35) * 20) / 20 : 1, seed: 1 + Math.floor(Math.random() * 9999), ...(k === 'sign' ? { text: '' } : {}) });
   return true;
+}
+/* hills: each stroke raises or lowers a square once; flatten levels everything to where the stroke began */
+function hillAt(x, z) {
+  const n = hillBrush === 'box' ? 1 : hillBrush, h = (n - 1) / 2, cx = Math.floor(x), cz = Math.floor(z); let any = false;
+  for (let j = -h; j <= h; j++) for (let i = -h; i <= h; i++) any = hillCell(cx + i, cz + j) || any;
+  return any;
+}
+function hillCell(x, z) {
+  if (x < 0 || z < 0 || x >= W() || z >= D()) return false; const k = x + ',' + z; if (G1.touched.has(k)) return false; G1.touched.add(k);
+  const v = ROOM.levelAt(room, x, z), nv = hillK === 'up' ? v + 1 : hillK === 'down' ? v - 1 : G1.flat;
+  return ROOM.setLevel(room, x, z, nv);
 }
 function addThing(k, x, z) {
   const t = kindOf(k);
-  if (t === 'prop') return addProp(k, x, z) ? { t } : null;
+  if (t === 'prop') { if (k === 'fence' && G1) { G1.lastPlaced = [x, z]; return null; } return addProp(k, x, z) ? { t, i: room.props.length - 1 } : null; }
   if (t === 'trap') { const cx = mid(x), cz = mid(z); if (cx > W() || cz > D() || room.traps.some(p => p.x === cx && p.z === cz)) return null; room.traps.push({ k, x: cx, z: cz }); return { t, i: room.traps.length - 1 }; }
   if (t === 'exit') return { t, i: placeExit(exitFrom(x, z)) };
   [x, z] = inRoom(snap(x), snap(z));
@@ -241,7 +266,7 @@ function hitTest(sx, sy) {
   let best = null, bd = 1e9;
   const test = (t, i, x, z, r) => { const [X, Y] = toS(x, z), d = Math.hypot(sx - X, sy - Y); if (d < Math.max(22, r * view.s) && d <= bd) { bd = d; best = { t, i }; } };
   room.traps.forEach((p, i) => test('trap', i, p.x, p.z, .55));
-  room.props.forEach((p, i) => test('prop', i, p.x, p.z, .9 * p.s));
+  room.props.forEach((p, i) => test('prop', i, p.x, p.z, (ROOM.PROPS[p.k].reach * .55 + .3) * p.s));
   room.foes.forEach((f, i) => test('foe', i, f.x, f.z, 1.2));
   room.items.forEach((p, i) => test('item', i, p.x, p.z, .6));
   room.chests.forEach((p, i) => test('chest', i, p.x, p.z, .7));
@@ -258,6 +283,7 @@ function showSel() {
     $('holdBtn').hidden = sel.t !== 'chest'; if (sel.t === 'chest') $('holdBtn').textContent = 'Holds: ' + HOLDNAME[o.holds];
     $('hideBtn').hidden = !['item', 'chest'].includes(sel.t); $('hideBtn').textContent = o.hidden ? 'Unhide' : 'Hide';
     $('widerBtn').hidden = $('narrowBtn').hidden = sel.t !== 'exit';
+    $('writeBtn').hidden = !(sel.t === 'prop' && o.k === 'sign');
     $('delBtn').hidden = sel.t === 'start';
   }
   draw();
@@ -269,6 +295,8 @@ function begin(sx, sy) {
   const [x, z] = toW(sx, sy), before = JSON.stringify(room);
   G1 = { before, last: [x, z], ls: [sx, sy], did: false };
   if (tool === 'paint') { if (brush === 'box') G1.box = [Math.floor(x), Math.floor(z), Math.floor(x), Math.floor(z)]; else G1.did = paintAt(x, z); }
+  else if (tool === 'walls' && landMode === 'hills') { G1.touched = new Set(); G1.flat = ROOM.levelAt(room, Math.max(0, Math.min(W() - 1, Math.floor(x))), Math.max(0, Math.min(D() - 1, Math.floor(z))));
+    if (hillBrush === 'box') G1.box = [Math.floor(x), Math.floor(z), Math.floor(x), Math.floor(z)]; else G1.did = hillAt(x, z); }
   else if (tool === 'walls') { if (wallBox) G1.box = [Math.floor(x), Math.floor(z), Math.floor(x), Math.floor(z)]; else G1.did = wallAt(x, z); }
   else if (tool === 'place') {
     const h = addThing(placeK, x, z);
@@ -289,7 +317,7 @@ function move(sx, sy) {
   if (G1.box) { G1.box[2] = Math.floor(x); G1.box[3] = Math.floor(z); draw(); }
   else if (tool === 'paint' || tool === 'walls') {
     const [lx, lz] = G1.last, n = Math.ceil(Math.hypot(x - lx, z - lz) * 3); let any = false;
-    for (let i = 1; i <= n; i++) { const px = lx + (x - lx) * i / n, pz = lz + (z - lz) * i / n; any = (tool === 'paint' ? paintAt(px, pz) : wallAt(px, pz)) || any; }
+    for (let i = 1; i <= n; i++) { const px = lx + (x - lx) * i / n, pz = lz + (z - lz) * i / n; any = (tool === 'paint' ? paintAt(px, pz) : landMode === 'hills' ? hillAt(px, pz) : wallAt(px, pz)) || any; }
     if (any) { G1.did = true; changed(); }
   } else if (G1.drag) {
     const d = G1.drag;
@@ -303,7 +331,10 @@ function move(sx, sy) {
   } else if (tool === 'place') {
     const [px, pz] = G1.lastPlaced, k = placeK, t = kindOf(k), gap = SPACING[k] || (t === 'trap' ? 1 : 0);
     if (gap && Math.hypot(x - px, z - pz) >= gap) {
-      const a = Math.random() * 6.28, j = t === 'prop' ? gap * .35 : 0;
+      const a = Math.random() * 6.28, j = t === 'prop' && ROOM.PROPS[k].occ ? gap * .35 : 0;
+      if (k === 'fence') { const deg = Math.round(Math.atan2(-(z - pz), x - px) * 180 / Math.PI / 15) * 15, ang = deg * Math.PI / 180;
+        if (addProp(k, px + Math.cos(ang) * gap / 2, pz - Math.sin(ang) * gap / 2, (deg + 360) % 360)) { G1.did = true; changed(); }
+        G1.lastPlaced = [px + Math.cos(ang) * gap, pz - Math.sin(ang) * gap]; G1.last = [x, z]; return; }
       if (addThing(k, x + Math.cos(a) * j, z + Math.sin(a) * j)) { G1.did = true; changed(); }
       G1.lastPlaced = [x, z];
     }
@@ -313,6 +344,7 @@ function move(sx, sy) {
 function end() {
   if (!G1) return;
   if (G1.box) { G1.did = applyBox(); G1.box = null; }
+  if (tool === 'place' && placeK === 'fence' && !G1.did && G1.lastPlaced) G1.did = addProp('fence', G1.lastPlaced[0], G1.lastPlaced[1], 0);
   if (G1.did) { remember(G1.before); changed(); }
   if (tool === 'place' && kindOf(placeK) === 'foe' && G1.did) toast('Move tool: drag the orange dot to set its patrol');
   if (tool === 'place' && kindOf(placeK) === 'chest' && G1.did) toast('Move tool: tap the chest to choose what it holds');
@@ -354,8 +386,12 @@ function tray() {
   if (tool === 'paint') {
     h = '<div class="picks">' + PAINTS.map(k => `<button class="pick" data-paint="${k}" aria-pressed="${k === paint}"><span class="sw" style="background-image:url(${ART.tiles[k]})"></span>${ROOM.GROUND[k].name}</button>`).join('') +
       `<button class="pick size" id="brushBtn" aria-label="Brush size"><b>${brush === 'box' ? '▭' : brush + '×' + brush}</b>${brush === 'box' ? 'Fill box' : 'Brush'}</button></div>`;
+  } else if (tool === 'walls' && landMode === 'hills') {
+    h = '<div class="cats"><button data-land="hills" aria-pressed="true">Hills and cliffs</button><button data-land="walls" aria-pressed="false">Walls</button></div><div class="picks">' +
+      Object.entries(HILLS).map(([k, n]) => `<button class="pick" data-hill="${k}" aria-pressed="${k === hillK}"><b class="x">${k === 'up' ? '▲' : k === 'down' ? '▼' : '▬'}</b>${n}</button>`).join('') +
+      `<button class="pick size" id="hillBrush" aria-label="Brush size"><b>${hillBrush === 'box' ? '▭' : hillBrush + '×' + hillBrush}</b>${hillBrush === 'box' ? 'Whole box' : 'Brush'}</button></div>`;
   } else if (tool === 'walls') {
-    h = '<div class="picks">' + WALLKINDS.map(k => `<button class="pick" data-wall="${k}" aria-pressed="${k === wallK}">${k === '.' ? '<b class="x">✕</b>' : `<span class="sw wall${k === '-' ? ' low' : ''}" style="background-image:url(${k === 'x' ? ART.walls.crackSide : ART.walls.side})"></span>`}${WALLNAME[k]}</button>`).join('') +
+    h = '<div class="cats"><button data-land="hills" aria-pressed="false">Hills and cliffs</button><button data-land="walls" aria-pressed="true">Walls</button></div><div class="picks">' + WALLKINDS.map(k => `<button class="pick" data-wall="${k}" aria-pressed="${k === wallK}">${k === '.' ? '<b class="x">✕</b>' : `<span class="sw wall${k === '-' ? ' low' : ''}" style="background-image:url(${k === 'x' ? ART.walls.crackSide : ART.walls.side})"></span>`}${WALLNAME[k]}</button>`).join('') +
       `<button class="pick size" id="wallShape" aria-label="Wall shape"><b>${wallBox ? '▭' : '〰'}</b>${wallBox ? 'Box room' : 'Draw'}</button></div>`;
   } else if (tool === 'place') {
     h = '<div class="cats">' + Object.entries(CATS).map(([k, c]) => `<button data-cat="${k}" aria-pressed="${k === cat}">${c.name}</button>`).join('') + '</div>' +
@@ -370,9 +406,12 @@ $('tray').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.paint) { paint = b.dataset.paint; tray(); }
   else if (b.dataset.wall) { wallK = b.dataset.wall; tray(); }
+  else if (b.dataset.land) { landMode = b.dataset.land; tray(); if (landMode === 'hills') toast('Raise ground one step per stroke. Pip climbs 1 step, jumps 2'); }
+  else if (b.dataset.hill) { hillK = b.dataset.hill; tray(); if (hillK === 'flat') toast('Flatten: everything goes to the height where you start'); }
+  else if (b.id === 'hillBrush') { hillBrush = hillBrush === 1 ? 3 : hillBrush === 3 ? 5 : hillBrush === 5 ? 'box' : 1; tray(); }
   else if (b.dataset.cat) { cat = b.dataset.cat; if (!CATS[cat].kinds.includes(placeK)) placeK = CATS[cat].kinds[0]; tray(); }
   else if (b.dataset.place) { placeK = b.dataset.place; tray(); const t = kindOf(placeK);
-    toast(t === 'start' ? 'Tap where Pip should begin' : t === 'foe' ? 'Tap to place a Thornbug' : t === 'prop' ? 'Tap to plant, drag to scatter' : placeK === 'coin' ? 'Tap for a coin, drag for a trail' : t === 'trap' ? 'Tap or drag to lay spikes' : t === 'exit' ? 'Tap near an edge to open a path out' : 'Tap to place it. Move tool can hide it'); }
+    toast(t === 'start' ? 'Tap where Pip should begin' : t === 'foe' ? 'Tap to place a Thornbug' : t === 'prop' ? (placeK === 'fence' ? 'Drag to build a fence' : placeK === 'sign' ? 'Tap to place. Move tool: Write on it' : placeK === 'mushroom' ? 'Pip bounces high off these' : ['windmill'].includes(placeK) ? 'Tap to place it' : 'Tap to plant, drag to scatter') : placeK === 'coin' ? 'Tap for a coin, drag for a trail' : t === 'trap' ? 'Tap or drag to lay spikes' : t === 'exit' ? 'Tap near an edge to open a path out' : 'Tap to place it. Move tool can hide it'); }
   else if (b.id === 'brushBtn') { brush = brush === 1 ? 3 : brush === 3 ? 5 : brush === 5 ? 'box' : 1; tray(); if (brush === 'box') toast('Drag corner to corner to fill a box'); }
   else if (b.id === 'wallShape') { wallBox = !wallBox; tray(); if (wallBox) toast('Drag corner to corner to wall in a room'); }
 });
@@ -380,6 +419,8 @@ $('undoBtn').onclick = () => doUndo(undo, redo);
 $('turnBtn').onclick = () => { if (!sel) return; remember(JSON.stringify(room)); if (sel.t === 'start') room.start.face = (room.start.face + 45) % 360; else { const p = objOf(sel); p.rot = (p.rot + (sel.t === 'chest' ? 90 : 45)) % 360; } changed(); };
 $('holdBtn').onclick = () => { if (!sel || sel.t !== 'chest') return; remember(JSON.stringify(room)); const c = objOf(sel); c.holds = ROOM.HOLDS[(ROOM.HOLDS.indexOf(c.holds) + 1) % ROOM.HOLDS.length]; showSel(); changed(); };
 $('hideBtn').onclick = () => { if (!sel) return; remember(JSON.stringify(room)); const o = objOf(sel); if (o.hidden) delete o.hidden; else o.hidden = true; toast(o.hidden ? 'Hidden: it appears when Pip comes close' : 'Out in the open'); showSel(); changed(); };
+$('writeBtn').onclick = () => { if (!sel) return; const o = objOf(sel); $('signText').value = o.text || ''; $('signSheet').hidden = false; setTimeout(() => $('signText').focus(), 50); };
+$('signDone').onclick = () => { const o = sel && objOf(sel); if (o && o.k === 'sign') { const t = $('signText').value.replace(/\s+/g, ' ').trim().slice(0, 140); if (t !== o.text) { remember(JSON.stringify(room)); o.text = t; changed(); } } $('signSheet').hidden = true; };
 $('widerBtn').onclick = () => resizeExit(2); $('narrowBtn').onclick = () => resizeExit(-2);
 function resizeExit(dw) { if (!sel || sel.t !== 'exit') return; remember(JSON.stringify(room)); const e = room.exits[sel.i], len = e.side === 'n' || e.side === 's' ? W() : D(), m = e.at + e.w / 2; e.w = Math.max(2, Math.min(10, e.w + dw)); e.at = Math.max(0, Math.min(len - e.w, Math.round(m - e.w / 2))); changed(); }
 $('delBtn').onclick = () => { if (!sel || sel.t === 'start') return; remember(JSON.stringify(room)); room[LIST[sel.t]].splice(sel.i, 1); sel = null; showSel(); changed(); };
@@ -548,7 +589,7 @@ function drawPipMap() {
 }
 $('pmapBtn').onclick = () => { $('pmap').hidden = false; drawPipMap(); };
 $('pmap').onclick = () => { $('pmap').hidden = true; };
-$('atkBtn').onclick = () => game.attack(); $('rollBtn').onclick = () => game.roll();
+$('atkBtn').onclick = () => game.attack(); $('jumpBtn').onclick = () => game.jump(); $('rollBtn').onclick = () => game.roll();
 
 /* ---------- start ---------- */
 // Pip's painted texture loads a moment after the page starts: take the pictures again once it's in

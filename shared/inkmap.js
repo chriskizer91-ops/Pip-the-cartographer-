@@ -114,6 +114,32 @@ const INK = (() => {
     const o = Math.max(3, s * .35); ctx.lineWidth = 1; ctx.strokeStyle = INKL; ctx.strokeRect(a - o, b - o, W * s + o * 2, D * s + o * 2);
   }
 
+  /* ---------- height: lighter washes for higher ground, contour lines between levels, hachures down cliffs ---------- */
+  function heights(ctx, room, toS, s, [x0, z0, x1, z1], inky) {
+    const L = (x, z) => ROOM.levelAt(room, x, z), lift = new Path2D(), lines = new Path2D(), hach = new Path2D(); let any = false;
+    const tint = [];
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+      const v = L(x, z); if (v) { any = true; (tint[v] ||= new Path2D()).rect(...toS(x, z), s + .6, s + .6); }
+      for (const [i, j] of [[1, 0], [0, 1]]) {
+        if (x + i >= room.size[0] || z + j >= room.size[1]) continue; const n = L(x + i, z + j); if (n === v) continue; any = true;
+        const [a, b] = toS(x + i, z + j), [c, d] = i ? [a, b + s] : [a + s, b];
+        lines.moveTo(a, b); lines.lineTo(c, d);
+        if (Math.abs(n - v) >= 2) { // a cliff: little strokes running downhill from the edge
+          const down = n < v ? 1 : -1, ticks = Math.max(2, Math.round(s / 5)), len = Math.min(s * .45, 3 + Math.abs(n - v) * s * .06);
+          for (let k = 0; k < ticks; k++) { const t = (k + .5) / ticks, px = a + (c - a) * t, py = b + (d - b) * t; hach.moveTo(px, py); hach.lineTo(px + (i ? down * len : 0), py + (j ? down * len : 0)); }
+        }
+      }
+    }
+    if (!any) return;
+    tint.forEach((p, v) => { if (!p) return; ctx.fillStyle = inky ? `rgba(255,250,232,${Math.min(.55, v * .06)})` : `rgba(255,255,255,${Math.min(.5, v * .06)})`; ctx.fill(p); });
+    ctx.lineWidth = Math.max(1, s * .06); ctx.strokeStyle = inky ? 'rgba(110,70,40,.75)' : 'rgba(30,20,10,.55)'; ctx.stroke(lines);
+    ctx.lineWidth = Math.max(1, s * .07); ctx.strokeStyle = inky ? 'rgba(80,50,28,.8)' : 'rgba(30,20,10,.6)'; ctx.stroke(hach);
+  }
+  function fence(ctx, X, Y, s, rot) {
+    const a = -rot * Math.PI / 180, dx = Math.cos(a) * s, dy = Math.sin(a) * s;
+    ctx.lineCap = 'round'; ctx.strokeStyle = INKC; ctx.lineWidth = Math.max(1.5, s * .12); ctx.beginPath(); ctx.moveTo(X - dx, Y - dy); ctx.lineTo(X + dx, Y + dy); ctx.stroke();
+    ctx.fillStyle = '#6b4426'; for (const t of [-1, 0, 1]) { ctx.beginPath(); ctx.arc(X + dx * t, Y + dy * t, Math.max(1.5, s * .16), 0, 7); ctx.fill(); }
+  }
   /* ---------- trees, drawn small and side-on the way old maps do ---------- */
   function tree(ctx, k, X, Y, size, seed) {
     const r = size, ink = INKC; ctx.lineWidth = Math.max(1, r * .12); ctx.strokeStyle = ink;
@@ -171,7 +197,7 @@ const INK = (() => {
   function thumb(room, px) {
     const c = document.createElement('canvas'), W = room.size[0], D = room.size[1], s = px / Math.max(W, D); c.width = Math.ceil(W * s); c.height = Math.ceil(D * s);
     const x = c.getContext('2d'), toS = (a, b) => [a * s, b * s]; x.fillStyle = '#efdfb8'; x.fillRect(0, 0, c.width, c.height);
-    ground(x, room, toS, s, [0, 0, W, D]); walls(x, room, toS, s, [0, 0, W, D]);
+    ground(x, room, toS, s, [0, 0, W, D]); heights(x, room, toS, s, [0, 0, W, D], true); walls(x, room, toS, s, [0, 0, W, D]);
     for (const p of room.props) { x.beginPath(); x.arc(p.x * s, p.z * s, Math.max(1.2, s * .9 * p.s), 0, 7); x.fillStyle = p.k === 'pine' ? 'rgba(46,100,52,.9)' : 'rgba(86,136,52,.9)'; x.fill(); }
     x.fillStyle = '#d89a1a'; for (const it of room.items) if (!it.hidden) { x.beginPath(); x.arc(it.x * s, it.z * s, Math.max(1, s * .6), 0, 7); x.fill(); }
     x.fillStyle = '#8a4d26'; for (const ch of room.chests) if (!ch.hidden) x.fillRect(ch.x * s - s, ch.z * s - s * .7, s * 2, s * 1.4);
@@ -232,5 +258,5 @@ const INK = (() => {
       if (o.pip && e.id === o.cur) { const z = C * .34; ctx.drawImage(o.pip, X + S / 2 - z / 2, Y + S / 2 - z / 2, z, z); }
     }
   }
-  return { desk, sheet, sheetRect, ground, pencilGrid, walls, border, tree, decor, banner, rose, thumb, world, M, FONT, h2 };
+  return { heights, fence, desk, sheet, sheetRect, ground, pencilGrid, walls, border, tree, decor, banner, rose, thumb, world, M, FONT, h2 };
 })();

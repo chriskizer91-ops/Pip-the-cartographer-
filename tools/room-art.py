@@ -87,6 +87,7 @@ side = Image.open(os.path.join(PACK, 'tex_stone_side.png')).convert('RGB')
 top = Image.open(os.path.join(PACK, 'tex_stone_top.png')).convert('RGB')
 out['walls'] = {'side': url(side.resize((64, 64), Image.LANCZOS), 'png'), 'top': url(top.resize((64, 64), Image.LANCZOS), 'png'),
                 'crackSide': url(cracked(side, 3).resize((64, 64), Image.LANCZOS), 'png'), 'crackTop': url(cracked(top, 5).resize((64, 64), Image.LANCZOS), 'png')}
+out['walls']['cliff'] = url(Image.open(os.path.join(PACK, 'tex_cliff.png')).convert('RGB').resize((64, 64), Image.LANCZOS), 'png')
 dst = os.path.join(ROOT, 'shared', 'room-art.json')
 json.dump(out, open(dst, 'w'))
 print(dst, os.path.getsize(dst), 'bytes')

@@ -70,7 +70,7 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
 #ptri b{font-size:17px;color:#8ee0c8}
 .meter{height:7px;border-radius:9px;background:#ffffff26;margin-top:5px;overflow:hidden}.meter div{height:100%;width:0;background:#8ee0c8;border-radius:9px}
 #pad{position:absolute;right:12px;bottom:calc(14px + var(--sb));display:flex;gap:10px;align-items:flex-end}
-#pad button{min-width:84px;min-height:64px;padding:0 18px;border-radius:999px;background:#fff8ee;color:#3b2016;font-size:18px;box-shadow:0 4px 0 #0004}
+#pad button{min-width:74px;min-height:64px;padding:0 14px;border-radius:999px;background:#fff8ee;color:#3b2016;font-size:18px;box-shadow:0 4px 0 #0004}
 #pad #atkBtn{background:var(--or);color:#fff;min-width:104px;min-height:84px;font-size:20px}
 #fadeMap{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity 1.5s ease-in,transform 1.6s ease-in}#fadeMap.go{opacity:0;transform:scale(1.25)}
 
@@ -82,6 +82,8 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
 .dock{background:var(--card);border-top:3px double var(--inkline);border-radius:14px 14px 0 0;display:flex;padding:6px 6px calc(6px + var(--sb));box-shadow:0 -4px 18px -8px #0008}
 .dock button{flex:1;min-height:66px;padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}.dock svg{width:28px;height:28px}.dock button:disabled{opacity:.35}
 .dock .go{background:var(--or);color:#fff;margin-left:4px;flex:1.15;box-shadow:inset 0 0 0 2px #fff4,0 2px 0 #8a3a0e}
+#signSheet{position:absolute;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:5}#signSheet .sheet{background:var(--card);border:2px solid var(--inkline);border-radius:18px;padding:16px;width:min(400px,100%)}#signSheet h2{margin:0 0 8px;font:400 24px var(--fell)}
+#signText{font:17px/1.4 var(--fell);width:100%;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:#fffaf0;color:var(--ink);resize:none}#signDone{margin-top:10px;min-height:50px;width:100%;border-radius:999px;background:var(--or);color:#fff;font-size:17px}
 #types,#rset{position:absolute;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:5}
 #types .sheet,#rset .sheet{background:var(--card);border:2px solid var(--inkline);border-radius:18px;padding:16px 16px 12px;width:min(400px,100%);max-height:92vh;overflow:auto}
 #types h2,#rset h2{margin:0 0 4px;font:400 24px var(--fell)}#types p{margin:0 0 10px}
@@ -112,11 +114,11 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
     <button class="round" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19" cy="12" r="2.3"/></svg></button>
   </header>
   <div id="bottom">
-    <div id="selbar" hidden><button id="turnBtn">Turn</button><button id="holdBtn">Holds</button><button id="hideBtn">Hide</button><button id="narrowBtn">Narrower</button><button id="widerBtn">Wider</button><button id="delBtn">Delete</button></div>
+    <div id="selbar" hidden><button id="turnBtn">Turn</button><button id="holdBtn">Holds</button><button id="writeBtn">Write</button><button id="hideBtn">Hide</button><button id="narrowBtn">Narrower</button><button id="widerBtn">Wider</button><button id="delBtn">Delete</button></div>
     <div id="tray" hidden></div>
     <nav id="dock" aria-label="Tools">
       <button data-tool="paint" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-8.5 8.5H6v-5.5z"/><path d="M12 6l6 6"/></svg>Ground</button>
-      <button data-tool="walls" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 12h18M9 5v7M15 12v7"/></svg>Walls</button>
+      <button data-tool="walls" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2 19l6-9 4 5 3-4 7 8z"/><path d="M14 6h7v5h-7z" stroke-width="1.8"/></svg>Land</button>
       <button data-tool="place" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l6 9h-3.5l4.5 7H5l4.5-7H6z"/><path d="M12 18v4"/></svg>Place</button>
       <button data-tool="move" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>Move</button>
       <button id="undoBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Undo</button>
@@ -148,7 +150,7 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
   <button id="backBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Build</button>
   <div id="hud"><span id="hearts"></span><span id="coins">0</span><span id="finds"></span></div>
   <div id="ptri"><b id="ptriN">0</b> triangles drawn<div class="meter"><div id="pbar"></div></div><span id="ptriC">of the 1,000,000 ceiling</span></div>
-  <div id="pad"><button id="rollBtn">Roll</button><button id="atkBtn">Attack</button></div>
+  <div id="pad"><button id="rollBtn">Roll</button><button id="jumpBtn">Jump</button><button id="atkBtn">Attack</button></div>
 </div>
   <div id="menu" hidden><div class="sheet" role="menu">
     <button data-act="settings" class="r">Room settings</button>
@@ -171,7 +173,7 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
   <div id="help" hidden><div class="sheet">
     <h2>Building a room</h2>
     <p><b>Ground</b>: pick a ground and drag across the map. Tap Brush until it says Fill box to fill a whole box.</p>
-    <p><b>Walls</b>: drag to draw walls, low walls or cracked walls. Pip breaks a cracked wall with three sword swings, so hide things behind one. Switch Draw to Box room to wall in a whole room in one drag.</p>
+    <p><b>Land</b>: Hills and cliffs raises or lowers the ground one step per stroke. Pip walks up 1 step, jumps up 2, and a bounce mushroom throws him higher. Walls: drag to draw walls, low walls or cracked walls. Pip breaks a cracked wall with three sword swings, so hide things behind one. Switch Draw to Box room to wall in a whole room in one drag.</p>
     <p><b>Place</b>: trees, creatures, treasure and traps. Tap to put one down. Drag to scatter trees, lay a coin trail or a row of spikes.</p>
     <p><b>Move</b>: drag things around. Tap one to turn or delete it. Drag the orange corner of a Thornbug's box to change where it patrols. Tap a chest to pick what it holds. Hide a chest or an item and it only appears when Pip comes close.</p>
     <p><b>Two fingers</b> move and zoom the map. On a laptop, use the mouse wheel and right-drag.</p>
@@ -181,6 +183,7 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
   </div></div>
   <div id="ask" hidden><div class="sheet"><h2 id="askQ"></h2><p id="askP"></p><div class="two"><button id="askNo">Keep this room</button><button id="askYes">Go ahead</button></div></div></div>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
+<div id="signSheet" hidden><div class="sheet"><h2>The sign says</h2><textarea id="signText" maxlength="140" rows="3" placeholder="Windmill Ridge, this way"></textarea><button id="signDone">Done</button></div></div>
 <div id="types" hidden><div class="sheet"><h2 id="typesQ"></h2><p id="typesP"></p><div id="typesList"></div><button id="typesNo" class="plain">Never mind</button></div></div>
 <div id="rset" hidden><div class="sheet"><h2>Room settings</h2>
   <label class="lab" for="rsName">Name</label><input id="rsName" maxlength="40" autocomplete="off">
