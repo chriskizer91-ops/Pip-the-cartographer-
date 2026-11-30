@@ -1,0 +1,153 @@
+/* ======================= shared/play.js =======================
+   Plays a room: the game's fixed-angle follow camera, the dither fade on trees in the way, tap-to-walk,
+   Attack and Roll, and Thornbugs that wander their patrol box. The camera, fade and combat numbers
+   are the same ones as the Clover Hill test room in src/app.js. */
+const PLAY = (() => {
+  const V3 = THREE.Vector3;
+  const CAM_OFF = new V3(0, 7.5, 11), RES_H = 360, RES_W = 240;
+  function create({ canvas, wrap, onTris, onState }) {
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
+    scene.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0));
+    const sun = new THREE.DirectionalLight(0xfff0d2, 2.4); sun.position.set(3, 6, 4); scene.add(sun);
+    const backdrop = new THREE.Group(); scene.add(backdrop);
+    const ray = new THREE.Raycaster(), tmpV = new V3(), segA = new V3(), segB = new V3();
+    let W = null, running = false, marker = null, last = 0, triAcc = 0, keys = new Set();
+
+    function band(url, radius, h, bottom, rep, alpha, order) {
+      const t = new THREE.TextureLoader().load(url); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = alpha ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.repeat.set(rep, 1);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, h, 24, 1, true), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, transparent: alpha, alphaTest: alpha ? .5 : 0 }));
+      m.position.y = bottom + h / 2; m.renderOrder = order; backdrop.add(m);
+    }
+    function disposeAll(o) { o.traverse(c => { if (c.geometry) c.geometry.dispose(); }); }
+
+    function load(room, ART) {
+      if (W) { scene.remove(W.group); disposeAll(W.group); }
+      backdrop.clear();
+      const A = ART.types[room.type] || ART.types.clover_meadow;
+      // backdrop bands sized so the pictures keep their shape: circumference / repeats / picture aspect
+      band(A.sky, 90, 90, -15, 2, false, -12);
+      band(A.mtn, 80, 2 * Math.PI * 80 / 3 / A.mtnAspect, -2.5, 3, true, -11);
+      band(A.hills, 70, 2 * Math.PI * 70 / 4 / A.hillsAspect * .9, -2.5, 4, true, -10);
+      W = ROOM.build(room, ART);
+      scene.add(W.group); scene.background = new THREE.Color(W.type.sky); scene.fog = new THREE.Fog(W.type.fog, 26 * camK, 60 * camK);
+      W.camPos = W.pip.position.clone(); W.target = null;
+      return W;
+    }
+    /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
+       The camera keeps the test room's angle. On a screen narrower than the test room's (3:4), it backs
+       off along that same angle so you still see as much side to side. */
+    let camK = 1;
+    function resize() {
+      const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
+      const k = Math.max(RES_H / h, RES_W / w); renderer.setSize(Math.round(w * k), Math.round(h * k), false);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      camK = THREE.MathUtils.clamp(.75 / camera.aspect, 1, 1.7);
+      if (W) scene.fog.near = 26 * camK, scene.fog.far = 60 * camK;
+    }
+    new ResizeObserver(resize).observe(wrap);
+
+    /* ---------- input: tap or hold to walk ---------- */
+    let held = null;
+    function groundAt(cx, cy) {
+      const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), camera);
+      const hit = ray.intersectObjects(W.grounds)[0]; return hit ? hit.point.setY(0) : null;
+    }
+    canvas.addEventListener('pointerdown', e => { if (!running) return; canvas.setPointerCapture(e.pointerId); held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; const p = groundAt(e.clientX, e.clientY); if (p) { W.target = p; spawnMarker(p); } });
+    canvas.addEventListener('pointermove', e => { if (!running || !held || held.id !== e.pointerId) return; const p = groundAt(e.clientX, e.clientY); if (p) W.target = p; });
+    const up = e => { if (held && held.id === e.pointerId) held = null; };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    addEventListener('keydown', e => { if (!running) return; const k = e.key.toLowerCase(); keys.add(k); if (k === 'j' || k === ' ') { attack(); e.preventDefault(); } if (k === 'k' || k === 'shift') roll(); });
+    addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+    function attack() { if (!W || W.pip.userData.act) return; W.target = null; MODELS.pipPlay(W.pip, 'attack'); W.hitAt = .26; }
+    function roll() { if (!W || W.pip.userData.act) return; MODELS.pipPlay(W.pip, 'roll'); }
+    function spawnMarker(p) {
+      if (!marker) { const b = new MODELS.B(1); b.add(new THREE.RingGeometry(.25, .4, 6), 0xffe27a, { rot: [-Math.PI / 2, 0, 0], vary: 0 }); marker = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); }
+      marker.position.copy(p).setY(.06); marker.userData.t = 0; W.group.add(marker);
+    }
+
+    /* ---------- the loop ---------- */
+    function segDist(p, a, b) { const ab = tmpV.subVectors(b, a); const t = THREE.MathUtils.clamp(new V3().subVectors(p, a).dot(ab) / ab.lengthSq(), 0, 1); return p.distanceTo(a.clone().addScaledVector(ab, t)); }
+    const turnTo = (o, v, k) => { const want = Math.atan2(v.x, v.z); o.rotation.y += Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)) * k; };
+    function step(dt, t) {
+      const pip = W.pip, [rw, rd] = W.size; let moving = false;
+      const act = pip.userData.act;
+      if (act === 'roll') { pip.position.addScaledVector(new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y)), 5.5 * dt); W.target = null; }
+      if (act && act !== 'roll') W.target = null;
+      const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kz = (keys.has('s') || keys.has('arrowdown')) - (keys.has('w') || keys.has('arrowup'));
+      if (!act && (kx || kz)) W.target = pip.position.clone().add(new V3(kx, 0, kz).normalize().multiplyScalar(.6));
+      if (W.target) {
+        const d = tmpV.subVectors(W.target, pip.position).setY(0), L = d.length();
+        if (L > .15) { d.normalize(); pip.position.addScaledVector(d, Math.min(L, 3.6 * dt)); turnTo(pip, d, Math.min(1, dt * 14)); moving = true; }
+        else if (!held) W.target = null;
+      }
+      for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
+      pip.position.x = THREE.MathUtils.clamp(pip.position.x, .4, rw - .4); pip.position.z = THREE.MathUtils.clamp(pip.position.z, .4, rd - .4);
+      pip.userData.anim(pip, t, moving, dt);
+      // Thornbugs: wander inside the patrol box, chase Pip when he comes close, give up when he leaves the box
+      let engaged = null, best = 7;
+      for (const f of W.foes) {
+        const bug = f.m, [px, pz, pw, pd] = f.patrol, toPip = new V3().subVectors(pip.position, bug.position).setY(0), dp = toPip.length();
+        const near = pip.position.x > px - 3 && pip.position.x < px + pw + 3 && pip.position.z > pz - 3 && pip.position.z < pz + pd + 3;
+        let bm = false, face = null;
+        if (!bug.visible || f.vel) { /* stunned or gone */ }
+        else if (dp < 6 && near) { face = toPip; if (dp > 2.4) { bug.position.addScaledVector(toPip.clone().normalize(), 1.4 * dt); bm = true; } }
+        else { f.wait -= dt; const gv = new V3().subVectors(f.goal, bug.position).setY(0);
+          if (gv.length() < .3) { if (f.wait <= 0) { f.goal.set(px + .8 + Math.random() * (pw - 1.6), 0, pz + .8 + Math.random() * (pd - 1.6)); f.wait = 1.5 + Math.random() * 2; } }
+          else { bug.position.addScaledVector(gv.normalize(), 1.1 * dt); face = gv; bm = true; } }
+        if (face) turnTo(bug, face, Math.min(1, dt * 5));
+        if (f.vel) { bug.position.addScaledVector(f.vel, dt); f.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); if (f.vel.length() < .05) f.vel = null; }
+        bug.position.x = THREE.MathUtils.clamp(bug.position.x, px, px + pw); bug.position.z = THREE.MathUtils.clamp(bug.position.z, pz, pz + pd);
+        f.flash = Math.max(0, (f.flash || 0) - dt); f.mat.emissive.setRGB(f.flash > 0 ? .9 : 0, f.flash > 0 ? .25 : 0, f.flash > 0 ? .1 : 0);
+        if (f.poof !== undefined) { f.poof -= dt; bug.scale.setScalar(Math.max(.01, ROOM.FOES[f.k].scale * f.poof / .35)); if (f.poof <= 0) { f.poof = undefined; bug.visible = false; f.respawn = 4; MODELS.pipPlay(pip, 'victory'); } }
+        if (f.respawn !== undefined) { f.respawn -= dt; if (f.respawn <= 0) { f.respawn = undefined; bug.position.copy(f.home); f.goal.copy(f.home); bug.scale.setScalar(ROOM.FOES[f.k].scale); bug.visible = true; } }
+        bug.userData.anim(bug, t, bm, dt);
+        if (bug.visible && dp < best) { best = dp; engaged = f; }
+      }
+      // sword hits: knockback, flash, three hits and it poofs
+      if (W.hitAt !== undefined) { W.hitAt -= dt; if (W.hitAt <= 0) { W.hitAt = undefined;
+        const fwd = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
+        for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
+          if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } } } }
+      // fixed-angle follow camera
+      W.camPos.lerp(pip.position, Math.min(1, dt * 4));
+      camera.position.copy(W.camPos).addScaledVector(CAM_OFF, camK); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);
+      // trees in the sightline to Pip, or to the foe he's fighting, dither out; foes never fade
+      segB.copy(pip.position).setY(1.1); segA.copy(camera.position);
+      const bugP = engaged ? engaged.m.position.clone().setY(.6) : null;
+      for (const o of W.occluders) {
+        const c = new V3(o.x, o.cy, o.z);
+        let hide = segDist(c, segA, segB) < o.cr || segDist(new V3(o.x, 1, o.z), segA, segB) < .7;
+        if (!hide && bugP) hide = segDist(c, segA, bugP) < o.cr || segDist(new V3(o.x, 1, o.z), segA, bugP) < .7;
+        o.fade = THREE.MathUtils.lerp(o.fade, hide ? .28 : 1, Math.min(1, dt * 8)); o.mat.userData.u.uFade.value = o.fade;
+      }
+      if (marker && marker.parent) { marker.userData.t += dt; marker.scale.setScalar(1 + marker.userData.t * 1.5); if (marker.userData.t > .5) marker.removeFromParent(); }
+      backdrop.position.set(camera.position.x, 0, camera.position.z);
+    }
+    let clockT = 0;
+    function tick(now) {
+      if (!running) return;
+      const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; clockT += dt;
+      step(dt, clockT); renderer.render(scene, camera);
+      triAcc += dt; if (triAcc > .5) { triAcc = 0; onTris?.(renderer.info.render.triangles, renderer.info.render.calls); }
+      requestAnimationFrame(tick);
+    }
+    function start() { if (running) return; running = true; last = 0; resize(); requestAnimationFrame(tick); }
+    function stop() { running = false; held = null; keys.clear(); }
+    /* a small picture of a model, for the builder's map and menus */
+    function snapshot(obj, { px = 96, half = 2, tilt = 90, lookY = 0 } = {}) {
+      const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l); s.add(obj);
+      const cam = new THREE.OrthographicCamera(-half, half, half, -half, .1, 100), a = tilt * Math.PI / 180;
+      cam.position.set(0, lookY + Math.sin(a) * 30, Math.cos(a) * 30); if (tilt > 89.9) cam.up.set(0, 0, -1); cam.lookAt(0, lookY, 0);
+      const rt = new THREE.WebGLRenderTarget(px, px); rt.texture.colorSpace = THREE.SRGBColorSpace; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(s, cam);
+      const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); renderer.setRenderTarget(null); rt.dispose();
+      const c = document.createElement('canvas'); c.width = c.height = px; const cx = c.getContext('2d'), id = cx.createImageData(px, px);
+      for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);   // flip: GL reads bottom-up
+      cx.putImageData(id, 0, 0); return c;
+    }
+    return { load, start, stop, attack, roll, resize, snapshot, renderer, get world() { return W; }, camera, scene };
+  }
+  return { create, CAM_OFF };
+})();

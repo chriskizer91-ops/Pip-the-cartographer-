@@ -35,6 +35,9 @@ How it gets its look:
 
 | Folder | What it holds |
 |---|---|
+| `builder/` | The level builder (branch `level-builder`): `index.html` is the built page; `editor.js` and `shell.html` are its source; `build.py` puts it together |
+| `shared/` | Code the builder and the game share: `room.js` (the room file format and the loader that builds a 3D room from it), `play.js` (the follow camera, tree fade, walking and Thornbug patrols), `room-format.md` (the room file spec), `room-art.json` (the world art shrunk to game size) |
+| `rooms/` | Room files (`.room.json`) |
 | `viewer/` | The built viewer: one self-contained page (three.js r170 from jsDelivr, textures inlined) |
 | `src/` | The viewer's source: `app.js` (all the models, materials, animation and test room), `shell.html` (the page around it), `tex.json` (the textures as inlined images), `build.py` (puts the three together) |
 | `tools/` | Chrome screenshot scripts Claude uses to check the work against the reference art; `tools/pip-bake/` is the Pip sculpt, paint and bake pipeline (`run_all.sh` reruns it) |
@@ -50,6 +53,16 @@ python3 build.py https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.j
 ```
 
 For local testing, use a downloaded copy of `three.module.js` in place of the URL, and serve the folder with `python3 -m http.server 8765`.
+
+## Building the level builder
+
+```
+python3 tools/room-art.py        # only when the world art in art/reference/world changes
+cd builder
+python3 build.py https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js index.html
+```
+
+The builder doesn't keep its own copy of the models. `build.py` reads the model code straight out of `src/app.js` (from the top down to the RENDERER + BACKDROP section), so rebuilding picks up whatever Pip, the Thornbug and the trees look like now. Play saves the room file, reads it back through `shared/room.js` and drops Pip in. What you play is exactly what's in the file.
 
 ## Notes for future Claude sessions
 
