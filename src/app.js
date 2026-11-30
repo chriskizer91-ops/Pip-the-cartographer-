@@ -121,65 +121,9 @@ const TILES = new Map([[P.orange, [0, 1]], [P.orangeD, [1, 1]], [P.cream, [2, 1]
   [P.teal, [6, 1]], [P.tealD, [7, 1]], [P.gold, [8, 1]], [P.goldD, [8, .75]], [P.boot, [9, 1]], [P.bootD, [9, .7]], [P.mitt, [10, 1]], [P.orangeL, [0, 1.16]]]);
 let ATLAS = null;
 
-/* ---- faces: pixel art painted per expression, projected onto the front facets ---- */
-const FACE3 = { x0: -1.25, y0: -.08, w: 2.5, h: 1.04, W: 150, H: 104 }; // x is the angle around the head (radians)
+/* ---- faces: the eight expressions are cut from the expression sheet and laid over the baked face from the front ---- */
+const FACE3 = { x0: 0, y0: 0, w: 1, h: 1 };
 const EXPR = ['neutral', 'happy', 'determined', 'hurt', 'surprised', 'worried', 'smug', 'blink'];
-function paintFace3(expr) {
-  const cv = document.createElement('canvas'); cv.width = FACE3.W; cv.height = FACE3.H;
-  const g = cv.getContext('2d');
-  const px = x => Math.round((x - FACE3.x0) / FACE3.w * FACE3.W), py = y => Math.round((FACE3.y0 + FACE3.h - y) / FACE3.h * FACE3.H);
-  const dot = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
-  const ell = (cx, cy, rx, ry, c, keep) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x / rx) ** 2 + (y / ry) ** 2 <= 1 && (!keep || keep(cx + x, cy + y))) dot(cx + x, cy + y, c); };
-  const curve = (cx, cy, hw, f, c, th = 2) => { for (let t = -1; t <= 1.0001; t += .04) dot(cx + t * hw, cy + f(t), c, th, th); };
-  const INK = '#2a1009', rx = 10, ry = 12, eyeY = py(.54);
-  const eye = (sx, kind) => {
-    const cx = px(sx * .42), cy = eyeY;
-    if (kind === 'closedUp') { curve(cx, cy + 2, rx - 1, t => -(1 - t * t) * 6, INK, 3); return; }
-    if (kind === 'closedDown') { curve(cx, cy, rx - 1, t => (1 - t * t) * 4, INK, 2); dot(cx + sx * rx, cy - 1, INK, 2, 2); return; }
-    if (kind === 'chevron') { for (let i = 0; i <= 8; i++) { dot(cx + sx * (8 - i), cy - 7 + i * .85, INK, 3, 2); dot(cx + sx * (8 - i), cy + 7 - i * .85, INK, 3, 2); } return; }
-    const cut = { angry: y => y > cy - ry * .35 + 0, half: y => y > cy - ry * .05, squint: y => y > cy - ry * .25 }[kind] || null;
-    const keep = cut ? (x, y) => cut(y) : null;
-    ell(cx, cy, rx + 1, ry + 1, INK, keep);
-    ell(cx, cy, rx - 1, ry - 1, '#fff8ec', keep);
-    ell(cx - sx * 1, cy + 1, rx - 3, ry - 2, '#3a160b', keep);
-    ell(cx - sx * 1, cy + 5, rx - 5, ry - 7, '#7d3b1d', keep);
-    if (!cut || kind === 'squint') { dot(cx + sx * 3 - 2, cy - 8, '#ffffff', 4, 5); dot(cx - sx * 4 - 1, cy + 5, '#fff3e2', 2, 2); }
-    else dot(cx + sx * 3 - 2, cy - 2, '#ffffff', 3, 3);
-    if (cut) { const yl = { angry: cy - ry * .35, half: cy - ry * .05, squint: cy - ry * .25 }[kind]; for (let x = -rx - 1; x <= rx + 1; x++) dot(cx + x, yl - 1 + (kind === 'angry' ? -sx * x * .25 : 0), INK, 1, 3); }
-    else { for (let x = -rx; x <= rx; x++) { const t = x / rx; dot(cx + x, cy - (ry + 1) * Math.sqrt(Math.max(0, 1 - t * t)) - 1, INK, 1, 2); } dot(cx + sx * (rx + 1), cy - ry + 2, INK, 2, 2); }
-  };
-  const brow = (sx, kind) => {
-    const cx = px(sx * .42), cy = eyeY - ry - 7;
-    if (kind === 'angry') curve(cx, cy + 3, 8, t => t * sx * 3.5, INK, 3);
-    else if (kind === 'worried') curve(cx, cy + 1, 8, t => -t * sx * 3, '#5a2a18', 2);
-    else if (kind === 'high') curve(cx, cy - 3, 8, t => -(1 - t * t) * 3, '#5a2a18', 2);
-    else if (kind === 'flat') curve(cx, cy + 2, 8, t => 0, '#5a2a18', 2);
-    else curve(cx, cy, 7, t => -(1 - t * t) * 3, '#5a2a18', 1);
-  };
-  const mx = px(0), my = py(.245);
-  const mouth = kind => {
-    if (kind === 'omega') { curve(mx - 4, my, 4, t => (1 - t * t) * 2.5, INK, 2); curve(mx + 4, my, 4, t => (1 - t * t) * 2.5, INK, 2); }
-    else if (kind === 'smile') curve(mx, my, 9, t => (1 - t * t) * 3, INK, 2);
-    else if (kind === 'open') { ell(mx, my + 3, 8, 6, INK, (x, y) => y >= my); ell(mx, my + 3, 6, 4, '#d9545e', (x, y) => y >= my + 1); ell(mx, my + 6, 4, 2, '#f29aa2'); }
-    else if (kind === 'fang') { ell(mx, my + 2, 6, 5, INK, (x, y) => y >= my - 1); ell(mx, my + 2, 4, 3, '#d9545e', (x, y) => y >= my); dot(mx - 3, my, '#ffffff', 2, 2); }
-    else if (kind === 'o') { ell(mx, my + 2, 4, 5, INK); ell(mx, my + 2, 2, 3, '#d9545e'); }
-    else if (kind === 'wavy') { for (let x = -8; x <= 8; x++) dot(mx + x, my + 1 + Math.round(Math.sin(x * .9) * 1.6), INK, 1, 2); }
-  };
-  const F = {
-    neutral: ['open', 'open', 'arc', 'none'], happy: ['closedUp', 'closedUp', 'high', 'open'], determined: ['angry', 'angry', 'angry', 'fang'],
-    hurt: ['squint', 'chevron', 'worried', 'wavy'], surprised: ['open', 'open', 'high', 'o'], worried: ['open', 'open', 'worried', 'wavy'],
-    smug: ['half', 'half', 'flat', 'none'], blink: ['closedDown', 'closedDown', 'arc', 'none']
-  }[expr];
-  for (const sx of [-1, 1]) {
-    eye(sx, sx < 0 ? F[0] : F[1]); brow(sx, F[2]);
-    const bx = px(sx * .78), by = py(.39);
-    ell(bx, by, 8, 4, 'rgba(240,128,118,.5)');
-    for (let i = -1; i <= 1; i++) for (let k = 0; k < 5; k++) dot(bx + i * 4 + k - 2, by + 2 - k, '#e0645c');
-  }
-  mouth(F[3]);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  return t;
-}
 let FACES = null;
 
 function makePipMat(faceOn) {
@@ -252,149 +196,72 @@ function makeSword() {
   const m = b.mesh(PIP_MAT); m.userData = { tris: b.tris, pieces: 1 }; return m;
 }
 
+/* ---- Pip's body: a 2.3M-triangle sculpt fitted to the turnarounds, painted from the art, baked onto this game mesh + one atlas ---- */
+let PIP_BAKE_MAT = null, PIP_PARTS = null, PIP_RIG = null;
+function makePipBakeMat(faceOn) {
+  const m = new THREE.MeshLambertMaterial({ map: PIP_ATLAS, flatShading: true });
+  const r = PIP_RIG.face;
+  m.userData.u = { uFade: { value: 1 }, uFace: { value: FACES.neutral }, uFaceOn: { value: faceOn ? 1 : 0 }, uRect: { value: new THREE.Vector4(r[0], r[1], r[2], r[3]) }, uLit: { value: .3 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGP; varying vec3 vON;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = position; vON = normal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vGP; varying vec3 vON; uniform sampler2D uFace; uniform float uFaceOn, uFade, uLit; uniform vec4 uRect;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFaceOn > .5) { vec2 fu = (vGP.xy - uRect.xy) / uRect.zw;
+  if (fu.x > 0. && fu.x < 1. && fu.y > 0. && fu.y < 1.) { vec4 f = texture2D(uFace, fu); diffuseColor.rgb = mix(diffuseColor.rgb, f.rgb, f.a * smoothstep(.08, .3, normalize(vON).z)); } }
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'pipBake';
+  return m;
+}
+function readPipMesh() {
+  const s = atob(TEX.pipmesh.slice(TEX.pipmesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
 function pipInit() {
   if (PIP_MAT) return;
   ATLAS = tex('atlas', 1); ATLAS.wrapS = ATLAS.wrapT = THREE.ClampToEdgeWrapping;
-  FACES = {}; for (const e of EXPR) FACES[e] = paintFace3(e);
-  PIP_MAT = makePipMat(false); PIP_FACE_MAT = makePipMat(true);
+  PIP_ATLAS = tex('pipatlas', 1); PIP_ATLAS.wrapS = PIP_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  FACES = {}; for (const e of EXPR) { const t = FACES[e] = tex('pipface_' + e, 1); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
+  PIP_RIG = JSON.parse(TEX.piprig); PIP_PARTS = readPipMesh();
+  PIP_MAT = makePipMat(false); PIP_BAKE_MAT = makePipBakeMat(false); PIP_FACE_MAT = makePipBakeMat(true);
 }
+let PIP_ATLAS = null;
 
 function makePip() {
   pipInit();
   const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
-  const J = {}; let tris = 0, pieces = 0;
-  const grp = (name, parent, pos) => { const g = new THREE.Group(); g.position.set(...pos); parent.add(g); J[name] = g; g.userData.rest = g.position.clone(); return g; };
-  const put = (g, b, mat = PIP_MAT) => { g.add(b.mesh(mat)); tris += b.tris; pieces++; };
-  const dirQ = (x, y, z) => new Q().setFromUnitVectors(UP, new V3(x, y, z).normalize());
-
-  /* ---------------- torso: longer, slightly pear-shaped ---------------- */
-  const prof = [[0, -.1], [.31, -.08], [.42, .02], [.46, .15], [.44, .3], [.37, .44], [.27, .55], [0, .6]];
-  const torsoR = y => { for (let i = 1; i < prof.length; i++) if (y <= prof[i][1]) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return 0; };
-  const surfZ = (x, y, side = 1) => side * (.84 * Math.sqrt(Math.max(.002, torsoR(y) ** 2 - x * x)) + .027);
-  const body = grp('body', rig, [0, .8, 0]);
-  { const b = new TB(1);
-    b.add(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 16), P.orange, { scl: [1, 1, .84], vary: .07, shade: (c, n) => (n.z > .35 && c.x < .12 && c.x > -.36 && c.y > -.06 && c.y < .4 + c.x * .3) ? P.cream : (n.y < -.6 ? P.orangeD : null) });
-    // big cream belly, offset to his right like the concept
-    // scarf: two thick faceted wraps + a long hanging tail on his left with fringe
-    b.add(new THREE.TorusGeometry(.3, .145, 6, 16), P.teal, { pos: [0, .52, 0], rot: [Math.PI / 2, 0, 0], scl: [1.03, .92, 1], vary: .13 });
-    b.add(new THREE.TorusGeometry(.25, .115, 6, 14), P.teal, { pos: [.01, .63, -.01], rot: [Math.PI / 2 - .14, 0, .25], scl: [1, .9, 1], vary: .13 });
-    const tailPts = [[.15, .5, .39], [.17, .38, .41], [.18, .26, .41], [.185, .14, .405]];
-    for (let i = 0; i < 3; i++) b.box(tailPts[i], tailPts[i + 1], .2 - i * .006, .07, P.teal, { vary: .12 });
-    for (let i = 0; i < 5; i++) { const x = .105 + i * .04; b.box([x, .145, .405], [x + .006, .05, .405], .026, .045, P.tealD, { vary: 0 }); }
-    // strap: right shoulder → across chest → left hip, and around the back
-    const pts = [], back = [];
-    for (let i = 0; i <= 8; i++) { const t = i / 8, x = -.27 + t * .52, y = .57 - t * .52; pts.push([x, y, surfZ(x, y)]); back.push([x, y, surfZ(x, y, -1)]); }
-    for (let i = 0; i < 8; i++) { b.box(pts[i], pts[i + 1], .068, .026, P.leather, { vary: 0 }); b.box(back[i], back[i + 1], .068, .026, P.leather, { vary: 0 }); }
-    const bk = pts[2];
-    for (const [w, h, x, y] of [[.11, .022, 0, .044], [.11, .022, 0, -.044], [.022, .11, .044, 0], [.022, .11, -.044, 0]])  // square gold buckle frame
-      b.add(new THREE.BoxGeometry(w, h, .03), P.gold, { pos: new V3(x, y, 0).applyAxisAngle(FWD, .78).add(new V3(bk[0], bk[1], bk[2] + .014)).toArray(), rot: [0, 0, .78] });
-    b.add(new THREE.BoxGeometry(.018, .06, .03), P.goldD, { pos: [bk[0], bk[1], bk[2] + .03], rot: [0, 0, .78] });
-    // satchel on the left hip, turned to the front-side; flap, tongue, rivet
-    const sq = new Q().setFromEuler(new E(0, .4, 0)), so = new V3(.27, .0, .3);
-    const at = (x, y, z) => new V3(x, y, z).applyQuaternion(sq).add(so).toArray();
-    b.add(new THREE.BoxGeometry(.4, .32, .16, 2, 2, 1), P.leather, { pos: at(0, 0, 0), quat: sq, deform: v => { if (v.y < 0) v.x *= .94; } });
-    b.add(new THREE.BoxGeometry(.41, .16, .175, 2, 1, 1), P.leatherL, { pos: at(0, .1, .005), quat: sq, deform: v => { if (v.y < 0 && v.z > 0) v.z += .01; } });
-    b.add(new THREE.BoxGeometry(.13, .09, .02), P.leatherL, { pos: at(0, .01, .095), quat: sq });
-    b.add(new THREE.OctahedronGeometry(.038), P.gold, { pos: at(0, .015, .112) });
-    b.add(new THREE.BoxGeometry(.04, .1, .03), P.leather, { pos: at(-.13, .17, -.02), quat: sq });
-    put(body, b); }
-
-  /* ---------------- head: hexagonal front outline, V jaw, kite plan view ---------------- */
-  const head = grp('head', rig, [0, 1.44, 0]); head.scale.setScalar(1.08);
-  { const hb = new TB(3);
-    hb.add(new THREE.SphereGeometry(1, 14, 10), P.orange, {
-      pos: [0, .46, 0], scl: [.58, .54, .53], vary: .09,
-      deform: v => {
-        const ax = Math.abs(v.x);
-        if (v.y > .2) v.y = .2 + (v.y - .2) * (.62 + .45 * Math.max(0, 1 - ax * 1.4));       // broad crown, low central peak
-        v.x *= 1 + .16 * Math.exp(-(((v.y + .12) / .4) ** 2)) - .3 * Math.max(0, -v.y - .4); // widest at the cheeks, V jaw
-        if (v.y < -.66) v.y = -.66 - (-v.y - .66) * .35;
-        if (v.z > 0) { v.z *= 1 + .3 * Math.max(0, .15 - v.y) * Math.max(0, 1 - ax * 1.5); v.z *= 1 - .14 * ax; }
-        else v.z *= 1.14;
-      },
-      shade: (c, n) => (c.y < .5 && n.z > -.25) ? P.cream : (n.y < -.55 ? P.orangeD : null)
-    });
-    const shell = hb.mesh(PIP_FACE_MAT); head.add(shell); tris += hb.tris; pieces++;
-    const b = new TB(4);
-    // snout: orange bridge from between the eyes to the nose, cream sides and underside (from the side-profile art)
-    const T = [0, .41, .9], Bv = [0, .62, .5], Lu = [-.17, .5, .5], Ru = [.17, .5, .5], Ls = [-.22, .32, .47], Rs = [.22, .32, .47], Cn = [0, .27, .52], U = [0, .345, .8], Lm = [-.1, .44, .72], Rm = [.1, .44, .72];
-    const mz = [[Bv, Lu, Lm, P.orange], [Bv, Lm, T, P.orange], [Bv, T, Rm, P.orange], [Bv, Rm, Ru, P.orange],
-      [Lu, Ls, Lm, P.cream], [Lm, Ls, U, P.cream], [Lm, U, T, P.cream], [Ru, Rm, Rs, P.cream], [Rm, U, Rs, P.cream], [Rm, T, U, P.cream],
-      [Ls, Cn, U, P.cream], [Cn, Rs, U, P.cream]];
-    for (const [a, c, d, col] of mz) b.add(tri(a, c, d, [0, .42, .35]), col, { vary: .08, shade: (cc, n) => (col === P.orange && n.y < .2) ? P.orangeD : null });
-    // nose: a dark downward triangle capping the tip
-    const N1 = [-.08, .455, .87], N2 = [.08, .455, .87], N3 = [0, .36, .885], N4 = [0, .43, .94];
-    for (const [a, c, d] of [[N1, N3, N4], [N3, N2, N4], [N1, N4, N2], [N1, N2, N3]]) b.add(tri(a, c, d, [0, .42, .87]), P.nose, { vary: 0, shade: (cc, n) => n.y > .5 ? 0x5a3326 : null });
-    for (const sx of [-1, 1]) {
-      // ears: wide-based flattened pyramids, dark tip + dark outer edge, cream cup with fur tufts
-      const eq = new Q().setFromEuler(new E(-.05, 0, -sx * .14)).multiply(new Q().setFromAxisAngle(UP, Math.PI / 4));
-      b.add(new THREE.ConeGeometry(.42, .98, 4, 5), P.orange, { pos: [sx * .32, 1.1, -.08], quat: eq, scl: [1, 1, .6],
-        shade: (c, n, l) => (l.y > .14 || (l.y > -.05 && n.x * sx > .55) || (l.y > .02 && n.z < -.45)) ? P.brownD : null });
-      b.add(new THREE.ConeGeometry(.28, .7, 4, 3), P.cream, { pos: [sx * .31, 1.04, .04], quat: eq, scl: [1, 1, .28] });
-      for (const [dy, dx, sc, tl] of [[-.16, 0, 1, .35], [-.04, -sx * .04, .85, .6], [.06, sx * .02, .65, .2]])
-        b.add(new THREE.ConeGeometry(.055 * sc, .26 * sc, 3), 0xfdf1de, { pos: [sx * .31 + dx, 1.04 + dy, .08], rot: [0, 0, -sx * tl], scl: [1, 1, .4], vary: 0 });
-      // cheek fluff: two big flat points at the jaw line, two smaller behind (visible from the back)
-      const spk = [[.62, .36, -.02, .19, .3, P.cream, -.4, .4], [.62, .52, -.06, .15, .24, P.orange, .05, .35], [.58, .4, -.3, .11, .24, P.orange, -.2, .55], [.52, .55, -.32, .08, .18, P.orangeD, .1, .6]];
-      for (const [x, y, z, r, h, col, tilt, yaw] of spk) b.add(new THREE.ConeGeometry(r, h, 3), col, { pos: [sx * x, y, z], rot: [0, sx * yaw, -sx * (Math.PI / 2 - tilt)], scl: [1, 1, .45] });
-    }
-    // forelock: a bold flame of flat shards rising from the hairline, leaning left like the concept
-    for (const [x, y, z, r, h, rz, rx, col] of [[-.06, .9, .34, .15, .5, .55, -.3, P.orangeL], [.1, .92, .3, .12, .38, -.5, -.3, P.orangeL], [.0, .98, .22, .1, .34, .1, -.45, P.orange], [-.2, .86, .32, .09, .28, 1.0, -.2, P.orange]])
-      b.add(new THREE.ConeGeometry(r, h, 3), col, { pos: [x, y, z], rot: [rx, 0, rz], scl: [1, 1, .32], vary: .1 });
-    put(head, b);
-    // smile as thin geometry along each side of the snout (shown for the calm faces)
-    const sm = new TB(5);
-    for (const sx of [-1, 1]) {
-      const A = new V3(sx * .1, .44, .72), Bq = new V3(sx * .22, .32, .47), C = new V3(0, .345, .8);
-      const nrm = new V3().subVectors(Bq, A).cross(new V3().subVectors(C, A)).normalize(); if (nrm.x * sx < 0) nrm.negate();
-      const proj = p => { const v = new V3(...p); return v.addScaledVector(nrm, -v.clone().sub(A).dot(nrm) + .009).toArray(); };
-      const pts = [[sx * .008, .35, .79], [sx * .055, .335, .75], [sx * .1, .338, .69], [sx * .145, .36, .62]].map(proj);
-      for (let i = 0; i < 3; i++) sm.box(pts[i], pts[i + 1], .017, .012, P.nose, { vary: 0 });
-    }
-    const smile = sm.mesh(PIP_MAT); head.add(smile); J.smile = smile; tris += sm.tris; }
-
-  /* ---------------- arms: longer, hands reach the hips ---------------- */
-  for (const sx of [-1, 1]) {
-    const S = sx < 0 ? 'L' : 'R';
-    const arm = grp('arm' + S, rig, [sx * .4, 1.3, 0]);
-    { const b = new TB(10); b.beam([0, .03, 0], [sx * .04, -.27, 0], .14, .13, 10, P.orange);
-      b.add(new THREE.SphereGeometry(.14, 8, 6), P.orange, { pos: [0, 0, 0] }); put(arm, b); }
-    const elbow = grp('elbow' + S, arm, [sx * .04, -.26, 0]);
-    { const b = new TB(11); b.beam([0, .02, 0], [sx * .01, -.2, .02], .13, .125, 10, P.orange);
-      // blocky mitten with a thumb
-      b.add(new THREE.SphereGeometry(1, 10, 8), P.mitt, { pos: [sx * .01, -.3, .03], scl: [.14, .16, .15], deform: v => { v.x = Math.sign(v.x) * Math.abs(v.x) ** .8; v.z = Math.sign(v.z) * Math.abs(v.z) ** .8; if (v.y < -.6) v.y = -.6 - (-v.y - .6) * .5; } });
-      b.add(new THREE.SphereGeometry(1, 7, 5), P.mitt, { pos: [-sx * .04, -.24, .14], scl: [.055, .085, .055] });
-      b.add(new THREE.CylinderGeometry(.115, .12, .05, 10), P.bootD, { pos: [sx * .01, -.17, .025] });
-      put(elbow, b); }
-    J['hand' + S] = grp('hand' + S, elbow, [sx * .01, -.3, .05]);
-  }
-  /* ---------------- legs + cuffed boots ---------------- */
-  for (const sx of [-1, 1]) {
-    const S = sx < 0 ? 'L' : 'R';
-    const leg = grp('leg' + S, rig, [sx * .18, .8, 0]);
-    { const b = new TB(20); b.beam([0, .04, 0], [0, -.28, 0], .14, .13, 10, P.orange); put(leg, b); }
-    const knee = grp('knee' + S, leg, [0, -.27, 0]);
-    { const b = new TB(21);
-      b.beam([0, .01, 0], [0, -.14, 0], .13, .125, 10, P.orange);
-      b.add(new THREE.CylinderGeometry(.18, .175, .2, 12, 2), P.boot, { pos: [0, -.22, 0], vary: .1, shade: (c, n) => n.y > .5 ? P.bootD : null });
-      b.add(new THREE.TorusGeometry(.18, .022, 3, 12), P.bootD, { pos: [0, -.125, 0], rot: [Math.PI / 2, 0, 0] });
-      for (const a of [-.8, .8]) b.add(new THREE.SphereGeometry(.036, 5, 4), P.gold, { pos: [Math.sin(a) * .185, -.22, Math.cos(a) * .185] });
-      b.add(new THREE.CylinderGeometry(.17, .205, .21, 12, 2), P.boot, { pos: [0, -.43, .07], scl: [1, 1, 1.42], vary: .1,
-        deform: v => { if (v.z > 0 && v.y > -.05) v.y -= .07 * v.z / .2; }, shade: (c, n) => n.y < -.5 ? P.bootD : null });
-      b.add(new THREE.CylinderGeometry(.21, .21, .035, 12), P.bootD, { pos: [0, -.52, .07], scl: [1, 1, 1.42] });
-      put(knee, b); }
-  }
-  /* ---------------- tail: as big as the torso, rising from the hip up past his left side ---------------- */
-  const tail = grp('tail', rig, [.1, .8, -.34]);
-  { const b = new TB(30);
-    const tp = [[.07, 0], [.18, .12], [.32, .36], [.4, .6], [.37, .84], [.27, 1.04], [.12, 1.2], [0, 1.3]].map(([r, y]) => new THREE.Vector2(r, y));
-    const tq = dirQ(.55, .78, -.3);
-    const tipShade = l => l.y > .8 + .09 * Math.sin(Math.atan2(l.x, l.z) * 4) ? P.cream : null;
-    b.add(new THREE.LatheGeometry(tp, 14), P.orange, { quat: tq, vary: .1, shade: (c, n, l) => tipShade(l) });
-    // spiky cream points at the tip edge
-    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, r = .3; const lp = new V3(Math.sin(a) * .36, .92, Math.cos(a) * .36), ld = new V3(Math.sin(a) * .7, 1, Math.cos(a) * .7).normalize();
-      b.add(new THREE.ConeGeometry(.08, .22, 3), P.cream, { pos: lp.applyQuaternion(tq).toArray(), quat: tq.clone().multiply(new Q().setFromUnitVectors(UP, ld)), scl: [1, 1, .5] }); }
-    put(tail, b); }
-
+  const J = {}, PV = PIP_RIG.pivots; let tris = 0, pieces = 0;
+  // every joint sits at its measured pivot; its baked mesh is stored relative to that pivot
+  const grp = (name, parent, par) => {
+    const g = new THREE.Group(), p = PV[name], q = par ? PV[par] : [0, 0, 0]; g.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); parent.add(g); J[name] = g; g.userData.rest = g.position.clone();
+    const part = PIP_PARTS[name]; if (part) { g.add(new THREE.Mesh(part.geo, name === 'head' ? PIP_FACE_MAT : PIP_BAKE_MAT)); tris += part.tris; pieces++; }
+    return g;
+  };
+  grp('body', rig); grp('head', rig); grp('tail', rig);
+  for (const S of ['L', 'R']) { grp('arm' + S, rig); grp('elbow' + S, J['arm' + S], 'arm' + S); grp('hand' + S, J['elbow' + S], 'elbow' + S); grp('leg' + S, rig); grp('knee' + S, J['leg' + S], 'leg' + S); }
+  J.smile = new THREE.Object3D(); J.head.add(J.smile);   // the smile is part of the face textures now
   const sword = makeSword(); sword.rotation.set(1.0, 0, 0); sword.scale.setScalar(1.3); J.handL.add(sword); J.sword = sword;
   root.userData = { J, rig, tris: tris + sword.userData.tris, pieces: pieces + 1, anim: animPip, loop: 'idle', act: null, actT: 0, face: 'neutral', blinkT: 2 };
   return root;
@@ -423,8 +290,8 @@ function animPip(m, t, moving, dt) {
   // base loop: idle breathing blended with the run cycle
   pose.legL = [s * .8 * k, 0, 0]; pose.legR = [-s * .8 * k, 0, 0];
   pose.kneeL = [Math.max(0, -Math.cos(t * 11)) * 1.1 * k + .05, 0, 0]; pose.kneeR = [Math.max(0, Math.cos(t * 11)) * 1.1 * k + .05, 0, 0];
-  pose.armL = [-.15 - s * .35 * k, 0, -.1]; pose.elbowL = [-.55, 0, 0]; pose.handL = [0, 0, 0];
-  pose.armR = [s * .9 * k, 0, .1 + .03 * br * (1 - k)]; pose.elbowR = [-.25 - .5 * k, 0, 0];
+  pose.armL = [-.12 - s * .35 * k, 0, 0]; pose.elbowL = [-.45, 0, 0]; pose.handL = [0, 0, 0];
+  pose.armR = [s * .9 * k, 0, .03 * br * (1 - k)]; pose.elbowR = [-.25 - .5 * k, 0, 0];
   pose.body = [.14 * k, 0, 0]; pose.head = [-.06 * k + .03 * br * (1 - k), 0, .04 * Math.sin(t * 1.3) * (1 - k)];
   pose.tail = [.1 * k, Math.sin(t * (k > .5 ? 11 : 2.5)) * (k > .5 ? .25 : .18), 0];
   let lift = Math.abs(Math.cos(t * 11)) * .07 * k + br * .012 * (1 - k), rollA = 0, face = 'neutral';
@@ -445,6 +312,7 @@ function animPip(m, t, moving, dt) {
       face = A.face;
     }
   }
+  if (u.bindPose) { for (const j of JOINTS) pose[j] = [0, 0, 0]; lift = 0; }   // test hook: the reference pose, as sculpted
   for (const j of JOINTS) J[j].rotation.set(...pose[j]);
   // roll around the belly, not the feet
   const C = new V3(0, .9, 0);
@@ -592,7 +460,7 @@ bigGround.material.color.set(GROUND_TINT); bigGround.position.y = -.42;
 disc.material.forEach(m => m.color.set(GROUND_TINT));
 
 const MODELS = {
-  pip: { label: 'Pip', make: makePip, target: 1.35, dist: 6.9, budget: 5000, note: 'Built from your head and body turnarounds. Every facet is textured with your swatches, the face swaps between 8 pixel-art expressions, and the moves come from your pose sheets.' },
+  pip: { label: 'Pip', make: makePip, target: 1.35, dist: 6.9, budget: 5000, note: 'Sculpted to the outlines of your turnarounds (2.2 million triangles), painted straight from your art, then baked onto this game model and one texture. The resting face is the turnaround\'s own; the other expressions come from your expression sheet.' },
   blade: { label: 'Clover Blade', make: () => { pipInit(); return makeSword(); }, target: .2, dist: 2.3, budget: 400, note: 'Leaf blade with a green edge, clover-heart guard, wrapped grip and emerald pommel.' },
   bug: { label: 'Thornbug', make: makeThornbug, target: .45, dist: 6.5, budget: 1000, note: 'One shell piece, a head and six legs that walk in a tripod gait.' },
   oak: { label: 'Oak', make: () => makeOak(4), target: 2, dist: 10.5, budget: 1000, note: 'Six jittered icosphere blobs make the canopy. Upward faces get lit leaf colours.' },

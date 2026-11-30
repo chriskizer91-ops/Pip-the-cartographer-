@@ -10,7 +10,7 @@ The **model viewer** (`viewer/index.html`) is the first piece. It shows the game
 
 | Tab | What it is | Triangles |
 |---|---|---|
-| Pip | The main character, shaped from the turnarounds and textured with the swatch sheet. He has 8 swappable pixel-art expressions and 7 moves (idle, run, attack, roll, jump, hurt, victory), holding the Clover Blade. | 3,784 |
+| Pip | The main character. Sculpted at 2.16 million triangles to fit the turnarounds, painted from the reference art, and baked onto the game model. 8 expressions cut from the expression sheet, 7 moves (idle, run, attack, roll, jump, hurt, victory), holding the Clover Blade. Outline overlap with the turnaround is 0.82–0.92 across five angles. | 4,874 (incl. sword) |
 | Clover Blade | Pip's sword | 400 |
 | Thornbug | The first enemy, a spiked shell beetle with six walking legs | 680 |
 | Oak / Pine | Trees | 676 / 84 |
@@ -37,7 +37,7 @@ How it gets its look:
 |---|---|
 | `viewer/` | The built viewer: one self-contained page (three.js r170 from jsDelivr, textures inlined) |
 | `src/` | The viewer's source: `app.js` (all the models, materials, animation and test room), `shell.html` (the page around it), `tex.json` (the textures as inlined images), `build.py` (puts the three together) |
-| `tools/` | Chrome screenshot scripts Claude uses to check the work against the reference art |
+| `tools/` | Chrome screenshot scripts Claude uses to check the work against the reference art; `tools/pip-bake/` is the Pip sculpt, paint and bake pipeline (`run_all.sh` reruns it) |
 | `docs/` | `image-prompts.md` (every image prompt for the game) and `screens/` (comparison pictures) |
 | `art/reference/` | The Pip concept art and the reference sheets: turnarounds, head turnarounds, expressions, pose sheets, gear, sword and swatches |
 | `art/clover-hill-packs/` | The seven original Clover Hill sprite and texture packs |
