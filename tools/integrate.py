@@ -15,10 +15,10 @@ CREATURES = [
    'Sculpted to your Glimmerwing sheet (1.84 million triangles), painted from the art, baked onto this game model. Walk switches to the fast flee flutter; Flash lights the wing eye-spots.'),
   ('bramblehog', 'makeBramblehog', 'Bramblehog', .75, 7.2, 1800, ['telegraph', 'curl', 'roll', 'uncurl', 'hurt'],
    'Sculpted to your Bramblehog turnaround (2.4 million triangles), painted from the art, baked onto this game model (standing body plus the rolling ball). Walk is its trot.'),
-  ('mosslug', 'makeMosslug', 'Mosslug', 1.2, 8.5, 2200, ['guard', 'unguard', 'hurt'],
-   'Sculpted to your Mosslug turnaround, painted from the art, baked onto this game model.'),
+  ('mosslug', 'makeMosslug', 'Mosslug', 1.1, 8.5, 2200, ['guard', 'unguard', 'hurt'],
+   'Sculpted to your Mosslug turnaround (1.64 million triangles), painted from the art, baked onto this game model. Walk is its slow crawl; Guard pulls it into its shell.'),
 ]
-DONE = {'thornbug', 'puffcap', 'glimmerwing', 'bramblehog'}  # only creatures whose helper reported back and were checked
+DONE = {'thornbug', 'puffcap', 'glimmerwing', 'bramblehog', 'mosslug'}  # only creatures whose helper reported back and were checked
 ready = [c for c in CREATURES if c[0] in DONE and os.path.exists(f'{W}models/{c[0]}/{c[0]}.js') and os.path.exists(f'{W}models/{c[0]}/{c[0]}.tex.json')]
 
 js = open(W + 'app_pip_v5.js').read()
@@ -98,6 +98,18 @@ if any(c[0] == 'bramblehog' for c in ready):
     rep("if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {", """{ const dh = new V3().subVectors(W.hog.position, pip.position).setY(0); if (dh.length() < 2.9 && dh.clone().normalize().dot(f) > .2) { W.hog.userData.play('hurt'); W.hogFlash = .18; } }
         if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {""")
     rep("W.flash = Math.max(0, (W.flash || 0) - dt);", "W.hogFlash = Math.max(0, (W.hogFlash || 0) - dt); W.hog.userData.setFlash(W.hogFlash > 0 ? 1 : 0); W.flash = Math.max(0, (W.flash || 0) - dt);")
+
+if any(c[0] == 'mosslug' for c in ready):  # a Mosslug crawls slowly toward Pip and hides in its shell when he is close
+    rep("world = { g, occluders, solids, pip, bug,", "const slug = makeMosslug(); slug.position.set(-8, 0, 9); g.add(slug);\n  world = { g, occluders, solids, pip, bug, slug, slugGuard: false,")
+    rep("  bug.userData.anim(bug, t, bm, dt);", """  { const sl = W.slug, d = new V3().subVectors(pip.position, sl.position).setY(0), dist = d.length(); let mv = false;
+    if (dist < 3.2 && !W.slugGuard) { sl.userData.play('guard'); W.slugGuard = true; }
+    else if (dist > 5.5 && W.slugGuard) { sl.userData.play('unguard'); W.slugGuard = false; }
+    if (!W.slugGuard && dist < 14 && dist > 3.4) { sl.position.addScaledVector(d.normalize(), .45 * dt); mv = true;
+      sl.rotation.y += Math.atan2(Math.sin(Math.atan2(d.x, d.z) - sl.rotation.y), Math.cos(Math.atan2(d.x, d.z) - sl.rotation.y)) * Math.min(1, dt * 1.5); }
+    sl.userData.anim(sl, t, mv, dt); }
+  bug.userData.anim(bug, t, bm, dt);""")
+    rep("if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {", """{ const ds = new V3().subVectors(W.slug.position, pip.position).setY(0); if (ds.length() < 3.4 && ds.clone().normalize().dot(f) > .2) W.slug.userData.play('hurt'); }
+    if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {""")
 
 os.makedirs(W + 'game', exist_ok=True)
 open(W + 'game/app.js', 'w').write(js); json.dump(tj, open(W + 'game/tex.json', 'w'))
