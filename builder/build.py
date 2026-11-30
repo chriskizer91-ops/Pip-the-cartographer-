@@ -54,6 +54,7 @@ js = '\n'.join([
 s = open(os.path.join(HERE, 'shell.html')).read()
 s = s.replace('__TEXJSON__', open(os.path.join(ROOT, 'src', 'tex.json')).read())
 s = s.replace('__ROOMART__', json.dumps(art))
+s = s.replace('__DEMO__', json.dumps(open(os.path.join(ROOT, 'rooms', 'dungeon-demo.room.json')).read()))
 s = s.replace('__THREEURL__', url)
 s = s.replace('__APPJS__', js)
 open(out, 'w').write(s)

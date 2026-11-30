@@ -326,6 +326,7 @@ $('menu').onclick = e => {
   if (a === 'copy') navigator.clipboard.writeText(ROOM.toText(room)).then(() => toast('Room file copied. Paste it anywhere to keep it.'), () => toast('Copying is blocked here. Use Save room file.'));
   if (a === 'save') { const blob = new Blob([ROOM.toText(room)], { type: 'application/json' }), u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = room.id + '.room.json'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); toast('Saved ' + room.id + '.room.json'); }
   if (a === 'open') $('fileIn').click();
+  if (a === 'demo') ask('Open the dungeon demo?', 'It replaces this room. Undo brings it back.', () => { remember(JSON.stringify(room)); room = ROOM.parse(window.__DEMO); sel = null; layersAll(); fit(); changed(); toast('Dungeon demo: find the cracked wall'); });
   if (a === 'grid') { grid = !grid; b.textContent = 'Grid lines: ' + (grid ? 'on' : 'off'); draw(); }
   if (a === 'fit') fit();
   if (a === 'redo') doUndo(redo, undo);

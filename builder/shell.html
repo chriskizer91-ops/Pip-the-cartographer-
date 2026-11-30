@@ -99,6 +99,7 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
     <button data-act="new">New room</button>
     <button data-act="save">Save room file</button>
     <button data-act="open">Open room file</button>
+    <button data-act="demo">Open the dungeon demo</button>
     <button data-act="copy">Copy room file</button>
     <hr>
     <button data-act="grid">Grid lines: on</button>
@@ -117,7 +118,7 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
     <p><b>Play</b> drops Pip in, with the game's own camera.</p>
     <button id="helpOk">Got it</button>
   </div></div>
-  <div id="ask" hidden><div class="sheet"><h2 id="askQ"></h2><p id="askP"></p><div class="two"><button id="askNo">Keep this room</button><button id="askYes">Start new</button></div></div></div>
+  <div id="ask" hidden><div class="sheet"><h2 id="askQ"></h2><p id="askP"></p><div class="two"><button id="askNo">Keep this room</button><button id="askYes">Go ahead</button></div></div></div>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
 </div>
 <div id="play" hidden>
@@ -128,7 +129,7 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
   <div id="pad"><button id="rollBtn">Roll</button><button id="atkBtn">Attack</button></div>
 </div>
 <div id="toast" role="status"></div>
-<script>window.__TEX = __TEXJSON__; window.__ROOMART = __ROOMART__;</script>
+<script>window.__TEX = __TEXJSON__; window.__ROOMART = __ROOMART__; window.__DEMO = __DEMO__;</script>
 <script type="importmap">{"imports":{"three":"__THREEURL__"}}</script>
 <script type="module">
 __APPJS__
