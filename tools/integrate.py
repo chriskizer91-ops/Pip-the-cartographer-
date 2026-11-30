@@ -17,10 +17,12 @@ CREATURES = [
    'Sculpted to your Bramblehog turnaround (2.4 million triangles), painted from the art, baked onto this game model (standing body plus the rolling ball). Walk is its trot.'),
   ('rootback', 'makeRootback', 'Old Rootback', 3.6, 24, 5000, ['stomp', 'retreat', 'emerge', 'hurt'],
    'Mini-boss. Sculpted to your two-view Old Rootback sheet (2 million triangles), painted from the art, baked onto this game model. Walk is its heavy plod; Stomp shakes the ground.'),
+  ('bramble', 'makeBramble', 'Bramble', 1.75, 12.5, 5000, ['wave', 'talk', 'stop', 'nod'],
+   'Shopkeeper NPC. Sculpted to your Bramble turnaround (2.24 million triangles), painted from the art, baked onto this game model. Walk is his waddle; the lantern glows and swings.'),
   ('mosslug', 'makeMosslug', 'Mosslug', 1.1, 8.5, 2200, ['guard', 'unguard', 'hurt'],
    'Sculpted to your Mosslug turnaround (1.64 million triangles), painted from the art, baked onto this game model. Walk is its slow crawl; Guard pulls it into its shell.'),
 ]
-DONE = {'thornbug', 'puffcap', 'glimmerwing', 'bramblehog', 'mosslug', 'rootback'}  # only creatures whose helper reported back and were checked
+DONE = {'thornbug', 'puffcap', 'glimmerwing', 'bramblehog', 'mosslug', 'rootback', 'bramble'}  # only creatures whose helper reported back and were checked
 ready = [c for c in CREATURES if c[0] in DONE and os.path.exists(f'{W}models/{c[0]}/{c[0]}.js') and os.path.exists(f'{W}models/{c[0]}/{c[0]}.tex.json')]
 
 js = open(W + 'app_pip_v5.js').read()
@@ -134,6 +136,20 @@ if any(c[0] == 'rootback' for c in ready):
     rep("W.flash = Math.max(0, (W.flash || 0) - dt);", "W.rbFlash = Math.max(0, (W.rbFlash || 0) - dt); W.rb.userData.setFlash(W.rbFlash > 0 ? 1 : 0); W.flash = Math.max(0, (W.flash || 0) - dt);")
     rep("camera.position.copy(W.camPos).add(CAM_OFF); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);",
         "camera.position.copy(W.camPos).add(CAM_OFF); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);\n  if (W.shake > 0) { W.shake = Math.max(0, W.shake - dt); const a = W.shake * .5; camera.position.x += (Math.random() - .5) * a; camera.position.y += (Math.random() - .5) * a; }")
+
+if any(c[0] == 'bramble' for c in ready):
+    # Clover Hill: Bramble stands by the path at (-3.2, 0, -1.2), a solid Pip walks round
+    rep("world = { g, occluders, solids, pip, bug,", "const npc = makeBramble(); npc.position.set(-3.2, 0, -1.2); npc.rotation.y = .5; g.add(npc); solids.push([-3.2, -1.2, .85]);\n  world = { g, occluders, solids, pip, bug, npc, npcNear: false,")
+    rep("  bug.userData.anim(bug, t, bm, dt);", """  bug.userData.anim(bug, t, bm, dt);
+      { // Bramble (shopkeeper NPC): faces Pip when near, waves once as Pip arrives, then talks while Pip stays close
+        const n = W.npc, nu = n.userData, to = new V3().subVectors(pip.position, n.position).setY(0), dn = to.length(), near = dn < 4.2;
+        if (near && !W.npcNear) { nu.play('wave'); W.npcTalkIn = 2.3; }
+        if (!near && W.npcNear) nu.play('stop');
+        W.npcNear = near;
+        if (W.npcTalkIn !== undefined) { W.npcTalkIn -= dt; if (W.npcTalkIn <= 0) { W.npcTalkIn = undefined; if (W.npcNear) nu.play('talk'); } }
+        const want = near ? Math.atan2(to.x, to.z) : .5; n.rotation.y += Math.atan2(Math.sin(want - n.rotation.y), Math.cos(want - n.rotation.y)) * Math.min(1, dt * 3);
+        nu.anim(n, t, false, dt);
+      }""")
 
 os.makedirs(W + 'game', exist_ok=True)
 open(W + 'game/app.js', 'w').write(js); json.dump(tj, open(W + 'game/tex.json', 'w'))

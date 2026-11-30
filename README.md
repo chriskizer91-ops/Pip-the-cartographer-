@@ -18,8 +18,9 @@ The **model viewer** (`viewer/index.html`) is the first piece. It shows the game
 | Bramblehog | Charger. Sculpted at 2.4M triangles, painted and baked (standing body plus a rolling ball). Trot, telegraph, curl, roll, uncurl, hurt; in Clover Hill it charges Pip. | 1,425 |
 | Mosslug | Slow tank. Sculpted at 1.64M triangles, painted and baked; 38 flowers placed once from the art. Crawl, guard (hides in its shell), unguard, hurt; in Clover Hill it crawls toward Pip and hides when he's close. | 1,900 |
 | Old Rootback | Mini-boss, about 3× Pip's height. Sculpted at 2M triangles from the two-view sheet, painted and baked; tree, boulders, mushrooms and acorns are real parts. Heavy walk, stomp (screen shake), retreat, emerge, hurt. | 4,908 |
+| Bramble | Shopkeeper NPC. Sculpted at 2.24M triangles, painted and baked; pots, scrolls, jar, herbs and a glowing, swinging lantern are real parts. Idle, waddle, wave, talk, nod; in Clover Hill he turns to Pip and waves. | 4,950 |
 | Oak / Pine | Trees | 676 / 84 |
-| Clover Hill | A test room. Tap to walk, then use Attack or Roll. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades. Three hits knock it out. | about 8,000 on screen |
+| Clover Hill | A test room with every creature in it (about 19,000 triangles on screen). Tap to walk, then use Attack or Roll. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades. Three hits knock it out. | about 8,000 on screen |
 
 How it gets its look:
 - It renders at low resolution (360p by default) and scales up with sharp pixels.
