@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clover Hill model test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a toy-box test bench — warm, playful, but every number honest
+   IDEA: a handheld console's screen sitting in a felt-lined tray
+   PICTURE: the live low-res 3D viewport, edge to edge, chunky pixels
+   COLOUR and TYPE: fox orange, scarf teal, cream felt; Fredoka rounded
+   LAYOUT: title, viewport, model tabs, stats strip, toggles — one column */
+:root{color-scheme:light dark;--bg:light-dark(#f2dcbf,#1c2720);--card:light-dark(#fff4e4,#26352b);--ink:light-dark(#3b2016,#f5e7d3);--mute:light-dark(#7a5a46,#b9c7b5);--or:#e9741f;--tl:light-dark(#1f8a77,#46c2a8);--line:light-dark(#e2c4a0,#34483a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,ui-rounded,system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:14px max(3vw,12px) 28px}
+h1{font-size:clamp(24px,5vw,34px);line-height:1.05;margin:2px 0 2px;font-weight:600;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 12px;font-size:15px}
+.tray{background:var(--card);border-radius:22px;padding:10px;box-shadow:0 2px 0 var(--line),0 10px 30px -18px #0006}
+#view{position:relative;height:min(62vh,560px);min-height:300px;border-radius:14px;overflow:hidden;background:#7fc4ef}
+#cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;display:block}
+#ref{position:absolute;left:8px;top:8px;width:clamp(72px,22%,120px);border-radius:10px;border:2px solid #fff8;pointer-events:none}
+#pad{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}#pad[hidden]{display:none}#pad button{min-height:56px;padding:0 20px;background:#fff8ee;border-color:#fff;color:#3b2016;box-shadow:0 3px 0 #0003}#pad #atkBtn{background:var(--or);color:#fff;border-color:var(--or)}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 2px 4px;scrollbar-width:none}
+button{font:inherit;font-size:16px;font-weight:500;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;flex:none}
+button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:end;padding:8px 6px 2px}
+#name{font-size:22px;font-weight:600;line-height:1.1}
+#tri{font-size:18px;font-weight:600;color:var(--tl);text-align:right;white-space:nowrap}
+.meter{grid-column:1/-1;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+#bar{height:100%;width:0;background:var(--tl);border-radius:99px;transition:width .4s}
+#budgetLab{grid-column:1/-1;font-size:13px;color:var(--mute)}
+#note{margin:8px 6px 4px;font-size:15px;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:6px;padding:6px 2px 2px}
+.foot{font-size:13px;color:var(--mute);margin:14px 4px 0}
+@media (prefers-reduced-motion:reduce){#bar{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Clover Hill: faceted model test</h1>
+<p class="sub">Low-poly, flat-shaded, pixel-grain models built entirely in code. Drag to spin, pinch to zoom.</p>
+<div class="tray">
+  <div id="view"><canvas id="cv" aria-label="3D model viewer"></canvas><img id="ref" alt="Reference fox"><div id="pad" hidden><button id="rollBtn">Roll</button><button id="atkBtn">Attack</button></div></div>
+  <div id="tabs" role="toolbar" aria-label="Models"></div>
+  <div class="stats">
+    <div id="name">Pip</div><div id="tri">0 triangles</div>
+    <div class="meter"><div id="bar"></div></div>
+    <div id="budgetLab"></div>
+  </div>
+  <p id="note"></p>
+  <div class="row" id="animRow"></div>
+  <div class="row">
+    <button id="walkBtn" aria-pressed="false">Walk</button>
+    <button id="wireBtn" aria-pressed="false">Show triangles</button>
+    <button id="resBtn">360p</button>
+  </div>
+</div>
+<p class="foot">The sky, mountain and hill layers and the grass and dirt are your Clover Hill images, shrunk to PS1 size (64px ground tiles) with sharp pixel filtering. Every model is generated from code. No model files.</p>
+</main>
+<script>window.__TEX = __TEXJSON__;</script>
+<script type="importmap">{"imports":{"three":"__THREEURL__"}}</script>
+<script type="module">
+__APPJS__
+</script>
+</body>
+</html>
