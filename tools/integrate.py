@@ -11,8 +11,8 @@ CREATURES = [
    'Sculpted to your Thornbug turnaround (2.1 million triangles), painted from the art, baked onto this game model. Walk uses a tripod gait.'),
   ('puffcap', 'makePuffcap', 'Puffcap', .8, 5.6, 1500, ['lob', 'hurt'],
    'Sculpted to your Puffcap turnaround (1.76 million triangles), painted from the art, baked onto this game model. Lob throws a spore.'),
-  ('glimmerwing', 'makeGlimmerwing', 'Glimmerwing', .9, 6, 1800, ['flee', 'flash', 'hurt'],
-   'Sculpted to your Glimmerwing sheet, painted from the art, baked onto this game model.'),
+  ('glimmerwing', 'makeGlimmerwing', 'Glimmerwing', .95, 7.8, 1800, ['flash', 'hurt'],
+   'Sculpted to your Glimmerwing sheet (1.84 million triangles), painted from the art, baked onto this game model. Walk switches to the fast flee flutter; Flash lights the wing eye-spots.'),
   ('mosslug', 'makeMosslug', 'Mosslug', 1.2, 8.5, 2200, ['guard', 'unguard', 'hurt'],
    'Sculpted to your Mosslug turnaround, painted from the art, baked onto this game model.'),
 ]
@@ -61,6 +61,16 @@ if any(c[0] == 'puffcap' for c in ready):  # two Puffcaps wander the meadow in C
     p.rotation.y += Math.atan2(Math.sin(Math.atan2(d.x, d.z) - p.rotation.y), Math.cos(Math.atan2(d.x, d.z) - p.rotation.y)) * Math.min(1, dt * 3);
     if (d.length() < 8 && !p.userData.act && (p.userData.cd = (p.userData.cd || 2 + Math.random() * 2) - dt) < 0) { p.userData.play('lob'); p.userData.cd = 3 + Math.random() * 2; }
     p.userData.anim(p, t, false, dt); }
+  bug.userData.anim(bug, t, bm, dt);""")
+
+if any(c[0] == 'glimmerwing' for c in ready):  # one Glimmerwing hovers near the trees; it flashes and flees when Pip gets close
+    rep("world = { g, occluders, solids, pip, bug,", "const glim = makeGlimmerwing(); glim.position.set(7, 0, -5); g.add(glim);\n  world = { g, occluders, solids, pip, bug, glim, glimHome: new V3(7, 0, -5), glimFlee: 0,")
+    rep("  bug.userData.anim(bug, t, bm, dt);", """  { const gw = W.glim, d = new V3().subVectors(gw.position, pip.position).setY(0), dist = d.length(); let mv = false;
+    if (W.glimFlee > 0) { W.glimFlee -= dt; if (dist > .01) { gw.position.addScaledVector(d.normalize(), 3.2 * dt); gw.rotation.y = Math.atan2(d.x, d.z); } mv = true; }
+    else if (dist < 4.5) { gw.userData.play('flash'); W.glimFlee = 2.6; }
+    else { const h = new V3().subVectors(W.glimHome, gw.position).setY(0); if (h.length() > .3) { gw.position.addScaledVector(h.normalize(), .9 * dt); } gw.rotation.y += Math.atan2(Math.sin(Math.atan2(-d.x, -d.z) - gw.rotation.y), Math.cos(Math.atan2(-d.x, -d.z) - gw.rotation.y)) * Math.min(1, dt * 2); }
+    gw.position.x = THREE.MathUtils.clamp(gw.position.x, -22, 22); gw.position.z = THREE.MathUtils.clamp(gw.position.z, -22, 22);
+    gw.userData.anim(gw, t, mv, dt); }
   bug.userData.anim(bug, t, bm, dt);""")
 
 os.makedirs(W + 'game', exist_ok=True)

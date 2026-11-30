@@ -14,6 +14,7 @@ The **model viewer** (`viewer/index.html`) is the first piece. It shows the game
 | Clover Blade | Pip's sword | 400 |
 | Thornbug | Melee enemy. Sculpted at 2.1M triangles from its turnaround, painted from the art and baked. Walk (tripod gait), lunge, hurt, hit flash. | 1,394 |
 | Puffcap | Ranged spore lobber. Sculpted at 1.76M triangles, painted and baked. Waddle, lob a spore, hurt. | 1,280 |
+| Glimmerwing | Alerter. Sculpted at 1.84M triangles, painted and baked. Hover, flee, eye-spot flash, hurt; in Clover Hill it flashes and flees when Pip gets close. | 1,254 |
 | Oak / Pine | Trees | 676 / 84 |
 | Clover Hill | A test room. Tap to walk, then use Attack or Roll. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades. Three hits knock it out. | about 8,000 on screen |
 
