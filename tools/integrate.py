@@ -13,6 +13,8 @@ CREATURES = [
    'Sculpted to your Puffcap turnaround (1.76 million triangles), painted from the art, baked onto this game model. Lob throws a spore.'),
   ('glimmerwing', 'makeGlimmerwing', 'Glimmerwing', .95, 7.8, 1800, ['flash', 'hurt'],
    'Sculpted to your Glimmerwing sheet (1.84 million triangles), painted from the art, baked onto this game model. Walk switches to the fast flee flutter; Flash lights the wing eye-spots.'),
+  ('bramblehog', 'makeBramblehog', 'Bramblehog', .75, 7.2, 1800, ['telegraph', 'curl', 'roll', 'uncurl', 'hurt'],
+   'Sculpted to your Bramblehog turnaround (2.4 million triangles), painted from the art, baked onto this game model (standing body plus the rolling ball). Walk is its trot.'),
   ('mosslug', 'makeMosslug', 'Mosslug', 1.2, 8.5, 2200, ['guard', 'unguard', 'hurt'],
    'Sculpted to your Mosslug turnaround, painted from the art, baked onto this game model.'),
 ]
@@ -72,6 +74,29 @@ if any(c[0] == 'glimmerwing' for c in ready):  # one Glimmerwing hovers near the
     gw.position.x = THREE.MathUtils.clamp(gw.position.x, -22, 22); gw.position.z = THREE.MathUtils.clamp(gw.position.z, -22, 22);
     gw.userData.anim(gw, t, mv, dt); }
   bug.userData.anim(bug, t, bm, dt);""")
+
+if any(c[0] == 'bramblehog' for c in ready):
+    # Clover Hill: one bramblehog near (5, 0, -4), a charger
+    rep("world = { g, occluders, solids, pip, bug,", "const hog = makeBramblehog(); hog.position.set(5, 0, -4); g.add(hog);\n  world = { g, occluders, solids, pip, bug, hog, hogHome: new V3(5, 0, -4), hogAI: 'wander', hogT: 0, hogCD: 0, hogGoal: new V3(5, 0, -4),")
+    rep("  bug.userData.anim(bug, t, bm, dt);", """  bug.userData.anim(bug, t, bm, dt);
+      { // Bramblehog (charger): wander; when Pip is near, telegraph, curl, roll at where Pip stood, uncurl, rest
+        const h = W.hog, hu = h.userData, to = new V3().subVectors(pip.position, h.position).setY(0), dh = to.length(); let hm = false, hf = null;
+        W.hogT -= dt; W.hogCD = Math.max(0, W.hogCD - dt);
+        if (W.hogAI === 'wander') {
+          if (dh < 7 && W.hogCD <= 0) { W.hogAI = 'tele'; W.hogT = .7; hu.play('telegraph'); }
+          else { const gg = new V3().subVectors(W.hogGoal, h.position).setY(0); if (gg.length() < .3) { if (W.hogT <= 0) { const r = Math.random() * 6.28; W.hogGoal.set(W.hogHome.x + Math.cos(r) * 4, 0, W.hogHome.z + Math.sin(r) * 4); W.hogT = 1 + Math.random() * 2; } } else { h.position.addScaledVector(gg.normalize(), 1.3 * dt); hf = gg; hm = true; } }
+        } else if (W.hogAI === 'tele') { hf = to; if (W.hogT <= 0) { W.hogAI = 'curl'; W.hogT = .35; W.hogDir = to.clone().normalize(); hu.play('roll'); } }
+        else if (W.hogAI === 'curl') { if (W.hogT <= 0) { W.hogAI = 'roll'; W.hogT = Math.min(1.6, (dh + 2) / hu.rollSpeed); } }
+        else if (W.hogAI === 'roll') { h.position.addScaledVector(W.hogDir, hu.rollSpeed * dt); for (const [x, z, r] of W.solids) if (Math.hypot(h.position.x - x, h.position.z - z) < r + .7) W.hogT = 0;
+          if (W.hogT <= 0) { W.hogAI = 'uncurl'; W.hogT = .45; hu.play('uncurl'); } }
+        else if (W.hogAI === 'uncurl') { if (W.hogT <= 0) { W.hogAI = 'wander'; W.hogCD = 2.2; W.hogT = 1; W.hogGoal.copy(h.position); } }
+        h.position.x = THREE.MathUtils.clamp(h.position.x, -23, 23); h.position.z = THREE.MathUtils.clamp(h.position.z, -23, 23);
+        if (hf) { const want = Math.atan2(hf.x, hf.z); h.rotation.y += Math.atan2(Math.sin(want - h.rotation.y), Math.cos(want - h.rotation.y)) * Math.min(1, dt * 6); }
+        hu.anim(h, t, hm, dt);
+      }""")
+    rep("if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {", """{ const dh = new V3().subVectors(W.hog.position, pip.position).setY(0); if (dh.length() < 2.9 && dh.clone().normalize().dot(f) > .2) { W.hog.userData.play('hurt'); W.hogFlash = .18; } }
+        if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {""")
+    rep("W.flash = Math.max(0, (W.flash || 0) - dt);", "W.hogFlash = Math.max(0, (W.hogFlash || 0) - dt); W.hog.userData.setFlash(W.hogFlash > 0 ? 1 : 0); W.flash = Math.max(0, (W.flash || 0) - dt);")
 
 os.makedirs(W + 'game', exist_ok=True)
 open(W + 'game/app.js', 'w').write(js); json.dump(tj, open(W + 'game/tex.json', 'w'))

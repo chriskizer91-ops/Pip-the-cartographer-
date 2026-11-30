@@ -741,6 +741,269 @@ function animGlimmerwing(m, t, moving, dt) {
   u.mat.userData.u.uGlow.value = still && !(P && P.act) ? 0 : ch.glow;
 }
 
+/* ======================= BRAMBLEHOG: a 2.4-million-triangle sculpt fitted to the bramblehog turnaround (sheet A), painted from the art,
+   baked onto this ~1,500-triangle game model and one atlas (nearest filtering). Paste after the Thornbug code in app.js.
+   Needs: THREE, TEX (window.__TEX with bramblehog_atlas, bramblehog_mesh, bramblehog_rig), tex(key). Feet at y=0, faces +z, ~1.5 units tall.
+   Pieces: body (vine coat with face and belly, snout, thorns, leaves), fistL / fistR, footL / footR (leg + foot block), and the
+   separate curled ball (its own thorns and leaves). L/R = the creature's own left (+x) / right.
+   Moves: idle, trot (moving = true), play('telegraph') (crouch, shiver, paw the ground), play('curl') (tucks into the ball over 0.35 s),
+   play('roll') (curls if needed, then the ball spins forward at userData.rollSpeed units/s; the scene moves the root),
+   play('uncurl') (back to standing over 0.35 s), play('hurt'); setFlash(0..1). userData.state: 'stand' | 'curl' | 'ball' | 'uncurl'.
+   ======================= */
+let BRAMBLEHOG_ATLAS = null, BRAMBLEHOG_PARTS = null, BRAMBLEHOG_RIG = null;
+function bramblehogInit() {
+  if (BRAMBLEHOG_PARTS) return;
+  BRAMBLEHOG_ATLAS = tex('bramblehog_atlas', 1); BRAMBLEHOG_ATLAS.wrapS = BRAMBLEHOG_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  BRAMBLEHOG_RIG = JSON.parse(TEX.bramblehog_rig); BRAMBLEHOG_PARTS = bramblehogReadMesh();
+}
+function bramblehogReadMesh() {
+  const s = atob(TEX.bramblehog_mesh.slice(TEX.bramblehog_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) plus a hit-flash tint. Two per creature: the standing body and
+// the ball fade separately (dither) while it curls and uncurls.
+function makeBramblehogMat() {
+  const m = new THREE.MeshLambertMaterial({ map: BRAMBLEHOG_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\noutgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'bramblehogBake';
+  return m;
+}
+function makeBramblehog() {
+  bramblehogInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const matB = makeBramblehogMat(), matL = makeBramblehogMat(), PV = BRAMBLEHOG_RIG.pivots, J = {};
+  // fists hang off the body; the feet stand on the ground (children of the rig, not of the bobbing body)
+  const PAR = { fistL: 'body', fistR: 'body' };
+  let tris = 0, pieces = 0;
+  const make = name => {
+    if (J[name]) return J[name];
+    const par = PAR[name] ? make(PAR[name]) : rig, pp = PAR[name] ? PV[PAR[name]] : [0, 0, 0], p = PV[name];
+    const g = new THREE.Group(); g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]); g.userData.rest = g.position.clone(); par.add(g); J[name] = g;
+    const part = BRAMBLEHOG_PARTS[name]; if (part) { g.add(new THREE.Mesh(part.geo, name === 'ball' ? matL : matB)); tris += part.tris; pieces++; }
+    return g;
+  };
+  for (const n of Object.keys(PV)) make(n);
+  J.ball.visible = false; matL.userData.u.uFade.value = 0;
+  root.userData = { J, parts: J, rig, matB, matL, tris, pieces, anim: animBramblehog, state: 'stand', c: 0, rolling: false, rollSpeed: 7,
+    act: null, actT: 0, walkT: 0, blend: 0, spin: 0,
+    play: name => { const u = root.userData;
+      if (name === 'curl' || name === 'roll') { if (u.state === 'stand' || u.state === 'uncurl') u.state = 'curl'; if (name === 'roll') u.rolling = true; }
+      else if (name === 'uncurl') { if (u.state !== 'stand') u.state = 'uncurl'; u.rolling = false; }
+      else if (BRAMBLEHOG_ACTS[name]) { u.act = name; u.actT = 0; } },
+    setFlash: v => { const f = Math.max(0, Math.min(1, v)); matB.userData.u.uFlash.value = f; matL.userData.u.uFlash.value = f; } };
+  return root;
+}
+// one-shot moves: keyframes over channels (body slide z / drop y, body pitch bx, roll bz, shake sh, fists up fu, paw pw, body squash sy, ball squash sq)
+const BRAMBLEHOG_ACTS = {
+  telegraph: { dur: .7, keys: [[0, {}], [.12, { y: -.1, bx: .3, fu: .6, sy: .1 }], [.25, { y: -.11, bx: .34, fu: .65, pw: 1, sh: .6, sy: .12 }], [.42, { y: -.11, bx: .34, fu: .65, pw: -1, sh: .8, sy: .12 }], [.58, { y: -.12, bx: .36, fu: .7, pw: 1, sh: 1, sy: .14 }], [.7, {}]] },
+  hurt: { dur: .46, keys: [[0, {}], [.07, { z: -.22, y: .06, bx: -.32, fu: .9, sh: 1, sq: 1 }], [.22, { z: -.14, y: .02, bx: -.14, fu: .4, sh: .5, sq: .4 }], [.46, {}]] }
+};
+const _bhE = s => s * s * (3 - 2 * s);
+function animBramblehog(m, t, moving, dt) {
+  const u = m.userData, J = u.J, P = u.pose;          // u.pose = test hook { walk, blend, c, spin, act, at, rest }
+  // curl state machine: c runs 0 -> 1 over 0.35 s (curl) and back (uncurl)
+  if (u.state === 'curl') { u.c = Math.min(1, u.c + dt / .35); if (u.c >= 1) u.state = 'ball'; }
+  else if (u.state === 'uncurl') { u.c = Math.max(0, u.c - dt / .35); if (u.c <= 0) u.state = 'stand'; }
+  const c = P && P.c !== undefined ? P.c : u.c, e = _bhE(c);
+  if (u.state === 'ball' && u.rolling) u.spin += dt * u.rollSpeed / BRAMBLEHOG_RIG.ballR;
+  u.blend = THREE.MathUtils.lerp(u.blend, moving && c < .01 ? 1 : 0, Math.min(1, dt * 7));
+  u.walkT += dt * Math.PI * 2 * 2.6 * u.blend;
+  const k = P ? (P.blend || 0) : u.blend, w = P ? (P.walk || 0) : u.walkT, idle = (1 - k) * (1 - e) * (P && P.rest ? 0 : 1);
+  const ch = { z: 0, y: 0, bx: 0, bz: 0, sh: 0, fu: 0, pw: 0, sy: 0, sq: 0 };
+  const actName = P && P.act ? P.act : u.act;
+  if (actName) {
+    const A = BRAMBLEHOG_ACTS[actName]; u.actT += dt; const at = P && P.act ? P.at : u.actT;
+    if (!(P && P.act) && at >= A.dur) u.act = null;
+    else {
+      let i = 0; while (i < A.keys.length - 2 && at > A.keys[i + 1][0]) i++;
+      const [t0, p0] = A.keys[i], [t1, p1] = A.keys[i + 1], s = _bhE(THREE.MathUtils.clamp((at - t0) / (t1 - t0), 0, 1));
+      for (const q in ch) ch[q] = (p0[q] || 0) + ((p1[q] || 0) - (p0[q] || 0)) * s;
+    }
+  }
+  const shake = Math.sin(t * 60) * .05 * ch.sh;
+  // ---- standing body: trot bob and waddle, breathing; while curling it pitches forward, squashes and drops into the ball
+  const s1 = Math.sin(w), bob = Math.abs(Math.cos(w)) * .045 * k;
+  J.body.position.set(0, J.body.userData.rest.y + bob + Math.sin(t * 2.2) * .008 * idle + ch.y - .14 * e, ch.z);
+  J.body.rotation.set(.07 * k + ch.bx + .95 * e, 0, s1 * .06 * k + shake + ch.bz);
+  const sc = 1 - .2 * e; J.body.scale.set(sc * (1 + Math.sin(t * 2.2) * .006 * idle + ch.sy * .5), sc * (1 - .08 * e - ch.sy), sc * (1 + ch.sy * .5));
+  // fists pump with the trot, rise in a hurt or telegraph, and pull in to the belly as it curls
+  for (const [n, sx] of [['fistL', 1], ['fistR', -1]]) {
+    const f = J[n], r = f.userData.rest;
+    f.position.set(r.x * (1 - .45 * e), r.y - .06 * e, r.z - .12 * e);
+    f.rotation.set(-sx * s1 * .55 * k - ch.fu * .6 + Math.sin(t * 2.2 + sx) * .04 * idle - .8 * e, 0, sx * ch.fu * .25);
+    f.scale.setScalar(1 - .55 * e);
+  }
+  // feet: alternate steps (swing about the hip, lift on the forward swing); paw the ground in a telegraph; tuck up as it curls
+  for (const [n, sx, ph] of [['footL', 1, 0], ['footR', -1, Math.PI]]) {
+    const f = J[n], r = f.userData.rest, a = w + ph;
+    const paw = sx > 0 ? Math.max(0, ch.pw) : Math.max(0, -ch.pw);
+    f.position.set(r.x * (1 - .35 * e), r.y + Math.max(0, Math.sin(a)) * .07 * k + paw * .05 + .18 * e, r.z + ch.z * .3 - .05 * e);
+    f.rotation.set(Math.cos(a) * .55 * k - paw * .35 + .9 * e, 0, 0);
+    f.scale.setScalar(1 - .6 * e);
+  }
+  // ---- the ball: fades in while the body fades out (dithered), spins forward when rolling
+  const fadeB = 1 - THREE.MathUtils.clamp((c - .55) / .4, 0, 1), fadeL = THREE.MathUtils.clamp((c - .4) / .4, 0, 1);
+  u.matB.userData.u.uFade.value = fadeB; u.matL.userData.u.uFade.value = fadeL;
+  for (const n of ['body', 'fistL', 'fistR', 'footL', 'footR']) J[n].visible = fadeB > .01;
+  J.ball.visible = fadeL > .01;
+  const bs = .82 + .18 * _bhE(THREE.MathUtils.clamp((c - .4) / .6, 0, 1)), sq = ch.sq * .12;
+  J.ball.scale.set(bs * (1 + sq), bs * (1 - sq), bs * (1 + sq));
+  J.ball.position.y = J.ball.userData.rest.y - sq * BRAMBLEHOG_RIG.ballR;
+  J.ball.rotation.set((P && P.spin !== undefined ? P.spin : u.spin) + (1 - e) * -.9, 0, shake * 2);
+  u.rig.position.set(0, 0, 0);
+}
+
+/* ======================= MOSSLUG: slow tank ======================= */
+/* A 1.64M-triangle sculpt fitted to the mosslug turnaround (refs/batch4), painted from the art (flowers placed once on the shell),
+   baked onto this 1,900-triangle game model and one atlas (nearest filtering). Four rigid parts: shell, body, two eyestalks.
+   The body's own material does the crawl ripple, the stretch and the head pulling in (a small vertex-shader bend, no extra parts).
+   Needs: THREE, TEX / window.__TEX (keys mosslug_atlas, mosslug_mesh, mosslug_rig), tex(key). Foot at y=0, faces +z.
+   Moves: idle, crawl (anim moving=true), play('guard') (holds until play('unguard')), play('unguard'), play('hurt'); setFlash(0..1). */
+let MOSSLUG_ATLAS = null, MOSSLUG_PARTS = null, MOSSLUG_RIG = null;
+// the body bend, shared by the shader and by JS (so the eyestalk roots ride on the head): ripple k, stretch s, guard g, time t
+const MOSSLUG_BEND_GLSL = `
+uniform float uT, uCrawl, uStretch, uGuard;
+vec3 mosslugBend(vec3 p) {
+  float foot = 1. - smoothstep(.0, .34, p.y);
+  float ph = p.z * 7. - uT * 6.;
+  p.y += uCrawl * foot * .035 * max(0., sin(ph));
+  p.z += uCrawl * foot * .03 * cos(ph);
+  p.z *= 1. + uStretch; p.y *= 1. - uStretch * .45;
+  float h = smoothstep(.5, .95, p.z) * smoothstep(.45, 1., p.y);
+  p.z -= uGuard * h * .5; p.y -= uGuard * h * .3; p.x *= 1. - uGuard * h * .18;
+  return p;
+}`;
+function mosslugBend(p, u) {
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const q = p.clone(), foot = 1 - sm(0, .34, q.y), ph = q.z * 7 - u.uT.value * 6;
+  q.y += u.uCrawl.value * foot * .035 * Math.max(0, Math.sin(ph)); q.z += u.uCrawl.value * foot * .03 * Math.cos(ph);
+  q.z *= 1 + u.uStretch.value; q.y *= 1 - u.uStretch.value * .45;
+  const h = sm(.5, .95, q.z) * sm(.45, 1, q.y);
+  q.z -= u.uGuard.value * h * .5; q.y -= u.uGuard.value * h * .3; q.x *= 1 - u.uGuard.value * h * .18;
+  return q;
+}
+// same look as Pip's baked material (art shading kept, 30% scene light, dithered fade), plus the hit-flash tint and, for the body, the bend
+function makeMosslugBakeMat(bend) {
+  const m = new THREE.MeshLambertMaterial({ map: MOSSLUG_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 }, uT: { value: 0 }, uCrawl: { value: 0 }, uStretch: { value: 0 }, uGuard: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (bend) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\n' + MOSSLUG_BEND_GLSL)
+      .replace('#include <begin_vertex>', 'vec3 transformed = mosslugBend(vec3(position));');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\noutgoingLight = mix(outgoingLight, vec3(1., .42, .3), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => bend ? 'mosslugBend' : 'mosslugBake';
+  return m;
+}
+function readMosslugMesh() {
+  const T = window.__TEX, s = atob(T.mosslug_mesh.slice(T.mosslug_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    if (name === 'body') g.boundingSphere.radius += .3;                                               // the bend moves it a little
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+function mosslugInit() {
+  if (MOSSLUG_PARTS) return;
+  MOSSLUG_ATLAS = tex('mosslug_atlas', 1); MOSSLUG_ATLAS.wrapS = MOSSLUG_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  MOSSLUG_RIG = JSON.parse(window.__TEX.mosslug_rig); MOSSLUG_PARTS = readMosslugMesh();
+}
+const MOSSLUG_ACTS = { hurt: { dur: .6 } };
+function makeMosslug() {
+  mosslugInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const PV = MOSSLUG_RIG.pivots, mat = makeMosslugBakeMat(false), bodyMat = makeMosslugBakeMat(true), parts = {}; let tris = 0, pieces = 0;
+  const grp = (name, m) => {
+    const g = new THREE.Group(), p = PV[name]; g.position.set(p[0], p[1], p[2]); rig.add(g); parts[name] = g; g.userData.rest = g.position.clone();
+    const part = MOSSLUG_PARTS[name]; g.add(new THREE.Mesh(part.geo, m)); tris += part.tris; pieces++;
+    return g;
+  };
+  grp('body', bodyMat); grp('shell', mat); grp('eyeR', mat); grp('eyeL', mat);
+  root.userData = {
+    parts, rig, mat, bodyMat, tris, pieces, anim: animMosslug, act: null, actT: 0, guardOn: false, guard: 0,
+    setFlash(v) { mat.userData.u.uFlash.value = v; bodyMat.userData.u.uFlash.value = v; },
+    play(name) {
+      if (name === 'guard') this.guardOn = true;
+      else if (name === 'unguard') this.guardOn = false;
+      else if (MOSSLUG_ACTS[name]) { this.act = name; this.actT = 0; }
+    }
+  };
+  return root;
+}
+/* anim(root, t, moving, dt): idle sway, slow crawl (foot ripple + stretch/contract + swaying eyestalks), guard / unguard, hurt */
+function animMosslug(m, t, moving, dt) {
+  const u = m.userData, P = u.parts, U = u.bodyMat.userData.u, sm = x => x * x * (3 - 2 * x), cl = x => Math.min(1, Math.max(0, x));
+  const k = u.blend = THREE.MathUtils.lerp(u.blend || 0, moving ? 1 : 0, Math.min(1, dt * 4));
+  // guard: eyestalks and head pull in over ~.45 s, the shell settles down on the body; unguard pushes them back out
+  u.guard += (u.guardOn ? 1 : -1) * dt / .45; u.guard = cl(u.guard); const g = sm(u.guard), go = 1 - g;
+  const w = t * 3.6, s = Math.sin(w);                                       // one stretch / contract every 1.75 s
+  let stretch = (.055 * s * k + .012 * Math.sin(t * 1.7) * (1 - k)) * go, crawl = k * go;
+  let shellY = -.13 * g + .025 * Math.max(0, -s) * k * go, shellRx = .05 * g, shellRz = 0, shellZ = 0;
+  let sway = (.1 * k + .06 * (1 - k)) * go, stalkRx = -1.15 * g, stalkS = 1 - .72 * g, recoil = 0;
+  if (u.act) {
+    if (!u.freeze) u.actT += dt; const at = u.actT;
+    if (u.act === 'hurt') {
+      const h = Math.sin(Math.PI * cl(at / .6)), j = Math.sin(at * 38) * (1 - cl(at / .6));
+      stretch -= .07 * h; shellRz += .06 * j; shellRx -= .05 * h; shellY -= .04 * h; recoil = .55 * h * go; shellZ -= .04 * h;
+      u.setFlash(Math.max(0, 1 - at / .18));
+    }
+    if (at >= MOSSLUG_ACTS[u.act].dur) { u.act = null; u.setFlash(0); }
+  }
+  if (u.bindPose) { stretch = crawl = shellY = shellRx = shellRz = shellZ = sway = stalkRx = recoil = 0; stalkS = 1; U.uGuard.value = 0; }
+  U.uT.value = t; U.uCrawl.value = crawl; U.uStretch.value = stretch; if (!u.bindPose) U.uGuard.value = g;
+  // the shell rides the middle of the back: it moves with the stretch at its own pivot
+  const sr = P.shell.userData.rest; P.shell.position.set(sr.x, sr.y * (1 - stretch * .45) + shellY, sr.z * (1 + stretch) + shellZ); P.shell.rotation.set(shellRx, 0, shellRz);
+  for (const [name, side] of [['eyeL', 1], ['eyeR', -1]]) {
+    const e = P[name], q = mosslugBend(e.userData.rest, U); e.position.copy(q);
+    e.rotation.set(stalkRx - recoil + Math.sin(t * 1.9 + side) * sway * .6, 0, Math.sin(t * 1.3 + side * 1.7) * sway);
+    e.scale.setScalar(stalkS);
+  }
+}
+
 /* ======================= TREES + PROPS ======================= */
 function makeOak(seed = 4) {
   const b = new B(seed), r = rng(seed);
@@ -818,6 +1081,8 @@ const MODELS = {
   thornbug: { label: 'Thornbug', make: makeThornbug2, target: 0.85, dist: 7.2, budget: 1800, walk: true, acts: ["lunge", "hurt"], note: 'Sculpted to your Thornbug turnaround (2.1 million triangles), painted from the art, baked onto this game model. Walk uses a tripod gait.' },
   puffcap: { label: 'Puffcap', make: makePuffcap, target: 0.8, dist: 5.6, budget: 1500, walk: true, acts: ["lob", "hurt"], note: 'Sculpted to your Puffcap turnaround (1.76 million triangles), painted from the art, baked onto this game model. Lob throws a spore.' },
   glimmerwing: { label: 'Glimmerwing', make: makeGlimmerwing, target: 0.95, dist: 7.8, budget: 1800, walk: true, acts: ["flash", "hurt"], note: 'Sculpted to your Glimmerwing sheet (1.84 million triangles), painted from the art, baked onto this game model. Walk switches to the fast flee flutter; Flash lights the wing eye-spots.' },
+  bramblehog: { label: 'Bramblehog', make: makeBramblehog, target: 0.75, dist: 7.2, budget: 1800, walk: true, acts: ["telegraph", "curl", "roll", "uncurl", "hurt"], note: 'Sculpted to your Bramblehog turnaround (2.4 million triangles), painted from the art, baked onto this game model (standing body plus the rolling ball). Walk is its trot.' },
+  mosslug: { label: 'Mosslug', make: makeMosslug, target: 1.2, dist: 8.5, budget: 2200, walk: true, acts: ["guard", "unguard", "hurt"], note: 'Sculpted to your Mosslug turnaround, painted from the art, baked onto this game model.' },
   oak: { label: 'Oak', make: () => makeOak(4), target: 2, dist: 10.5, budget: 1000, note: 'Six jittered icosphere blobs make the canopy. Upward faces get lit leaf colours.' },
   pine: { label: 'Pine', make: () => makePine(9), target: 1.9, dist: 10, budget: 300, note: 'Four stacked cones. Cheap enough to plant hundreds of them.' },
   scene: { label: 'Clover Hill', note: 'Tap the ground to walk, then Attack or Roll. Three sword hits knock the Thornbug out. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades.' }
@@ -849,7 +1114,8 @@ function buildWorld() {
   const bug = makeThornbug2(); bug.position.set(-4, 0, -3); g.add(bug);
   const puffs = [[5, 6], [-7, 4]].map(([x, z]) => { const p = makePuffcap(); p.position.set(x, 0, z); p.rotation.y = Math.random() * 6; g.add(p); return p; });
   const glim = makeGlimmerwing(); glim.position.set(7, 0, -5); g.add(glim);
-  world = { g, occluders, solids, pip, bug, glim, glimHome: new V3(7, 0, -5), glimFlee: 0, puffs, target: null, bugGoal: new V3(-4, 0, -3), bugWait: 0, camPos: new V3(0, 0, 0) };
+  const hog = makeBramblehog(); hog.position.set(5, 0, -4); g.add(hog);
+  world = { g, occluders, solids, pip, bug, hog, hogHome: new V3(5, 0, -4), hogAI: 'wander', hogT: 0, hogCD: 0, hogGoal: new V3(5, 0, -4), glim, glimHome: new V3(7, 0, -5), glimFlee: 0, puffs, target: null, bugGoal: new V3(-4, 0, -3), bugWait: 0, camPos: new V3(0, 0, 0) };
 }
 
 function setMode(m) {
@@ -985,10 +1251,11 @@ function runScene(dt, t) {
   // sword hits: knockback, flash, three hits and it poofs
   if (W.hitAt !== undefined) { W.hitAt -= dt; if (W.hitAt <= 0) { W.hitAt = undefined;
     const d = new V3().subVectors(bug.position, pip.position).setY(0), f = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
-    if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) { W.bugVel = d.normalize().multiplyScalar(7); W.flash = .18; bug.userData.play('hurt'); W.hits = (W.hits || 0) + 1;
+    { const dh = new V3().subVectors(W.hog.position, pip.position).setY(0); if (dh.length() < 2.9 && dh.clone().normalize().dot(f) > .2) { W.hog.userData.play('hurt'); W.hogFlash = .18; } }
+        if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) { W.bugVel = d.normalize().multiplyScalar(7); W.flash = .18; bug.userData.play('hurt'); W.hits = (W.hits || 0) + 1;
       if (W.hits >= 3) { W.hits = 0; W.poof = .35; } } } }
   if (W.bugVel) { bug.position.addScaledVector(W.bugVel, dt); W.bugVel.multiplyScalar(Math.max(0, 1 - dt * 6)); if (W.bugVel.length() < .05) W.bugVel = null; }
-  W.flash = Math.max(0, (W.flash || 0) - dt); bug.userData.setFlash(W.flash > 0 ? 1 : 0); MAT.bug.emissive.setRGB(W.flash > 0 ? .9 : 0, W.flash > 0 ? .25 : 0, W.flash > 0 ? .1 : 0);
+  W.hogFlash = Math.max(0, (W.hogFlash || 0) - dt); W.hog.userData.setFlash(W.hogFlash > 0 ? 1 : 0); W.flash = Math.max(0, (W.flash || 0) - dt); bug.userData.setFlash(W.flash > 0 ? 1 : 0); MAT.bug.emissive.setRGB(W.flash > 0 ? .9 : 0, W.flash > 0 ? .25 : 0, W.flash > 0 ? .1 : 0);
   if (W.poof !== undefined) { W.poof -= dt; bug.scale.setScalar(Math.max(.01, W.poof / .35)); if (W.poof <= 0) { W.poof = undefined; bug.visible = false; W.respawn = 4; pipPlay(pip, 'victory'); } }
   if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; const r = Math.random() * 6.28; bug.position.set(pip.position.x + Math.cos(r) * 9, 0, pip.position.z + Math.sin(r) * 9); bug.scale.setScalar(1); bug.visible = true; W.bugGoal.copy(bug.position); } }
   for (const p of W.puffs) { const d = new V3().subVectors(pip.position, p.position).setY(0);
@@ -1002,6 +1269,21 @@ function runScene(dt, t) {
     gw.position.x = THREE.MathUtils.clamp(gw.position.x, -22, 22); gw.position.z = THREE.MathUtils.clamp(gw.position.z, -22, 22);
     gw.userData.anim(gw, t, mv, dt); }
   bug.userData.anim(bug, t, bm, dt);
+      { // Bramblehog (charger): wander; when Pip is near, telegraph, curl, roll at where Pip stood, uncurl, rest
+        const h = W.hog, hu = h.userData, to = new V3().subVectors(pip.position, h.position).setY(0), dh = to.length(); let hm = false, hf = null;
+        W.hogT -= dt; W.hogCD = Math.max(0, W.hogCD - dt);
+        if (W.hogAI === 'wander') {
+          if (dh < 7 && W.hogCD <= 0) { W.hogAI = 'tele'; W.hogT = .7; hu.play('telegraph'); }
+          else { const gg = new V3().subVectors(W.hogGoal, h.position).setY(0); if (gg.length() < .3) { if (W.hogT <= 0) { const r = Math.random() * 6.28; W.hogGoal.set(W.hogHome.x + Math.cos(r) * 4, 0, W.hogHome.z + Math.sin(r) * 4); W.hogT = 1 + Math.random() * 2; } } else { h.position.addScaledVector(gg.normalize(), 1.3 * dt); hf = gg; hm = true; } }
+        } else if (W.hogAI === 'tele') { hf = to; if (W.hogT <= 0) { W.hogAI = 'curl'; W.hogT = .35; W.hogDir = to.clone().normalize(); hu.play('roll'); } }
+        else if (W.hogAI === 'curl') { if (W.hogT <= 0) { W.hogAI = 'roll'; W.hogT = Math.min(1.6, (dh + 2) / hu.rollSpeed); } }
+        else if (W.hogAI === 'roll') { h.position.addScaledVector(W.hogDir, hu.rollSpeed * dt); for (const [x, z, r] of W.solids) if (Math.hypot(h.position.x - x, h.position.z - z) < r + .7) W.hogT = 0;
+          if (W.hogT <= 0) { W.hogAI = 'uncurl'; W.hogT = .45; hu.play('uncurl'); } }
+        else if (W.hogAI === 'uncurl') { if (W.hogT <= 0) { W.hogAI = 'wander'; W.hogCD = 2.2; W.hogT = 1; W.hogGoal.copy(h.position); } }
+        h.position.x = THREE.MathUtils.clamp(h.position.x, -23, 23); h.position.z = THREE.MathUtils.clamp(h.position.z, -23, 23);
+        if (hf) { const want = Math.atan2(hf.x, hf.z); h.rotation.y += Math.atan2(Math.sin(want - h.rotation.y), Math.cos(want - h.rotation.y)) * Math.min(1, dt * 6); }
+        hu.anim(h, t, hm, dt);
+      }
   // fixed-angle follow camera
   W.camPos.lerp(pip.position, Math.min(1, dt * 4));
   camera.position.copy(W.camPos).add(CAM_OFF); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);
