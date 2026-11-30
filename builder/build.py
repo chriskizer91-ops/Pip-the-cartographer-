@@ -46,6 +46,7 @@ art['types'] = {k: v for k, v in art['types'].items() if k in types}
 js = '\n'.join([
     "import * as THREE from 'three';",
     block,
+    open(os.path.join(ROOT, 'shared', 'pieces.js')).read(),
     open(os.path.join(ROOT, 'shared', 'room.js')).read(),
     open(os.path.join(ROOT, 'shared', 'play.js')).read(),
     open(os.path.join(HERE, 'editor.js')).read(),

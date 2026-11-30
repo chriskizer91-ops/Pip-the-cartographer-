@@ -69,6 +69,24 @@ for k, (s, m, h) in TYPES.items():
     mi, hi = keyed(os.path.join(W, m)), keyed(os.path.join(W, h))
     out['types'][k] = {'sky': url(sky, 'jpeg'), 'mtn': url(mi, 'png'), 'hills': url(hi, 'png'),
                        'mtnAspect': mi.width / mi.height, 'hillsAspect': hi.width / hi.height}
+# walls: stone blocks for the sides, flagstone for the tops, and a cracked version of each for secret walls
+from PIL import ImageDraw
+def cracked(im, seed):
+    im = im.convert('RGB').resize((256, 256), Image.LANCZOS); d = ImageDraw.Draw(im); r = np.random.default_rng(seed)
+    for _ in range(4):
+        x, y = r.uniform(30, 226), r.uniform(0, 50)
+        for _ in range(10):
+            nx, ny = x + r.uniform(-40, 40), y + r.uniform(16, 30)
+            d.line([(x, y), (nx, ny)], fill=(40, 26, 18), width=12); d.line([(x + 4, y), (nx + 4, ny)], fill=(200, 190, 175), width=3)
+            if r.random() < .35:   # a side branch
+                bx, by = nx + r.uniform(-30, 30), ny + r.uniform(-6, 18); d.line([(nx, ny), (bx, by)], fill=(40, 26, 18), width=7)
+            x, y = nx, ny
+    # a warmer, darker stone so the secret wall reads as different from a step away
+    a = np.asarray(im).astype(np.float32) * np.array([.86, .78, .7]); return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+side = Image.open(os.path.join(PACK, 'tex_stone_side.png')).convert('RGB')
+top = Image.open(os.path.join(PACK, 'tex_stone_top.png')).convert('RGB')
+out['walls'] = {'side': url(side.resize((64, 64), Image.LANCZOS), 'png'), 'top': url(top.resize((64, 64), Image.LANCZOS), 'png'),
+                'crackSide': url(cracked(side, 3).resize((64, 64), Image.LANCZOS), 'png'), 'crackTop': url(cracked(top, 5).resize((64, 64), Image.LANCZOS), 'png')}
 dst = os.path.join(ROOT, 'shared', 'room-art.json')
 json.dump(out, open(dst, 'w'))
 print(dst, os.path.getsize(dst), 'bytes')

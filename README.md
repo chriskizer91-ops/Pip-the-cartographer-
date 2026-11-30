@@ -36,7 +36,7 @@ How it gets its look:
 | Folder | What it holds |
 |---|---|
 | `builder/` | The level builder (branch `level-builder`): `index.html` is the built page; `editor.js` and `shell.html` are its source; `build.py` puts it together |
-| `shared/` | Code the builder and the game share: `room.js` (the room file format and the loader that builds a 3D room from it), `play.js` (the follow camera, tree fade, walking and Thornbug patrols), `room-format.md` (the room file spec), `room-art.json` (the world art shrunk to game size) |
+| `shared/` | Code the builder and the game share: `room.js` (the room file format and the loader that builds a 3D room from it), `play.js` (the follow camera, tree fade, walking and Thornbug patrols), `pieces.js` (stand-in models for chests, coins, the five findables and spike traps, until the model conversation makes the real ones), `room-format.md` (the room file spec), `room-art.json` (the world art shrunk to game size) |
 | `rooms/` | Room files (`.room.json`) |
 | `viewer/` | The built viewer: one self-contained page (three.js r170 from jsDelivr, textures inlined) |
 | `src/` | The viewer's source: `app.js` (all the models, materials, animation and test room), `shell.html` (the page around it), `tex.json` (the textures as inlined images), `build.py` (puts the three together) |

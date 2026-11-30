@@ -19,12 +19,18 @@ A room is one small text file (JSON) ending in `.room.json`. The level builder w
     "ggggggggggggggggddddgggggggggggggggggggggggggggg",
     "... one line of letters per row of squares ..."
   ],
+  "walls": [
+    "........###########.....",
+    "........#.....x....#....",
+    "... one line per row: . nothing, # wall, - low wall, x cracked wall ..."
+  ],
   "height": [],
   "shapes": [],
   "props":  [ { "k": "oak", "x": 12.5, "z": 8.5, "rot": 90, "s": 1.0, "seed": 101 } ],
   "foes":   [ { "k": "thornbug", "x": 30.5, "z": 20.5, "patrol": [26, 16, 10, 10] } ],
-  "items":  [],
-  "chests": [],
+  "items":  [ { "k": "coin", "x": 14, "z": 37.5 }, { "k": "star_compass", "x": 11, "z": 38, "hidden": true } ],
+  "chests": [ { "x": 35.5, "z": 11.5, "rot": 0, "holds": "ember_acorn" } ],
+  "traps":  [ { "k": "spikes", "x": 22.5, "z": 26.5 } ],
   "secrets": [],
   "start":  { "x": 24.5, "z": 40.5, "face": 180 },
   "exits":  []
@@ -38,6 +44,10 @@ A room is one small text file (JSON) ending in `.room.json`. The level builder w
 | `ground` | The map itself: one line per row, one letter per square, so the file reads like a picture of the room. |
 | `props` | Scenery. `k` is the kind, `rot` is the turn in degrees, `s` is the size (1 = normal), `seed` makes each tree's shape a little different. |
 | `foes` | Enemies. `patrol` is the box it wanders in: left, top, width, depth, in squares. |
+| `walls` | Walls, drawn the same way as the ground: one line per row, one letter per square. `.` nothing, `#` wall (3 squares high), `-` low wall (1 square high), `x` cracked wall. A cracked wall looks like a wall with cracks and breaks after three sword swings, so it's the way to hide a secret room. Walls go see-through near Pip, so they never hide him from the camera. |
+| `items` | Treasure to pick up: `coin`, `ember_acorn`, `gale_feather`, `glowcap_lantern`, `thistle_shield`, `star_compass`. `"hidden": true` keeps it invisible until Pip comes within about 2½ squares. |
+| `chests` | `holds` is `coins` (5 coins) or one of the findables. Swing at a chest to open it. A chest can be `hidden` too. |
+| `traps` | `spikes`: one square of floor spikes that come up for one second in every three. Pip loses a heart if he's standing on them, unless he's rolling. |
 | `start` | Where Pip appears, and which way he faces in degrees (0 = towards the top of the map, 180 = towards the camera). |
 
 **Ground letters:** `g` grass, `d` dirt, `c` cobblestone, `b` creek bank, `p` planks, `l` autumn leaves, `m` mushroom soil, `w` water.
@@ -50,9 +60,7 @@ A room is one small text file (JSON) ending in `.room.json`. The level builder w
 |---|---|
 | `height` | Raised ground: one line per row, one digit per square, each step half a square high (`0` flat, `4` two squares up). Cliffs are where neighbouring digits jump by 2 or more. |
 | `shapes` | Boxes and outlines drawn on the grid (`raise`, `cliff`, `pond`, `path`). The builder turns them into the `ground` and `height` letters, and keeps them so you can still drag and resize them. |
-| `items` | Findables: `{ "k": "ember_acorn", "x", "z" }`. Kinds: `ember_acorn`, `gale_feather`, `glowcap_lantern`, `thistle_shield`, `star_compass`, `coin`. |
-| `chests` | `{ "x", "z", "rot", "holds": "coin" }` |
-| `secrets` | Cracked boulders: `{ "x", "z", "hides": "gale_feather" }` |
+| `secrets` | Cracked boulders out in the open: `{ "x", "z", "hides": "gale_feather" }`. (Cracked walls already cover secret rooms.) |
 | `exits` | `{ "x", "z", "w", "d", "to": "creek-01", "arrive": "west" }`: a box Pip walks into, the room it leads to, and which entry point he arrives at. |
 
 ## The world map file

@@ -20,6 +20,9 @@ const ROOM = (() => {
     pine: { name: 'Pine', make: (seed, mat) => MODELS.makePine(seed, mat), occ: true, trunk: .45, reach: 1.7 }
   };
   const FOES = { thornbug: { name: 'Thornbug', make: MODELS.makeThornbug, scale: 1.15, reach: 1.3 } };
+  const WALLS = { '#': { name: 'Wall', h: 3 }, '-': { name: 'Low wall', h: 1 }, 'x': { name: 'Cracked wall', h: 3, breaks: true } };
+  const WALL_M = 3;                                   // one stone picture covers 3 squares of wall face
+  const HOLDS = ['coins', 'ember_acorn', 'gale_feather', 'glowcap_lantern', 'thistle_shield', 'star_compass'];
   const PIP_TRIS = () => (TRIS.pip ??= MODELS.makePip().userData.tris);
   const TRIS = {};
   function trisOf(kind) {
@@ -34,8 +37,8 @@ const ROOM = (() => {
   function blank(type = 'clover_meadow', w = 48, d = 48) {
     const base = TYPES[type].base;
     return { format: 'pip-room', version: VERSION, id: 'room-' + Date.now().toString(36), name: TYPES[type].name, type, size: [w, d],
-      ground: Array.from({ length: d }, () => base.repeat(w)), height: [], shapes: [], props: [], foes: [], items: [], chests: [], secrets: [],
-      start: { x: w / 2, z: d - 6, face: 0 }, exits: [] };
+      ground: Array.from({ length: d }, () => base.repeat(w)), walls: Array.from({ length: d }, () => '.'.repeat(w)), height: [], shapes: [],
+      props: [], foes: [], items: [], chests: [], traps: [], secrets: [], start: { x: w / 2, z: d - 6, face: 0 }, exits: [] };
   }
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
@@ -53,8 +56,14 @@ const ROOM = (() => {
     r.props = (raw.props || []).filter(p => PROPS[p?.k]).map(p => ({ k: p.k, x: X(p.x), z: Z(p.z), rot: num(p.rot, 0) % 360, s: clamp(num(p.s, 1), .5, 2), seed: Math.round(num(p.seed, 1)) }));
     r.foes = (raw.foes || []).filter(f => FOES[f?.k]).map(f => { const x = X(f.x), z = Z(f.z); const p = Array.isArray(f.patrol) ? f.patrol.map(v => num(v, 0)) : [x - 5, z - 5, 10, 10];
       return { k: f.k, x, z, patrol: fitBox(p, w, d) }; });
+    const wrows = Array.isArray(raw.walls) ? raw.walls : [];
+    r.walls = r.walls.map((row, z) => { const src = typeof wrows[z] === 'string' ? wrows[z] : ''; let s = ''; for (let x = 0; x < w; x++) s += WALLS[src[x]] ? src[x] : '.'; return s; });
+    const C = v => Math.floor(clamp(num(v, 0), 0, 999)) + .5;   // traps sit in the middle of a square
+    r.items = (raw.items || []).filter(i => PIECES.ITEMS[i?.k]).map(i => ({ k: i.k, x: X(i.x), z: Z(i.z), ...(i.hidden ? { hidden: true } : {}) }));
+    r.chests = (raw.chests || []).filter(c => c && typeof c === 'object').map(c => ({ x: X(c.x), z: Z(c.z), rot: num(c.rot, 0) % 360, holds: HOLDS.includes(c.holds) ? c.holds : 'coins', ...(c.hidden ? { hidden: true } : {}) }));
+    r.traps = (raw.traps || []).filter(t => t?.k === 'spikes').map(t => ({ k: 'spikes', x: Math.min(w - .5, C(t.x)), z: Math.min(d - .5, C(t.z)) }));
     if (raw.start) r.start = { x: X(raw.start.x), z: Z(raw.start.z), face: num(raw.start.face, 0) % 360 };
-    for (const k of ['height', 'shapes', 'items', 'chests', 'secrets', 'exits']) if (Array.isArray(raw[k])) r[k] = raw[k];   // later steps fill these in
+    for (const k of ['height', 'shapes', 'secrets', 'exits']) if (Array.isArray(raw[k])) r[k] = raw[k];   // later steps fill these in
     return r;
   }
   function fitBox([x, z, bw, bd], w, d) {
@@ -67,7 +76,7 @@ const ROOM = (() => {
     const keys = Object.keys(o);
     keys.forEach((k, i) => {
       const v = o[k], end = i < keys.length - 1 ? ',' : '';
-      if (Array.isArray(v) && v.length && (typeof v[0] === 'object' || k === 'ground')) {
+      if (Array.isArray(v) && v.length && (typeof v[0] === 'object' || k === 'ground' || k === 'walls')) {
         L.push(`  "${k}": [`); v.forEach((e, j) => L.push('    ' + JSON.stringify(e) + (j < v.length - 1 ? ',' : ''))); L.push('  ]' + end);
       } else L.push(`  "${k}": ${JSON.stringify(v)}${end}`);
     });
@@ -77,13 +86,65 @@ const ROOM = (() => {
   const cell = (r, x, z) => r.ground[z]?.[x];
   function setCell(r, x, z, ch) { if (x < 0 || z < 0 || x >= r.size[0] || z >= r.size[1] || r.ground[z][x] === ch) return false; const row = r.ground[z]; r.ground[z] = row.slice(0, x) + ch + row.slice(x + 1); return true; }
 
+  const wallAt = (r, x, z) => (x < 0 || z < 0 || x >= r.size[0] || z >= r.size[1]) ? '.' : r.walls[z][x];
+  function setWall(r, x, z, ch) { if (x < 0 || z < 0 || x >= r.size[0] || z >= r.size[1] || r.walls[z][x] === ch) return false; const row = r.walls[z]; r.walls[z] = row.slice(0, x) + ch + row.slice(x + 1); return true; }
+  /* every face of the plain walls, as quads. A side is only made where the neighbour is lower, so a long
+     wall is one solid block. Cracked walls count as empty here: they are their own pieces, so they can break. */
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  function wallQuads(r, cb) {
+    const [w, d] = r.size, H = (x, z) => { const c = wallAt(r, x, z); return c === 'x' ? 0 : (WALLS[c]?.h || 0); };
+    for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
+      const h = H(x, z); if (!h) continue;
+      cb('top', x, z, 0, h);
+      for (let i = 0; i < 4; i++) { const nh = H(x + DIRS[i][0], z + DIRS[i][1]); if (nh < h) cb('side', x, z, i, h, nh); }
+    }
+  }
+  /* one quad, corners counter-clockwise seen from outside, written into position and uv arrays */
+  function quad(P, U, kind, x, z, dir, h, lo = 0) {
+    let c, uv;
+    if (kind === 'top') { c = [[x, h, z], [x, h, z + 1], [x + 1, h, z + 1], [x + 1, h, z]]; uv = c.map(p => [p[0] / 2, -p[2] / 2]); }
+    else {
+      const y0 = lo, y1 = h;
+      c = dir === 0 ? [[x + 1, y0, z + 1], [x + 1, y0, z], [x + 1, y1, z], [x + 1, y1, z + 1]]
+        : dir === 1 ? [[x, y0, z], [x, y0, z + 1], [x, y1, z + 1], [x, y1, z]]
+        : dir === 2 ? [[x, y0, z + 1], [x + 1, y0, z + 1], [x + 1, y1, z + 1], [x, y1, z + 1]]
+        : [[x + 1, y0, z], [x, y0, z], [x, y1, z], [x + 1, y1, z]];
+      uv = c.map(p => [(dir < 2 ? p[2] : p[0]) / WALL_M, p[1] / WALL_M]);
+    }
+    for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...c[i]); U.push(...uv[i]); }
+  }
+  function geoOf(P, U) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
+  /* walls go see-through in a tube around the line from the camera to Pip (and to the foe he's fighting),
+     with the same dither as the trees, so a wall never hides Pip */
+  const CUT = { uCamP: { value: new THREE.Vector3() }, uPipP: { value: new THREE.Vector3() }, uFoeP: { value: new THREE.Vector3() }, uFoeOn: { value: 0 }, uCutR: { value: 1.6 } };
+  function wallMat(url) {
+    const m = new THREE.MeshLambertMaterial({ map: artTex(url), flatShading: true, color: 0xeae4d8 });
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, CUT);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
+float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }`);
+    };
+    m.customProgramCacheKey = () => 'wallcut'; return m;
+  }
+
   /* ---------- triangles ---------- */
   function countTris(obj) { let n = 0; obj.traverse(o => { if (o.isMesh && o.visible) { const g = o.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } }); return n; }
   function estimate(room) {
-    const [w, d] = room.size, parts = { ground: w * d * 2 + SKIRT_TRIS, trees: 0, foes: 0, pip: PIP_TRIS() };
+    const [w, d] = room.size, parts = { ground: w * d * 2 + SKIRT_TRIS, walls: 0, trees: 0, foes: 0, treasure: 0, pip: PIP_TRIS() };
+    wallQuads(room, () => parts.walls += 2);
+    for (const row of room.walls) for (const c of row) if (c === 'x') parts.walls += 12;
     for (const p of room.props) parts.trees += trisOf(p.k);
     for (const f of room.foes) parts.foes += trisOf(f.k);
-    parts.total = parts.ground + parts.trees + parts.foes + parts.pip; return parts;
+    for (const i of room.items) parts.treasure += PIECES.tris(i.k);
+    parts.treasure += room.chests.length * PIECES.tris('chest') + room.traps.length * PIECES.tris('spikes');
+    parts.total = parts.ground + parts.walls + parts.trees + parts.foes + parts.treasure + parts.pip; return parts;
   }
 
   /* ---------- 3D ---------- */
@@ -131,8 +192,22 @@ const ROOM = (() => {
       m.position.set(f.x, 0, f.z); m.scale.setScalar(F.scale); g.add(m);
       return { k: f.k, m, mat, home: new THREE.Vector3(f.x, 0, f.z), patrol: f.patrol, goal: new THREE.Vector3(f.x, 0, f.z), wait: 0, vel: null, hits: 0 };
     });
+    // walls: one mesh for all the tops, one for all the sides; every cracked wall is its own little block
+    const tP = [], tU = [], sP = [], sU = [];
+    wallQuads(room, (kind, x, z, dir, h, lo) => kind === 'top' ? quad(tP, tU, 'top', x, z, 0, h) : quad(sP, sU, 'side', x, z, dir, h, lo));
+    if (tP.length) { g.add(new THREE.Mesh(geoOf(tP, tU), wallMat(ART.walls.top))); g.add(new THREE.Mesh(geoOf(sP, sU), wallMat(ART.walls.side))); }
+    const cracks = [], cTop = wallMat(ART.walls.crackTop), cSide = wallMat(ART.walls.crackSide);
+    for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) if (room.walls[z][x] === 'x') {
+      const a = [], au = [], b = [], bu = []; quad(a, au, 'top', x, z, 0, 3); for (let i = 0; i < 4; i++) quad(b, bu, 'side', x, z, i, 3, 0);
+      const cg = new THREE.Group(); cg.add(new THREE.Mesh(geoOf(a, au), cTop), new THREE.Mesh(geoOf(b, bu), cSide)); g.add(cg);
+      cracks.push({ x, z, m: cg, hits: 0 });
+    }
+    // treasure and traps
+    const items = room.items.map(it => { const m = PIECES.MAKE[it.k](); m.position.set(it.x, 0, it.z); m.visible = !it.hidden; g.add(m); return { k: it.k, m, hidden: !!it.hidden, got: false }; });
+    const chests = room.chests.map(c => { const m = PIECES.MAKE.chest(); m.position.set(c.x, 0, c.z); m.rotation.y = c.rot * Math.PI / 180; m.visible = !c.hidden; g.add(m); return { m, holds: c.holds, hidden: !!c.hidden, open: 0, opened: false }; });
+    const traps = room.traps.map(t => { const m = PIECES.MAKE.spikes(); m.position.set(t.x, 0, t.z); g.add(m); return { m, x: t.x, z: t.z, up: 0, phase: ((Math.floor(t.x) + Math.floor(t.z)) % 2) * 1.5 }; });
     const pip = MODELS.makePip(); pip.position.set(room.start.x, 0, room.start.z); pip.rotation.y = (180 - room.start.face) * Math.PI / 180; g.add(pip);
-    return { group: g, grounds, occluders, solids, foes, pip, size: [w, d], type: T, tris: countTris(g) };
+    return { group: g, grounds, occluders, solids, foes, pip, items, chests, traps, cracks, walls: room.walls.map(r => r.split('')), size: [w, d], type: T, start: room.start, tris: countTris(g) };
   }
-  return { VERSION, TILE_M, GROUND, TYPES, PROPS, FOES, blank, normalize, fitBox, toText, parse, cell, setCell, build, estimate, countTris, trisOf, artTex };
+  return { VERSION, TILE_M, GROUND, TYPES, PROPS, FOES, WALLS, HOLDS, CUT, wallAt, setWall, blank, normalize, fitBox, toText, parse, cell, setCell, build, estimate, countTris, trisOf, artTex };
 })();
