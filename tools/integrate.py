@@ -15,10 +15,12 @@ CREATURES = [
    'Sculpted to your Glimmerwing sheet (1.84 million triangles), painted from the art, baked onto this game model. Walk switches to the fast flee flutter; Flash lights the wing eye-spots.'),
   ('bramblehog', 'makeBramblehog', 'Bramblehog', .75, 7.2, 1800, ['telegraph', 'curl', 'roll', 'uncurl', 'hurt'],
    'Sculpted to your Bramblehog turnaround (2.4 million triangles), painted from the art, baked onto this game model (standing body plus the rolling ball). Walk is its trot.'),
+  ('rootback', 'makeRootback', 'Old Rootback', 3.6, 24, 5000, ['stomp', 'retreat', 'emerge', 'hurt'],
+   'Mini-boss. Sculpted to your two-view Old Rootback sheet (2 million triangles), painted from the art, baked onto this game model. Walk is its heavy plod; Stomp shakes the ground.'),
   ('mosslug', 'makeMosslug', 'Mosslug', 1.1, 8.5, 2200, ['guard', 'unguard', 'hurt'],
    'Sculpted to your Mosslug turnaround (1.64 million triangles), painted from the art, baked onto this game model. Walk is its slow crawl; Guard pulls it into its shell.'),
 ]
-DONE = {'thornbug', 'puffcap', 'glimmerwing', 'bramblehog', 'mosslug'}  # only creatures whose helper reported back and were checked
+DONE = {'thornbug', 'puffcap', 'glimmerwing', 'bramblehog', 'mosslug', 'rootback'}  # only creatures whose helper reported back and were checked
 ready = [c for c in CREATURES if c[0] in DONE and os.path.exists(f'{W}models/{c[0]}/{c[0]}.js') and os.path.exists(f'{W}models/{c[0]}/{c[0]}.tex.json')]
 
 js = open(W + 'app_pip_v5.js').read()
@@ -110,6 +112,28 @@ if any(c[0] == 'mosslug' for c in ready):  # a Mosslug crawls slowly toward Pip 
   bug.userData.anim(bug, t, bm, dt);""")
     rep("if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {", """{ const ds = new V3().subVectors(W.slug.position, pip.position).setY(0); if (ds.length() < 3.4 && ds.clone().normalize().dot(f) > .2) W.slug.userData.play('hurt'); }
     if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {""")
+
+if any(c[0] == 'rootback' for c in ready):
+    # Clover Hill: one rootback near (10, 0, -10)
+    rep("world = { g, occluders, solids, pip, bug,", "const rb = makeRootback(); rb.position.set(10, 0, -10); g.add(rb);\n  world = { g, occluders, solids, pip, bug, rb, rbHome: new V3(10, 0, -10), rbGoal: new V3(10, 0, -10), rbT: 0, rbCD: 2, shake: 0,")
+    rep("  bug.userData.anim(bug, t, bm, dt);", """  bug.userData.anim(bug, t, bm, dt);
+      { // Rootback (mini-boss): plod about its spot; when Pip is near, turn, close in slowly, stomp every few seconds
+        const R = W.rb, ru = R.userData; if (!ru.onStomp) ru.onStomp = () => { W.shake = .45; };
+        const to = new V3().subVectors(pip.position, R.position).setY(0), dr = to.length(); let rm = false, rf = null;
+        W.rbT -= dt; W.rbCD = Math.max(0, W.rbCD - dt);
+        if (!ru.act) {
+          if (dr < 10) { rf = to; if (dr > 6.5) { R.position.addScaledVector(to.clone().normalize(), .9 * dt); rm = true; } else if (W.rbCD <= 0) { ru.play('stomp'); W.rbCD = 3.2; } }
+          else { const gg = new V3().subVectors(W.rbGoal, R.position).setY(0); if (gg.length() < .4) { if (W.rbT <= 0) { const r = Math.random() * 6.28; W.rbGoal.set(W.rbHome.x + Math.cos(r) * 4, 0, W.rbHome.z + Math.sin(r) * 4); W.rbT = 2 + Math.random() * 2; } } else { R.position.addScaledVector(gg.normalize(), .9 * dt); rf = gg; rm = true; } }
+        }
+        if (rf) { const want = Math.atan2(rf.x, rf.z); R.rotation.y += Math.atan2(Math.sin(want - R.rotation.y), Math.cos(want - R.rotation.y)) * Math.min(1, dt * 1.5); }
+        ru.anim(R, t, rm, dt);
+        const dp2 = new V3().subVectors(pip.position, R.position).setY(0), L2 = dp2.length(); if (L2 < 3.6 && L2 > 0) pip.position.copy(R.position).addScaledVector(dp2.multiplyScalar(1 / L2), 3.6);
+      }""")
+    rep("if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {", """{ const dr = new V3().subVectors(W.rb.position, pip.position).setY(0); if (dr.length() < 5.2 && dr.clone().normalize().dot(f) > .2) { W.rb.userData.play('hurt'); W.rbFlash = .18; } }
+        if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {""")
+    rep("W.flash = Math.max(0, (W.flash || 0) - dt);", "W.rbFlash = Math.max(0, (W.rbFlash || 0) - dt); W.rb.userData.setFlash(W.rbFlash > 0 ? 1 : 0); W.flash = Math.max(0, (W.flash || 0) - dt);")
+    rep("camera.position.copy(W.camPos).add(CAM_OFF); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);",
+        "camera.position.copy(W.camPos).add(CAM_OFF); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);\n  if (W.shake > 0) { W.shake = Math.max(0, W.shake - dt); const a = W.shake * .5; camera.position.x += (Math.random() - .5) * a; camera.position.y += (Math.random() - .5) * a; }")
 
 os.makedirs(W + 'game', exist_ok=True)
 open(W + 'game/app.js', 'w').write(js); json.dump(tj, open(W + 'game/tex.json', 'w'))

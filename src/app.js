@@ -878,6 +878,132 @@ function animBramblehog(m, t, moving, dt) {
   u.rig.position.set(0, 0, 0);
 }
 
+/* ======================= ROOTBACK: mini-boss. A ~1.5-million-triangle sculpt fitted to the two-view rootback sheet (3/4 front + side),
+   painted from the art, baked onto this ~4,850-triangle game model and one atlas (nearest filtering). Paste after the Thornbug code in app.js.
+   Needs: THREE, TEX (window.__TEX with rootback_atlas, rootback_mesh, rootback_rig), tex(key). Feet at y=0, faces +z,
+   ~4.2 units to the shell top, ~8 to the tree top, ~7 long (shell). Pieces: body (shell, plastron, tail, boulders, mushrooms, sprigs),
+   head (head + neck), tree (trunk, branches, leaf canopy, acorns), legFL / legFR / legBL / legBR (pillar + toenails).
+   L/R = the creature's own left (+x) / right.
+   Moves: idle, slow heavy walk (moving = true; diagonal pairs FL+BR / FR+BL), play('stomp') (rears its front up, slams down with a small
+   body shake; at the slam it calls root.userData.onStomp(root) if set, so the scene can shake the screen), play('retreat') (head pulls
+   into the shell and stays), play('emerge') (head comes back out), play('hurt') (head flinches, tree canopy sways); setFlash(0..1).
+   root.userData.headIn: 0 = out, 1 = in.
+   ======================= */
+let ROOTBACK_ATLAS = null, ROOTBACK_PARTS = null, ROOTBACK_RIG = null;
+function rootbackInit() {
+  if (ROOTBACK_PARTS) return;
+  ROOTBACK_ATLAS = tex('rootback_atlas', 1); ROOTBACK_ATLAS.wrapS = ROOTBACK_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  ROOTBACK_RIG = JSON.parse(TEX.rootback_rig); ROOTBACK_PARTS = rootbackReadMesh();
+}
+function rootbackReadMesh() {
+  const s = atob(TEX.rootback_mesh.slice(TEX.rootback_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 4096;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) plus a hit-flash tint
+function makeRootbackMat() {
+  const m = new THREE.MeshLambertMaterial({ map: ROOTBACK_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\noutgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'rootbackBake';
+  return m;
+}
+function makeRootback() {
+  rootbackInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const mat = makeRootbackMat(), PV = ROOTBACK_RIG.pivots, J = {};
+  const PAR = { head: 'body', tree: 'body' };          // legs stand on the ground (children of the rig, not of the bobbing body)
+  let tris = 0, pieces = 0;
+  const make = name => {
+    if (J[name]) return J[name];
+    const par = PAR[name] ? make(PAR[name]) : rig, pp = PAR[name] ? PV[PAR[name]] : [0, 0, 0], p = PV[name];
+    const g = new THREE.Group(); g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]); g.userData.rest = g.position.clone(); par.add(g); J[name] = g;
+    const part = ROOTBACK_PARTS[name]; if (part) { g.add(new THREE.Mesh(part.geo, mat)); tris += part.tris; pieces++; }
+    return g;
+  };
+  for (const n of Object.keys(PV)) make(n);
+  root.userData = { J, parts: J, rig, mat, tris, pieces, anim: animRootback, act: null, actT: 0, walkT: 0, blend: 0, headIn: 0, headWant: 0, onStomp: null,
+    play: name => { const u = root.userData;
+      if (name === 'retreat') u.headWant = 1; else if (name === 'emerge') u.headWant = 0;
+      else if (ROOTBACK_ACTS[name]) { u.act = name; u.actT = 0; u.slammed = false; } },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+// one-shot moves: keyframes over channels (rear = front lifted (rad), fl = front feet lifted, sh = body shake, sq = slam squash,
+// hz = head pulled back, hp = head pitch, ts = tree sway (rad), tw = tree sway sideways)
+const ROOTBACK_ACTS = {
+  stomp: { dur: 1.25, slam: .7, keys: [[0, {}], [.42, { rear: .15, fl: 1, hp: -.12, ts: -.04 }], [.6, { rear: .17, fl: 1.05, hp: -.15, ts: -.05 }], [.7, { rear: -.012, fl: 0, sq: 1, sh: 1, ts: .07, hp: .08 }],
+    [.82, { sq: .3, sh: .6, ts: -.05, tw: .03 }], [.98, { sh: .2, ts: .025, tw: -.015 }], [1.25, {}]] },
+  hurt: { dur: .95, keys: [[0, {}], [.08, { hz: -.45, hp: -.3, sh: .7, ts: .09, tw: .05 }], [.25, { hz: -.3, hp: -.18, sh: .3, ts: -.07, tw: -.04 }], [.45, { hz: -.1, ts: .045, tw: .02 }], [.68, { ts: -.02 }], [.95, {}]] }
+};
+const _rbE = s => s * s * (3 - 2 * s);
+function animRootback(m, t, moving, dt) {
+  const u = m.userData, J = u.J, P = u.pose;        // u.pose = test hook { walk, blend, act, at, headIn, rest }
+  u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, dt * 3));
+  u.walkT += dt * Math.PI * 2 * .55 * u.blend;      // a slow plod: one full cycle (two heavy steps) every 1.8 s
+  u.headIn += THREE.MathUtils.clamp(u.headWant - u.headIn, -dt / .45, dt / .45);
+  const k = P ? (P.blend || 0) : u.blend, w = P ? (P.walk || 0) : u.walkT, idle = (1 - k) * (P && P.rest ? 0 : 1);
+  const hin = _rbE(P && P.headIn !== undefined ? P.headIn : u.headIn);
+  const ch = { rear: 0, fl: 0, sh: 0, sq: 0, hz: 0, hp: 0, ts: 0, tw: 0 };
+  const actName = P && P.act ? P.act : u.act;
+  if (actName) {
+    const A = ROOTBACK_ACTS[actName]; u.actT += dt; const at = P && P.act ? P.at : u.actT;
+    if (A.slam && !u.slammed && at >= A.slam && !(P && P.act)) { u.slammed = true; if (u.onStomp) u.onStomp(m); }
+    if (!(P && P.act) && at >= A.dur) u.act = null;
+    else {
+      let i = 0; while (i < A.keys.length - 2 && at > A.keys[i + 1][0]) i++;
+      const [t0, p0] = A.keys[i], [t1, p1] = A.keys[i + 1], s = _rbE(THREE.MathUtils.clamp((at - t0) / (t1 - t0), 0, 1));
+      for (const q in ch) ch[q] = (p0[q] || 0) + ((p1[q] || 0) - (p0[q] || 0)) * s;
+    }
+  }
+  const shake = Math.sin(t * 55) * .035 * ch.sh, shake2 = Math.cos(t * 47) * .025 * ch.sh;
+  // ---- body: a heavy two-beat bob and roll from the diagonal pairs; breathing; rearing pivots about the hind feet (2.2 units back)
+  const step = Math.cos(w * 2), roll = Math.sin(w) * .022 * k;
+  const PVb = ROOTBACK_RIG.pivots.body, back = 2.2;
+  J.body.position.set(shake2, PVb[1] - (step * .5 + .5) * .06 * k + Math.sin(t * 1.3) * .012 * idle + back * Math.sin(ch.rear) - ch.sq * .07, back * (1 - Math.cos(ch.rear)) * 0);
+  J.body.rotation.set(-ch.rear + Math.sin(w * 2) * .008 * k, Math.sin(w) * .02 * k, roll + shake);
+  J.body.scale.set(1 + ch.sq * .025, 1 - ch.sq * .04 + Math.sin(t * 1.3) * .004 * idle, 1 + ch.sq * .025);
+  // ---- legs: diagonal pairs swing about the hip and lift; in a stomp the front pair rises with the shell and slams down
+  const front = 2 * back * Math.sin(ch.rear);
+  for (const [n, ph, isF] of [['legFL', 0, true], ['legBR', 0, false], ['legFR', Math.PI, true], ['legBL', Math.PI, false]]) {
+    const f = J[n], r = f.userData.rest, a = w + ph;
+    const lift = Math.max(0, Math.sin(a)) * .3 * k + (isF ? front * .75 + ch.fl * .1 : 0);
+    f.position.set(r.x, r.y + lift, r.z + (isF ? Math.sin(ch.rear) * .3 : 0));
+    f.rotation.set(-Math.cos(a) * .2 * k - (isF ? ch.rear * .8 : 0), 0, 0);
+  }
+  // ---- head: idle nod, walk sway, flinch; retreat slides it back into the shell (and a little down)
+  const H = J.head, hr = H.userData.rest;
+  H.position.set(hr.x, hr.y - .25 * hin + Math.sin(t * 1.3 + .6) * .02 * idle, hr.z - 1.75 * hin + ch.hz + Math.cos(w * 2) * .04 * k);
+  H.rotation.set(ch.hp + Math.sin(t * .9) * .03 * idle + .06 * hin, Math.sin(w) * .06 * k + Math.sin(t * .5) * .05 * idle * (1 - hin), shake * 1.5);
+  H.scale.setScalar(1 - .08 * hin);
+  // ---- tree: gentle idle sway, a lag behind the walk, swings in a hurt or after a slam (rotates about the trunk's foot)
+  J.tree.rotation.set(ch.ts + Math.sin(t * .8) * .012 * idle - Math.sin(w * 2 - .6) * .012 * k, 0, ch.tw + Math.sin(t * .63 + 1) * .01 * idle + Math.sin(w - .8) * .02 * k);
+  u.rig.position.set(0, 0, 0);
+}
+
 /* ======================= MOSSLUG: slow tank ======================= */
 /* A 1.64M-triangle sculpt fitted to the mosslug turnaround (refs/batch4), painted from the art (flowers placed once on the shell),
    baked onto this 1,900-triangle game model and one atlas (nearest filtering). Four rigid parts: shell, body, two eyestalks.
@@ -1082,6 +1208,7 @@ const MODELS = {
   puffcap: { label: 'Puffcap', make: makePuffcap, target: 0.8, dist: 5.6, budget: 1500, walk: true, acts: ["lob", "hurt"], note: 'Sculpted to your Puffcap turnaround (1.76 million triangles), painted from the art, baked onto this game model. Lob throws a spore.' },
   glimmerwing: { label: 'Glimmerwing', make: makeGlimmerwing, target: 0.95, dist: 7.8, budget: 1800, walk: true, acts: ["flash", "hurt"], note: 'Sculpted to your Glimmerwing sheet (1.84 million triangles), painted from the art, baked onto this game model. Walk switches to the fast flee flutter; Flash lights the wing eye-spots.' },
   bramblehog: { label: 'Bramblehog', make: makeBramblehog, target: 0.75, dist: 7.2, budget: 1800, walk: true, acts: ["telegraph", "curl", "roll", "uncurl", "hurt"], note: 'Sculpted to your Bramblehog turnaround (2.4 million triangles), painted from the art, baked onto this game model (standing body plus the rolling ball). Walk is its trot.' },
+  rootback: { label: 'Old Rootback', make: makeRootback, target: 3.6, dist: 24, budget: 5000, walk: true, acts: ["stomp", "retreat", "emerge", "hurt"], note: 'Mini-boss. Sculpted to your two-view Old Rootback sheet (2 million triangles), painted from the art, baked onto this game model. Walk is its heavy plod; Stomp shakes the ground.' },
   mosslug: { label: 'Mosslug', make: makeMosslug, target: 1.1, dist: 8.5, budget: 2200, walk: true, acts: ["guard", "unguard", "hurt"], note: 'Sculpted to your Mosslug turnaround (1.64 million triangles), painted from the art, baked onto this game model. Walk is its slow crawl; Guard pulls it into its shell.' },
   oak: { label: 'Oak', make: () => makeOak(4), target: 2, dist: 10.5, budget: 1000, note: 'Six jittered icosphere blobs make the canopy. Upward faces get lit leaf colours.' },
   pine: { label: 'Pine', make: () => makePine(9), target: 1.9, dist: 10, budget: 300, note: 'Four stacked cones. Cheap enough to plant hundreds of them.' },
@@ -1116,7 +1243,8 @@ function buildWorld() {
   const glim = makeGlimmerwing(); glim.position.set(7, 0, -5); g.add(glim);
   const hog = makeBramblehog(); hog.position.set(5, 0, -4); g.add(hog);
   const slug = makeMosslug(); slug.position.set(-8, 0, 9); g.add(slug);
-  world = { g, occluders, solids, pip, bug, slug, slugGuard: false, hog, hogHome: new V3(5, 0, -4), hogAI: 'wander', hogT: 0, hogCD: 0, hogGoal: new V3(5, 0, -4), glim, glimHome: new V3(7, 0, -5), glimFlee: 0, puffs, target: null, bugGoal: new V3(-4, 0, -3), bugWait: 0, camPos: new V3(0, 0, 0) };
+  const rb = makeRootback(); rb.position.set(10, 0, -10); g.add(rb);
+  world = { g, occluders, solids, pip, bug, rb, rbHome: new V3(10, 0, -10), rbGoal: new V3(10, 0, -10), rbT: 0, rbCD: 2, shake: 0, slug, slugGuard: false, hog, hogHome: new V3(5, 0, -4), hogAI: 'wander', hogT: 0, hogCD: 0, hogGoal: new V3(5, 0, -4), glim, glimHome: new V3(7, 0, -5), glimFlee: 0, puffs, target: null, bugGoal: new V3(-4, 0, -3), bugWait: 0, camPos: new V3(0, 0, 0) };
 }
 
 function setMode(m) {
@@ -1254,10 +1382,11 @@ function runScene(dt, t) {
     const d = new V3().subVectors(bug.position, pip.position).setY(0), f = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
     { const dh = new V3().subVectors(W.hog.position, pip.position).setY(0); if (dh.length() < 2.9 && dh.clone().normalize().dot(f) > .2) { W.hog.userData.play('hurt'); W.hogFlash = .18; } }
         { const ds = new V3().subVectors(W.slug.position, pip.position).setY(0); if (ds.length() < 3.4 && ds.clone().normalize().dot(f) > .2) W.slug.userData.play('hurt'); }
-    if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) { W.bugVel = d.normalize().multiplyScalar(7); W.flash = .18; bug.userData.play('hurt'); W.hits = (W.hits || 0) + 1;
+    { const dr = new V3().subVectors(W.rb.position, pip.position).setY(0); if (dr.length() < 5.2 && dr.clone().normalize().dot(f) > .2) { W.rb.userData.play('hurt'); W.rbFlash = .18; } }
+        if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) { W.bugVel = d.normalize().multiplyScalar(7); W.flash = .18; bug.userData.play('hurt'); W.hits = (W.hits || 0) + 1;
       if (W.hits >= 3) { W.hits = 0; W.poof = .35; } } } }
   if (W.bugVel) { bug.position.addScaledVector(W.bugVel, dt); W.bugVel.multiplyScalar(Math.max(0, 1 - dt * 6)); if (W.bugVel.length() < .05) W.bugVel = null; }
-  W.hogFlash = Math.max(0, (W.hogFlash || 0) - dt); W.hog.userData.setFlash(W.hogFlash > 0 ? 1 : 0); W.flash = Math.max(0, (W.flash || 0) - dt); bug.userData.setFlash(W.flash > 0 ? 1 : 0); MAT.bug.emissive.setRGB(W.flash > 0 ? .9 : 0, W.flash > 0 ? .25 : 0, W.flash > 0 ? .1 : 0);
+  W.hogFlash = Math.max(0, (W.hogFlash || 0) - dt); W.hog.userData.setFlash(W.hogFlash > 0 ? 1 : 0); W.rbFlash = Math.max(0, (W.rbFlash || 0) - dt); W.rb.userData.setFlash(W.rbFlash > 0 ? 1 : 0); W.flash = Math.max(0, (W.flash || 0) - dt); bug.userData.setFlash(W.flash > 0 ? 1 : 0); MAT.bug.emissive.setRGB(W.flash > 0 ? .9 : 0, W.flash > 0 ? .25 : 0, W.flash > 0 ? .1 : 0);
   if (W.poof !== undefined) { W.poof -= dt; bug.scale.setScalar(Math.max(.01, W.poof / .35)); if (W.poof <= 0) { W.poof = undefined; bug.visible = false; W.respawn = 4; pipPlay(pip, 'victory'); } }
   if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; const r = Math.random() * 6.28; bug.position.set(pip.position.x + Math.cos(r) * 9, 0, pip.position.z + Math.sin(r) * 9); bug.scale.setScalar(1); bug.visible = true; W.bugGoal.copy(bug.position); } }
   for (const p of W.puffs) { const d = new V3().subVectors(pip.position, p.position).setY(0);
@@ -1277,6 +1406,18 @@ function runScene(dt, t) {
       sl.rotation.y += Math.atan2(Math.sin(Math.atan2(d.x, d.z) - sl.rotation.y), Math.cos(Math.atan2(d.x, d.z) - sl.rotation.y)) * Math.min(1, dt * 1.5); }
     sl.userData.anim(sl, t, mv, dt); }
   bug.userData.anim(bug, t, bm, dt);
+      { // Rootback (mini-boss): plod about its spot; when Pip is near, turn, close in slowly, stomp every few seconds
+        const R = W.rb, ru = R.userData; if (!ru.onStomp) ru.onStomp = () => { W.shake = .45; };
+        const to = new V3().subVectors(pip.position, R.position).setY(0), dr = to.length(); let rm = false, rf = null;
+        W.rbT -= dt; W.rbCD = Math.max(0, W.rbCD - dt);
+        if (!ru.act) {
+          if (dr < 10) { rf = to; if (dr > 6.5) { R.position.addScaledVector(to.clone().normalize(), .9 * dt); rm = true; } else if (W.rbCD <= 0) { ru.play('stomp'); W.rbCD = 3.2; } }
+          else { const gg = new V3().subVectors(W.rbGoal, R.position).setY(0); if (gg.length() < .4) { if (W.rbT <= 0) { const r = Math.random() * 6.28; W.rbGoal.set(W.rbHome.x + Math.cos(r) * 4, 0, W.rbHome.z + Math.sin(r) * 4); W.rbT = 2 + Math.random() * 2; } } else { R.position.addScaledVector(gg.normalize(), .9 * dt); rf = gg; rm = true; } }
+        }
+        if (rf) { const want = Math.atan2(rf.x, rf.z); R.rotation.y += Math.atan2(Math.sin(want - R.rotation.y), Math.cos(want - R.rotation.y)) * Math.min(1, dt * 1.5); }
+        ru.anim(R, t, rm, dt);
+        const dp2 = new V3().subVectors(pip.position, R.position).setY(0), L2 = dp2.length(); if (L2 < 3.6 && L2 > 0) pip.position.copy(R.position).addScaledVector(dp2.multiplyScalar(1 / L2), 3.6);
+      }
       { // Bramblehog (charger): wander; when Pip is near, telegraph, curl, roll at where Pip stood, uncurl, rest
         const h = W.hog, hu = h.userData, to = new V3().subVectors(pip.position, h.position).setY(0), dh = to.length(); let hm = false, hf = null;
         W.hogT -= dt; W.hogCD = Math.max(0, W.hogCD - dt);
@@ -1295,6 +1436,7 @@ function runScene(dt, t) {
   // fixed-angle follow camera
   W.camPos.lerp(pip.position, Math.min(1, dt * 4));
   camera.position.copy(W.camPos).add(CAM_OFF); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);
+  if (W.shake > 0) { W.shake = Math.max(0, W.shake - dt); const a = W.shake * .5; camera.position.x += (Math.random() - .5) * a; camera.position.y += (Math.random() - .5) * a; }
   // occluder fade: test sightlines to Pip and (when engaged) the Thornbug
   segB.copy(pip.position).setY(1.1); segA.copy(camera.position);
   const engaged = dp < 7, bugP = bug.position.clone().setY(.6);
