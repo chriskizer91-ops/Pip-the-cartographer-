@@ -22,6 +22,12 @@ const ROOM = (() => {
   const FOES = { thornbug: { name: 'Thornbug', make: MODELS.makeThornbug, scale: 1.15, reach: 1.3 } };
   const WALLS = { '#': { name: 'Wall', h: 3 }, '-': { name: 'Low wall', h: 1 }, 'x': { name: 'Cracked wall', h: 3, breaks: true } };
   const WALL_M = 3;                                   // one stone picture covers 3 squares of wall face
+  const EDGE = { n: 'north', s: 'south', e: 'east', w: 'west' };
+  /* the middle of an exit, and the spot just inside it where Pip arrives */
+  function exitSpot(r, e, inset = 1.4) {
+    const [w, d] = r.size, m = e.at + e.w / 2;
+    return e.side === 'n' ? { x: m, z: inset, face: 180 } : e.side === 's' ? { x: m, z: d - inset, face: 0 } : e.side === 'w' ? { x: inset, z: m, face: 90 } : { x: w - inset, z: m, face: 270 };
+  }
   const HOLDS = ['coins', 'ember_acorn', 'gale_feather', 'glowcap_lantern', 'thistle_shield', 'star_compass'];
   const PIP_TRIS = () => (TRIS.pip ??= MODELS.makePip().userData.tris);
   const TRIS = {};
@@ -63,7 +69,10 @@ const ROOM = (() => {
     r.chests = (raw.chests || []).filter(c => c && typeof c === 'object').map(c => ({ x: X(c.x), z: Z(c.z), rot: num(c.rot, 0) % 360, holds: HOLDS.includes(c.holds) ? c.holds : 'coins', ...(c.hidden ? { hidden: true } : {}) }));
     r.traps = (raw.traps || []).filter(t => t?.k === 'spikes').map(t => ({ k: 'spikes', x: Math.min(w - .5, C(t.x)), z: Math.min(d - .5, C(t.z)) }));
     if (raw.start) r.start = { x: X(raw.start.x), z: Z(raw.start.z), face: num(raw.start.face, 0) % 360 };
-    for (const k of ['height', 'shapes', 'secrets', 'exits']) if (Array.isArray(raw[k])) r[k] = raw[k];   // later steps fill these in
+    // paths out of the room: a gap on one edge, `at` squares from the left (north and south edges) or the top (east and west)
+    r.exits = (raw.exits || []).filter(e => e && EDGE[e.side]).map(e => { const len = e.side === 'n' || e.side === 's' ? w : d, ew = clamp(Math.round(num(e.w, 4)), 2, Math.min(10, len)); return { side: e.side, at: clamp(Math.round(num(e.at, (len - ew) / 2)), 0, len - ew), w: ew }; })
+      .filter((e, i, a) => a.findIndex(o => o.side === e.side) === i);   // one path per edge
+    for (const k of ['height', 'shapes', 'secrets']) if (Array.isArray(raw[k])) r[k] = raw[k];   // later steps fill these in
     return r;
   }
   function fitBox([x, z, bw, bd], w, d) {
@@ -143,7 +152,7 @@ float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, 
     for (const p of room.props) parts.trees += trisOf(p.k);
     for (const f of room.foes) parts.foes += trisOf(f.k);
     for (const i of room.items) parts.treasure += PIECES.tris(i.k);
-    parts.treasure += room.chests.length * PIECES.tris('chest') + room.traps.length * PIECES.tris('spikes');
+    parts.treasure += room.chests.length * PIECES.tris('chest') + room.traps.length * PIECES.tris('spikes') + room.exits.length * 60;
     parts.total = parts.ground + parts.walls + parts.trees + parts.foes + parts.treasure + parts.pip; return parts;
   }
 
@@ -154,6 +163,7 @@ float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, 
     const t = new THREE.TextureLoader().load(url); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; TEXC.set(url, t); return t;
   }
+  const tri = (a, b, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); return g; };
   const SKIRT_SEG = 36, SKIRT_TRIS = SKIRT_SEG * SKIRT_SEG * 2;
   function build(room, ART) {
     const [w, d] = room.size, T = TYPES[room.type], g = new THREE.Group(), grounds = [];
@@ -206,8 +216,18 @@ float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, 
     const items = room.items.map(it => { const m = PIECES.MAKE[it.k](); m.position.set(it.x, 0, it.z); m.visible = !it.hidden; g.add(m); return { k: it.k, m, hidden: !!it.hidden, got: false }; });
     const chests = room.chests.map(c => { const m = PIECES.MAKE.chest(); m.position.set(c.x, 0, c.z); m.rotation.y = c.rot * Math.PI / 180; m.visible = !c.hidden; g.add(m); return { m, holds: c.holds, hidden: !!c.hidden, open: 0, opened: false }; });
     const traps = room.traps.map(t => { const m = PIECES.MAKE.spikes(); m.position.set(t.x, 0, t.z); g.add(m); return { m, x: t.x, z: t.z, up: 0, phase: ((Math.floor(t.x) + Math.floor(t.z)) % 2) * 1.5 }; });
+    // exits: a pair of posts with pennants either side of the gap
+    const exits = room.exits.map(e => {
+      const pb = new MODELS.B(21), along = e.side === 'n' || e.side === 's';
+      for (const t of [e.at, e.at + e.w]) {
+        const x = along ? t : (e.side === 'w' ? .3 : w - .3), z = along ? (e.side === 'n' ? .3 : d - .3) : t;
+        pb.beam([x, 0, z], [x, 1.9, z], .09, .07, 5, 0x8a4d26); pb.add(new THREE.ConeGeometry(.12, .2, 5), 0xe0aa22, { pos: [x, 2, z] });
+        pb.add(tri([x, 1.85, z], [x, 1.45, z], along ? [x + (t === e.at ? -.55 : .55), 1.65, z] : [x, 1.65, z + (t === e.at ? -.55 : .55)]), 0xe9741f, { vary: 0 });
+      }
+      const m = pb.mesh(MODELS.makeMat({ grain: 12 })); m.material.side = THREE.DoubleSide; g.add(m); return { ...e };
+    });
     const pip = MODELS.makePip(); pip.position.set(room.start.x, 0, room.start.z); pip.rotation.y = (180 - room.start.face) * Math.PI / 180; g.add(pip);
-    return { group: g, grounds, occluders, solids, foes, pip, items, chests, traps, cracks, walls: room.walls.map(r => r.split('')), size: [w, d], type: T, start: room.start, tris: countTris(g) };
+    return { group: g, grounds, occluders, solids, foes, pip, items, chests, traps, cracks, exits, id: room.id, name: room.name, walls: room.walls.map(r => r.split('')), size: [w, d], type: T, start: room.start, tris: countTris(g) };
   }
-  return { VERSION, TILE_M, GROUND, TYPES, PROPS, FOES, WALLS, HOLDS, CUT, wallAt, setWall, blank, normalize, fitBox, toText, parse, cell, setCell, build, estimate, countTris, trisOf, artTex };
+  return { VERSION, TILE_M, GROUND, TYPES, PROPS, FOES, WALLS, HOLDS, CUT, EDGE, exitSpot, wallAt, setWall, blank, normalize, fitBox, toText, parse, cell, setCell, build, estimate, countTris, trisOf, artTex };
 })();

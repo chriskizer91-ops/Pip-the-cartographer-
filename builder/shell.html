@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#24301f">
 <title>Pip the Cartographer · Level builder</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a cartographer's field desk: warm, chunky, nothing on screen that isn't needed right now
    PICTURE: the map, edge to edge; tools live in one dock at the thumb, extras in one menu
    COLOUR and TYPE: fox orange, scarf teal, cream felt, moss-dark around the map; Fredoka rounded */
-:root{--bg:#24301f;--card:#fff4e4;--ink:#3b2016;--mute:#7a5a46;--or:#e9741f;--tl:#1f8a77;--line:#e2c4a0;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+:root{--bg:#2e1d12;--card:#f3e4bf;--ink:#3b2016;--mute:#7a5a46;--or:#e9741f;--tl:#1f8a77;--line:#c9a66b;--inkline:#6b4426;--fell:'IM Fell English SC','IM Fell English',Georgia,serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.35 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 button{font:inherit;font-weight:500;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
@@ -22,41 +22,41 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
 /* top bar */
 #top{position:absolute;left:0;right:0;top:0;padding:calc(10px + var(--st)) 10px 0;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
 #top>*{pointer-events:auto}
-#title{background:#1b2417d9;color:#f5e7d3;border-radius:16px;padding:7px 14px 8px;margin-right:auto;max-width:70%}
-#rname{font-weight:600;font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#rtri{font-size:13px;color:#b9c7b5}
-.round{width:52px;height:52px;border-radius:50%;background:#1b2417d9;color:#f5e7d3;display:grid;place-items:center}
+#title{background:#24160dde;box-shadow:0 2px 0 #0004;color:#f5e7d3;border-radius:16px;padding:7px 14px 8px;margin-right:auto;max-width:70%}
+#rname{font-family:var(--fell);font-weight:400;font-size:19px;letter-spacing:.2px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rtri{font-size:13px;color:#d8c49a}
+.round{width:52px;height:52px;border-radius:50%;background:#24160dde;color:#f5e7d3;display:grid;place-items:center}
 .round svg{width:26px;height:26px}
 /* dock + tray */
 #bottom{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;display:flex;flex-direction:column;align-items:stretch;pointer-events:none}
 #bottom>*{pointer-events:auto}
 #selbar{align-self:center;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 8px 10px}
-#selbar button{min-height:52px;padding:0 18px;border-radius:999px;background:var(--card);font-size:17px;box-shadow:0 3px 0 #0003}
+#selbar button{min-height:52px;padding:0 18px;border-radius:999px;background:var(--card);border:2px solid var(--inkline);font-size:17px;box-shadow:0 3px 0 #0003}
 #selbar #delBtn{color:#b3261e}
-#tray{margin:0 8px 8px;background:var(--card);border-radius:20px;padding:8px;display:flex;flex-direction:column;gap:6px;box-shadow:0 6px 18px -8px #0008}
+#tray{margin:0 8px 8px;background:var(--card);border:2px solid var(--inkline);outline:1px solid #f3e4bf;outline-offset:-5px;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px;box-shadow:0 6px 18px -8px #0008}
 .picks{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
-.cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.cats button{flex:1 0 auto;min-height:40px;padding:0 12px;border-radius:999px;font-size:14px;border:2px solid var(--line)}.cats button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+.cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.cats button{flex:1 0 auto;min-height:40px;padding:0 12px;border-radius:999px;font-size:14px;border:2px solid var(--line)}.cats button[aria-pressed=true]{background:#6b4426;border-color:#6b4426;color:#f3e4bf}
 .pick{flex:1 0 72px;max-width:96px;min-height:84px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;border:3px solid transparent;padding:4px 2px}
-.pick[aria-pressed=true]{border-color:var(--or);background:#fde3c8}
+.pick[aria-pressed=true]{border-color:#b8452a;background:#e8cf98}
 .pick .sw{width:46px;height:46px;border-radius:10px;image-rendering:pixelated;background-size:184px 184px;box-shadow:inset 0 0 0 2px #0002}
 .pick canvas{width:52px;height:52px}
 .pick.size b,.pick b.x{font-size:24px;line-height:46px;height:46px}.pick .sw.wall{background-size:92px 92px}.pick .sw.low{height:24px;margin-top:22px}
-#dock{background:var(--card);border-radius:22px 22px 0 0;display:flex;padding:6px 6px calc(6px + var(--sb));box-shadow:0 -4px 18px -8px #0008}
+#dock{background:var(--card);border-top:3px double var(--inkline);border-radius:14px 14px 0 0;display:flex;padding:6px 6px calc(6px + var(--sb));box-shadow:0 -4px 18px -8px #0008}
 #dock button{flex:1;min-height:66px;padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}
 #dock svg{width:28px;height:28px}
-#dock button[aria-pressed=true]{background:#fde3c8;color:#b8520e}
+#dock button[aria-pressed=true]{background:#e8cf98;color:#8a2e12;box-shadow:inset 0 -3px 0 #b8452a}
 #dock button:disabled{opacity:.35}
-#dock #playBtn{background:var(--or);color:#fff;margin-left:4px;flex:1.15}
+#dock #playBtn{background:var(--or);color:#fff;box-shadow:inset 0 0 0 2px #fff4,0 2px 0 #8a3a0e;margin-left:4px;flex:1.15}
 /* menu */
 #menu{position:absolute;inset:0;background:#0007;display:flex;justify-content:flex-end;align-items:flex-start;padding:calc(70px + var(--st)) 10px 10px}
-#menu .sheet{background:var(--card);border-radius:20px;padding:8px;width:min(300px,100%);display:flex;flex-direction:column;box-shadow:0 10px 30px -10px #000a}
+#menu .sheet{background:var(--card);border:2px solid var(--inkline);border-radius:20px;padding:8px;width:min(300px,100%);display:flex;flex-direction:column;box-shadow:0 10px 30px -10px #000a}
 #menu .sheet button{min-height:54px;text-align:left;padding:0 16px;border-radius:12px;font-size:17px}
 #menu .sheet button:active{background:#fde3c8}
 #menu hr{border:0;border-top:2px solid var(--line);margin:4px 8px}
 #help{position:absolute;inset:0;background:#0008;display:grid;place-items:center;padding:20px}
 #help .sheet{background:var(--card);border-radius:20px;padding:18px 20px;max-width:380px}
-#help h2{margin:0 0 8px;font-size:21px}#help p{margin:6px 0;font-size:16px}
-#ask{position:absolute;inset:0;background:#0008;display:grid;place-items:center;padding:20px}#ask .sheet{background:var(--card);border-radius:20px;padding:18px 20px;max-width:380px}#ask h2{margin:0 0 6px;font-size:21px}#ask .two{display:flex;gap:8px;margin-top:12px}#ask .two button{flex:1;min-height:50px;border-radius:999px;font-size:16px;border:2px solid var(--line)}#ask #askYes{background:var(--or);border-color:var(--or);color:#fff}
+#help h2{margin:0 0 8px;font-size:24px;font-family:var(--fell);font-weight:400}#help p{margin:6px 0;font-size:16px}
+#ask{position:absolute;inset:0;background:#0008;display:grid;place-items:center;padding:20px}#ask .sheet{background:var(--card);border-radius:20px;padding:18px 20px;max-width:380px}#ask h2{margin:0 0 6px;font-size:24px;font-family:var(--fell);font-weight:400}#ask .two{display:flex;gap:8px;margin-top:12px}#ask .two button{flex:1;min-height:50px;border-radius:999px;font-size:16px;border:2px solid var(--line)}#ask #askYes{background:var(--or);border-color:var(--or);color:#fff}
 #help button{margin-top:10px;min-height:50px;width:100%;border-radius:999px;background:var(--or);color:#fff;font-size:17px}
 /* play */
 #view{position:absolute;inset:0;background:#7fc4ef}
@@ -72,7 +72,34 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
 #pad{position:absolute;right:12px;bottom:calc(14px + var(--sb));display:flex;gap:10px;align-items:flex-end}
 #pad button{min-width:84px;min-height:64px;padding:0 18px;border-radius:999px;background:#fff8ee;color:#3b2016;font-size:18px;box-shadow:0 4px 0 #0004}
 #pad #atkBtn{background:var(--or);color:#fff;min-width:104px;min-height:84px;font-size:20px}
-#toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(190px + var(--sb));background:#1b2417eb;color:#f5e7d3;padding:10px 18px;border-radius:999px;font-size:15px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;transition:opacity .25s}
+#fadeMap{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity 1.5s ease-in,transform 1.6s ease-in}#fadeMap.go{opacity:0;transform:scale(1.25)}
+
+#menu[data-scope=world] .r{display:none}
+#worldv{position:fixed;inset:0}#wmap{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.topbar{position:absolute;left:0;right:0;top:0;padding:calc(10px + var(--st)) 10px 0;display:flex;gap:8px;align-items:flex-start;pointer-events:none}.topbar>*{pointer-events:auto}
+.titlebox{background:#24160dde;color:#f5e7d3;border-radius:16px;padding:7px 14px 8px;margin-right:auto;box-shadow:0 2px 0 #0004}.titlebox .fell{font-family:var(--fell);font-size:19px;display:block}.titlebox .sub{font-size:13px;color:#d8c49a}
+#wbottom{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:560px}
+.dock{background:var(--card);border-top:3px double var(--inkline);border-radius:14px 14px 0 0;display:flex;padding:6px 6px calc(6px + var(--sb));box-shadow:0 -4px 18px -8px #0008}
+.dock button{flex:1;min-height:66px;padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px}.dock svg{width:28px;height:28px}.dock button:disabled{opacity:.35}
+.dock .go{background:var(--or);color:#fff;margin-left:4px;flex:1.15;box-shadow:inset 0 0 0 2px #fff4,0 2px 0 #8a3a0e}
+#types,#rset{position:absolute;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:5}
+#types .sheet,#rset .sheet{background:var(--card);border:2px solid var(--inkline);border-radius:18px;padding:16px 16px 12px;width:min(400px,100%);max-height:92vh;overflow:auto}
+#types h2,#rset h2{margin:0 0 4px;font:400 24px var(--fell)}#types p{margin:0 0 10px}
+#typesList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tcard{display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:6px;border-radius:12px;border:2px solid var(--line);font:400 16px var(--fell)}.tcard canvas{width:100%;height:auto;border-radius:8px;image-rendering:pixelated}.tcard[aria-pressed=true]{border-color:#b8452a;background:#e8cf98}
+.plain{margin-top:10px;min-height:48px;width:100%;border-radius:999px;border:2px solid var(--line)}
+.lab{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+#rsName,.field{font:inherit;font-size:17px;width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:#fffaf0;color:var(--ink);text-align:left}
+#rsSize{display:flex;gap:6px}#rsSize button{flex:1;min-height:48px;border-radius:12px;border:2px solid var(--line);font-size:17px}#rsSize button[aria-pressed=true]{background:#6b4426;border-color:#6b4426;color:#f3e4bf}
+#rsDone{margin-top:14px;min-height:50px;width:100%;border-radius:999px;background:var(--or);color:#fff;font-size:17px}
+#pmapBtn{position:absolute;left:10px;top:calc(124px + var(--st))}
+#pmap{position:absolute;inset:0;background:#2e1d12f2;display:flex;flex-direction:column;align-items:stretch;padding:calc(64px + var(--st)) 8px calc(16px + var(--sb));z-index:4}
+#pmapCv{flex:1;width:100%;min-height:0}#pmapNote{text-align:center;color:#f3e4bf;margin:6px 0 0;font-size:15px}
+#travel{position:absolute;inset:0;background:#efdfb8;display:grid;place-items:center;opacity:0;pointer-events:none;z-index:3}
+#travel.go{animation:trav 1.25s ease-in-out}@keyframes trav{0%{opacity:0}28%{opacity:1}62%{opacity:1}100%{opacity:0}}
+#travel .scroll{font:400 34px var(--fell);color:#3e2414;padding:10px 34px;border-top:2px solid #6b4426;border-bottom:2px solid #6b4426}
+@media (prefers-reduced-motion:reduce){#travel.go{animation-duration:.4s}#fadeMap{transition:none}}
+#toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(190px + var(--sb));background:#1b2417eb;color:#f5e7d3;padding:10px 18px;border-radius:18px;font-size:15px;line-height:1.3;text-align:center;width:max-content;max-width:min(92vw,520px);z-index:6;pointer-events:none;opacity:0;transition:opacity .25s}
 #toast.on{opacity:1}
 </style>
 </head>
@@ -81,10 +108,11 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
   <canvas id="map" aria-label="Room map. Drag to paint or place."></canvas>
   <header id="top">
     <div id="title"><span id="rname">Clover Meadow</span><span id="rtri"></span></div>
+    <button class="round" id="worldBtn" aria-label="World map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
     <button class="round" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19" cy="12" r="2.3"/></svg></button>
   </header>
   <div id="bottom">
-    <div id="selbar" hidden><button id="turnBtn">Turn</button><button id="holdBtn">Holds</button><button id="hideBtn">Hide</button><button id="delBtn">Delete</button></div>
+    <div id="selbar" hidden><button id="turnBtn">Turn</button><button id="holdBtn">Holds</button><button id="hideBtn">Hide</button><button id="narrowBtn">Narrower</button><button id="widerBtn">Wider</button><button id="delBtn">Delete</button></div>
     <div id="tray" hidden></div>
     <nav id="dock" aria-label="Tools">
       <button data-tool="paint" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-8.5 8.5H6v-5.5z"/><path d="M12 6l6 6"/></svg>Ground</button>
@@ -95,16 +123,48 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
       <button id="playBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 001.5.9l12-7.5a1 1 0 000-1.8l-12-7.5A1 1 0 007 4.5z"/></svg>Play</button>
     </nav>
   </div>
+
+</div>
+
+<div id="worldv" hidden>
+  <canvas id="wmap" aria-label="World map. Tap a room to pick it, a + to add one."></canvas>
+  <header id="wtop" class="topbar">
+    <div class="titlebox"><span id="wname" class="fell">Pip's World</span><span id="wcount" class="sub"></span></div>
+    <button class="round" id="wmenuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19" cy="12" r="2.3"/></svg></button>
+  </header>
+  <div id="wbottom"><nav class="dock" aria-label="World tools">
+    <button id="wbuild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-8.5 8.5H6v-5.5z"/><path d="M12 6l6 6"/></svg>Build it</button>
+    <button id="wstart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 6.3 6.8.5-5.2 4.4 1.6 6.6L12 16.3 6.2 19.8l1.6-6.6L2.6 8.8l6.8-.5z"/></svg>Start here</button>
+    <button id="wdel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Tear out</button>
+    <button id="wplay" class="go"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 001.5.9l12-7.5a1 1 0 000-1.8l-12-7.5A1 1 0 007 4.5z"/></svg>Play</button>
+  </nav></div>
+</div>
+<div id="play" hidden>
+  <div id="view"><canvas id="cv" aria-label="Playing the room"></canvas></div>
+  <canvas id="fadeMap" aria-hidden="true"></canvas>
+  <button class="round" id="pmapBtn" aria-label="Pip's map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+  <div id="travel"><div class="scroll"><span id="travelName"></span></div></div>
+  <div id="pmap" hidden><canvas id="pmapCv"></canvas><p id="pmapNote"></p></div>
+  <button id="backBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Build</button>
+  <div id="hud"><span id="hearts"></span><span id="coins">0</span><span id="finds"></span></div>
+  <div id="ptri"><b id="ptriN">0</b> triangles drawn<div class="meter"><div id="pbar"></div></div><span id="ptriC">of the 1,000,000 ceiling</span></div>
+  <div id="pad"><button id="rollBtn">Roll</button><button id="atkBtn">Attack</button></div>
+</div>
   <div id="menu" hidden><div class="sheet" role="menu">
-    <button data-act="new">New room</button>
-    <button data-act="save">Save room file</button>
-    <button data-act="open">Open room file</button>
-    <button data-act="demo">Open the dungeon demo</button>
-    <button data-act="copy">Copy room file</button>
+    <button data-act="settings" class="r">Room settings</button>
+    <button data-act="new" class="r">Clear this room</button>
+    <button data-act="demo" class="r">Open the dungeon demo here</button>
+    <hr class="r">
+    <button data-act="saveworld">Save world file</button>
+    <button data-act="copyworld">Copy world file</button>
+    <button data-act="save" class="r">Save room file</button>
+    <button data-act="copy" class="r">Copy room file</button>
+    <button data-act="open">Open a file</button>
     <hr>
-    <button data-act="grid">Grid lines: on</button>
-    <button data-act="fit">Fit room on screen</button>
-    <button data-act="redo">Redo</button>
+    <button data-act="grid" class="r">Grid lines: on</button>
+    <button data-act="style" class="r">Map style: ink</button>
+    <button data-act="fit" class="r">Fit room on screen</button>
+    <button data-act="redo" class="r">Redo</button>
     <hr>
     <button data-act="help">How to use</button>
   </div></div>
@@ -115,19 +175,18 @@ button:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
     <p><b>Place</b>: trees, creatures, treasure and traps. Tap to put one down. Drag to scatter trees, lay a coin trail or a row of spikes.</p>
     <p><b>Move</b>: drag things around. Tap one to turn or delete it. Drag the orange corner of a Thornbug's box to change where it patrols. Tap a chest to pick what it holds. Hide a chest or an item and it only appears when Pip comes close.</p>
     <p><b>Two fingers</b> move and zoom the map. On a laptop, use the mouse wheel and right-drag.</p>
-    <p><b>Play</b> drops Pip in, with the game's own camera.</p>
+    <p><b>Paths</b> (in Place) open a way out on an edge. On the <b>world map</b> (the map button at the top), rooms side by side are joined where both have a path on the facing edges. Tap the gap between two rooms to open or close a path, and tap a + square to add a room.</p>
+    <p><b>Play</b> drops Pip in, with the game's own camera. Walk out through a path and he goes into the next room. His map button shows the rooms he has mapped so far.</p>
     <button id="helpOk">Got it</button>
   </div></div>
   <div id="ask" hidden><div class="sheet"><h2 id="askQ"></h2><p id="askP"></p><div class="two"><button id="askNo">Keep this room</button><button id="askYes">Go ahead</button></div></div></div>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
-</div>
-<div id="play" hidden>
-  <div id="view"><canvas id="cv" aria-label="Playing the room"></canvas></div>
-  <button id="backBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Build</button>
-  <div id="hud"><span id="hearts"></span><span id="coins">0</span><span id="finds"></span></div>
-  <div id="ptri"><b id="ptriN">0</b> triangles drawn<div class="meter"><div id="pbar"></div></div><span id="ptriC">of the 1,000,000 ceiling</span></div>
-  <div id="pad"><button id="rollBtn">Roll</button><button id="atkBtn">Attack</button></div>
-</div>
+<div id="types" hidden><div class="sheet"><h2 id="typesQ"></h2><p id="typesP"></p><div id="typesList"></div><button id="typesNo" class="plain">Never mind</button></div></div>
+<div id="rset" hidden><div class="sheet"><h2>Room settings</h2>
+  <label class="lab" for="rsName">Name</label><input id="rsName" maxlength="40" autocomplete="off">
+  <span class="lab">Type</span><button id="rsType" class="field"></button>
+  <span class="lab">Size in squares</span><div id="rsSize"><button data-n="32">32</button><button data-n="48">48</button><button data-n="64">64</button><button data-n="96">96</button></div>
+  <button id="rsDone">Done</button></div></div>
 <div id="toast" role="status"></div>
 <script>window.__TEX = __TEXJSON__; window.__ROOMART = __ROOMART__; window.__DEMO = __DEMO__;</script>
 <script type="importmap">{"imports":{"three":"__THREEURL__"}}</script>

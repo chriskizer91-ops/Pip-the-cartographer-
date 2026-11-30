@@ -16,7 +16,7 @@ import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 url, out = sys.argv[1], sys.argv[2]
-want = sys.argv[3] if len(sys.argv) > 3 else 'clover_meadow'
+want = sys.argv[3] if len(sys.argv) > 3 else 'all'
 
 
 def fail(msg):
@@ -48,7 +48,9 @@ js = '\n'.join([
     block,
     open(os.path.join(ROOT, 'shared', 'pieces.js')).read(),
     open(os.path.join(ROOT, 'shared', 'room.js')).read(),
+    open(os.path.join(ROOT, 'shared', 'world.js')).read(),
     open(os.path.join(ROOT, 'shared', 'play.js')).read(),
+    open(os.path.join(ROOT, 'shared', 'inkmap.js')).read(),
     open(os.path.join(HERE, 'editor.js')).read(),
 ])
 s = open(os.path.join(HERE, 'shell.html')).read()

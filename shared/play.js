@@ -5,7 +5,7 @@
 const PLAY = (() => {
   const V3 = THREE.Vector3, sm = x => x * x * (3 - 2 * x);
   const CAM_OFF = new V3(0, 7.5, 11), RES_H = 360, RES_W = 240;
-  function create({ canvas, wrap, onTris, onHud, onMsg }) {
+  function create({ canvas, wrap, onTris, onHud, onMsg, onTravel, onEnter }) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
@@ -23,7 +23,19 @@ const PLAY = (() => {
     }
     function disposeAll(o) { o.traverse(c => { if (c.geometry) c.geometry.dispose(); }); }
 
-    function load(room, ART) {
+    /* one journey: hearts, coins and finds carry from room to room, and so does what Pip already
+       picked up, opened or broke in each room he has been in */
+    let S = null, WORLDF = null, ARTF = null;
+    const fresh = () => ({ hearts: 3, coins: 0, found: [], visited: new Set(), done: {} });
+    function playWorld(world, roomId, art) { WORLDF = world; ARTF = art; S = fresh(); enter(roomId, null, true); }
+    function enter(id, arrive, intro) {
+      const e = WORLD.byId(WORLDF, id), r = JSON.parse(JSON.stringify(e.room));
+      let spot = r.start;
+      if (arrive) { const x = WORLD.exitOn(r, arrive); spot = x ? ROOM.exitSpot(r, x) : ROOM.exitSpot(r, { side: arrive, at: (arrive === 'n' || arrive === 's' ? r.size[0] : r.size[1]) / 2 - 1, w: 2 }); }
+      r.start = spot; load(r, ARTF, { intro }); S.visited.add(id); onEnter?.(id, e.room.name);
+    }
+    function load(room, ART, opts = {}) {
+      if (!S) S = fresh();
       if (W) { scene.remove(W.group); disposeAll(W.group); }
       backdrop.clear();
       const A = ART.types[room.type] || ART.types.clover_meadow;
@@ -33,8 +45,14 @@ const PLAY = (() => {
       band(A.hills, 70, 2 * Math.PI * 70 / 4 / A.hillsAspect * .9, -2.5, 4, true, -10);
       W = ROOM.build(room, ART);
       scene.add(W.group); scene.background = new THREE.Color(W.type.sky); scene.fog = new THREE.Fog(W.type.fog, 26 * camK, 60 * camK);
-      W.camPos = W.pip.position.clone(); W.target = null; W.hearts = 3; W.coins = 0; W.found = []; W.ouch = 0; W.knock = null;
-      hud(); return W;
+      W.camPos = W.pip.position.clone(); W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
+      Object.defineProperties(W, { hearts: { get: () => S.hearts, set: v => S.hearts = v }, coins: { get: () => S.coins, set: v => S.coins = v }, found: { get: () => S.found } });
+      // put back what this journey already changed here
+      const done = S.done[W.id] ||= { items: [], chests: [], cracks: [] };
+      done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
+      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } });
+      done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); W.walls[k.z][k.x] = '.'; } });
+      W.done = done; hud(); return W;
     }
     /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
        The camera keeps the test room's angle. On a screen narrower than the test room's (3:4), it backs
@@ -55,7 +73,7 @@ const PLAY = (() => {
       const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), camera);
       const hit = ray.intersectObjects(W.grounds)[0]; return hit ? hit.point.setY(0) : null;
     }
-    canvas.addEventListener('pointerdown', e => { if (!running) return; canvas.setPointerCapture(e.pointerId); held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; const p = groundAt(e.clientX, e.clientY); if (p) { W.target = p; spawnMarker(p); } });
+    canvas.addEventListener('pointerdown', e => { if (!running || W.intro < 1) return; canvas.setPointerCapture(e.pointerId); held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; const p = groundAt(e.clientX, e.clientY); if (p) { W.target = p; spawnMarker(p); } });
     canvas.addEventListener('pointermove', e => { if (!running || !held || held.id !== e.pointerId) return; const p = groundAt(e.clientX, e.clientY); if (p) W.target = p; });
     const up = e => { if (held && held.id === e.pointerId) held = null; };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -78,7 +96,7 @@ const PLAY = (() => {
     function hurt(from) {
       if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt');
       const k = new V3().subVectors(W.pip.position, from).setY(0); if (k.lengthSq() < 1e-4) k.set(0, 0, 1); W.knock = k.normalize().multiplyScalar(5);
-      if (W.hearts <= 0) { W.hearts = 3; W.respawn = .6; say('Ouch! Pip gets back up at the start'); }
+      if (W.hearts <= 0) { W.hearts = 0; W.respawn = .6; say('Ouch! Pip gets back up where he came in'); }
       hud();
     }
     function give(k) {
@@ -110,18 +128,29 @@ const PLAY = (() => {
       }
       if (W.knock) { pip.position.addScaledVector(W.knock, dt); W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
       W.ouch = Math.max(0, W.ouch - dt);
-      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); W.camPos.copy(pip.position); W.target = null; W.knock = null; } }
+      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); S.hearts = 3; hud(); W.camPos.copy(pip.position); W.target = null; W.knock = null; } }
       for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
       for (const c of W.chests) if (c.m.visible) { const dx = pip.position.x - c.m.position.x, dz = pip.position.z - c.m.position.z, dd = Math.hypot(dx, dz); if (dd < .95 && dd > 0) { pip.position.x = c.m.position.x + dx / dd * .95; pip.position.z = c.m.position.z + dz / dd * .95; } }
       pushOut(pip.position, .35);
       pip.position.x = THREE.MathUtils.clamp(pip.position.x, .4, rw - .4); pip.position.z = THREE.MathUtils.clamp(pip.position.z, .4, rd - .4);
+      // paths out: step onto the very edge inside an exit and Pip walks into the room next door
+      W.exitCool = Math.max(0, W.exitCool - dt);
+      if (!W.exitCool && !W.leaving) for (const e of W.exits) {
+        const p = pip.position, along = e.side === 'n' || e.side === 's' ? p.x : p.z, edge = e.side === 'n' ? p.z : e.side === 's' ? rd - p.z : e.side === 'w' ? p.x : rw - p.x;
+        if (edge < .7 && along > e.at && along < e.at + e.w) {
+          const t = WORLDF && WORLD.travel(WORLDF, W.id, e.side);
+          if (!t) { say(WORLDF ? 'The map ends here. Draw a room beyond it on the world map.' : 'This path leads off the map.'); W.exitCool = 2; W.target = null; W.knock = new V3(-WORLD.STEP[e.side][0], 0, -WORLD.STEP[e.side][1]).multiplyScalar(3); }
+          else { W.leaving = true; W.target = null; const name = WORLD.byId(WORLDF, t.to).room.name; onTravel?.(name); setTimeout(() => { if (running) enter(t.to, t.arrive, false); }, 380); }
+          break;
+        }
+      }
       // treasure: hidden things appear when Pip comes close; walking over a coin or a findable picks it up
       for (const it of W.items) {
         if (it.got) continue; const d = Math.hypot(pip.position.x - it.m.position.x, pip.position.z - it.m.position.z);
         if (it.hidden && !it.m.visible && d < 2.6) { it.m.visible = true; it.pop = 0; say('Something was hidden here!'); }
         if (it.pop !== undefined) { it.pop = Math.min(1, it.pop + dt * 3); it.m.scale.setScalar(sm(it.pop)); if (it.pop >= 1) it.pop = undefined; }
         it.m.rotation.y += dt * 2.2; it.m.position.y = Math.sin(t * 3 + it.m.position.x) * .06;
-        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; give(it.k); }
+        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; W.done.items.push(W.items.indexOf(it)); give(it.k); }
       }
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
@@ -163,18 +192,27 @@ const PLAY = (() => {
           if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
-          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; give(c.holds); } }
+          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); give(c.holds); } }
         // three swings break a cracked wall and open the way
         for (const k of W.cracks) { if (!k.m.parent) continue; const d = new V3(k.x + .5 - pip.position.x, 0, k.z + .5 - pip.position.z);
           if (d.length() < 1.9 && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25;
-            if (k.hits >= 3) { k.crumble = .4; W.walls[k.z][k.x] = '.'; if (!W.saidSecret) { W.saidSecret = true; say('The cracked wall broke. A secret way!'); } } } } } }
+            if (k.hits >= 3) { k.crumble = .4; W.walls[k.z][k.x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); if (!W.saidSecret) { W.saidSecret = true; say('The cracked wall broke. A secret way!'); } } } } } }
       for (const k of W.cracks) {
         if (k.shake > 0) { k.shake -= dt; k.m.position.x = Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
         if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
       }
-      // fixed-angle follow camera
+      // fixed-angle follow camera; on arrival it first swoops down from straight above, like the map coming to life
       W.camPos.lerp(pip.position, Math.min(1, dt * 4));
-      camera.position.copy(W.camPos).addScaledVector(CAM_OFF, camK); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);
+      camera.position.copy(W.camPos).addScaledVector(CAM_OFF, camK); const look = new V3(W.camPos.x, W.camPos.y + 1, W.camPos.z);
+      if (W.intro < 1) {
+        W.intro = Math.min(1, W.intro + dt / 1.9); const e = sm(sm(W.intro)), fh = Math.tan(camera.fov * Math.PI / 360);
+        const H0 = Math.max(rd / 2 / fh, rw / 2 / (fh * camera.aspect)) * 1.08, P0 = new V3(rw / 2, H0, rd / 2 + H0 * .04), L0 = new V3(rw / 2, 0, rd / 2);
+        camera.far = Math.max(200, H0 * 1.5); camera.updateProjectionMatrix();
+        camera.position.lerpVectors(P0, camera.position, e); look.lerpVectors(L0, look, e);
+        scene.fog.near = THREE.MathUtils.lerp(H0 * 2, 26 * camK, e); scene.fog.far = THREE.MathUtils.lerp(H0 * 3, 60 * camK, e);
+        if (W.intro >= 1) { camera.far = 200; camera.updateProjectionMatrix(); }
+      }
+      camera.lookAt(look);
       // trees in the sightline to Pip, or to the foe he's fighting, dither out; foes never fade
       segB.copy(pip.position).setY(1.1); segA.copy(camera.position);
       const bugP = engaged ? engaged.m.position.clone().setY(.6) : null;
@@ -209,7 +247,7 @@ const PLAY = (() => {
       for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);   // flip: GL reads bottom-up
       cx.putImageData(id, 0, 0); return c;
     }
-    return { load, start, stop, attack, roll, resize, snapshot, renderer, get world() { return W; }, camera, scene };
+    return { load, playWorld, start, stop, attack, roll, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene };
   }
   return { create, CAM_OFF };
 })();
