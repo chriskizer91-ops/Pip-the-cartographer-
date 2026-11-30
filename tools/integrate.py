@@ -18,7 +18,8 @@ CREATURES = [
   ('mosslug', 'makeMosslug', 'Mosslug', 1.2, 8.5, 2200, ['guard', 'unguard', 'hurt'],
    'Sculpted to your Mosslug turnaround, painted from the art, baked onto this game model.'),
 ]
-ready = [c for c in CREATURES if os.path.exists(f'{W}models/{c[0]}/{c[0]}.js') and os.path.exists(f'{W}models/{c[0]}/{c[0]}.tex.json')]
+DONE = {'thornbug', 'puffcap', 'glimmerwing', 'bramblehog'}  # only creatures whose helper reported back and were checked
+ready = [c for c in CREATURES if c[0] in DONE and os.path.exists(f'{W}models/{c[0]}/{c[0]}.js') and os.path.exists(f'{W}models/{c[0]}/{c[0]}.tex.json')]
 
 js = open(W + 'app_pip_v5.js').read()
 tj = json.load(open(W + 'tex_pip_v5.json'))
