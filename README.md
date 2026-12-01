@@ -20,7 +20,7 @@ The **model viewer** (`viewer/index.html`) is the first piece. It shows the game
 | Bramble | Shopkeeper NPC. Sculpted at 2.24M triangles, painted and baked; pots, scrolls, jar, herbs and a glowing, swinging lantern are real parts. Idle, waddle, wave, talk, nod; in Clover Hill he turns to Pip and waves. | 4,950 |
 | Items tab | Clover Blade (592, now in Pip's hand, glint), Star Compass (574, lid opens, needle turns), Ember Acorn (436, glowing cracks, throw with flame trail), Gale Feather (614 with ribbons, gust), Glowcap Lantern (718, glow, reveal), Thistle Shield (713, block). Each sculpted at over 1M triangles per pair, painted from the sheets and baked. | 436–718 each |
 | Findables tab | Treasure Chest (440, lid opens with a light burst), Mossy Pedestal (342, floats an item), Sparkle Ring (182, collect burst), Cracked Boulder (466, breaks into 5 chunks to reveal a secret). In Clover Hill: swing to open the chest or break the boulder (hides the Star Compass); walk to the pedestal to take the Ember Acorn. | 182–466 each |
-| Oak / Pine | Trees | 676 / 84 |
+| Trees & rocks tab | Oak (892), Birch (772), Pine (176), Mossy Boulder (215), Small Rock (99), Flower Bush (559). Sculpted from the environment kit, painted and baked, one mesh each with a gentle canopy sway. They replace the old hand-made trees in Clover Hill (52 planted). | 99–892 each |
 | Clover Hill | A test room with every creature in it (about 19,000 triangles on screen). Tap to walk, then use Attack or Roll. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades. Three hits knock it out. | about 8,000 on screen |
 
 How it gets its look:
@@ -45,7 +45,7 @@ How it gets its look:
 | `viewer/` | The built viewer: one self-contained page (three.js r170 from jsDelivr, textures inlined) |
 | `src/` | The viewer's source: `app.js` (all the models, materials, animation and test room), `shell.html` (the page around it), `tex.json` (the textures as inlined images), `build.py` (puts the three together) |
 | `tools/` | Chrome screenshot scripts Claude uses to check the work against the reference art; `tools/pip-bake/` is the Pip sculpt, paint and bake pipeline (`run_all.sh` reruns it) |
-| `models/` | One folder per creature: its code, texture data, comparison pictures and the scripts that built it. `tools/integrate.py` adds every finished creature to the viewer; `tools/BRIEF.md` is the brief each model helper follows. |
+| `models/` | One folder per creature: its code, texture data, comparison pictures and the scripts that built it. `tools/integrate.py` adds every finished creature and item group to the viewer (`tools/flora_scene.py` plants the new trees in Clover Hill); `tools/BRIEF.md` is the brief each model helper follows. |
 | `docs/` | `image-prompts.md` (every image prompt for the game) and `screens/` (comparison pictures) |
 | `art/reference/` | The Pip concept art and the reference sheets: turnarounds, head turnarounds, expressions, pose sheets, gear, sword and swatches |
 | `art/clover-hill-packs/` | The seven original Clover Hill sprite and texture packs |

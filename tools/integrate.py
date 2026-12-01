@@ -160,7 +160,7 @@ GROUPS = [  # folder, list name, tab label, {object key: [move buttons]}, note
   ('flora', 'FLORA_LIST', 'Trees & rocks', None, None),
   ('builds', 'BUILDS_LIST', 'Props', None, None),
 ]
-GDONE = {'gear', 'charms', 'relics', 'finds'}
+GDONE = {'gear', 'charms', 'relics', 'finds', 'flora'}
 gready = [gr for gr in GROUPS if gr[0] in GDONE and os.path.exists(f'{W}models/{gr[0]}/{gr[0]}.js')]
 if gready:
     rep('/* ======================= TREES + PROPS', '\n'.join(open(f'{W}models/{gr[0]}/{gr[0]}.js').read() for gr in gready) + '\n/* ======================= TREES + PROPS')
@@ -199,6 +199,10 @@ if gready:
     # stats: count the picked object's triangles
     rep("  const d = current.userData.tris ?? current.userData.tris;", "  let d = current.userData.tris; if (d === undefined) { d = 0; current.traverse(o => { if (o.isMesh && o.geometry) d += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); d = Math.round(d); }")
     rep("${current.userData.pieces} piece${current.userData.pieces > 1 ? 's' : ''}", "${current.userData.pieces || 1} piece${(current.userData.pieces || 1) > 1 ? 's' : ''}")
+if 'flora' in GDONE:  # the new trees, rocks and bush replace the old hand-made ones in Clover Hill; old Oak and Pine tabs go
+    exec(open(W + 'flora_scene.py').read())
+    rep("  oak: { label: 'Oak', make: () => makeOak(4), target: 2, dist: 10.5, budget: 1000, note: 'Six jittered icosphere blobs make the canopy. Upward faces get lit leaf colours.' },\n", "")
+    rep("  pine: { label: 'Pine', make: () => makePine(9), target: 1.9, dist: 10, budget: 300, note: 'Four stacked cones. Cheap enough to plant hundreds of them.' },\n", "")
 if 'finds' in GDONE and 'charms' in GDONE and 'gear' in GDONE:  # Clover Hill: a chest, a pedestal with the Ember Acorn, a cracked boulder hiding the Star Compass; walk up and swing to open/break
     rep("world = { g, occluders, solids, pip, bug,", """const finds = [];
   { const ch = makeTreasureChest(); ch.position.set(3, 0, -7); ch.rotation.y = .4; g.add(ch); finds.push({ o: ch, kind: 'chest', done: false }); solids.push([3, -7, .5]); }

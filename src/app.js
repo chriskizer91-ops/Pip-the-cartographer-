@@ -1965,6 +1965,121 @@ const FINDS_LIST = [
   { key: 'crackedBoulder', label: 'Cracked Boulder', make: makeCrackedBoulder, get tris() { findsInit(); return findsTris(['b0', 'b1', 'b2', 'b3', 'b4', 'bglow', 'bstar']); }, acts: ['break', 'reset'] }
 ];
 
+/* ======================= FLORA: Oak, Birch, Pine, Mossy Boulder, Small Rock, Flower Bush (world props for Clover Hill) =======================
+   Each fitted to its one three-quarter drawing on refs/batch6/environment_kit_b.png, sculpted dense (1.61 million triangles for the six),
+   painted straight from the drawing, then baked onto these small game meshes and ONE shared atlas (nearest filtering).
+   Every prop is ONE mesh (trunk and canopy together) sharing one cached geometry, so they instance cheaply. Feet / base at y = 0, front +z.
+   Needs: THREE, window.__TEX (keys flora_atlas, flora_mesh, flora_rig), tex(key). Paste after the other model code in app.js.
+   makeFloraOak(), makeFloraBirch(), makeFloraPine()  (trees, 4.5 / 4.5 / 5 units tall)
+   makeFloraMossyBoulder(), makeFloraSmallRock()       (1.6 / 0.7 units tall, no motion)
+   makeFloraFlowerBush()                                 (1.2 units tall)
+   They replace the old hand-made makeOak / makePine (named with the flora prefix so both can live in app.js until the old ones go).
+   root.userData:
+     tris, pieces (1), mat (the prop's material: uFade for the camera dither fade), setFade(v), setFlash(v),
+     anim(root, t, moving, dt): very gentle sway of the canopy / bush (a sway weight per vertex: trunk and rocks never move),
+       per-prop phase from its world position, so a forest does not sway in step. Calling it once per frame for any one prop that
+       uses a shared material is enough (see opts.mat).
+     play(name): no one-shots for these.
+     canopy = { y, r }: canopy centre height and radius (trees + bush), for the camera-fade test (scale both by the prop's scale).
+     trunkR: trunk radius at the ground (trees), for collision.  foot = { x, z, r }: footprint circle (rocks + bush), for collision.
+   opts: { mat } shares one material between many props (one shader uniform set; they then fade together), { sway } scales the sway.
+   ======================= */
+let FLORA_ATLAS = null, FLORA_PARTS = null, FLORA_RIG = null;
+function floraRig() { if (!FLORA_RIG) FLORA_RIG = JSON.parse(window.__TEX.flora_rig); return FLORA_RIG; }
+function floraInit() {
+  if (FLORA_PARTS) return;
+  FLORA_ATLAS = tex('flora_atlas', 1); FLORA_ATLAS.wrapS = FLORA_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  floraRig(); FLORA_PARTS = floraReadMesh();
+}
+function floraReadMesh() {
+  const T = window.__TEX, s = atob(T.flora_mesh.slice(T.flora_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3), sw = new Float32Array(nv);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 4096;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    for (let i = 0; i < nv; i++, o++) sw[i] = a[o] / 255;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('sway', new THREE.BufferAttribute(sw, 1));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) + hit-flash tint + the canopy sway (vertex shader, weight per vertex).
+function makeFloraMat() {
+  floraInit();
+  const m = new THREE.MeshLambertMaterial({ map: FLORA_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 }, uTime: { value: 0 }, uSway: { value: 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = vec4(0., 0., 0., 1.);
+#ifdef USE_INSTANCING
+  wo = instanceMatrix * wo;
+#endif
+  wo = modelMatrix * wo; float ph = wo.x * .37 + wo.z * .53, k = sway * uSway;
+  transformed.x += k * (.055 * sin(uTime * 1.15 + ph) + .018 * sin(uTime * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .035 * sin(uTime * .93 + ph * .8 + 2.);
+  transformed.y -= k * .008 * (1. + sin(uTime * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight = mix(outgoingLight, vec3(1., .42, .3), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'floraBake';
+  return m;
+}
+// sway size per prop (units at the canopy top): trees ~6 cm, the bush ~2.5 cm, rocks none
+const FLORA_SWAY = { oak: 1, birch: 1.15, pine: .8, bush: .45, boulder: 0, rock: 0 };
+function floraMake(key, opts = {}) {
+  floraInit();
+  const P = FLORA_PARTS[key], F = floraRig().objs[key], mat = opts.mat || makeFloraMat(), own = !opts.mat;
+  const root = new THREE.Group(), mesh = new THREE.Mesh(P.geo, mat); root.add(mesh);
+  const sw = FLORA_SWAY[key] * (opts.sway ?? 1); if (own) mat.userData.u.uSway.value = sw;
+  root.userData = { tris: P.tris, pieces: 1, mesh, mat, height: F.height,
+    anim: (r, t) => { const p = root.userData.pose; mat.userData.u.uTime.value = p && p.t !== undefined ? p.t : t; },
+    play: () => {},
+    setFade: v => { mat.userData.u.uFade.value = v; },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  if (F.canopy) root.userData.canopy = { y: F.canopy.y, r: F.canopy.r };
+  if (F.trunkR) root.userData.trunkR = F.trunkR;
+  if (F.foot) root.userData.foot = { x: F.foot.x, z: F.foot.z, r: F.foot.r };
+  if (!sw) root.userData.anim = () => {};
+  return root;
+}
+function makeFloraOak(opts) { return floraMake('oak', opts); }
+function makeFloraBirch(opts) { return floraMake('birch', opts); }
+function makeFloraPine(opts) { return floraMake('pine', opts); }
+function makeFloraMossyBoulder(opts) { return floraMake('boulder', opts); }
+function makeFloraSmallRock(opts) { return floraMake('rock', opts); }
+function makeFloraFlowerBush(opts) { return floraMake('bush', opts); }
+const floraTris = key => floraRig().tris[key];
+const FLORA_LIST = [
+  { key: 'oak', label: 'Oak', make: makeFloraOak, get tris() { return floraTris('oak'); } },
+  { key: 'birch', label: 'Birch', make: makeFloraBirch, get tris() { return floraTris('birch'); } },
+  { key: 'pine', label: 'Pine', make: makeFloraPine, get tris() { return floraTris('pine'); } },
+  { key: 'boulder', label: 'Mossy Boulder', make: makeFloraMossyBoulder, get tris() { return floraTris('boulder'); } },
+  { key: 'rock', label: 'Small Rock', make: makeFloraSmallRock, get tris() { return floraTris('rock'); } },
+  { key: 'bush', label: 'Flower Bush', make: makeFloraFlowerBush, get tris() { return floraTris('bush'); } }
+];
+// When the old hand-made trees are removed from app.js, these two lines make the new ones drop in by their old names:
+//   const makeOak = () => makeFloraOak(), makePine = () => makeFloraPine();
+
 /* ======================= TREES + PROPS ======================= */
 function makeOak(seed = 4) {
   const b = new B(seed), r = rng(seed);
@@ -2047,8 +2162,7 @@ const MODELS = {
   mosslug: { label: 'Mosslug', make: makeMosslug, target: 1.1, dist: 8.5, budget: 2200, walk: true, acts: ["guard", "unguard", "hurt"], note: 'Sculpted to your Mosslug turnaround (1.64 million triangles), painted from the art, baked onto this game model. Walk is its slow crawl; Guard pulls it into its shell.' },
   group0: { label: 'Items', group: [].concat(GEAR_LIST, CHARMS_LIST, RELICS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
   group1: { label: 'Findables', group: [].concat(FINDS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
-  oak: { label: 'Oak', make: () => makeOak(4), target: 2, dist: 10.5, budget: 1000, note: 'Six jittered icosphere blobs make the canopy. Upward faces get lit leaf colours.' },
-  pine: { label: 'Pine', make: () => makePine(9), target: 1.9, dist: 10, budget: 300, note: 'Four stacked cones. Cheap enough to plant hundreds of them.' },
+  group2: { label: 'Trees & rocks', group: [].concat(FLORA_LIST), target: .4, dist: 3, budget: 1000, note: '' },
   scene: { label: 'Clover Hill', note: 'Tap the ground to walk, then Attack or Roll. Three sword hits knock the Thornbug out. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades.' }
 };
 let mode = 'pip', current = null, walking = false, wire = false;
@@ -2057,7 +2171,7 @@ const orbit = { yaw: .5, pitch: .22, dist: 6, target: new V3() };
 // ---- scene mode content ----
 let world = null;
 function buildWorld() {
-  const g = new THREE.Group(), occluders = [], solids = [];
+  const g = new THREE.Group(), occluders = [], solids = [], flora = [];
   const gr = tex('grass', 14);
   const gg = new THREE.PlaneGeometry(64, 64, 16, 16); gg.rotateX(-Math.PI / 2);
   const pa = gg.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getZ(i); const h = hashv(x, 0, z, 3); if (Math.hypot(x, z) > 6) pa.setY(i, h[1] * .5 + Math.max(0, Math.hypot(x, z) - 22) * .25); }
@@ -2066,14 +2180,18 @@ function buildWorld() {
   const spots = [];
   const place = (mk, n, minR, maxR, isOcc) => { for (let i = 0; i < n; i++) { let x, z, ok, tries = 0; do { const a = r() * Math.PI * 2, d = minR + r() * (maxR - minR); x = Math.cos(a) * d; z = Math.sin(a) * d; ok = spots.every(s => Math.hypot(s[0] - x, s[1] - z) > 2.6); } while (!ok && ++tries < 30); spots.push([x, z]);
       const mat = makeMat({ grain: 9 }); const m = mk(i, mat); m.position.set(x, 0, z); m.rotation.y = r() * 6.28; const s = .85 + r() * .35; m.scale.setScalar(s); g.add(m);
-      if (isOcc) { occluders.push({ m, mat, x, z, cy: m.userData.canopy.y * s, cr: m.userData.canopy.r * s, fade: 1 }); solids.push([x, z, .45 * s]); } } };
+      if (m.userData.anim) flora.push(m);
+      if (m.userData.foot) { const f = m.userData.foot, c = Math.cos(m.rotation.y), sn = Math.sin(m.rotation.y); solids.push([x + (c * f.x + sn * f.z) * s, z + (-sn * f.x + c * f.z) * s, f.r * .8 * s]); }
+      if (isOcc) { occluders.push({ m, mat: m.userData.mat || mat, x, z, cy: m.userData.canopy.y * s, cr: m.userData.canopy.r * s, fade: 1 }); solids.push([x, z, (m.userData.trunkR ?? .45) * s]); } } };
   // hand-placed trees right in the camera's sightline, so the fade shows straight away
   const fixed = [[.4, 5, 'oak'], [-3.5, 6.5, 'pine'], [4.5, 7.5, 'pine']];
-  for (const [x, z, k] of fixed) { const mat = makeMat({ grain: 9 }); const m = k === 'oak' ? makeOak(77 + x) : makePine(55 + z, mat); if (k === 'oak') m.material = mat; m.position.set(x, 0, z); g.add(m); spots.push([x, z]); occluders.push({ m, mat, x, z, cy: m.userData.canopy.y, cr: m.userData.canopy.r, fade: 1 }); solids.push([x, z, .45]); }
-  place((i, mat) => { const m = makeOak(100 + i); m.material = mat; return m; }, 9, 5, 24, true);
-  place((i, mat) => makePine(200 + i, mat), 16, 6, 28, true);
-  place((i, mat) => makeBush(300 + i, mat), 12, 3, 22, false);
-  place((i, mat) => makeRock(400 + i, mat), 8, 3, 22, false);
+  for (const [x, z, k] of fixed) { const m = k === 'oak' ? makeFloraOak() : makeFloraPine(); m.position.set(x, 0, z); m.scale.setScalar(.8); g.add(m); flora.push(m); spots.push([x, z]); occluders.push({ m, mat: m.userData.mat, x, z, cy: m.userData.canopy.y * .8, cr: m.userData.canopy.r * .8, fade: 1 }); solids.push([x, z, m.userData.trunkR * .8]); }
+  place(() => makeFloraOak(), 7, 5, 24, true);
+  place(() => makeFloraBirch(), 6, 5, 24, true);
+  place(() => makeFloraPine(), 14, 6, 28, true);
+  place(() => makeFloraFlowerBush(), 10, 3, 22, false);
+  place(() => makeFloraMossyBoulder(), 4, 4, 22, false);
+  place(() => makeFloraSmallRock(), 8, 3, 22, false);
   const pip = makePip(); g.add(pip);
   const bug = makeThornbug2(); bug.position.set(-4, 0, -3); g.add(bug);
   const puffs = [[5, 6], [-7, 4]].map(([x, z]) => { const p = makePuffcap(); p.position.set(x, 0, z); p.rotation.y = Math.random() * 6; g.add(p); return p; });
@@ -2087,7 +2205,7 @@ function buildWorld() {
   { const pd = makePedestal(); pd.position.set(-6, 0, -9); g.add(pd); const ac = makeEmberAcorn(); pd.userData.itemAnchor.add(ac); finds.push({ o: pd, kind: 'pedestal', item: ac, done: false }); solids.push([-6, -9, .5]); }
   { const bd = makeCrackedBoulder(); bd.position.set(9, 0, 4); g.add(bd); const sc = makeStarCompass({ open: false }); sc.visible = false; sc.position.y = .45; bd.add(sc); finds.push({ o: bd, kind: 'boulder', item: sc, done: false }); solids.push([9, 4, .7]); }
   { const rg = makeSparkleRing(); rg.position.set(-1, 0, 8); g.add(rg); finds.push({ o: rg, kind: 'ring', done: false }); }
-  world = { g, occluders, solids, pip, bug, finds, npc, npcNear: false, rb, rbHome: new V3(10, 0, -10), rbGoal: new V3(10, 0, -10), rbT: 0, rbCD: 2, shake: 0, slug, slugGuard: false, hog, hogHome: new V3(5, 0, -4), hogAI: 'wander', hogT: 0, hogCD: 0, hogGoal: new V3(5, 0, -4), glim, glimHome: new V3(7, 0, -5), glimFlee: 0, puffs, target: null, bugGoal: new V3(-4, 0, -3), bugWait: 0, camPos: new V3(0, 0, 0) };
+  world = { g, occluders, solids, pip, bug, finds, flora, npc, npcNear: false, rb, rbHome: new V3(10, 0, -10), rbGoal: new V3(10, 0, -10), rbT: 0, rbCD: 2, shake: 0, slug, slugGuard: false, hog, hogHome: new V3(5, 0, -4), hogAI: 'wander', hogT: 0, hogCD: 0, hogGoal: new V3(5, 0, -4), glim, glimHome: new V3(7, 0, -5), glimFlee: 0, puffs, target: null, bugGoal: new V3(-4, 0, -3), bugWait: 0, camPos: new V3(0, 0, 0) };
 }
 
 function setMode(m) {
@@ -2227,6 +2345,7 @@ function runScene(dt, t) {
   for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
   pip.position.x = THREE.MathUtils.clamp(pip.position.x, -24, 24); pip.position.z = THREE.MathUtils.clamp(pip.position.z, -24, 24);
   pip.userData.anim(pip, t, moving, dt);
+  for (const f of W.flora) f.userData.anim(f, t, false, dt);
   // Thornbug: wander, turn to face Pip when close (placeholder for utility AI)
   const toPip = new V3().subVectors(pip.position, bug.position).setY(0), dp = toPip.length();
   let bm = false, face = null;
