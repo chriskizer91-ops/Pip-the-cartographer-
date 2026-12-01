@@ -66,11 +66,11 @@ const LEVEL = (() => {
 
   // the bramble maze: 12 x 8 cells of 10 m, walls 2 m thick; the four cells round C2 are its thicket
   const MZ = { x: 118, z: 202, n: 12, m: 8, s: 10 };
-  const RAMPS = [
-    [[60.5, 304], [60.5, 286], 4, 10],      // south wood up to the middle wood: west, by the glade
-    [[150.5, 308], [150.5, 288], 4, 10],    // the main ramp, to the maze
-    [[250.5, 308], [250.5, 288], 4, 10],    // east
-    [[150.5, 342], [150.5, 327.2], 4, 10],  // the root plate onto the hollow log's back
+  const RAMPS = [                            // 6 m wide: easy to stay on with a thumbstick
+    [[60.5, 304], [60.5, 286], 4, 10, 6],      // south wood up to the middle wood: west, by the glade
+    [[150.5, 308], [150.5, 288], 4, 10, 6],    // the main ramp, to the maze
+    [[250.5, 308], [250.5, 288], 4, 10, 6],    // east
+    [[150.5, 342], [150.5, 327.2], 4, 10, 6],  // the root plate onto the hollow log's back
     [[262, 151], [304, 130], 2, 22, 12],    // Rootback's ramp up the ravine's north wall (walkable too)
     [[182, 128], [220, 152], 22, 2, 12]     // and his ramp down
   ];
@@ -191,8 +191,9 @@ const LEVEL = (() => {
   UPPER.ring(U, GAT.x, GAT.z, 0, GAT.deckR, GAT.crownY);
   // rings round trunks
   for (const t of [TR, TW, C2, C3, C5]) UPPER.ring(U, t.x, t.z, t.r, t.r + 3.5, t.ring);
-  UPPER.ring(U, C1.x, C1.z, C1.r, C1.r + 3.5, C1.ring, a => a > 18 && a < 60);          // C1's ring stops where its spiral comes up under it
-  const c1Spiral = UPPER.spiral(U, C1.x, C1.z, C1.r, C1.r + 3.5, 90, 330, SOUTH, C1.ring);
+  // C1's spiral goes round twice (gentle enough to run up), and its ring stops where the spiral's top turn comes up under it
+  UPPER.ring(U, C1.x, C1.z, C1.r, C1.r + 3.5, C1.ring, a => a > -19 && a < 60);
+  const c1Spiral = UPPER.spiral(U, C1.x, C1.z, C1.r, C1.r + 3.5, 90, 690, SOUTH, C1.ring);
   // rope bridges: each from one ring (or door) to the next
   const toward = (o, p, r) => { const dx = p.x - o.x, dz = p.z - o.z, l = Math.hypot(dx, dz); return [o.x + dx / l * r, o.z + dz / l * r]; };
   const BRIDGES = [
@@ -207,7 +208,7 @@ const LEVEL = (() => {
   for (const b of BRIDGES) b.hAt = UPPER.line(U, b.a, b.b, b.h0, b.h1, 3.2, b.sag);
   // the fallen giant log over the ravine, sloping from the middle wood up to the north wood
   const LOGB = { a: [130, sEdge(130) + 3], b: [130, nEdge(130) - 3], h0: MID, h1: NORTH };
-  LOGB.hAt = UPPER.line(U, LOGB.a, LOGB.b, LOGB.h0, LOGB.h1, 5);
+  LOGB.hAt = UPPER.line(U, LOGB.a, LOGB.b, LOGB.h0, LOGB.h1, 6.5);
   // the hollow log's back; the hidden hollow in TH (and the lip of fungus in front of it); the mushroom caps
   UPPER.paint(U, LOG.x0, LOG.z0, LOG.x1, LOG.z1, () => LOG.top);
   UPPER.paint(U, TH.x - TH.r - 2, TH.z - 2, TH.x - TH.r + 3, TH.z + 2, () => TH.hollow);
@@ -276,7 +277,7 @@ const LEVEL = (() => {
     ...arc(TR, 8.75, angTo(TR, GAT), angTo(TR, TW) - (angTo(TR, TW) > angTo(TR, GAT) ? 360 : 0)), BRIDGES[1].a, BRIDGES[1].b,
     ...arc(TW, 8.75, angTo(TW, TR), angTo(TW, GAT)), BRIDGES[2].a, BRIDGES[2].b, [GAT.x, GAT.z]];
   // the canopy way, for testing: from the south wood up C1's spiral and over the trees to the Great Tree's middle bridge
-  const ROUTE_CANOPY = [[START.x, START.z], [100, 372], [125, 350], ang(C1, 90, 8.75), ...arc(C1, 8.75, 90, 420), ...arc(C1, 8.75, 60, angTo(C1, C2) + 360), BRIDGES[3].a, BRIDGES[3].b,
+  const ROUTE_CANOPY = [[START.x, START.z], [100, 372], [125, 350], ang(C1, 90, 8.75), ...arc(C1, 8.75, 90, 780), ...arc(C1, 8.75, 60, angTo(C1, C2) + 360), BRIDGES[3].a, BRIDGES[3].b,
     ...arcS(C2, 8.75, angTo(C2, C1), angTo(C2, C3)), BRIDGES[4].a, BRIDGES[4].b, ...arcS(C3, 8.75, angTo(C3, C2), angTo(C3, TR)), BRIDGES[5].a, BRIDGES[5].b,
     ...arcS(TR, 8.75, angTo(TR, C3), angTo(TR, TW)), BRIDGES[1].a];
   const CONCHS = [], PINS = [[GAT.x, GAT.crownY, GAT.z], [...BRANCH.b.slice(0, 1), BRANCH.y, BRANCH.b[1]], [241, LEDGE.y, nEdge(241) + 2], [35, TOWER.top, 40], [...ang(C5, -90, 8.75).slice(0, 1), C5.ring, ang(C5, -90, 8.75)[1]], [134, LOG.top, 322]];
@@ -297,8 +298,8 @@ const LEVEL = (() => {
     K.fungusSteps(at(GAT.x, GAT.z), GAT.x, GAT.z, GAT.r, GAT.r + 3.5, 90, 300, gatSpiral, 35);
     K.innerRamp(at(GAT.x, GAT.z), GAT.x, GAT.z, 6, 10, 30, -315, gatInner, 18);
     K.branch(at(GAT.x, GAT.z), BRANCH.a, BRANCH.b, BRANCH.y);
-    for (const t of [TR, TW, C1, C2, C3, C5]) { K.trunk(at(t.x, t.z), { ...t, top: t.top ?? t.ring + 22 }, gAt(t.x + t.r + 1, t.z), clear); K.ringDeck(at(t.x, t.z), t.x, t.z, t.r, t.r + 3.5, t.ring); }
-    K.fungusSteps(at(C1.x, C1.z), C1.x, C1.z, C1.r, C1.r + 3.5, 90, 330, c1Spiral, 40);
+    for (const t of [TR, TW, C1, C2, C3, C5]) { K.trunk(at(t.x, t.z), { ...t, top: t.top ?? t.ring + 22, ...(t === C1 ? { flare: 1.06, stairs: true } : {}) }, gAt(t.x + t.r + 1, t.z), clear); K.ringDeck(at(t.x, t.z), t.x, t.z, t.r, t.r + 3.5, t.ring); }
+    K.fungusSteps(at(C1.x, C1.z), C1.x, C1.z, C1.r, C1.r + 3.5, 90, 690, c1Spiral, 84);
     K.trunk(at(TH.x, TH.z), { ...TH, top: topOf(TH, NORTH) }, NORTH, clear);
     K.annulus(at(TH.x, TH.z), TH.x, TH.z, TH.r - 2, TH.r + 2, Math.PI - .35, Math.PI + .35, TH.hollow, 1.2, K.C.fungus);     // the lip in front of the hidden hollow
     K.quad(at(TH.x, TH.z), [TH.x - TH.r - .1, TH.hollow, TH.z + 2], [TH.x - TH.r - .1, TH.hollow, TH.z - 2], [TH.x - TH.r - .1, TH.hollow + 3, TH.z - 2], [TH.x - TH.r - .1, TH.hollow + 3, TH.z + 2], K.C.door);
@@ -307,7 +308,7 @@ const LEVEL = (() => {
     for (const b of BRIDGES) K.ropeBridge(at(...b.a), b.a, b.b, b.hAt);
     // the fallen log over the ravine: a trunk lying on a slope, roots at the south end
     const sl = (LOGB.h1 - LOGB.h0) / Math.abs(LOGB.b[1] - LOGB.a[1]);
-    K.obox(at(...LOGB.a), [LOGB.a[0], LOGB.a[1] + 3], [LOGB.b[0], LOGB.b[1] - 3], 5.4, LOGB.h0 - 3 * sl - .1, LOGB.h1 + 3 * sl - .1, 4, K.C.bark);
+    K.obox(at(...LOGB.a), [LOGB.a[0], LOGB.a[1] + 3], [LOGB.b[0], LOGB.b[1] - 3], 6.9, LOGB.h0 - 3 * sl - .1, LOGB.h1 + 3 * sl - .1, 4, K.C.bark);
     K.obox(at(...LOGB.a), LOGB.a, LOGB.b, 2.4, LOGB.h0 + .05, LOGB.h1 + .05, .2, K.C.moss);
     K.prism(at(...LOGB.a), LOGB.a[0], LOGB.a[1] + 4, 5, 3.5, MID - 1, MID + 3, 8, K.C.barkD);
     // the maze

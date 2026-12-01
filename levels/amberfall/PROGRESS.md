@@ -92,20 +92,46 @@ Built by the third level builder on branch `levels-3`, from `claude/pip-levels-4
 **Asks for the epic level builder.**
 1. **Upper layers in the shared land** (`levels/upper-kit.js`): walkways Pip can walk under, for bridges, canopy,
    cart tracks, balconies. Fold it into `shared/land.js` if it suits; it works with `shared/play.js` unchanged.
-2. **The safe return, layer by layer**: play.js picks the spot to pop back to with `surfAt(x, z)`, which can't
+2. **Rails, and judging layers by the step Pip stands on** (Day 1b) belong with the upper layers if they're shared.
+   The rail relies on play.js asking about whole squares only for "what's in the way"; a flag would be cleaner.
+3. **The safe return, layer by layer**: play.js picks the spot to pop back to with `surfAt(x, z)`, which can't
    tell a spot on a bridge from the floor under it. UPPER re-picks the spot each time (in the level's `update`).
    Cleaner: play.js passes the spot's own height, e.g. `surfAt(x, z, y)`.
-3. **Moving floors, shared**: Rootback here and the rafts on Mirrormere both carry Pip along a path with stops.
+4. **Moving floors, shared**: Rootback here and the rafts on Mirrormere both carry Pip along a path with stops.
    One shared helper (path, stops, kneel, call, carry, turn) would serve the cart ride in Lantern Deep too.
-4. **The `top` view's far plane**: page.js fixes it at 400 m, too short to see a 320 × 384 level from above, so
+5. **The `top` view's far plane**: page.js fixes it at 400 m, too short to see a 320 × 384 level from above, so
    this level's top view uses a wide 84° lens from 300 m. A `far` in the view would fix it.
-5. **Textures**: T9 giant bark wall for the trunks (not yet on the texture sheet). The forest's border walls show
+6. **Textures**: T9 giant bark wall for the trunks (not yet on the texture sheet). The forest's border walls show
    the pale banded cliff; a tree-trunk colonnade (B5) would suit Amberfall's edges better.
-6. **Ground looks for a level**: Amberfall adds its forest floor and ash by pushing onto `LAND.LOOK` (fine with one
+7. **Ground looks for a level**: Amberfall adds its forest floor and ash by pushing onto `LAND.LOOK` (fine with one
    level per page). A proper way to add a ground kind would be tidier.
 
+## Day 1b. Stairs and walkways you don't fall off (Dec 1, 2026)
+
+**Christopher played it:** "extremely easy to fall off of the stairs up the trees", the ground-to-stairs and
+stairs-to-platform steps seemed impossible, and he fell through the stairs. A new test that runs the route the
+way a player does (stick pushed fully, 30 frames a second) fell off the south-wood spiral 13 m up. Three causes:
+1. **Too steep, and Pip's height lags.** Pip's height eases onto each step a moment late. On C1's spiral (0.44 m
+   up per metre) at a run his feet were 0.7 m under the next step, past the 0.6 m reach, so it looked too high and
+   he dropped through. **Fix:** on his feet, layers are judged from the step he is standing on, not his lagging
+   feet (`UPPER` keeps `stand`). C1's spiral now goes round **twice** (0.21 m per metre, like the Great Tree's).
+2. **No edges.** **Fix: rails.** While Pip is on a walkway, its side is a rail 1.2 m high wherever stepping off
+   would drop him more than a metre. Walking can't cross it; a jump can (so he can still jump off on purpose).
+   Ground walking and walking under bridges are unaffected.
+3. **The stairs' foot was hidden** inside the trunk's root flare. **Fix:** stair trees (C1 and the Great Tree)
+   have a slim foot and short roots, so the first steps show at the ground.
+Also: the ground ramps are 6 m wide (were 3.2), and the fallen log over the ravine 6.5 m (was 5).
+
+**Numbers after the fix.**
+- Running at full speed (30 fps), steering 35° off course and swinging side to side every second (24 fps and
+  20 fps): main route and canopy route both finish, **no falls**. Straight run: main 118.5 s, canopy 96 s.
+- Walking (walk.py): main route 209.4 s, no STUCK; canopy route 146.8 s (the longer spiral), no STUCK.
+- Pushing sideways off the middle bridge for 2 s: the rail holds. Jumping off it: he lands on the floor below.
+  Jumping from the floor onto a spiral step, hopping mushroom caps 3 → 4 → 5, Rootback's ride: all work.
+- Trap squares: 0. Pictures: `screens/day1b-*.png`.
+
 **Next.**
-1. Christopher plays it on his phone.
+1. Christopher plays it on his phone again.
 2. Then the Lantern Deep grey-box (Level 5).
 3. Then detail and plants on both: merge `origin/epic-levels`, follow `levels/DETAIL.md`, plant rules from his K7
    giant-forest kit (amber oaks, giant ferns, shelf fungus, leaf piles, fallen logs, brambles, mushrooms).

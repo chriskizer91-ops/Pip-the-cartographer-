@@ -15,11 +15,11 @@
      U.movers.push({ at(x, z, y) })                                  a moving floor (Old Rootback)
      UPPER.traps(U, { start })                                       no dead ends, layer by layer
      room.surfAt = (x, z) => UPPER.surf(U, x, z) ... (see UPPER.plug)
-     every frame: UPPER.update(U, world)                             his height, and the safe return */
+     every frame: UPPER.update(U, world)                             his height, the rails, and the safe return */
 const UPPER = (() => {
   const { clamp, BLOCK } = LAND;
   const REACH = .6;   // a layer counts as underfoot up to this far above Pip's feet (he steps up 0.55, and his height eases onto a step)
-  function create(L) { return { L, ups: new Map(), movers: [], world: null, skip: new Set(), first: null, trapU: null, trapG: null }; }
+  function create(L) { return { L, ups: new Map(), movers: [], world: null, skip: new Set(), first: null, trapU: null, trapG: null, stand: null, onUp: false }; }
   // one more layer at square i (layers within 0.4 m of each other merge, keeping the higher)
   function add(U, i, h) {
     let a = U.ups.get(i); if (!a) U.ups.set(i, a = []);
@@ -29,7 +29,7 @@ const UPPER = (() => {
   function paint(U, x0, z0, x1, z1, fn) {
     const { W, D } = U.L;
     for (let z = Math.max(0, Math.floor(z0)); z < Math.min(D, Math.ceil(z1)); z++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, Math.ceil(x1)); x++) {
-      const h = fn(x + .5, z + .5); if (h !== null && h !== undefined) add(U, z * W + x, h);
+      const h = fn(x + .5, z + .5); if (Array.isArray(h)) for (const v of h) add(U, z * W + x, v); else if (h !== null && h !== undefined) add(U, z * W + x, h);
     }
   }
   /* shapes: a ring round a point, a straight walkway (with a sag), a spiral of steps */
@@ -44,19 +44,23 @@ const UPPER = (() => {
     return hAt;
   }
   /* a spiral of steps round (cx, cz) between radii r0 and r1: from angle a0 (degrees; 0 = east, 90 = south) turning
-     `sweep` degrees (+ = east to south to west), rising from h0 to h1 (smoothly, like a ramp, or in steps of `step` metres). Returns hAt(u), u in 0..1 */
+     `sweep` degrees (+ = east to south to west; more than 360 goes round again, a turn above), rising from h0 to h1 (smoothly, like a ramp, or in steps of `step` metres). Returns hAt(u), u in 0..1 */
   function spiral(U, cx, cz, r0, r1, a0, sweep, h0, h1, step = 0) {
     const hAt = u => step ? h0 + Math.round((h1 - h0) * clamp(u, 0, 1) / step) * step : h0 + (h1 - h0) * clamp(u, 0, 1);
     paint(U, cx - r1, cz - r1, cx + r1, cz + r1, (x, z) => {
       const d = Math.hypot(x - cx, z - cz); if (d < r0 || d >= r1) return null;
       let a = ang(cx, cz, x, z) * 180 / Math.PI - a0; a = sweep > 0 ? ((a % 360) + 360) % 360 : ((-a % 360) + 360) % 360;
-      const u = a / Math.abs(sweep); return u <= 1 ? hAt(u) : null;
+      const out = []; for (let aa = a; aa <= Math.abs(sweep); aa += 360) out.push(hAt(aa / Math.abs(sweep)));   // more than one turn: one layer per turn
+      return out.length ? out : null;
     });
     return hAt;
   }
 
   /* ---------------- where Pip stands ---------------- */
-  const yOf = U => { const Wd = U.world; if (!Wd) return -1e9; if (Wd.pop && !Wd.pop.moved && Wd.pop.__up) return Wd.pop.to.y; return Wd.py; };
+  /* the height layers are judged by: Pip's feet; but on his feet, the layer he stands on (his height eases onto each
+     step a moment late, so at a run up a climb his feet lag behind the step he is on, and the next step looked too high) */
+  const yOf = U => { const Wd = U.world; if (!Wd) return -1e9; if (Wd.pop && !Wd.pop.moved && Wd.pop.__up) return Wd.pop.to.y;
+    return !Wd.air && U.stand !== null && Math.abs(U.stand - Wd.py) < 1 ? Math.max(Wd.py, U.stand) : Wd.py; };
   // the layer at (x, z) for someone whose feet are at y: { h, kind: 'land' | 'up' | 'mover', i, node }
   function layerAt(U, x, z, y = yOf(U)) {
     const L = U.L, i = clamp(Math.floor(z), 0, L.D - 1) * L.W + clamp(Math.floor(x), 0, L.W - 1);
@@ -68,7 +72,20 @@ const UPPER = (() => {
     if (best !== null) return { h: best, kind, i, node };
     return { h: LAND.surf(L, x, z), kind: 'land', i, node: i };
   }
-  const surf = (U, x, z) => layerAt(U, x, z).h;
+  /* rails: while Pip is up on a walkway, the side of it is a rail 1.2 m high wherever stepping off would drop him more
+     than a metre. Walking can't cross it; a jump can (that's how he jumps off on purpose, onto a leaf pile, say).
+     play.js asks about whole squares (whole-number x, z) only when checking what is in his way, never for the ground
+     under him, so the rail is only ever a wall, never something he lands on. */
+  function rail(U, x, z, l) {
+    const Wd = U.world; if (!Wd || !U.onUp || Wd.pop) return null;
+    const p = Wd.pip.position; if (x === Math.floor(p.x) && z === Math.floor(p.z)) return null;
+    const y = yOf(U); if (l.h >= y - 1) return null;
+    let top = -1e9; const L = U.L;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= L.W || nz >= L.D) continue;
+      const a = U.ups.get(nz * L.W + nx); if (a) for (const h of a) if (h >= y - 1.5 && h <= y + REACH) top = Math.max(top, h); }
+    return top > -1e9 && Wd.py < top + 1.2 ? top + 1.2 : null;
+  }
+  function surf(U, x, z) { const l = layerAt(U, x, z); if (Number.isInteger(x) && Number.isInteger(z)) { const r = rail(U, x, z, l); if (r !== null) return r; } return l.h; }
   function isWater(U, x, z) { if (x < 0 || z < 0 || x >= U.L.W || z >= U.L.D) return false; const l = layerAt(U, x + .5, z + .5); return l.kind === 'land' && LAND.isWater(U.L, x, z); }
   function trapAt(U, x, z) {
     if (!U.trapG) return false; const l = layerAt(U, x, z);
@@ -82,7 +99,9 @@ const UPPER = (() => {
      to before it knows about layers, so a spot on a bridge looked wrong to it; here the same choice is made again,
      layer by layer, before Pip is moved. */
   function update(U, Wd) {
-    U.world = Wd; if (!Wd || !Wd.pop || Wd.pop.__up || Wd.pop.moved) return;
+    U.world = Wd; if (!Wd) return;
+    if (!Wd.air && !Wd.pop) { const l = layerAt(U, Wd.pip.position.x, Wd.pip.position.z); U.stand = l.h; U.onUp = l.kind === 'up'; } else if (!Wd.air) U.stand = null;
+    if (!Wd.pop || Wd.pop.__up || Wd.pop.moved) return;
     const good = s => { if (!s) return false; const l = layerAt(U, s.x, s.z, s.y); return l.kind !== 'mover' && Math.abs(l.h - s.y) < .1 && !isWater0(U, l, s) && !trapNode(U, l); };
     const st = { x: Wd.start.x, z: Wd.start.z, y: LAND.surf(U.L, Wd.start.x, Wd.start.z) };
     const to = [Wd.lastSafe, ...Wd.safeLog.slice().reverse()].find(good) || st;

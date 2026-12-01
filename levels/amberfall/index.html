@@ -4049,9 +4049,10 @@ const FORESTKIT = (() => {
   // a colossal trunk "as wide as a house": a flared root base, the trunk, a few roots, and an amber crown
   function trunk(s, t, floor, clear) {
     const top = t.top ?? floor + 44 + rnd(t.x, t.z) * 10, r = t.r, n = 10;
-    prism(s, t.x, t.z, r * 1.45, r * 1.02, floor - 1, floor + 4, n, C.barkD, null, false, rnd(t.x, 1));
+    const fl = t.flare ?? 1.45;                       // a trunk with stairs round it keeps its foot slim, so the first steps show
+    prism(s, t.x, t.z, r * fl, r * 1.02, floor - 1, floor + 4, n, C.barkD, null, false, rnd(t.x, 1));
     prism(s, t.x, t.z, r * 1.02, r * .86, floor + 4, top, n, t.col || C.bark, null, true, rnd(t.x, 1));
-    for (let j = 0; j < 5; j++) { const a = rnd(t.z, j) * Math.PI * 2, x = t.x + Math.cos(a) * r * 1.3, z = t.z + Math.sin(a) * r * 1.3;
+    if (!t.stairs) for (let j = 0; j < 5; j++) { const a = rnd(t.z, j) * Math.PI * 2, x = t.x + Math.cos(a) * r * 1.3, z = t.z + Math.sin(a) * r * 1.3;
       obox(s, [t.x + Math.cos(a) * r * .9, t.z + Math.sin(a) * r * .9], [x + Math.cos(a) * 3, z + Math.sin(a) * 3], 1.6, floor + 2.2, floor + .3, 2.5, C.barkD); }
     if (!t.bare) crown(s, t.x, t.z, r * 2.4, top - 6, top + 6, t.x + t.z, { clear });
     if (t.pale) box(s, t.x - r * .9 - .2, floor + 1, t.z - 1.5, t.x - r * .9 + .3, floor + 4.5, t.z + 1.5, 0xe8c8a4);   // the paler patch (secret 3)
@@ -4087,9 +4088,9 @@ const FORESTKIT = (() => {
   // the Great Amber Tree: a red-bark trunk to the crown deck, doors, the hollow's ramp inside (seen through the dither), a gold crown round the deck
   function greatTree(s, T, clear) {
     const { x, z, r, floor, crownY } = T;
-    prism(s, x, z, r * 1.4, r * 1.03, floor - 1, floor + 5, 14, 0x8a3e2c, null, false);
+    prism(s, x, z, r * 1.06, r * 1.01, floor - 1, floor + 5, 14, 0x8a3e2c, null, false);
     prism(s, x, z, r * 1.03, r * .97, floor + 5, crownY - 1.2, 14, C.gat, null, false);
-    for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + .2; obox(s, [x + Math.cos(a) * r * .95, z + Math.sin(a) * r * .95], [x + Math.cos(a) * (r * 1.55 + 4), z + Math.sin(a) * (r * 1.55 + 4)], 2.4, floor + 3, floor + .2, 3.4, 0x7a3624); }
+    for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + .2; obox(s, [x + Math.cos(a) * r * .95, z + Math.sin(a) * r * .95], [x + Math.cos(a) * (r * 1.1), z + Math.sin(a) * (r * 1.1)], 2.4, floor + 2, floor + .2, 2.4, 0x7a3624); }
     for (const d of T.doors) { const a = d.a * Math.PI / 180, cx = x + Math.cos(a) * (r + .05), cz = z + Math.sin(a) * (r + .05), tx = -Math.sin(a), tz = Math.cos(a);
       quad(s, [cx - tx * 1.6, d.y, cz - tz * 1.6], [cx + tx * 1.6, d.y, cz + tz * 1.6], [cx + tx * 1.6, d.y + 3.6, cz + tz * 1.6], [cx - tx * 1.6, d.y + 3.6, cz - tz * 1.6], C.door, 1); }
     // the crown deck, and the gold crown round it, open in the middle so Pip stands under the sky
@@ -4229,11 +4230,11 @@ const FORESTKIT = (() => {
      U.movers.push({ at(x, z, y) })                                  a moving floor (Old Rootback)
      UPPER.traps(U, { start })                                       no dead ends, layer by layer
      room.surfAt = (x, z) => UPPER.surf(U, x, z) ... (see UPPER.plug)
-     every frame: UPPER.update(U, world)                             his height, and the safe return */
+     every frame: UPPER.update(U, world)                             his height, the rails, and the safe return */
 const UPPER = (() => {
   const { clamp, BLOCK } = LAND;
   const REACH = .6;   // a layer counts as underfoot up to this far above Pip's feet (he steps up 0.55, and his height eases onto a step)
-  function create(L) { return { L, ups: new Map(), movers: [], world: null, skip: new Set(), first: null, trapU: null, trapG: null }; }
+  function create(L) { return { L, ups: new Map(), movers: [], world: null, skip: new Set(), first: null, trapU: null, trapG: null, stand: null, onUp: false }; }
   // one more layer at square i (layers within 0.4 m of each other merge, keeping the higher)
   function add(U, i, h) {
     let a = U.ups.get(i); if (!a) U.ups.set(i, a = []);
@@ -4243,7 +4244,7 @@ const UPPER = (() => {
   function paint(U, x0, z0, x1, z1, fn) {
     const { W, D } = U.L;
     for (let z = Math.max(0, Math.floor(z0)); z < Math.min(D, Math.ceil(z1)); z++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, Math.ceil(x1)); x++) {
-      const h = fn(x + .5, z + .5); if (h !== null && h !== undefined) add(U, z * W + x, h);
+      const h = fn(x + .5, z + .5); if (Array.isArray(h)) for (const v of h) add(U, z * W + x, v); else if (h !== null && h !== undefined) add(U, z * W + x, h);
     }
   }
   /* shapes: a ring round a point, a straight walkway (with a sag), a spiral of steps */
@@ -4258,19 +4259,23 @@ const UPPER = (() => {
     return hAt;
   }
   /* a spiral of steps round (cx, cz) between radii r0 and r1: from angle a0 (degrees; 0 = east, 90 = south) turning
-     `sweep` degrees (+ = east to south to west), rising from h0 to h1 (smoothly, like a ramp, or in steps of `step` metres). Returns hAt(u), u in 0..1 */
+     `sweep` degrees (+ = east to south to west; more than 360 goes round again, a turn above), rising from h0 to h1 (smoothly, like a ramp, or in steps of `step` metres). Returns hAt(u), u in 0..1 */
   function spiral(U, cx, cz, r0, r1, a0, sweep, h0, h1, step = 0) {
     const hAt = u => step ? h0 + Math.round((h1 - h0) * clamp(u, 0, 1) / step) * step : h0 + (h1 - h0) * clamp(u, 0, 1);
     paint(U, cx - r1, cz - r1, cx + r1, cz + r1, (x, z) => {
       const d = Math.hypot(x - cx, z - cz); if (d < r0 || d >= r1) return null;
       let a = ang(cx, cz, x, z) * 180 / Math.PI - a0; a = sweep > 0 ? ((a % 360) + 360) % 360 : ((-a % 360) + 360) % 360;
-      const u = a / Math.abs(sweep); return u <= 1 ? hAt(u) : null;
+      const out = []; for (let aa = a; aa <= Math.abs(sweep); aa += 360) out.push(hAt(aa / Math.abs(sweep)));   // more than one turn: one layer per turn
+      return out.length ? out : null;
     });
     return hAt;
   }
 
   /* ---------------- where Pip stands ---------------- */
-  const yOf = U => { const Wd = U.world; if (!Wd) return -1e9; if (Wd.pop && !Wd.pop.moved && Wd.pop.__up) return Wd.pop.to.y; return Wd.py; };
+  /* the height layers are judged by: Pip's feet; but on his feet, the layer he stands on (his height eases onto each
+     step a moment late, so at a run up a climb his feet lag behind the step he is on, and the next step looked too high) */
+  const yOf = U => { const Wd = U.world; if (!Wd) return -1e9; if (Wd.pop && !Wd.pop.moved && Wd.pop.__up) return Wd.pop.to.y;
+    return !Wd.air && U.stand !== null && Math.abs(U.stand - Wd.py) < 1 ? Math.max(Wd.py, U.stand) : Wd.py; };
   // the layer at (x, z) for someone whose feet are at y: { h, kind: 'land' | 'up' | 'mover', i, node }
   function layerAt(U, x, z, y = yOf(U)) {
     const L = U.L, i = clamp(Math.floor(z), 0, L.D - 1) * L.W + clamp(Math.floor(x), 0, L.W - 1);
@@ -4282,7 +4287,20 @@ const UPPER = (() => {
     if (best !== null) return { h: best, kind, i, node };
     return { h: LAND.surf(L, x, z), kind: 'land', i, node: i };
   }
-  const surf = (U, x, z) => layerAt(U, x, z).h;
+  /* rails: while Pip is up on a walkway, the side of it is a rail 1.2 m high wherever stepping off would drop him more
+     than a metre. Walking can't cross it; a jump can (that's how he jumps off on purpose, onto a leaf pile, say).
+     play.js asks about whole squares (whole-number x, z) only when checking what is in his way, never for the ground
+     under him, so the rail is only ever a wall, never something he lands on. */
+  function rail(U, x, z, l) {
+    const Wd = U.world; if (!Wd || !U.onUp || Wd.pop) return null;
+    const p = Wd.pip.position; if (x === Math.floor(p.x) && z === Math.floor(p.z)) return null;
+    const y = yOf(U); if (l.h >= y - 1) return null;
+    let top = -1e9; const L = U.L;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= L.W || nz >= L.D) continue;
+      const a = U.ups.get(nz * L.W + nx); if (a) for (const h of a) if (h >= y - 1.5 && h <= y + REACH) top = Math.max(top, h); }
+    return top > -1e9 && Wd.py < top + 1.2 ? top + 1.2 : null;
+  }
+  function surf(U, x, z) { const l = layerAt(U, x, z); if (Number.isInteger(x) && Number.isInteger(z)) { const r = rail(U, x, z, l); if (r !== null) return r; } return l.h; }
   function isWater(U, x, z) { if (x < 0 || z < 0 || x >= U.L.W || z >= U.L.D) return false; const l = layerAt(U, x + .5, z + .5); return l.kind === 'land' && LAND.isWater(U.L, x, z); }
   function trapAt(U, x, z) {
     if (!U.trapG) return false; const l = layerAt(U, x, z);
@@ -4296,7 +4314,9 @@ const UPPER = (() => {
      to before it knows about layers, so a spot on a bridge looked wrong to it; here the same choice is made again,
      layer by layer, before Pip is moved. */
   function update(U, Wd) {
-    U.world = Wd; if (!Wd || !Wd.pop || Wd.pop.__up || Wd.pop.moved) return;
+    U.world = Wd; if (!Wd) return;
+    if (!Wd.air && !Wd.pop) { const l = layerAt(U, Wd.pip.position.x, Wd.pip.position.z); U.stand = l.h; U.onUp = l.kind === 'up'; } else if (!Wd.air) U.stand = null;
+    if (!Wd.pop || Wd.pop.__up || Wd.pop.moved) return;
     const good = s => { if (!s) return false; const l = layerAt(U, s.x, s.z, s.y); return l.kind !== 'mover' && Math.abs(l.h - s.y) < .1 && !isWater0(U, l, s) && !trapNode(U, l); };
     const st = { x: Wd.start.x, z: Wd.start.z, y: LAND.surf(U.L, Wd.start.x, Wd.start.z) };
     const to = [Wd.lastSafe, ...Wd.safeLog.slice().reverse()].find(good) || st;
@@ -4421,11 +4441,11 @@ const LEVEL = (() => {
 
   // the bramble maze: 12 x 8 cells of 10 m, walls 2 m thick; the four cells round C2 are its thicket
   const MZ = { x: 118, z: 202, n: 12, m: 8, s: 10 };
-  const RAMPS = [
-    [[60.5, 304], [60.5, 286], 4, 10],      // south wood up to the middle wood: west, by the glade
-    [[150.5, 308], [150.5, 288], 4, 10],    // the main ramp, to the maze
-    [[250.5, 308], [250.5, 288], 4, 10],    // east
-    [[150.5, 342], [150.5, 327.2], 4, 10],  // the root plate onto the hollow log's back
+  const RAMPS = [                            // 6 m wide: easy to stay on with a thumbstick
+    [[60.5, 304], [60.5, 286], 4, 10, 6],      // south wood up to the middle wood: west, by the glade
+    [[150.5, 308], [150.5, 288], 4, 10, 6],    // the main ramp, to the maze
+    [[250.5, 308], [250.5, 288], 4, 10, 6],    // east
+    [[150.5, 342], [150.5, 327.2], 4, 10, 6],  // the root plate onto the hollow log's back
     [[262, 151], [304, 130], 2, 22, 12],    // Rootback's ramp up the ravine's north wall (walkable too)
     [[182, 128], [220, 152], 22, 2, 12]     // and his ramp down
   ];
@@ -4546,8 +4566,9 @@ const LEVEL = (() => {
   UPPER.ring(U, GAT.x, GAT.z, 0, GAT.deckR, GAT.crownY);
   // rings round trunks
   for (const t of [TR, TW, C2, C3, C5]) UPPER.ring(U, t.x, t.z, t.r, t.r + 3.5, t.ring);
-  UPPER.ring(U, C1.x, C1.z, C1.r, C1.r + 3.5, C1.ring, a => a > 18 && a < 60);          // C1's ring stops where its spiral comes up under it
-  const c1Spiral = UPPER.spiral(U, C1.x, C1.z, C1.r, C1.r + 3.5, 90, 330, SOUTH, C1.ring);
+  // C1's spiral goes round twice (gentle enough to run up), and its ring stops where the spiral's top turn comes up under it
+  UPPER.ring(U, C1.x, C1.z, C1.r, C1.r + 3.5, C1.ring, a => a > -19 && a < 60);
+  const c1Spiral = UPPER.spiral(U, C1.x, C1.z, C1.r, C1.r + 3.5, 90, 690, SOUTH, C1.ring);
   // rope bridges: each from one ring (or door) to the next
   const toward = (o, p, r) => { const dx = p.x - o.x, dz = p.z - o.z, l = Math.hypot(dx, dz); return [o.x + dx / l * r, o.z + dz / l * r]; };
   const BRIDGES = [
@@ -4562,7 +4583,7 @@ const LEVEL = (() => {
   for (const b of BRIDGES) b.hAt = UPPER.line(U, b.a, b.b, b.h0, b.h1, 3.2, b.sag);
   // the fallen giant log over the ravine, sloping from the middle wood up to the north wood
   const LOGB = { a: [130, sEdge(130) + 3], b: [130, nEdge(130) - 3], h0: MID, h1: NORTH };
-  LOGB.hAt = UPPER.line(U, LOGB.a, LOGB.b, LOGB.h0, LOGB.h1, 5);
+  LOGB.hAt = UPPER.line(U, LOGB.a, LOGB.b, LOGB.h0, LOGB.h1, 6.5);
   // the hollow log's back; the hidden hollow in TH (and the lip of fungus in front of it); the mushroom caps
   UPPER.paint(U, LOG.x0, LOG.z0, LOG.x1, LOG.z1, () => LOG.top);
   UPPER.paint(U, TH.x - TH.r - 2, TH.z - 2, TH.x - TH.r + 3, TH.z + 2, () => TH.hollow);
@@ -4631,7 +4652,7 @@ const LEVEL = (() => {
     ...arc(TR, 8.75, angTo(TR, GAT), angTo(TR, TW) - (angTo(TR, TW) > angTo(TR, GAT) ? 360 : 0)), BRIDGES[1].a, BRIDGES[1].b,
     ...arc(TW, 8.75, angTo(TW, TR), angTo(TW, GAT)), BRIDGES[2].a, BRIDGES[2].b, [GAT.x, GAT.z]];
   // the canopy way, for testing: from the south wood up C1's spiral and over the trees to the Great Tree's middle bridge
-  const ROUTE_CANOPY = [[START.x, START.z], [100, 372], [125, 350], ang(C1, 90, 8.75), ...arc(C1, 8.75, 90, 420), ...arc(C1, 8.75, 60, angTo(C1, C2) + 360), BRIDGES[3].a, BRIDGES[3].b,
+  const ROUTE_CANOPY = [[START.x, START.z], [100, 372], [125, 350], ang(C1, 90, 8.75), ...arc(C1, 8.75, 90, 780), ...arc(C1, 8.75, 60, angTo(C1, C2) + 360), BRIDGES[3].a, BRIDGES[3].b,
     ...arcS(C2, 8.75, angTo(C2, C1), angTo(C2, C3)), BRIDGES[4].a, BRIDGES[4].b, ...arcS(C3, 8.75, angTo(C3, C2), angTo(C3, TR)), BRIDGES[5].a, BRIDGES[5].b,
     ...arcS(TR, 8.75, angTo(TR, C3), angTo(TR, TW)), BRIDGES[1].a];
   const CONCHS = [], PINS = [[GAT.x, GAT.crownY, GAT.z], [...BRANCH.b.slice(0, 1), BRANCH.y, BRANCH.b[1]], [241, LEDGE.y, nEdge(241) + 2], [35, TOWER.top, 40], [...ang(C5, -90, 8.75).slice(0, 1), C5.ring, ang(C5, -90, 8.75)[1]], [134, LOG.top, 322]];
@@ -4652,8 +4673,8 @@ const LEVEL = (() => {
     K.fungusSteps(at(GAT.x, GAT.z), GAT.x, GAT.z, GAT.r, GAT.r + 3.5, 90, 300, gatSpiral, 35);
     K.innerRamp(at(GAT.x, GAT.z), GAT.x, GAT.z, 6, 10, 30, -315, gatInner, 18);
     K.branch(at(GAT.x, GAT.z), BRANCH.a, BRANCH.b, BRANCH.y);
-    for (const t of [TR, TW, C1, C2, C3, C5]) { K.trunk(at(t.x, t.z), { ...t, top: t.top ?? t.ring + 22 }, gAt(t.x + t.r + 1, t.z), clear); K.ringDeck(at(t.x, t.z), t.x, t.z, t.r, t.r + 3.5, t.ring); }
-    K.fungusSteps(at(C1.x, C1.z), C1.x, C1.z, C1.r, C1.r + 3.5, 90, 330, c1Spiral, 40);
+    for (const t of [TR, TW, C1, C2, C3, C5]) { K.trunk(at(t.x, t.z), { ...t, top: t.top ?? t.ring + 22, ...(t === C1 ? { flare: 1.06, stairs: true } : {}) }, gAt(t.x + t.r + 1, t.z), clear); K.ringDeck(at(t.x, t.z), t.x, t.z, t.r, t.r + 3.5, t.ring); }
+    K.fungusSteps(at(C1.x, C1.z), C1.x, C1.z, C1.r, C1.r + 3.5, 90, 690, c1Spiral, 84);
     K.trunk(at(TH.x, TH.z), { ...TH, top: topOf(TH, NORTH) }, NORTH, clear);
     K.annulus(at(TH.x, TH.z), TH.x, TH.z, TH.r - 2, TH.r + 2, Math.PI - .35, Math.PI + .35, TH.hollow, 1.2, K.C.fungus);     // the lip in front of the hidden hollow
     K.quad(at(TH.x, TH.z), [TH.x - TH.r - .1, TH.hollow, TH.z + 2], [TH.x - TH.r - .1, TH.hollow, TH.z - 2], [TH.x - TH.r - .1, TH.hollow + 3, TH.z - 2], [TH.x - TH.r - .1, TH.hollow + 3, TH.z + 2], K.C.door);
@@ -4662,7 +4683,7 @@ const LEVEL = (() => {
     for (const b of BRIDGES) K.ropeBridge(at(...b.a), b.a, b.b, b.hAt);
     // the fallen log over the ravine: a trunk lying on a slope, roots at the south end
     const sl = (LOGB.h1 - LOGB.h0) / Math.abs(LOGB.b[1] - LOGB.a[1]);
-    K.obox(at(...LOGB.a), [LOGB.a[0], LOGB.a[1] + 3], [LOGB.b[0], LOGB.b[1] - 3], 5.4, LOGB.h0 - 3 * sl - .1, LOGB.h1 + 3 * sl - .1, 4, K.C.bark);
+    K.obox(at(...LOGB.a), [LOGB.a[0], LOGB.a[1] + 3], [LOGB.b[0], LOGB.b[1] - 3], 6.9, LOGB.h0 - 3 * sl - .1, LOGB.h1 + 3 * sl - .1, 4, K.C.bark);
     K.obox(at(...LOGB.a), LOGB.a, LOGB.b, 2.4, LOGB.h0 + .05, LOGB.h1 + .05, .2, K.C.moss);
     K.prism(at(...LOGB.a), LOGB.a[0], LOGB.a[1] + 4, 5, 3.5, MID - 1, MID + 3, 8, K.C.barkD);
     // the maze

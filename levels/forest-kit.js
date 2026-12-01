@@ -77,9 +77,10 @@ const FORESTKIT = (() => {
   // a colossal trunk "as wide as a house": a flared root base, the trunk, a few roots, and an amber crown
   function trunk(s, t, floor, clear) {
     const top = t.top ?? floor + 44 + rnd(t.x, t.z) * 10, r = t.r, n = 10;
-    prism(s, t.x, t.z, r * 1.45, r * 1.02, floor - 1, floor + 4, n, C.barkD, null, false, rnd(t.x, 1));
+    const fl = t.flare ?? 1.45;                       // a trunk with stairs round it keeps its foot slim, so the first steps show
+    prism(s, t.x, t.z, r * fl, r * 1.02, floor - 1, floor + 4, n, C.barkD, null, false, rnd(t.x, 1));
     prism(s, t.x, t.z, r * 1.02, r * .86, floor + 4, top, n, t.col || C.bark, null, true, rnd(t.x, 1));
-    for (let j = 0; j < 5; j++) { const a = rnd(t.z, j) * Math.PI * 2, x = t.x + Math.cos(a) * r * 1.3, z = t.z + Math.sin(a) * r * 1.3;
+    if (!t.stairs) for (let j = 0; j < 5; j++) { const a = rnd(t.z, j) * Math.PI * 2, x = t.x + Math.cos(a) * r * 1.3, z = t.z + Math.sin(a) * r * 1.3;
       obox(s, [t.x + Math.cos(a) * r * .9, t.z + Math.sin(a) * r * .9], [x + Math.cos(a) * 3, z + Math.sin(a) * 3], 1.6, floor + 2.2, floor + .3, 2.5, C.barkD); }
     if (!t.bare) crown(s, t.x, t.z, r * 2.4, top - 6, top + 6, t.x + t.z, { clear });
     if (t.pale) box(s, t.x - r * .9 - .2, floor + 1, t.z - 1.5, t.x - r * .9 + .3, floor + 4.5, t.z + 1.5, 0xe8c8a4);   // the paler patch (secret 3)
@@ -115,9 +116,9 @@ const FORESTKIT = (() => {
   // the Great Amber Tree: a red-bark trunk to the crown deck, doors, the hollow's ramp inside (seen through the dither), a gold crown round the deck
   function greatTree(s, T, clear) {
     const { x, z, r, floor, crownY } = T;
-    prism(s, x, z, r * 1.4, r * 1.03, floor - 1, floor + 5, 14, 0x8a3e2c, null, false);
+    prism(s, x, z, r * 1.06, r * 1.01, floor - 1, floor + 5, 14, 0x8a3e2c, null, false);
     prism(s, x, z, r * 1.03, r * .97, floor + 5, crownY - 1.2, 14, C.gat, null, false);
-    for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + .2; obox(s, [x + Math.cos(a) * r * .95, z + Math.sin(a) * r * .95], [x + Math.cos(a) * (r * 1.55 + 4), z + Math.sin(a) * (r * 1.55 + 4)], 2.4, floor + 3, floor + .2, 3.4, 0x7a3624); }
+    for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + .2; obox(s, [x + Math.cos(a) * r * .95, z + Math.sin(a) * r * .95], [x + Math.cos(a) * (r * 1.1), z + Math.sin(a) * (r * 1.1)], 2.4, floor + 2, floor + .2, 2.4, 0x7a3624); }
     for (const d of T.doors) { const a = d.a * Math.PI / 180, cx = x + Math.cos(a) * (r + .05), cz = z + Math.sin(a) * (r + .05), tx = -Math.sin(a), tz = Math.cos(a);
       quad(s, [cx - tx * 1.6, d.y, cz - tz * 1.6], [cx + tx * 1.6, d.y, cz + tz * 1.6], [cx + tx * 1.6, d.y + 3.6, cz + tz * 1.6], [cx - tx * 1.6, d.y + 3.6, cz - tz * 1.6], C.door, 1); }
     // the crown deck, and the gold crown round it, open in the middle so Pip stands under the sky
