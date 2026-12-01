@@ -151,6 +151,59 @@ if any(c[0] == 'bramble' for c in ready):
         nu.anim(n, t, false, dt);
       }""")
 
+# ---- item and prop groups: one tab each, with a picker (keeps the screen uncluttered) ----
+GROUPS = [  # folder, list name, tab label, {object key: [move buttons]}, note
+  ('gear', 'GEAR_LIST', 'Items', None, None),
+  ('charms', 'CHARMS_LIST', None, None, None),
+  ('relics', 'RELICS_LIST', None, None, None),
+  ('finds', 'FINDS_LIST', 'Findables', None, None),
+  ('flora', 'FLORA_LIST', 'Trees & rocks', None, None),
+  ('builds', 'BUILDS_LIST', 'Props', None, None),
+]
+GDONE = {'gear', 'charms', 'relics'}
+gready = [gr for gr in GROUPS if gr[0] in GDONE and os.path.exists(f'{W}models/{gr[0]}/{gr[0]}.js')]
+if gready:
+    rep('/* ======================= TREES + PROPS', '\n'.join(open(f'{W}models/{gr[0]}/{gr[0]}.js').read() for gr in gready) + '\n/* ======================= TREES + PROPS')
+    for gr in gready:
+        d = json.load(open(f'{W}models/{gr[0]}/{gr[0]}.tex.json')); assert not set(d) & set(tj), gr[0]; tj.update(d)
+    # tabs: consecutive groups without their own label join the tab before them
+    tabs = []
+    for gr in gready:
+        if gr[2] or not tabs: tabs.append([gr[2] or gr[0].title(), [gr[1]]])
+        else: tabs[-1][1].append(gr[1])
+    MOVES = {'cloverblade': ['glint'], 'starcompass': ['open', 'close'], 'emberacorn': ['throw'], 'galefeather': ['gust'], 'glowcaplantern': ['reveal'], 'thistleshield': ['block'],
+             'chest': ['open', 'close'], 'treasurechest': ['open', 'close'], 'sparklering': ['collect'], 'crackedboulder': ['break'], 'boulder': ['break'], 'windmill': [], 'torch': []}
+    ent = ''
+    for i, (label, lists) in enumerate(tabs):
+        ent += f"  group{i}: {{ label: '{label}', group: [].concat({', '.join(lists)}), target: .4, dist: 3, budget: 1000, note: '' }},\n"
+    rep("  oak: {", ent + "  oak: {")
+    js_moves = json.dumps(MOVES)
+    # setMode: a group tab builds the picked object; a picker row lists its objects
+    rep("    current = info.make();", """    if (info.group) { info.pick = info.pick || 0; const it = info.group[info.pick]; const obj = it.make();
+      current = new THREE.Group(); current.add(obj); current.userData = { tris: obj.userData.tris, pieces: obj.userData.pieces, play: n => obj.userData.play && obj.userData.play(n),
+        anim: (r, t, mv, dt) => obj.userData.anim && obj.userData.anim(obj, t, mv, dt) };
+      { const b0 = new THREE.Box3().setFromObject(obj); obj.position.y = .06 - b0.min.y; }
+      const bb = new THREE.Box3().setFromObject(current), sz = bb.getSize(new V3()), c = bb.getCenter(new V3()), h = Math.max(sz.x, sz.y, sz.z);
+      info.target = c.y; info.dist = Math.max(1.6, h * 2.6); info.budget = h > 3 ? 1000 : 900;
+      info.note = it.note || (it.label + ': sculpted from your sheet, painted from the art and baked onto this game model.');
+      const mk = it.key.toLowerCase().replace(/[^a-z]/g, ''); const mv = it.acts || window.__ITEM_MOVES[mk] || [];
+      info.acts = mv.length ? mv : null; }
+    else current = info.make();""")
+    rep("  const ar = document.getElementById('actRow');", """  { let pk = document.getElementById('pickRow'); if (!pk) { pk = document.createElement('div'); pk.className = 'row'; pk.id = 'pickRow'; document.getElementById('tabs').after(pk);
+      pk.onclick = e => { const b = e.target.closest('button'); if (!b) return; MODELS[mode].pick = +b.dataset.i; setMode(mode); }; }
+    pk.hidden = !(MODELS[m] && MODELS[m].group);
+    pk.innerHTML = MODELS[m] && MODELS[m].group ? MODELS[m].group.map((it, i) => `<button data-i="${i}" aria-pressed="${i === MODELS[m].pick}">${it.label}</button>`).join('') : ''; }
+  const ar = document.getElementById('actRow');""")
+    rep("  name.textContent = MODELS[mode].label;", "  name.textContent = MODELS[mode].group ? MODELS[mode].group[MODELS[mode].pick || 0].label : MODELS[mode].label;")
+    rep("const TEX = window.__TEX;", "const TEX = window.__TEX;\nwindow.__ITEM_MOVES = " + js_moves + ";")
+    # stats: count the picked object's triangles
+    rep("  const d = current.userData.tris ?? current.userData.tris;", "  let d = current.userData.tris; if (d === undefined) { d = 0; current.traverse(o => { if (o.isMesh && o.geometry) d += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); d = Math.round(d); }")
+    rep("${current.userData.pieces} piece${current.userData.pieces > 1 ? 's' : ''}", "${current.userData.pieces || 1} piece${(current.userData.pieces || 1) > 1 ? 's' : ''}")
+if 'gear' in GDONE:  # the new Clover Blade replaces the old sword in Pip's hand and in the tab
+    rep("const sword = makeSword(); sword.rotation.set(1.0, 0, 0);", "const sword = makeCloverBlade(); sword.rotation.set(1.0, 0, 0);")
+    rep("  blade: { label: 'Clover Blade', make: () => { pipInit(); return makeSword(); }, target: .2, dist: 2.3, budget: 400, note: 'Leaf blade with a green edge, clover-heart guard, wrapped grip and emerald pommel.' },\n", "")
+    rep("tris: tris + sword.userData.tris,", "tris: tris + (sword.userData.tris || 0),")
+
 os.makedirs(W + 'game', exist_ok=True)
 open(W + 'game/app.js', 'w').write(js); json.dump(tj, open(W + 'game/tex.json', 'w'))
 s = open(W + 'shell.html').read().replace('__TEXJSON__', json.dumps(tj)).replace('__THREEURL__', URL)

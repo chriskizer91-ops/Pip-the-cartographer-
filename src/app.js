@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 {
 const TEX = window.__TEX;
+window.__ITEM_MOVES = {"cloverblade": ["glint"], "starcompass": ["open", "close"], "emberacorn": ["throw"], "galefeather": ["gust"], "glowcaplantern": ["reveal"], "thistleshield": ["block"], "chest": ["open", "close"], "treasurechest": ["open", "close"], "sparklering": ["collect"], "crackedboulder": ["break"], "boulder": ["break"], "windmill": [], "torch": []};
 document.getElementById('ref').src = TEX.ref;
 const V3 = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler;
 const UP = new V3(0, 1, 0), FWD = new V3(0, 0, 1);
@@ -262,8 +263,8 @@ function makePip() {
   grp('body', rig); grp('head', rig); grp('tail', rig);
   for (const S of ['L', 'R']) { grp('arm' + S, rig); grp('elbow' + S, J['arm' + S], 'arm' + S); grp('hand' + S, J['elbow' + S], 'elbow' + S); grp('leg' + S, rig); grp('knee' + S, J['leg' + S], 'leg' + S); }
   J.smile = new THREE.Object3D(); J.head.add(J.smile);   // the smile is part of the face textures now
-  const sword = makeSword(); sword.rotation.set(1.0, 0, 0); sword.scale.setScalar(1.3); J.handL.add(sword); J.sword = sword;
-  root.userData = { J, rig, tris: tris + sword.userData.tris, pieces: pieces + 1, anim: animPip, loop: 'idle', act: null, actT: 0, face: 'neutral', blinkT: 2 };
+  const sword = makeCloverBlade(); sword.rotation.set(1.0, 0, 0); sword.scale.setScalar(1.3); J.handL.add(sword); J.sword = sword;
+  root.userData = { J, rig, tris: tris + (sword.userData.tris || 0), pieces: pieces + 1, anim: animPip, loop: 'idle', act: null, actT: 0, face: 'neutral', blinkT: 2 };
   return root;
 }
 
@@ -1260,6 +1261,450 @@ function animMosslug(m, t, moving, dt) {
   }
 }
 
+/* ======================= GEAR: Clover Blade (Pip's sword) + Star Compass (findable item) ======================= */
+/* Both sculpted dense (sword 1.74 M triangles, compass 1.69 M), painted straight from the user's sheets (refs/batch1/blade_a_clover_guard.png,
+   refs/batch4/star_compass_a.png), then baked onto these small game meshes with ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (the blade's green edge, the compass needle); uGlow lights those texels.
+   Needs: THREE, window.__TEX (keys gear_atlas, gear_mesh, gear_rig), tex(key).
+   makeCloverBlade(): origin = centre of the grip, blade along +y, flat facing +z, 0.925 long - a drop-in for makeSword():
+     const sword = makeCloverBlade(); sword.rotation.set(1.0, 0, 0); sword.scale.setScalar(1.3); J.handL.add(sword);
+     The green edge glows with a soft pulse on its own (no anim call needed); play('glint') = a quick bright flash along the edge (e.g. on a hit).
+   makeStarCompass({ open = true }): origin = centre of the case, standing upright, face toward +z, ~0.6 across.
+     Three rigid parts: case, lid (hinged at the top), needle. play('open') / play('close') swing the lid; while open the
+     needle glows and slowly turns (with a little settle wobble). The scene adds the pickup spin and bob. */
+let GEAR_ATLAS = null, GEAR_PARTS = null, GEAR_RIG = null;
+const GEAR_LID_OPEN = 2.51;            // lid angle when open (radians, 0 = shut), fitted to the open drawing
+function gearRig() { if (!GEAR_RIG) GEAR_RIG = JSON.parse(window.__TEX.gear_rig); return GEAR_RIG; }
+function gearInit() {
+  if (GEAR_PARTS) return;
+  GEAR_ATLAS = tex('gear_atlas', 1); GEAR_ATLAS.wrapS = GEAR_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  gearRig(); GEAR_PARTS = gearReadMesh();
+}
+function gearReadMesh() {
+  const T = window.__TEX, s = atob(T.gear_mesh.slice(T.gear_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) + hit-flash tint + glow from the atlas alpha mask.
+function makeGearBakeMat(key) {
+  const m = new THREE.MeshLambertMaterial({ map: GEAR_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 }, uGlow: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - diffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * .9 + vec3(.12, .1, .02)) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .42, .3), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'gearBake';
+  return m;
+}
+function makeCloverBlade() {
+  gearInit();
+  const root = new THREE.Group(), mat = makeGearBakeMat(), part = GEAR_PARTS.sword, mesh = new THREE.Mesh(part.geo, mat);
+  root.add(mesh);
+  // the edge glow runs by itself (so the sword glows in Pip's hand without any extra call): a soft pulse, plus the glint after play('glint')
+  let glintAt = -1e9;
+  mesh.onBeforeRender = () => { const t = performance.now() / 1000, g = Math.max(0, 1 - (t - glintAt) * 2.6);
+    mat.userData.u.uGlow.value = .42 + .1 * Math.sin(t * 2.3) + g * 1.2; };
+  mat.userData.u.uGlow.value = .42;
+  root.userData = {
+    tris: part.tris, pieces: 1, mat,
+    anim() {},                                   // nothing to move: the glow pulse is driven in onBeforeRender
+    play(name) { if (name === 'glint') glintAt = performance.now() / 1000; },
+    setFlash(v) { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); }
+  };
+  return root;
+}
+function makeStarCompass({ open = true } = {}) {
+  gearInit();
+  const root = new THREE.Group(), mat = makeGearBakeMat(), PV = gearRig().pivots, J = {};
+  let tris = 0;
+  for (const n of ['case', 'lid', 'needle']) {
+    const g = new THREE.Group(), p = PV[n]; g.position.set(p[0], p[1], p[2]); root.add(g); J[n] = g;
+    g.add(new THREE.Mesh(GEAR_PARTS[n].geo, mat)); tris += GEAR_PARTS[n].tris;
+  }
+  root.userData = {
+    J, parts: J, mat, tris, pieces: 3, open: open ? 1 : 0, want: open ? 1 : 0, lidV: 0, spin: 0, spinV: 0, needle: 0,
+    anim: animStarCompass,
+    play(name) { const u = root.userData; if (name === 'open') { u.want = 1; u.spinV += 2.2; } else if (name === 'close') u.want = 0; },
+    setFlash(v) { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); }
+  };
+  animStarCompass(root, 0, false, 0);
+  return root;
+}
+/* anim(root, t, moving, dt): the lid swings toward its target on a damped spring (a small bounce at the end of the swing), the needle
+   glows and drifts round while open, and settles with a little wobble. userData.freeze = true holds the current pose (test hook);
+   userData.lidOverride / needleOverride set them directly. */
+function animStarCompass(m, t, moving, dt) {
+  const u = m.userData, J = u.J; dt = Math.min(dt || 0, .05);
+  if (!u.freeze) {
+    u.lidV += ((u.want - u.open) * 95 - u.lidV * 13) * dt; u.open += u.lidV * dt;
+    if (u.want === 0 && u.open < 0) { u.open = 0; u.lidV = Math.abs(u.lidV) * .25; }       // the lid knocks shut
+    u.open = Math.min(1.06, u.open);
+    const o = THREE.MathUtils.clamp(u.open, 0, 1);
+    // needle: a slow steady turn while open, plus a sprung wobble that every open kicks off
+    u.spinV += (-u.spin * 30 - u.spinV * 3.5) * dt; u.spin += u.spinV * dt;
+    u.needle += dt * .45 * o;
+  }
+  const o = THREE.MathUtils.clamp(u.open, 0, 1);
+  J.lid.rotation.x = -(u.lidOverride ?? Math.max(0, u.open) * GEAR_LID_OPEN);
+  J.needle.rotation.z = u.needleOverride ?? (u.needle + u.spin * .35);
+  const tw = Math.sin(t * 3.1) * .5 + Math.sin(t * 7.7 + 1) * .25;
+  u.mat.userData.u.uGlow.value = u.glowOverride ?? (o * o * (.6 + .12 * tw));
+}
+const GEAR_LIST = [
+  { key: 'cloverBlade', label: 'Clover Blade', make: makeCloverBlade, get tris() { return gearRig().sword; } },
+  { key: 'starCompass', label: 'Star Compass', make: makeStarCompass, get tris() { return gearRig().compass; } }
+];
+
+/* ======================= CHARMS: Ember Acorn + Gale Feather (magic items for Pip). Each is a faceted game shape fitted to its sheet (B),
+   sculpted dense (1.16 million triangles for the pair), painted from the art and baked back onto these game shapes and ONE shared atlas
+   (nearest filtering). The atlas alpha is a glow mask (the acorn's cracks, the feather's soft glow); a swatch strip under the atlas holds
+   the fire-trail and wind-ribbon colours read from the art. Paste after the other model code in app.js.
+   Needs: THREE, TEX (window.__TEX with charms_atlas, charms_mesh, charms_rig), tex(key). Both face +z.
+   makeEmberAcorn(): origin at the centre of the acorn body, 0.5 units tall (stem tip +.31, point -.20). anim = cracks pulse and flicker;
+     play('throw') = tumble forward + a short trail of flame flecks streaming behind it (along userData.trailDir, default -z = behind
+     a throw toward +z; the flecks live in the acorn's own space, so when the game moves the acorn forward they are left behind).
+   makeGaleFeather(): origin at the middle of the quill, 0.9 units tall. anim = soft glow shimmer + a little flutter; the wind ribbons
+     (an optional part: userData.ribbons, hide it with userData.showRibbons(false)) orbit the feather; play('gust') flares them out and
+     streams them along userData.gustDir (default +x, as in the gust drawing), with a glow flash.
+   setFlash(0..1) = hit tint (same as the creatures). Pickup spin and bob are left to the scene. ======================= */
+let CHARMS_ATLAS = null, CHARMS_PARTS = null, CHARMS_RIG = null;
+function charmsInit() {
+  if (CHARMS_PARTS) return;
+  CHARMS_ATLAS = tex('charms_atlas', 1); CHARMS_ATLAS.wrapS = CHARMS_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  CHARMS_RIG = JSON.parse(TEX.charms_rig); CHARMS_PARTS = charmsReadMesh();
+}
+function charmsReadMesh() {
+  const s = atob(TEX.charms_mesh.slice(TEX.charms_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+const charmsTris = key => { const T = JSON.parse(TEX.charms_rig).tris; return key === 'acorn' ? T.acorn : T.feather + T.rib0 + T.rib1 + T.rib2 + T.shards; };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha
+// (255 = no glow, 55 = full). uGlow scales the glow, uTint is the glow's colour (warm ember / cool wind); opt.double = both sides, opt.clear = see-through (wind ribbons), opt.lit = scene light share.
+function makeCharmsMat(opt = {}) {
+  const m = new THREE.MeshLambertMaterial({ map: CHARMS_ATLAS, flatShading: true, side: opt.double ? THREE.DoubleSide : THREE.FrontSide,
+    transparent: !!opt.clear, opacity: opt.clear ? opt.clear : 1, depthWrite: !opt.clear });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .32, .06])) } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = opacity;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.2 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'charmsBake' + (opt.double ? 'D' : '') + (opt.clear ? 'C' : '');
+  return m;
+}
+const _charmsV = new THREE.Vector3(), _charmsQ = new THREE.Quaternion(), _charmsE = new THREE.Euler();
+/* ---------------- Ember Acorn ---------------- */
+const CHARMS_FLECKS = 36;
+function makeEmberAcorn() {
+  charmsInit();
+  const root = new THREE.Group(), body = new THREE.Group(); body.rotation.order = 'ZXY'; root.add(body);
+  const mat = makeCharmsMat({ glow: .7 }), P = CHARMS_PARTS.acorn; body.add(new THREE.Mesh(P.geo, mat));
+  // flame flecks: one merged mesh of small faceted diamonds, positions rewritten each frame; colour = trail swatch by age (hot -> cool)
+  const N = CHARMS_FLECKS, pos = new Float32Array(N * 24 * 3), uv = new Float32Array(N * 24 * 2), nrm = new Float32Array(N * 24 * 3).fill(.577);
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  fg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); fg.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(N * 24 * 3).fill(255), 3, true));
+  fg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4);
+  const fmat = makeCharmsMat({ glow: .3, lit: .1 }), trail = new THREE.Mesh(fg, fmat); trail.frustumCulled = false; root.add(trail);
+  const flecks = []; for (let i = 0; i < N; i++) flecks.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), age: 0, life: 1, s: 0, q: new THREE.Quaternion() });
+  root.userData = { body, mat, fmat, trail, flecks, emit: 0, act: null, actT: 0, spin: 0, trailDir: new THREE.Vector3(0, 0, -1), trailSpeed: 2.4,
+    tris: P.tris, fxTris: N * 8, pieces: 2,       // fxTris: the flame-fleck trail, drawn only while it is alight
+    anim: (m, t, moving, dt) => charmsAnimAcorn(root, t, dt),
+    play: name => { if (name === 'throw') { const u = root.userData; u.act = 'throw'; u.actT = 0; u.emit = 0; } },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+const _charmsX = new THREE.Vector3(1, 0, 0), _charmsD = new THREE.Vector3(), _charmsR = new THREE.Quaternion();
+function charmsAlign(q, dir, roll) { _charmsD.copy(dir).normalize(); q.setFromUnitVectors(_charmsX, _charmsD); q.multiply(_charmsR.setFromAxisAngle(_charmsX, roll)); }
+const CHARMS_OCTA = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const CHARMS_OCTA_FACES = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]];
+function charmsAnimAcorn(root, t, dt) {
+  const u = root.userData, P = u.pose, R = CHARMS_RIG;     // u.pose = test hook { t, act, at, still, tumble:[rx,ry,rz] }
+  const tt = P && P.t !== undefined ? P.t : t;
+  // cracks: a slow pulse with a quick flicker on top
+  u.mat.userData.u.uGlow.value = P && P.still ? .55 : .55 + .28 * Math.sin(tt * 2.6) + .1 * Math.sin(tt * 9.3 + 1.7) * Math.sin(tt * 3.1);
+  // throw: tip forward (cap leading, as in the throw drawing) and spin fast about its own axis while the flame trail streams out
+  let k = 0, at = 0; const act = P && P.act ? P.act : u.act;
+  if (act === 'throw') {
+    if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > 1.15) u.act = null; }
+    k = Math.min(1, at / .12) * Math.min(1, Math.max(0, (1.15 - at) / .25));
+  }
+  if (P && P.tumble) u.body.rotation.set(P.tumble[0], P.tumble[1], P.tumble[2]);
+  else {
+    if (!P) u.spin += dt * (1.2 + 13 * k);
+    u.body.rotation.set(.6 * k, P ? (P.spin || 0) : u.spin * (k > 0 ? 1 : 0) % (Math.PI * 2), 0);
+    if (k === 0 && !P) { u.spin = 0; u.body.rotation.y = 0; }
+  }
+  // flecks: spawn while throwing, drift along trailDir, rise a little, shrink and cool from yellow-white to deep orange
+  const F = u.flecks;
+  if (P && P.act === 'throw') {            // frozen frame for the proof pictures: lay out a trail as it would be at time at
+    const rng = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    for (let i = 0; i < F.length; i++) {
+      const f = F[i], born = i * .024, age = at - born; f.life = .38 + .22 * rng(i);
+      f.on = age > 0 && age < f.life; if (!f.on) continue; f.age = age;
+      const sp = 1 - Math.exp(-2.2 * age);    // the same drag as the live trail
+      f.p.set((rng(i + 7) - .5) * .13, (rng(i + 3) - .5) * .13 + age * age * .2 + sp * .12, (rng(i + 5) - .5) * .13).addScaledVector(u.trailDir, sp / 2.2 * u.trailSpeed * (.75 + .5 * rng(i + 9)));
+      f.s = .026 + .03 * rng(i + 11); charmsAlign(f.q, u.trailDir, rng(i) * 6);
+    }
+  } else {
+    if (k > .2) { u.emit += dt * 45; while (u.emit >= 1) { u.emit -= 1; const f = F.find(x => !x.on); if (!f) break;
+      f.on = true; f.age = 0; f.life = .38 + Math.random() * .25; f.s = .026 + Math.random() * .03;
+      f.p.set((Math.random() - .5) * .14, (Math.random() - .5) * .14, (Math.random() - .5) * .14);
+      f.v.copy(u.trailDir).multiplyScalar(u.trailSpeed * (.75 + .5 * Math.random())).add(_charmsV.set((Math.random() - .5) * .5, .25 + Math.random() * .3, (Math.random() - .5) * .5));
+      charmsAlign(f.q, f.v, Math.random() * 6); } }
+    for (const f of F) if (f.on) { f.age += dt; if (f.age >= f.life) { f.on = false; continue; } f.p.addScaledVector(f.v, dt); f.v.multiplyScalar(Math.max(0, 1 - 2.2 * dt)); f.v.y += .4 * dt; }
+  }
+  const pos = u.trail.geometry.attributes.position.array, uv = u.trail.geometry.attributes.uv.array, TU = R.trailUV;
+  for (let i = 0; i < F.length; i++) {
+    const f = F[i], a = f.on ? f.age / f.life : 1, s = f.on ? f.s * Math.pow(1 - a, .6) : 0, c = TU[Math.min(TU.length - 1, Math.floor(a * TU.length))];
+    for (let j = 0; j < 8; j++) for (let e = 0; e < 3; e++) {
+      const o = (i * 24 + j * 3 + e), q = CHARMS_OCTA[CHARMS_OCTA_FACES[j][e]];
+      _charmsV.set(q[0] * s * 2.2, q[1] * s, q[2] * s * .7).applyQuaternion(f.q).add(f.p);     // stretched along the trail
+      pos[o * 3] = _charmsV.x; pos[o * 3 + 1] = _charmsV.y; pos[o * 3 + 2] = _charmsV.z; uv[o * 2] = c[0]; uv[o * 2 + 1] = c[1];
+    }
+  }
+  u.trail.geometry.attributes.position.needsUpdate = true; u.trail.geometry.attributes.uv.needsUpdate = true; u.trail.visible = F.some(f => f.on);
+}
+/* ---------------- Gale Feather ---------------- */
+function makeGaleFeather() {
+  charmsInit();
+  const root = new THREE.Group(), body = new THREE.Group(), ribbons = new THREE.Group(); root.add(body); root.add(ribbons);
+  const COOL = [.16, .3, .45], mat = makeCharmsMat({ double: true, glow: .3, tint: COOL }), rmat = makeCharmsMat({ double: true, clear: .8, glow: .4, lit: .2, tint: COOL });
+  body.add(new THREE.Mesh(CHARMS_PARTS.feather.geo, mat));
+  const ribs = [];
+  for (const n of ['rib0', 'rib1', 'rib2', 'shards']) { const g = new THREE.Group(), me = new THREE.Mesh(CHARMS_PARTS[n].geo, rmat); me.renderOrder = 2; g.add(me); ribbons.add(g); ribs.push(g); }
+  root.userData = { body, ribbons, ribs, mat, rmat, act: null, actT: 0, orbit: 0, gustDir: new THREE.Vector3(1, 0, 0),
+    tris: charmsTris('feather'), pieces: 5,
+    anim: (m, t, moving, dt) => charmsAnimFeather(root, t, dt),
+    play: name => { if (name === 'gust') { const u = root.userData; u.act = 'gust'; u.actT = 0; } },
+    showRibbons: on => { ribbons.visible = on; },
+    setFlash: v => { mat.userData.u.uFlash.value = rmat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+function charmsAnimFeather(root, t, dt) {
+  const u = root.userData, P = u.pose;                     // u.pose = test hook { t, act, at, still }
+  const tt = P && P.t !== undefined ? P.t : t, still = P && P.still;
+  let k = 0; const act = P && P.act ? P.act : u.act;
+  if (act === 'gust') {
+    let at; if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > 1.0) u.act = null; }
+    k = Math.min(1, at / .1) * Math.min(1, Math.max(0, (1.0 - at) / .45));
+  }
+  // feather: soft shimmer and a little flutter (it leans into the gust)
+  u.mat.userData.u.uGlow.value = still ? .3 : .28 + .07 * Math.sin(tt * 2.1) + .5 * k;
+  u.body.rotation.set(still ? 0 : Math.sin(tt * 1.7) * .04, still ? 0 : Math.sin(tt * 1.1) * .06, still ? 0 : Math.sin(tt * 2.3) * .035 - .1 * k);
+  // ribbons: orbit the feather, each at its own pace and bob; the gust spins them up, flares them out and streams them along gustDir
+  if (!P) u.orbit += dt * (1.1 + 5 * k);
+  const orb = P ? (P.orbit || 0) : u.orbit;
+  u.ribbons.rotation.y = still ? 0 : orb;
+  u.ribs.forEach((g, i) => {
+    const lag = Math.max(0, k - i * .08), fl = still ? 0 : lag;
+    g.rotation.y = still ? 0 : Math.sin(tt * (.7 + i * .23) + i) * .25 + orb * (i % 2 ? .35 : -.2);
+    g.position.set(0, still ? 0 : Math.sin(tt * (1.3 + i * .4) + i * 2) * .025, 0);
+    g.scale.set(1 + .55 * fl, 1 + .2 * fl, 1 + .55 * fl); g.rotation.z = (i % 2 ? .35 : -.3) * fl;
+  });
+  // stream: offset in the feather's own frame along gustDir (undo the orbit so the stream keeps its direction)
+  _charmsV.copy(u.gustDir).multiplyScalar(.12 * k).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -u.ribbons.rotation.y);
+  u.ribs.forEach((g, i) => g.position.addScaledVector(_charmsV, 1 + i * .25));
+  u.rmat.userData.u.uGlow.value = .4 + .6 * k; u.rmat.opacity = .8 + .15 * k;
+}
+const CHARMS_LIST = [
+  { key: 'emberAcorn', label: 'Ember Acorn', make: makeEmberAcorn, get tris() { return charmsTris('acorn'); }, acts: ['throw'] },
+  { key: 'galeFeather', label: 'Gale Feather', make: makeGaleFeather, get tris() { return charmsTris('feather'); }, acts: ['gust'] }
+];
+
+/* ======================= RELICS: Glowcap Lantern + Thistle Shield (items for Pip). Each is a faceted game shape fitted to its sheet,
+   sculpted dense (1.0 million triangles for the pair), painted from the art and baked back onto these game shapes and ONE shared atlas
+   (nearest filtering). The atlas alpha is a glow mask (the lantern's mushroom, stem, glass and moss); a swatch strip under the atlas holds
+   the teal glow-circle colours read from the lantern sheet's third drawing. Paste after the other model code in app.js.
+   Needs: THREE, TEX (window.__TEX with relics_atlas, relics_mesh, relics_rig), tex(key). Both face +z.
+   makeGlowcapLantern(): origin at the top of the handle loop (hang it from a paw there); it hangs down to y = -0.70 (feet).
+     anim = the mushroom and glass glow with a gentle pulse, a slight hanging sway. play('reveal') = the glow flares bright and settles
+     (about 1.6 s). Optional ground ring: userData.showRing(true / false), userData.ring is the mesh (it sits at the feet, y = -0.70;
+     set userData.ring.position.y to put it on the ground below a carried lantern; it does not sway with the lantern).
+   makeThistleShield(): origin at the centre of the arm loop on the back, front (thistle) toward +z; 0.75 units across thorn tip to tip.
+     play('block') = a quick shudder back along -z with a gold-white flash (about 0.4 s). No idle motion of its own.
+   setFlash(0..1) = hit tint (same as the creatures). Pickup spin and bob are left to the scene. ======================= */
+let RELICS_ATLAS = null, RELICS_PARTS = null, RELICS_RIG = null;
+function relicsInit() {
+  if (RELICS_PARTS) return;
+  RELICS_ATLAS = tex('relics_atlas', 1); RELICS_ATLAS.wrapS = RELICS_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  RELICS_RIG = JSON.parse(TEX.relics_rig); RELICS_PARTS = relicsReadMesh();
+}
+function relicsReadMesh() {
+  const s = atob(TEX.relics_mesh.slice(TEX.relics_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (name === 'lring') { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // ring brightness per vertex
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+const relicsTris = key => { const T = JSON.parse(TEX.relics_rig).tris; return key === 'lantern' ? T.lbody + T.lleaf + T.lglow + T.lglass : T.sbody; };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha (255 = none, 55 = full).
+// uGlow scales the glow, uTint is its colour; uSpark adds a gold-white flash (the shield's block). opt.double = both sides,
+// opt.clear = see-through (the lantern glass, opacity = opt.clear; its far panels, seen from inside, opt.backOp times as solid), opt.lit = scene light share.
+function makeRelicsMat(opt = {}) {
+  const m = new THREE.MeshLambertMaterial({ map: RELICS_ATLAS, flatShading: true, side: opt.double ? THREE.DoubleSide : THREE.FrontSide,
+    transparent: !!opt.clear, opacity: opt.clear ? opt.clear : 1, depthWrite: !opt.clear });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uSpark: { value: 0 }, uBackOp: { value: opt.backOp ?? 1 },
+    uTint: { value: new THREE.Color(...(opt.tint || [.05, .45, .38])) } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow, uSpark, uBackOp; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = gl_FrontFacing ? opacity : opacity * uBackOp;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight += vec3(1., .86, .5) * uSpark * .22;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'relicsBake' + (opt.double ? 'D' : '') + (opt.clear ? 'C' : '');
+  return m;
+}
+// the ground ring: additive, colour = the glow circle's colours from the art (swatches), brightness fades to 0 at the rim
+function makeRelicsRingMat() {
+  const m = new THREE.MeshBasicMaterial({ map: RELICS_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uRing: { value: .6 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uRing;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uRing * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'relicsRing';
+  return m;
+}
+/* ---------------- Glowcap Lantern ---------------- */
+function makeGlowcapLantern() {
+  relicsInit();
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const P = RELICS_PARTS, mat = makeRelicsMat(), leafMat = makeRelicsMat({ double: true }),
+    glowMat = makeRelicsMat({ glow: 1, lit: .15 }), glassMat = makeRelicsMat({ double: true, clear: .34, backOp: 2.4, glow: .45, lit: .25 }), ringMat = makeRelicsRingMat();
+  body.add(new THREE.Mesh(P.lbody.geo, mat)); body.add(new THREE.Mesh(P.lleaf.geo, leafMat)); body.add(new THREE.Mesh(P.lglow.geo, glowMat));
+  const glass = new THREE.Mesh(P.lglass.geo, glassMat); glass.renderOrder = 2; body.add(glass);
+  const ring = new THREE.Mesh(P.lring.geo, ringMat); ring.renderOrder = 3; ring.visible = false; root.add(ring);
+  const mats = [mat, leafMat, glowMat, glassMat];
+  root.userData = { body, ring, mats, glowMat, glassMat, ringMat, act: null, actT: 0,
+    tris: relicsTris('lantern'), ringTris: P.lring.tris, pieces: 4,      // ringTris: the optional ground ring, drawn only while shown
+    anim: (m, t, moving, dt) => relicsAnimLantern(root, t, dt),
+    play: name => { if (name === 'reveal') { const u = root.userData; u.act = 'reveal'; u.actT = 0; } },
+    showRing: on => { ring.visible = !!on; },
+    setFade: v => { for (const x of [...mats, ringMat]) x.userData.u.uFade.value = v; },
+    setFlash: v => { for (const x of mats) x.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+function relicsAnimLantern(root, t, dt) {
+  const u = root.userData, P = u.pose;                    // u.pose = test hook { t, act, at, still }
+  const tt = P && P.t !== undefined ? P.t : t, still = P && P.still;
+  // reveal: quick rise, short hold, slow settle
+  let k = 0; const act = P && P.act ? P.act : u.act;
+  if (act === 'reveal') {
+    let at; if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > 1.6) u.act = null; }
+    k = Math.min(1, at / .15) * (at < .45 ? 1 : Math.max(0, 1 - (at - .45) / 1.15) ** 1.5);
+  }
+  const pulse = still ? 0 : Math.sin(tt * 2.2) * .5 + Math.sin(tt * 5.3 + 1.3) * .12;
+  u.glowMat.userData.u.uGlow.value = .85 + .22 * pulse + 1.5 * k;
+  u.glassMat.userData.u.uGlow.value = .45 + .12 * pulse + 3.2 * k;           // the glass fills with teal light
+  u.glassMat.userData.u.uTint.value.setRGB(.05 - .05 * k, .45 + .3 * k, .38 + .2 * k);
+  if (!u.glassMat.userData.keep) u.glassMat.opacity = .34 + .4 * k;
+  u.ringMat.userData.u.uRing.value = .55 + .08 * pulse + .75 * k;
+  const s = 1 + .3 * k; u.ring.scale.set(s, 1, s);
+  // a slight hanging sway about the handle top
+  u.body.rotation.set(still ? 0 : Math.sin(tt * 1.1 + .4) * .025, 0, still ? 0 : Math.sin(tt * 1.3) * .035);
+}
+/* ---------------- Thistle Shield ---------------- */
+function makeThistleShield() {
+  relicsInit();
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const mat = makeRelicsMat(); body.add(new THREE.Mesh(RELICS_PARTS.sbody.geo, mat));
+  root.userData = { body, mat, act: null, actT: 0,
+    tris: relicsTris('shield'), pieces: 1,
+    anim: (m, t, moving, dt) => relicsAnimShield(root, t, dt),
+    play: name => { if (name === 'block') { const u = root.userData; u.act = 'block'; u.actT = 0; } },
+    setFade: v => { mat.userData.u.uFade.value = v; },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+function relicsAnimShield(root, t, dt) {
+  const u = root.userData, P = u.pose;                    // u.pose = test hook { act, at }
+  let at = -1; const act = P && P.act ? P.act : u.act;
+  if (act === 'block') { if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > .42) u.act = null; } }
+  if (at < 0) { u.body.position.set(0, 0, 0); u.body.rotation.set(0, 0, 0); u.mat.userData.u.uSpark.value = 0; return; }
+  // knocked back fast, then shudders out: a decaying shake about x and y, flash peaking on impact
+  const push = at < .05 ? at / .05 : Math.exp(-(at - .05) * 9), shake = Math.exp(-at * 7) * Math.sin(at * 70);
+  u.body.position.set(shake * .008, 0, -.05 * push);
+  u.body.rotation.set(-.12 * push + .05 * shake, .06 * Math.exp(-at * 7) * Math.sin(at * 55 + 1), .03 * shake);
+  u.mat.userData.u.uSpark.value = Math.max(0, at < .04 ? at / .04 : Math.exp(-(at - .04) * 14));
+}
+const RELICS_LIST = [
+  { key: 'glowcapLantern', label: 'Glowcap Lantern', make: makeGlowcapLantern, get tris() { return relicsTris('lantern'); }, acts: ['reveal'] },
+  { key: 'thistleShield', label: 'Thistle Shield', make: makeThistleShield, get tris() { return relicsTris('shield'); }, acts: ['block'] }
+];
+
 /* ======================= TREES + PROPS ======================= */
 function makeOak(seed = 4) {
   const b = new B(seed), r = rng(seed);
@@ -1333,7 +1778,6 @@ disc.material.forEach(m => m.color.set(GROUND_TINT));
 
 const MODELS = {
   pip: { label: 'Pip', make: makePip, target: 1.35, dist: 6.9, budget: 5000, note: 'Sculpted to the outlines of your turnarounds (2.2 million triangles), painted straight from your art, then baked onto this game model and one texture. The resting face is the turnaround\'s own; the other expressions come from your expression sheet.' },
-  blade: { label: 'Clover Blade', make: () => { pipInit(); return makeSword(); }, target: .2, dist: 2.3, budget: 400, note: 'Leaf blade with a green edge, clover-heart guard, wrapped grip and emerald pommel.' },
   thornbug: { label: 'Thornbug', make: makeThornbug2, target: 0.85, dist: 7.2, budget: 1800, walk: true, acts: ["lunge", "hurt"], note: 'Sculpted to your Thornbug turnaround (2.1 million triangles), painted from the art, baked onto this game model. Walk uses a tripod gait.' },
   puffcap: { label: 'Puffcap', make: makePuffcap, target: 0.8, dist: 5.6, budget: 1500, walk: true, acts: ["lob", "hurt"], note: 'Sculpted to your Puffcap turnaround (1.76 million triangles), painted from the art, baked onto this game model. Lob throws a spore.' },
   glimmerwing: { label: 'Glimmerwing', make: makeGlimmerwing, target: 0.95, dist: 7.8, budget: 1800, walk: true, acts: ["flash", "hurt"], note: 'Sculpted to your Glimmerwing sheet (1.84 million triangles), painted from the art, baked onto this game model. Walk switches to the fast flee flutter; Flash lights the wing eye-spots.' },
@@ -1341,6 +1785,7 @@ const MODELS = {
   rootback: { label: 'Old Rootback', make: makeRootback, target: 3.6, dist: 24, budget: 5000, walk: true, acts: ["stomp", "retreat", "emerge", "hurt"], note: 'Mini-boss. Sculpted to your two-view Old Rootback sheet (2 million triangles), painted from the art, baked onto this game model. Walk is its heavy plod; Stomp shakes the ground.' },
   bramble: { label: 'Bramble', make: makeBramble, target: 1.75, dist: 12.5, budget: 5000, walk: true, acts: ["wave", "talk", "stop", "nod"], note: 'Shopkeeper NPC. Sculpted to your Bramble turnaround (2.24 million triangles), painted from the art, baked onto this game model. Walk is his waddle; the lantern glows and swings.' },
   mosslug: { label: 'Mosslug', make: makeMosslug, target: 1.1, dist: 8.5, budget: 2200, walk: true, acts: ["guard", "unguard", "hurt"], note: 'Sculpted to your Mosslug turnaround (1.64 million triangles), painted from the art, baked onto this game model. Walk is its slow crawl; Guard pulls it into its shell.' },
+  group0: { label: 'Items', group: [].concat(GEAR_LIST, CHARMS_LIST, RELICS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
   oak: { label: 'Oak', make: () => makeOak(4), target: 2, dist: 10.5, budget: 1000, note: 'Six jittered icosphere blobs make the canopy. Upward faces get lit leaf colours.' },
   pine: { label: 'Pine', make: () => makePine(9), target: 1.9, dist: 10, budget: 300, note: 'Four stacked cones. Cheap enough to plant hundreds of them.' },
   scene: { label: 'Clover Hill', note: 'Tap the ground to walk, then Attack or Roll. Three sword hits knock the Thornbug out. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades.' }
@@ -1390,11 +1835,24 @@ function setMode(m) {
     camera.fov = 40;
   } else {
     scene.fog = new THREE.Fog(FOG, 18, 70); camera.fov = 36;
-    current = info.make(); stage.add(bigGround); stage.add(disc); stage.add(current);
+    if (info.group) { info.pick = info.pick || 0; const it = info.group[info.pick]; const obj = it.make();
+      current = new THREE.Group(); current.add(obj); current.userData = { tris: obj.userData.tris, pieces: obj.userData.pieces, play: n => obj.userData.play && obj.userData.play(n),
+        anim: (r, t, mv, dt) => obj.userData.anim && obj.userData.anim(obj, t, mv, dt) };
+      { const b0 = new THREE.Box3().setFromObject(obj); obj.position.y = .06 - b0.min.y; }
+      const bb = new THREE.Box3().setFromObject(current), sz = bb.getSize(new V3()), c = bb.getCenter(new V3()), h = Math.max(sz.x, sz.y, sz.z);
+      info.target = c.y; info.dist = Math.max(1.6, h * 2.6); info.budget = h > 3 ? 1000 : 900;
+      info.note = it.note || (it.label + ': sculpted from your sheet, painted from the art and baked onto this game model.');
+      const mk = it.key.toLowerCase().replace(/[^a-z]/g, ''); const mv = it.acts || window.__ITEM_MOVES[mk] || [];
+      info.acts = mv.length ? mv : null; }
+    else current = info.make(); stage.add(bigGround); stage.add(disc); stage.add(current);
     orbit.dist = info.dist; orbit.target.set(0, info.target, 0);
   }
   camera.updateProjectionMatrix();
   document.getElementById('walkBtn').hidden = !(MODELS[m] && MODELS[m].walk);
+  { let pk = document.getElementById('pickRow'); if (!pk) { pk = document.createElement('div'); pk.className = 'row'; pk.id = 'pickRow'; document.getElementById('tabs').after(pk);
+      pk.onclick = e => { const b = e.target.closest('button'); if (!b) return; MODELS[mode].pick = +b.dataset.i; setMode(mode); }; }
+    pk.hidden = !(MODELS[m] && MODELS[m].group);
+    pk.innerHTML = MODELS[m] && MODELS[m].group ? MODELS[m].group.map((it, i) => `<button data-i="${i}" aria-pressed="${i === MODELS[m].pick}">${it.label}</button>`).join('') : ''; }
   const ar = document.getElementById('actRow'); ar.hidden = !(MODELS[m] && MODELS[m].acts);
   ar.innerHTML = (MODELS[m] && MODELS[m].acts || []).map(a => `<button data-act="${a}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('');
   document.getElementById('animRow').hidden = m !== 'pip';
@@ -1411,12 +1869,12 @@ function applyWire() {
 }
 function updateStats() {
   const t = document.getElementById('tri'), bar = document.getElementById('bar'), lab = document.getElementById('budgetLab'), name = document.getElementById('name');
-  name.textContent = MODELS[mode].label;
+  name.textContent = MODELS[mode].group ? MODELS[mode].group[MODELS[mode].pick || 0].label : MODELS[mode].label;
   if (mode === 'scene') { lab.textContent = 'Drawn this frame, against the 1,000,000 room ceiling'; return; }
-  const d = current.userData.tris ?? current.userData.tris;
+  let d = current.userData.tris; if (d === undefined) { d = 0; current.traverse(o => { if (o.isMesh && o.geometry) d += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); d = Math.round(d); }
   t.textContent = d.toLocaleString() + ' triangles';
   const b = MODELS[mode].budget; bar.style.width = Math.min(100, d / b * 100) + '%';
-  lab.textContent = `Budget ${b.toLocaleString()} · ${current.userData.pieces} piece${current.userData.pieces > 1 ? 's' : ''}`;
+  lab.textContent = `Budget ${b.toLocaleString()} · ${current.userData.pieces || 1} piece${(current.userData.pieces || 1) > 1 ? 's' : ''}`;
 }
 
 /* ======================= INPUT ======================= */

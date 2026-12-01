@@ -11,7 +11,6 @@ The **model viewer** (`viewer/index.html`) is the first piece. It shows the game
 | Tab | What it is | Triangles |
 |---|---|---|
 | Pip | The main character. Sculpted at 2.16 million triangles to fit the turnarounds, painted from the reference art, and baked onto the game model. 8 expressions cut from the expression sheet, 7 moves (idle, run, attack, roll, jump, hurt, victory), holding the Clover Blade. Outline overlap with the turnaround is 0.82–0.92 across five angles. | 4,874 (incl. sword) |
-| Clover Blade | Pip's sword | 400 |
 | Thornbug | Melee enemy. Sculpted at 2.1M triangles from its turnaround, painted from the art and baked. Walk (tripod gait), lunge, hurt, hit flash. | 1,394 |
 | Puffcap | Ranged spore lobber. Sculpted at 1.76M triangles, painted and baked. Waddle, lob a spore, hurt. | 1,280 |
 | Glimmerwing | Alerter. Sculpted at 1.84M triangles, painted and baked. Hover, flee, eye-spot flash, hurt; in Clover Hill it flashes and flees when Pip gets close. | 1,254 |
@@ -19,6 +18,7 @@ The **model viewer** (`viewer/index.html`) is the first piece. It shows the game
 | Mosslug | Slow tank. Sculpted at 1.64M triangles, painted and baked; 38 flowers placed once from the art. Crawl, guard (hides in its shell), unguard, hurt; in Clover Hill it crawls toward Pip and hides when he's close. | 1,900 |
 | Old Rootback | Mini-boss, about 3× Pip's height. Sculpted at 2M triangles from the two-view sheet, painted and baked; tree, boulders, mushrooms and acorns are real parts. Heavy walk, stomp (screen shake), retreat, emerge, hurt. | 4,908 |
 | Bramble | Shopkeeper NPC. Sculpted at 2.24M triangles, painted and baked; pots, scrolls, jar, herbs and a glowing, swinging lantern are real parts. Idle, waddle, wave, talk, nod; in Clover Hill he turns to Pip and waves. | 4,950 |
+| Items tab | Clover Blade (592, now in Pip's hand, glint), Star Compass (574, lid opens, needle turns), Ember Acorn (436, glowing cracks, throw with flame trail), Gale Feather (614 with ribbons, gust), Glowcap Lantern (718, glow, reveal), Thistle Shield (713, block). Each sculpted at over 1M triangles per pair, painted from the sheets and baked. | 436–718 each |
 | Oak / Pine | Trees | 676 / 84 |
 | Clover Hill | A test room with every creature in it (about 19,000 triangles on screen). Tap to walk, then use Attack or Roll. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades. Three hits knock it out. | about 8,000 on screen |
 
