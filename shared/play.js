@@ -8,7 +8,7 @@
      on the view to turn the camera round Pip and tilt it; pinch to zoom. A quick tap still walks Pip there.
      The page's Roll, Jump and Attack buttons call roll(), jump() and attack() here.
    - Laptop: WASD or the arrow keys walk; tap a direction twice quickly and hold it to run (Shift also runs).
-     Space jumps, J attacks, K rolls. Drag with the mouse to turn the camera, mouse wheel (or + and -) to
+     Space jumps, J attacks (twice quickly = dash attack), K rolls, L dashes. Drag with the mouse to turn the camera, mouse wheel (or + and -) to
      zoom, Q and E turn it too.
    Walking is relative to the camera: "up" on the stick is always away from the camera.
 
@@ -18,9 +18,14 @@
      much farther than a walking one. In the air the stick steers him a little. Press Jump again in the air
      for one more jump (he does a flip). Jump still works for a moment after walking off a ledge, and a
      press just before landing jumps as he lands.
-   - How high: one jump lifts his feet 1.35 m, the second adds 1 m. So one jump gets him up a 1 m step and
-     two jumps up a 2 m step; the most he can ever get onto is 1.45 m and 2.45 m (PLAY.CLIMB). Nothing
-     gets him up a 2.5 m ledge, let alone a 4 m cliff. A bounce mushroom throws him as high as it always did.
+   - How high (Christopher, Dec 2026: "the jump should be at least his full height, the double jump double that"):
+     one jump lifts his feet 2.75 m, Pip's own height, and the second adds another 2.75 m. The most he can get
+     onto is 2.85 m with one jump and 5.6 m with two (PLAY.CLIMB), so a cliff that must stop him needs to be
+     6 m or more. A 4 m terrace face can be double-jumped. He clears any creature with one jump.
+   - Dash (the Dash button, or L): a burst at 18 m/s for 0.22 s, about 4 m, on the ground or once in the air
+     (level, no drop). It can start out of a walk, run, jump, the end of a roll or a landed hit. Attack twice
+     quickly, or Attack during a dash, is a dash attack: a burst forward with the sword that hits everything
+     it meets, as two hits at once.
    - Moves chain. Jump while walking or running. Roll out of a run and keep the speed; point the stick to
      roll that way. Jump out of the second half of a roll. Attack while running is a short lunge. Once the
      sword has hit, Roll or Jump cuts the swing short, and so does simply walking away.
@@ -58,11 +63,14 @@ const PLAY = (() => {
   const CAM_OFF = new V3(0, 7.5, 11), RES_H = 360, RES_W = 240;
   const WALK = 3.6, RUN = 8.2;                            // metres per second; walking is the old speed
   /* ---------- how Pip moves: the numbers, in metres and seconds ---------- */
-  const GRAV = 24;                                        // how hard he is pulled down, m/s each second
-  const JUMP_H = 1.35, AIR_H = 1;                         // how high one jump lifts his feet, and how much the second jump adds
+  const GRAV = 34;                                        // how hard he is pulled down, m/s each second (stronger than before, so the big jump stays snappy)
+  const PIP_H = 2.75;                                     // Pip's own height, ears included
+  const JUMP_H = PIP_H, AIR_H = PIP_H;                    // Christopher: one jump is at least his full height, the double jump twice that
   const LIP = .1;                                         // in the air he gets onto a ledge if his feet are within this of its top
   const JUMP_V = Math.sqrt(2 * GRAV * JUMP_H), AIR_V = Math.sqrt(2 * GRAV * AIR_H);   // the take-off speeds that give those heights
-  const CLIMB = { one: JUMP_H + LIP, two: JUMP_H + AIR_H + LIP };   // the highest ledge he can get onto: 1.45 m with one jump, 2.45 m with two
+  const CLIMB = { one: JUMP_H + LIP, two: JUMP_H + AIR_H + LIP };   // the highest ledge he can get onto: 2.85 m with one jump, 5.6 m with two
+  const DASH_V = 18, DASH_T = .22, DASH_CD = .45;         // Dash: a burst at 18 m/s for 0.22 s (about 4 m), then a short wait before the next
+  const TAP2 = .32;                                       // Attack pressed twice within this = a dash attack
   const ACCEL = 55, BRAKE = 60, TURN = 85;                // speeding up, stopping, turning right round: each takes about 0.15 to 0.2 s at a run
   const AIR_ACCEL = 10;                                   // steering in the air is gentle
   const COYOTE = .1, BUFFER = .12;                        // Jump still works this long after walking off a ledge; a Jump pressed this early still counts
@@ -71,7 +79,7 @@ const PLAY = (() => {
   const LUNGE = .7, LUNGE_BRAKE = 14;                     // an attack on the move keeps this much of the speed and slides to a stop
   const SAFE_T = .25, FALL_OUT = 30, POP_T = .4;          // on good ground this long = a safe spot; a fall this deep, or water, pops him back; the blink lasts this long
   const CAM0 = { yaw: 0, pitch: Math.atan2(7.5, 11), dist: Math.hypot(7.5, 11) };   // the old fixed angle
-  const PITCH = [.12, 1.35], DIST = [5, 48];
+  const PITCH = [.12, 1.35], DIST = [5, 90];   // zoom out far enough to see a whole level (no minimap needed)
   function create({ canvas, wrap, onTris, onHud, onMsg, onTravel, onEnter }) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -114,7 +122,7 @@ const PLAY = (() => {
       scene.add(W.group); scene.background = new THREE.Color(W.type.sky); scene.fog = new THREE.Fog(W.type.fog, 26 * camK, 60 * camK); fogFit();
       W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
-      W.vel = new V3(); W.rollV = ROLL_V; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
+      W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
       W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
       if (!W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
@@ -187,7 +195,7 @@ const PLAY = (() => {
       if (dirKeys[k] && !e.repeat) { const now = performance.now(); if (lastTap.dir === dirKeys[k] && now - lastTap.t < 300) keyRun = true; lastTap = { dir: dirKeys[k], t: now }; if (k.startsWith('arrow')) e.preventDefault(); }
       keys.add(k);
       // one press, one move: a held key does not repeat it
-      if (!e.repeat) { if (k === 'j') attack(); if (k === ' ') jump(); if (k === 'k') roll(); }
+      if (!e.repeat) { if (k === 'j') attack(); if (k === ' ') jump(); if (k === 'k') roll(); if (k === 'l') dash(); }
       if (k === ' ') e.preventDefault();
       if (k === '+' || k === '=') zoom(.85); if (k === '-' || k === '_') zoom(1 / .85);
     });
@@ -222,6 +230,23 @@ const PLAY = (() => {
         else return false;
         W.air = true; W.coyote = 0; W.airT = 0; MODELS.pipPlay(pip, 'jump'); return true;
       }
+      if (what === 'dash' || what === 'dashAttack') {
+        // a burst of speed the way the stick points (or the way he faces), on the ground or once in the air.
+        // It may start from anything a jump may start from, and from an attack that has just begun (that is the dash attack).
+        const atkStart = what === 'dashAttack' && (act === 'attack' || W.dashT > 0);   // the dash attack: out of an attack just begun, or out of a dash already going
+        if (W.dashCd > 0 && !atkStart) return false;
+        if (act && !hop && !rollEnd && !hitDone && !atkStart) return false;
+        if (W.air && W.airDash <= 0 && !atkStart) return false;
+        if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);
+        const sp = what === 'dashAttack' ? DASH_V * 1.1 : DASH_V;
+        W.vel.set(Math.sin(pip.rotation.y) * sp, 0, Math.cos(pip.rotation.y) * sp);
+        W.dashT = DASH_T; W.dashCd = DASH_CD; W.target = null; W.flip = undefined;
+        if (W.air) { W.airDash--; W.vy = 0; }                                       // in the air it goes level, no drop, no rise
+        W.dashAtk = what === 'dashAttack'; W.dashId++;
+        if (W.dashAtk) { MODELS.pipPlay(pip, 'attack'); W.hitAt = undefined; }
+        else if (act !== 'jump') u.act = null;
+        return true;
+      }
       if (what === 'roll') {
         if (W.air || (act && !hop && !hitDone)) return false;                       // no roll in the air
         if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);                            // roll the way the stick points, else the way he faces
@@ -240,7 +265,14 @@ const PLAY = (() => {
     // a button pressed a moment too early is remembered for a short time and done as soon as Pip can
     let wish = null;
     function press(what) { wish = begin(what) ? null : { what, t: what === 'jump' ? BUFFER : .18 }; }
-    const attack = () => press('attack'), roll = () => press('roll'), jump = () => press('jump');
+    // Attack twice quickly, or Attack during a dash: a dash attack (a burst forward with the sword out, hitting whatever it meets)
+    let lastAtk = -9;
+    function attack() {
+      const now = clockT, again = now - lastAtk < TAP2; lastAtk = now;   // timed on the game's own clock
+      if (W && (again || W.dashT > 0) && !W.dashAtk && begin('dashAttack')) { wish = null; return; }
+      press('attack');
+    }
+    const roll = () => press('roll'), jump = () => press('jump'), dash = () => press('dash');
     const hud = () => onHud?.({ hearts: W.hearts, coins: W.coins, found: W.found.slice() });
     const say = m => onMsg?.(m);
     /* walls: a square is solid if it holds a wall that is still standing */
@@ -313,7 +345,14 @@ const PLAY = (() => {
       }
       // he is free to steer when no move is playing, during a jump, and once an attack has hit
       const free = !act || act === 'jump' || (act === 'attack' && at >= ATK_OUT);
+      W.dashCd = Math.max(0, W.dashCd - dt);
+      if (W.dashT > 0) {
+        // a dash goes straight at full speed; when it ends he carries on at a run if the stick is held, else he slows as usual
+        W.dashT -= dt; if (W.air) W.vy = 0;
+        if (W.dashT <= 0) { W.dashT = 0; W.dashAtk = false; const s = Math.hypot(vel.x, vel.z), k = (sp ? RUN : WALK) / (s || 1); vel.multiplyScalar(Math.min(1, k)); }
+      }
       if (W.pop) vel.set(0, 0, 0);
+      else if (W.dashT > 0) { /* dashing: speed is held */ }
       else if (act === 'roll') vel.copy(fwdV).multiplyScalar(W.rollV);                                   // a roll goes straight, at the speed it started with
       else if (W.air) { if (sp && free) { ease(vel, dx * sp, dz * sp, AIR_ACCEL * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 8)); } }   // in the air he keeps his speed; the stick only nudges it
       else if (sp && free) {
@@ -352,8 +391,9 @@ const PLAY = (() => {
       }
       else if (W.air) {
         W.coyote = Math.max(0, W.coyote - dt); W.airT += dt;
-        W.py += W.vy * dt - .5 * GRAV * dt * dt; W.vy -= GRAV * dt;                                      // the same jump height at any frame rate
-        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { W.air = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
+        const g = W.dashT > 0 ? 0 : GRAV;                                                                // an air dash goes level
+        W.py += W.vy * dt - .5 * g * dt * dt; W.vy -= g * dt;                                            // the same jump height at any frame rate
+        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { W.air = false; W.vy = 0; W.airJumps = 1; W.airDash = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
         else if (!u.act && W.airT > .2) MODELS.pipPlay(pip, 'jump');                                     // a long drop uses the jump's falling pose
         if (W.lastSafe && W.py < W.lastSafe.y - FALL_OUT) popBack('fall');
       }
@@ -412,17 +452,19 @@ const PLAY = (() => {
         const ph = (t + tr.phase) % 3, want = ph > 1.75 && ph < 2.75 ? 1 : 0;
         tr.up = THREE.MathUtils.lerp(tr.up, want, Math.min(1, dt * (want ? 18 : 6)));
         tr.m.userData.spikes.position.y = -.48 + tr.up * .48 + (ph > 1.35 && ph < 1.75 ? Math.sin(t * 60) * .02 + .06 : 0);
-        if (tr.up > .6 && Math.abs(pip.position.x - tr.x) < .62 && Math.abs(pip.position.z - tr.z) < .62 && W.py - tr.m.position.y < .5 && pip.userData.act !== 'roll') hurt(new V3(tr.x, 0, tr.z));   // jumped clear over, or rolling: no hurt
+        if (tr.up > .6 && Math.abs(pip.position.x - tr.x) < .62 && Math.abs(pip.position.z - tr.z) < .62 && W.py - tr.m.position.y < .5 && pip.userData.act !== 'roll' && !(W.dashT > 0)) hurt(new V3(tr.x, 0, tr.z));   // jumped clear over, or rolling: no hurt
       }
       // the run cycle has one speed, so it plays faster the faster Pip goes: 1x at a walk, up to 1.9x at a full run
       W.gait = (W.gait ?? t) + dt * (!moving ? 1 : 1 + .9 * THREE.MathUtils.clamp((spd - WALK) / (RUN - WALK), 0, 1));
       // in the air the jump's pose follows the real jump: tucked on the way up, legs out on the way down
       if (W.air && u.act === 'jump') u.actT = (W.vy > 0 ? .35 - .27 * Math.min(1, W.vy / JUMP_V) : .35 + .3 * Math.min(1, -W.vy / JUMP_V)) - dt;   // (anim adds dt back)
+      if (W.dashT > 0) W.gait += dt * 1.6;                                                              // legs blur in a dash
       pip.userData.anim(pip, W.gait, moving, dt);
       // the model's own jump lifts the body 0.9 m as a pretend hop. The jump is real now, so that lift is taken out again.
       if (u.act === 'jump') u.rig.position.y = 0;
       // the second jump is a forward flip round the belly (0.9 m up, the same point a roll turns round)
-      if (W.flip !== undefined) { W.flip += dt; const a = sm(Math.min(1, W.flip / .42)) * Math.PI * 2; u.rig.rotation.x = a; u.rig.position.set(0, .9 - .9 * Math.cos(a), -.9 * Math.sin(a)); if (W.flip >= .42) W.flip = undefined; }
+      if (W.dashT > 0 && W.flip === undefined && u.act !== 'roll') u.rig.rotation.x += .35;                 // he leans into a dash
+      if (W.flip !== undefined) { W.flip += dt; const a = sm(Math.min(1, W.flip / .5)) * Math.PI * 2; u.rig.rotation.x = a; u.rig.position.set(0, .9 - .9 * Math.cos(a), -.9 * Math.sin(a)); if (W.flip >= .5) W.flip = undefined; }
       // Thornbugs: wander inside the patrol box, chase Pip when he comes close, give up when he leaves the box
       let engaged = null, best = 7;
       for (const f of W.foes) {
@@ -444,6 +486,9 @@ const PLAY = (() => {
         if (bug.visible && dp < best) { best = dp; engaged = f; }
       }
       // sword hits: knockback, flash, three hits and it poofs
+      // a dash attack hits every foe it passes, once each: a strong hit (it counts as two) that knocks them well back
+      if (W.dashAtk && W.dashT > 0) for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
+        if (f.m.visible && f.poof === undefined && f.dashHit !== W.dashId && d.length() < 2.2 && Math.abs(f.m.position.y - W.py) < 3) { f.dashHit = W.dashId; f.vel = d.normalize().multiplyScalar(11); f.flash = .2; f.hits += 2; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
       if (W.hitAt !== undefined) { W.hitAt -= dt; if (W.hitAt <= 0) { W.hitAt = undefined;
         const fwd = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
         for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
@@ -516,7 +561,7 @@ const PLAY = (() => {
       cx.putImageData(id, 0, 0); return c;
     }
     STICK.mount(wrap, setStick);
-    return { load, playWorld, start, stop, attack, roll, jump, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
+    return { load, playWorld, start, stop, attack, roll, jump, dash, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
   }
-  return { create, CAM_OFF, CAM0, WALK, RUN, CLIMB, JUMP_H, AIR_H };
+  return { create, CAM_OFF, CAM0, WALK, RUN, CLIMB, JUMP_H, AIR_H, DASH_V };
 })();

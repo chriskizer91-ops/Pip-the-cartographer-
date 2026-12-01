@@ -139,5 +139,39 @@ running, a faster run, moves that chain (run up to a creature and run away), may
 - `builder/index.html` needs a rebuild to pick all this up.
 - The Roll / Jump / Attack buttons in `builder/editor.js` could also fire on `pointerdown`.
 
+## Day 1d. Bigger jump, Dash, dash attack, far zoom (Dec 1, 2026)
+
+**Christopher's asks:**
+- A normal jump at least Pip's full height, and the double jump double that.
+- A jump attack that gets above creatures.
+- A Dash button faster than the run.
+- Attack tapped twice = a dash attack.
+- No minimap: zooming out far is the overview.
+
+**Done (shared/play.js, me).**
+- **Jump:** Pip is 2.75 m tall to the ear tips. Gravity is 34 m/s² (was 24) so the big jump stays snappy.
+  - Single jump 2.75 m, 0.82 s in the air; double jump 5.5 m, 1.4 s.
+  - Jump length: walking 2.9 m, running 6.7 m, running double 11.5 m.
+  - One jump clears a Thornbug (1.57 m tall) by 1.2 m.
+- **Climb:** one jump gets onto 2.5 m (code ceiling 2.85), two jumps onto 5 m (code ceiling 5.6).
+  6 m and 8 m are never climbable. **4 m terrace faces can now be double-jumped**, so a cliff that must
+  stop Pip needs to be 6 m or more.
+- **Dash** (button on the phone, L on the laptop):
+  - 18 m/s for 0.22 s (3.9 m), then he carries on at a run if the stick is held.
+  - Once in the air, perfectly level. A 0.4 s wait between dashes. Spikes don't hurt during a dash.
+- **Dash attack:** Attack twice within 0.32 s, or Attack during a dash. It bursts forward and hits
+  everything it passes once, as two hits. A swing plus a dash attack defeats a Thornbug.
+- **Zoom:** out to 90 m (was 48); fog keeps pace.
+- **The level:**
+  - The cove's trap check now uses `PLAY.CLIMB.one`: 6 trap squares left, the two sand specks.
+  - The test page exposes `MODELS` and `ROOM` so tests can add creatures.
+
+**Checked.** Route walk 72.2 s, no snags. The builder's Play loads with no errors; it has no Dash button,
+but L works there.
+
+**For the coordinator.**
+- `builder/shell.html` could get a Dash button (game.dash()).
+- The double-tap timing uses the game's own clock (`clockT`).
+
 **Next.** Day 2: sculpted land in `shared/land.js`, so the cove's height grid becomes the shared format
 (smooth slopes and real decks for the bridge and arch), plus a top-down height picture.

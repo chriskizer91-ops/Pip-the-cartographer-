@@ -27,6 +27,8 @@ button:focus-visible{outline:3px solid #8ee0c8;outline-offset:2px}
 #stats b{color:#8ee0c8;font-weight:600}
 #pad{position:fixed;right:12px;bottom:calc(14px + var(--sb));display:flex;gap:10px;align-items:flex-end}
 #pad button{min-width:74px;min-height:64px;padding:0 14px;border-radius:999px;background:#fff8ee;color:#3b2016;font-size:18px;box-shadow:0 4px 0 #0004}
+#pad .col{display:flex;flex-direction:column;gap:10px}
+#pad #dashBtn{background:#8ee0c8;color:#1b2417}
 #pad #atkBtn{background:var(--or);color:#fff;min-width:104px;min-height:84px;font-size:20px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(120px + var(--sb));background:#1b2417eb;padding:10px 18px;border-radius:18px;font-size:15px;text-align:center;max-width:min(92vw,520px);pointer-events:none;opacity:0;transition:opacity .25s}
 #toast.on{opacity:1}
@@ -38,7 +40,7 @@ body.still #pad,body.still #hud{display:none}
 <div id="view"><canvas id="cv" aria-label="Conch Cove. Tap or hold where Pip should walk."></canvas></div>
 <div id="hud"><span id="hearts"></span><span id="coins">0</span></div>
 <div id="stats"><span class="name">Conch Cove</span><b id="nTri">0</b> triangles · <b id="nCall">0</b> draws · <b id="nFps">0</b> fps</div>
-<div id="pad"><button id="rollBtn">Roll</button><button id="jumpBtn">Jump</button><button id="atkBtn">Attack</button></div>
+<div id="pad"><button id="rollBtn">Roll</button><div class="col"><button id="dashBtn">Dash</button><button id="jumpBtn">Jump</button></div><button id="atkBtn">Attack</button></div>
 <div id="toast" role="status"></div>
 <script>window.__TEX = __TEXJSON__; window.__ROOMART = __ROOMART__;</script>
 <script type="importmap">{"imports":{"three":"__THREEURL__"}}</script>

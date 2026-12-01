@@ -152,9 +152,9 @@ const COVE = (() => {
 
   /* ---------------- no dead ends ----------------
      Work out, square by square, whether Pip standing there could ever walk (or jump, or ride the lift) back
-     to the start. Going down any drop is fine; going up he can manage CLIMB metres. A square that can't get
+     to the start. Going down any drop is fine; going up he can manage what one jump gets him up (PLAY.CLIMB). A square that can't get
      back is a trap: the game pops Pip back to his last safe spot if he lands on one (shared/play.js). */
-  const CLIMB = 1.0;
+  const CLIMB = PLAY.CLIMB.one - .1;   // what one jump gets him up, with a little to spare
   const onStep = i => { const x = i % W, z = (i - x) / W; return STEPS.some(([sx, sz]) => x >= sx - 1 && x < sx + 1 && z >= sz - 1 && z < sz + 1); };
   const BACK = new Uint8Array(W * D), TRAP = new Uint8Array(W * D);
   const standable = i => WALK[i] < BLOCK && (!WET[i] || isDeck((i % W) + .5, Math.floor(i / W) + .5));
