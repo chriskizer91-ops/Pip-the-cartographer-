@@ -1,0 +1,34 @@
+{
+ "key": "windlens",
+ "label": "Wind Lens",
+ "make": "makeWindLens",
+ "acts": [],
+ "note": "A round gold-rimmed lens with a ring loop on top and crystal-feathered wings; the wind curls in the glass glow and drift slowly round.",
+ "dense": 1102630,
+ "doc": "makeWindLens(): 0.35 m across the gold rim (0.60 m wing tip to wing tip, 0.45 m tall with the loop); origin = the centre of the lens (pickup / key item), glass facing +z, ring loop at +y; pieces body (rim, loop, wings - still) and curls (the glass, turns slowly about z; its curls glow); no floor; no one-shots",
+ "rig": {
+  "centre": [
+   0,
+   0,
+   0
+  ],
+  "axis": [
+   0,
+   0,
+   1
+  ],
+  "across": 0.35,
+  "rimR": 0.175,
+  "glassR": 0.1329,
+  "depth": 0.0665,
+  "top": 0.2769,
+  "bottom": -0.175,
+  "span": 0.6025,
+  "loop": [
+   0,
+   0.2237,
+   0
+  ],
+  "spin": 0.35
+ }
+}

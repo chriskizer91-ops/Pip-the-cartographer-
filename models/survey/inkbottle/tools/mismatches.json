@@ -1,0 +1,9 @@
+[
+ "Triangles: 152, two over the card's aim of 150 (bottle 80, brass ring 32, dark opening 8, quill 32).",
+ "Bottle: 8 flat sides with 5 bands, the same outline as the drawing (overlap 0.96), but the drawn facet edges and the bright glints fall in slightly different places than on the 8-sided model; the glints are painted on, so they don't move with the light.",
+ "The back and sides of the bottle and brass ring are not in the drawing: they are filled from the drawn front turned round the bottle in eighth-turns, so the violet glass looks a bit patchier there.",
+ "Quill: one flat sheet shown on both sides (its back is a mirror of the drawn front), split along the shaft into two vanes with a shallow V fold; from the side it looks thin, like a card. The drawn round shaft is only painted on.",
+ "The quill's stalk inside the opening is a flat strip too, and the opening is a shallow dark cone, not a real hole with ink in it.",
+ "Texture is soft: the 128 tile gives about 185 texels per metre, so the drawing's fine glass mottling and feather stripes become small blocks; at the drawn size the feather's thin white shaft line is blurred into the brown.",
+ "The neck below the brass ring shows the drawn gold collar through lavender glass at its sides, as drawn; nothing glows."
+]

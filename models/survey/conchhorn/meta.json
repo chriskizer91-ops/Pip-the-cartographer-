@@ -1,0 +1,40 @@
+{
+ "key": "conchhorn",
+ "label": "Conch horn",
+ "make": "makeConchHorn",
+ "acts": [
+  "blow"
+ ],
+ "note": "Pip's pink striped conch horn with a brass mouthpiece and a teal rope loop; blowing it makes the shell swell and shake.",
+ "dense": 1463628,
+ "doc": "makeConchHorn(): 1.12 m pink conch horn; origin = the lip end of the brass mouthpiece (put it at Pip's mouth), horn along +z (bell and spire away from Pip), rope loop hanging below (-y); pieces horn (still) and rope (swings on a pivot between its two brass rings); no floor; one-shot blow (0.7 s swell and shake)",
+ "rig": {
+  "length": 1.12,
+  "grip": [
+   0,
+   0,
+   0
+  ],
+  "axis": [
+   0,
+   0,
+   1
+  ],
+  "bell": [
+   0.0,
+   0.0404,
+   0.9704
+  ],
+  "bellR": 0.2507,
+  "ropePivot": [
+   -0.0121,
+   -0.1799,
+   0.5458
+  ],
+  "ropeAxis": [
+   -0.2441,
+   -0.122,
+   0.962
+  ]
+ }
+}

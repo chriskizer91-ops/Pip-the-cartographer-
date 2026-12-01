@@ -1,0 +1,44 @@
+{
+ "tris": 350,
+ "dense": 1102630,
+ "iou": {
+  "front": 0.897,
+  "edge": 0.889,
+  "front_three_quarter": 0.896
+ },
+ "tex_kb": 41,
+ "pieces": {
+  "body": 318,
+  "curls": 32
+ },
+ "per_part": {
+  "rim": 160,
+  "loop": 62,
+  "wings": 96,
+  "disc": 32
+ },
+ "parts": [
+  "body",
+  "curls"
+ ],
+ "origin": "centre of the lens",
+ "across_m": 0.35,
+ "span_m": 0.6025,
+ "height_m": 0.452,
+ "spin_rad_per_s": 0.35,
+ "shape_from_edge_view": {
+  "rim_depth_m": 0.0665,
+  "wing_sweep_deg": 5.0
+ },
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "Gold colour: in the game's light the rim and loop read a little more orange and darker than the drawing's bright yellow gold (the art's own shading is kept and the scene light is mixed in, like the other survey items); the dense paint itself matches the drawing.",
+  "Detail is coarser than the drawing: the 256 tile gives ~250 texels per metre (~360 on the glass) against the drawing's ~457 px per metre, so the rim panels, the feather facets and the curls' stair-step edges are blockier. The rim panels are evened out (one main colour per panel) so they stay clean.",
+  "The glass's little highlight square (top left in the drawing) is painted on the turning disc, so it turns with the curls instead of staying put; it does not glow.",
+  "The front three-quarter drawing paints the curls as a mirror image of the front drawing. The front view was followed for the glass; the mirrored pattern is what the back of the glass shows (as if seen through it), which happens to match that drawing.",
+  "Feathers: three crystal-cut feathers per side (16 triangles each) fitted to the outline; the drawing's extra small facets and the strong teal on the feathers' lower edges come out slightly paler and softer.",
+  "Not drawn, filled in: the back of the rim, loop and wings comes from the drawn front turned round; the outer band all round comes from the edge view's band; the rim depth and the wings' small sweep back were picked by the edge view's outline.",
+  "The edge drawing is not quite a true side view (it shows a sliver of the glass): the fitted camera is turned 79 degrees, not 90."
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "key": "inkblot",
+ "label": "Ink blot",
+ "make": "makeInkBlot",
+ "acts": [],
+ "note": "A flat, glossy dark-violet ink puddle with a rounded rim and three loose droplets, lying on the ground.",
+ "dense": 540669,
+ "doc": "makeInkBlot(): about 1 m ink puddle lying flat on the ground (top 1.2 cm up, rounded rim band out to the ground), three small droplets to its right; origin mid-footprint, base y = 0, drawn front toward +z; one still piece ink; no floor; no one-shots",
+ "rig": {
+  "size": [
+   0.978,
+   0.064,
+   1.281
+  ],
+  "drops": [
+   [
+    0.262,
+    0.064,
+    -0.527
+   ],
+   [
+    0.398,
+    0.055,
+    0.361
+   ],
+   [
+    0.297,
+    0.046,
+    0.578
+   ]
+  ]
+ }
+}

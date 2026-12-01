@@ -88,3 +88,35 @@ Details (size, parts, floor):
 - **Seashell cluster:** 0.6 m wide, 0.25 m tall cluster of 4 shells centred on the origin; one still piece (cluster); no floor; no one-shots; opts { mat }
 - **Driftwood log:** 2.4 m wide, 0.84 m tall, 1.3 m deep log centred on its footprint, hollow end at the front left; one still piece (log); no floor; no one-shots; opts { mat }
 
+## Survey kit (`survey`)
+
+11 models, 2,992 triangles in all, 326 KB of texture and mesh data. List: `SURVEY_LIST`. Comparison pictures: `docs/screens/survey_<key>_cmp.png`.
+
+| Model | Make (key) | Triangles | One-shots |
+|---|---|---|---|
+| Survey pin | `makeSurveyPin()` (`surveypin`) | 343 | plant |
+| Surveyor's tripod | `makeSurveyTripod()` (`tripod`) | 395 | none |
+| Torn map corner | `makeMapCorner()` (`mapcorner`) | 60 | none |
+| Rolled map | `makeRolledMap()` (`rolledmap`) | 96 | none |
+| Ink bottle and quill | `makeInkBottle()` (`inkbottle`) | 152 | none |
+| Ink blot | `makeInkBlot()` (`inkblot`) | 58 | none |
+| Map board | `makeMapBoard()` (`mapboard`) | 246 | none |
+| Surveyor's spyglass | `makeSpyglass()` (`spyglass`) | 496 | extend, retract |
+| Conch horn | `makeConchHorn()` (`conchhorn`) | 498 | blow |
+| Wind Lens | `makeWindLens()` (`windlens`) | 350 | none |
+| Inkwell Quill | `makeInkwellQuill()` (`quill`) | 298 | none |
+
+Details (size, parts, floor):
+
+- **Survey pin:** 1.6 m brass pin in a stone cairn with grass, red pennant along +x; parts base (still, grass sways) and pennant (pivot on the pin axis, flutters); no floor; one-shot plant (brass glint)
+- **Surveyor's tripod:** 1.7 m tall wooden tripod (three legs, two braces, brass cap, clamps, collars and feet) with a 1.1 m spyglass; parts stand (still), yoke (brass post + pivot knob, turns with the yaw) and glass (spyglass + lens, yaw and pitch about the knob's axis); userData.setAim(yaw, pitch) in radians from the drawn pose (pitch + = objective up, limits -0.6..0.6); no floor; no one-shots
+- **Torn map corner:** 0.6 m torn map corner, map face toward +z, origin at its centre (a pickup: the scene adds spin and bob); pieces map (paper + wax seal) and ribbon (two tails, double sided); the seal glows faintly and pulses slowly; no floor; no one-shots
+- **Rolled map:** 0.7 m parchment roll lying on the ground along x (spiral end at -x), teal ribbon band, knot and two tails on its +z side; one still piece (map); no floor; no one-shots
+- **Ink bottle and quill:** 0.5 m tall with the quill (bottle about 0.23 m), axis at x = z = 0, base at y = 0, quill leaning toward +x; still pieces bottle and quill (double-sided); no floor; no one-shots
+- **Ink blot:** about 1 m ink puddle lying flat on the ground (top 1.2 cm up, rounded rim band out to the ground), three small droplets to its right; origin mid-footprint, base y = 0, drawn front toward +z; one still piece ink; no floor; no one-shots
+- **Map board:** 2.0 m wide, 1.86 m tall map board facing +z (two posts on stone feet, plank board, pinned parchment map); one still piece (board); no floor; no one-shots
+- **Surveyor's spyglass:** 0.80 m brass spyglass (1.07 m extended); origin = the grip in the middle of the teal wrap (hold it in Pip's paw like the Clover Blade), tube along y with the lens at +y and the eyepiece at -y, X stitches toward +z; pieces body (still), draw1 and draw2 (slide along -y); no floor; one-shots extend, retract
+- **Conch horn:** 1.12 m pink conch horn; origin = the lip end of the brass mouthpiece (put it at Pip's mouth), horn along +z (bell and spire away from Pip), rope loop hanging below (-y); pieces horn (still) and rope (swings on a pivot between its two brass rings); no floor; one-shot blow (0.7 s swell and shake)
+- **Wind Lens:** 0.35 m across the gold rim (0.60 m wing tip to wing tip, 0.45 m tall with the loop); origin = the centre of the lens (pickup / key item), glass facing +z, ring loop at +y; pieces body (rim, loop, wings - still) and curls (the glass, turns slowly about z; its curls glow); no floor; no one-shots
+- **Inkwell Quill:** 0.40 m long (nib point to feather tip); origin = the grip in the middle of the teal collar band (hold it in Pip's paw like the Clover Blade), quill along +y (feather up, nib point at y = -0.106), drawn face and gem toward +z; pieces body (feather, collar, nib - still) and drop (pivot at its top, swells with the pulse); nib point and drop glow, pulsing slowly; no floor; no one-shots
+

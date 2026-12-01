@@ -1,0 +1,51 @@
+{
+ "tris": 395,
+ "dense": 1443386,
+ "iou": {
+  "three_quarter": 0.891
+ },
+ "tex_kb": 46,
+ "pieces": {
+  "stand": 190,
+  "yoke": 42,
+  "glass": 163
+ },
+ "per_part": {
+  "legs": 24,
+  "braces": 14,
+  "hub": 9,
+  "brass": 123,
+  "rivets": 20,
+  "yoke": 42,
+  "tubeW": 55,
+  "tubeB": 100,
+  "lens": 8
+ },
+ "parts": [
+  "stand",
+  "yoke",
+  "glass"
+ ],
+ "pivot": [
+  0.0,
+  1.2619,
+  0.0
+ ],
+ "boss": [
+  -0.6113,
+  0.0,
+  0.7914
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "The drawing is not a true projection: the lens is drawn almost face-on (it would mean the tube points about 60 deg toward the viewer) while the tube is drawn long. The model's spyglass points about 40 deg toward the viewer as a compromise, so its lens and hood face look rounder and the tube a little shorter in 3D than the drawing suggests.",
+  "Pivot knob: pushed 15 cm out along its axis so it stands in front of the tube as drawn. Its axis is square to the tube, so from the drawing's angle it reads as a slightly squashed brass lump instead of the drawn round, face-on boss with a ring.",
+  "Brass reads brighter and grainier than drawn. The 256 tile gives about 69 texels per metre, against the drawing's ~250 px per metre, so the soft orange shading on the bands, clamps and feet is coarser. The small eyepiece in particular looks a bit blotchy.",
+  "The dark ring between the hood's brass rim and the blue lens is lost: the hood face takes only brass colours (to keep clean colours), so the rim runs straight up to the lens.",
+  "The thin red-brown wood strip between the last brass band and the hood is there in the shape, but reads less clearly than in the drawing.",
+  "The leg clamps are a little wider and stick out past the drawn outline at the top corners. The feet are cut flat on the ground, which makes the front feet slightly wider at the bottom than drawn.",
+  "Rivets and the knob's dome are low five- and six-sided pyramids, not round domes. The head's dark hub is six-sided (mostly hidden behind the clamps).",
+  "Hidden sides (the back leg's back, the backs of the clamps and the far side of the tube) are filled from mirrored or turned copies of the drawn faces, not drawn art."
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "key": "mapcorner",
+ "label": "Torn map corner",
+ "make": "makeMapCorner",
+ "acts": [],
+ "note": "A torn, slightly curled corner of a parchment map (river, land and a dashed route) with a red wax seal that glows faintly; a pickup.",
+ "dense": 616703,
+ "doc": "makeMapCorner(): 0.6 m torn map corner, map face toward +z, origin at its centre (a pickup: the scene adds spin and bob); pieces map (paper + wax seal) and ribbon (two tails, double sided); the seal glows faintly and pulses slowly; no floor; no one-shots",
+ "rig": {
+  "size": [
+   0.6,
+   0.55,
+   0.066
+  ],
+  "seal": [
+   0.1097,
+   -0.1138,
+   0.0003
+  ],
+  "sealNormal": [
+   0.0145,
+   0.007,
+   0.9999
+  ]
+ }
+}

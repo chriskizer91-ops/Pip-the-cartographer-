@@ -1,0 +1,30 @@
+{
+ "tris": 58,
+ "dense": 540669,
+ "iou": {
+  "front": 0.941
+ },
+ "tex_kb": 8,
+ "pieces": {
+  "ink": 58
+ },
+ "per_part": {
+  "top": 12,
+  "band": 28,
+  "drops": 18
+ },
+ "parts": [
+  "ink"
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "The puddle's outline has 14 straight-sided corners, so its soft round lobes are cut into flat sides: the right-hand lobe's round end comes out squared off, and the dips between the lobes are shallower than drawn. The outline still overlaps the drawing by about 0.94.",
+  "The droplets are small six-sided pyramids. From the drawing's angle their tops look slightly pointed, where the drawn ones are smooth round beads.",
+  "The rounded, glossy rim is a single slanted band, 1.2 cm high and 4 cm wide, running from the flat top down to the ground. That is thicker than 'a few mm', but it lets the drawn dark rim and its highlights show from the drawing's angle. Close up the rim reads as a flat bevel rather than a curve.",
+  "The drawing shows only one angle, and a puddle's shape gives no clue to it. I took 28 degrees looking down, judging from how squashed the droplets look. At that angle the puddle comes out about 1.0 m wide and 1.1 m deep. If the real angle is steeper, it would be rounder and shallower front to back. From straight above it looks a little stretched front to back.",
+  "The texture is softer than the drawing. The 128 tile gives about 88 texels per metre on the top, roughly one texel for every 3 drawing pixels. The drawn pixel squares and highlights come through but are blockier and blurrier.",
+  "The highlights are painted on, as drawn. They don't move with the light or the camera: the game's flat, baked look has no real shine.",
+  "Nothing for Pip to stand on (no floor): the puddle is only 1.2 cm high, so he just walks over it."
+ ]
+}
