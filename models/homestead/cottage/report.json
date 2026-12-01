@@ -1,0 +1,47 @@
+{
+ "tris": 2885,
+ "per_piece": {
+  "body": 1773,
+  "door": 48,
+  "glass": 10,
+  "plants": 1054
+ },
+ "dense": 2041256,
+ "iou": {
+  "front": 0.899,
+  "side": 0.877,
+  "back": 0.87,
+  "q": 0.808
+ },
+ "tex_kb": 448,
+ "parts": [
+  "body (walls, thatch, chimney, arches, room + map table, lanterns, rack, post, rope, rocks)",
+  "door (pivot rig.door, hinge on its left edge, opens outward)",
+  "glass (additive window pane)",
+  "plants (double-sided, wind sway: ferns, flowers, ivy, cloth)"
+ ],
+ "floor": null,
+ "acts": [
+  "open",
+  "close"
+ ],
+ "size_m": [
+  11.5508,
+  7.4105,
+  9.1709
+ ],
+ "mismatches": [
+  "Size: kept the drawing's proportions with the stone wall 7 m across (the card's 7 m round); 7.4 m to the chimney top. With the scroll rack and the laundry post the whole footprint is 11.6 x 9.2 m. The model is centred on the round house, not on the whole footprint.",
+  "The drawings show the door and the big window almost face-on although the wall is round. The model's front is two flat faces (chords of the circle) meeting between the door and the window, so from the side the window looks narrower than the side drawing draws it.",
+  "The drawings disagree about the chimney: the front drawing puts it near the right edge of the roof leaning in, the back drawing a metre closer to the middle and leaning the other way. I followed the front and side drawings, so in the back view the chimney sits further left than drawn.",
+  "The three-quarter drawing is not a true view of the same house (the scroll rack and the laundry post stand closer to the house there, and the roof is taller); best fit with the camera tilt held at 24 degrees overlaps 0.81.",
+  "Lantern: the front and back drawings put it about half a metre apart; it hangs in between, on a bracket from the wall under the thatch.",
+  "Walls: each wall facet is painted from the one drawing that faces it most squarely (no averaging), from that drawing's own stone pixels; pixels of the rope, cloth, plants, rack, lantern and light highlights are filled from the nearest stone pixel. Where views meet (between the round wall's facets) the stone pattern changes at a seam. The left (-x) side, which no drawing shows, mirrors the painted right side (wall and thatch); a brown patch from the chimney's foot shows up mirrored on the left thatch.",
+  "Room and map table: the table top is the front drawing's drawn table and map laid on corner to corner (the drawn mullion that crosses it removed), the room's back wall is the front drawing's interior projected straight. The drawn map in the front drawing is mostly yellow parchment with green-blue patches, so from the three-quarter angle the table still reads warmer and yellower than the three-quarter drawing's bluer map. Hidden ceiling, floor and side walls are a plain dark wood tone. Room glow and the window glass glow are both low now.",
+  "Plants: the ferns are folded faceted blades round a leafy mound (8 clumps placed where drawn), and four fern clumps sit on the thatch; they are coloured from the drawn leaves but are not the exact drawn leaf shapes. The hibiscus flowers are flat five-petal stars.",
+  "Ivy: two hanging strands (thin faceted stems) with 25 leaves placed where the back drawing shows leaves; the drawn vines have more, smaller leaves.",
+  "Scroll rack: the rolled maps are clean cylinders painted from the front drawing all the way round, so from the back they show the front's bands.",
+  "The rope runs from the wall at the front-right corner to the post (front and side drawings agree); the back drawing shows it fixed further back.",
+  "No floor for Pip on this model (the card asks for none)."
+ ]
+}
