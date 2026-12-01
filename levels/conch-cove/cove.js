@@ -59,9 +59,11 @@ const COVE = (() => {
     [[26.5, 78], [26.5, 66], 6, 10],      // up to the bridge terrace
     [[70.5, 54], [70.5, 45], 10, 13],     // up to the mill shelf
     [[34.5, 54], [34.5, 44], 10, 14],     // up to the west bank by the pool (side trip)
-    [[26, 37.5], [15, 37.5], 14, 18]      // up onto the side ledge (the sluice crank, Day 8)
+    [[26, 37.5], [15, 37.5], 14, 18],     // up onto the side ledge (the sluice crank, Day 8)
+    [[37.5, 96], [37.5, 85], 3, 6],       // the west beach up to the lower terrace
+    [[74.5, 89], [74.5, 79], 2, 6]        // the east beach up to the lower terrace
   ];
-  const PATHS = [[[8, 120], [14.5, 105]], [[24.5, 84], [26.5, 78]], [[26.5, 66], [26.5, 60], [46, 60]], [[66, 60], [70.5, 54]], [[70.5, 45], [78, 36], [82.5, 30.5]]];
+  const PATHS = [[[8, 120], [14.5, 105]], [[37.5, 96], [37.5, 100]], [[24.5, 84], [26.5, 78]], [[26.5, 66], [26.5, 60], [46, 60]], [[66, 60], [70.5, 54]], [[70.5, 45], [78, 36], [82.5, 30.5]]];
   // the way Pip walks from the bluff to the top of the arch (also the walk-time test)
   const ROUTE = [[8, 120], [14.5, 105], [14.5, 95], [24.5, 95], [24.5, 84], [26.5, 78], [26.5, 66], [26.5, 60], [46, 60], [66, 60], [70.5, 54], [70.5, 45],
     [78, 36], [82.5, 30.5], 'lift', [88, 30.5], [91, 10], [91, 4.6], [48, 4.6], [48, 7]];
@@ -83,6 +85,7 @@ const COVE = (() => {
     if (east && b === 0) h = 18;
     if (!east && b <= 1 && cx < 22) { h += 4; k = KIND.ledge; }                    // the upper west terraces
     if (east && b === 3 && cz > 84) { h = 2; k = KIND.beach; }                     // the east beach
+    if (!east && b === 4 && cx < 27) { h = 6; k = KIND.grass; }                     // under the first stairs: part of the terrace, not a pit
     if (cx < BLUFF.x1 + wob(cz, 5) && cz > BLUFF.z0 + wob(cx, 6)) { h = BLUFF.h; k = KIND.grass; }
     if (cz > 124 && cx > 44) { h = 2; k = KIND.rock; }
     G[i] = h; KD[i] = k;
@@ -146,6 +149,45 @@ const COVE = (() => {
     return onLiftCell(x, z) ? lift.y : WALK[I(x, z)];
   }
   const isWater = (x, z) => x >= 0 && z >= 0 && x < W && z < D && WET[I(x, z)] === 1 && !isDeck(x + .5, z + .5) && !onLiftCell(x, z);
+
+  /* ---------------- no dead ends ----------------
+     Work out, square by square, whether Pip standing there could ever walk (or jump, or ride the lift) back
+     to the start. Going down any drop is fine; going up he can manage CLIMB metres. A square that can't get
+     back is a trap: the game pops Pip back to his last safe spot if he lands on one (shared/play.js). */
+  const CLIMB = 1.0;
+  const onStep = i => { const x = i % W, z = (i - x) / W; return STEPS.some(([sx, sz]) => x >= sx - 1 && x < sx + 1 && z >= sz - 1 && z < sz + 1); };
+  const BACK = new Uint8Array(W * D), TRAP = new Uint8Array(W * D);
+  const standable = i => WALK[i] < BLOCK && (!WET[i] || isDeck((i % W) + .5, Math.floor(i / W) + .5));
+  function findTraps() {
+    BACK.fill(0); TRAP.fill(0);
+    const liftCells = [], landing = [];
+    each((x, z, cx, cz, i) => { if (onLiftCell(x, z)) liftCells.push(i); if (x === LIFT.x1 && z >= LIFT.z0 && z < LIFT.z1) landing.push(i); });
+    // search backwards from the start: square a joins if Pip could step from a onto a square already known to get back
+    const s0 = I(Math.floor(START.x), Math.floor(START.z)), q = [s0]; BACK[s0] = 1;
+    const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const join = (a, b) => { if (!BACK[a] && standable(a) && WALK[b] <= WALK[a] + CLIMB + 1e-3) { BACK[a] = 1; q.push(a); } };
+    for (let h = 0; h < q.length; h++) {
+      const b = q[h], x = b % W, z = (b - x) / W;
+      for (const [dx, dz] of N4) { const nx = x + dx, nz = z + dz; if (nx >= 0 && nz >= 0 && nx < W && nz < D) join(I(nx, nz), b); }
+      // the lift joins the shelf and the landing on the rim, both ways
+      if (liftCells.includes(b)) for (const a of landing) if (!BACK[a]) { BACK[a] = 1; q.push(a); }
+      if (landing.includes(b)) for (const a of liftCells) if (!BACK[a]) { BACK[a] = 1; q.push(a); }
+    }
+    for (let i = 0; i < W * D; i++) if (standable(i) && !BACK[i] && !onStep(i)) TRAP[i] = 1;   // the stepping blocks are a jumping puzzle, not a trap
+  }
+  findTraps();
+  const trapAt = (x, z) => { x = Math.floor(x); z = Math.floor(z); return x >= 0 && z >= 0 && x < W && z < D && TRAP[I(x, z)] === 1; };
+  // the traps grouped into patches, biggest first (for fixing the land, and for the proof picture)
+  function trapPatches() {
+    const seen = new Uint8Array(W * D), out = [];
+    for (let i = 0; i < W * D; i++) if (TRAP[i] && !seen[i]) {
+      const q = [i]; seen[i] = 1; let n = 0, sx = 0, sz = 0, lo = 1e9, hi = -1e9;
+      for (let h = 0; h < q.length; h++) { const c = q[h], x = c % W, z = (c - x) / W; n++; sx += x; sz += z; lo = Math.min(lo, WALK[c]); hi = Math.max(hi, WALK[c]);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue; const k = I(nx, nz); if (TRAP[k] && !seen[k]) { seen[k] = 1; q.push(k); } } }
+      out.push({ squares: n, x: Math.round(sx / n), z: Math.round(sz / n), low: +lo.toFixed(1), high: +hi.toFixed(1) });
+    }
+    return out.sort((a, b) => b.squares - a.squares);
+  }
 
   /* ---------------- the material: flat facets, pixel grain, and the see-through tube to Pip ---------------- */
   function landMat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14 } = {}) {
@@ -316,7 +358,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     pip.position.set(st.x, surfCell(st.x, st.z), st.z); pip.rotation.y = (180 - st.face) * Math.PI / 180; g.add(pip);
     built = { liftM, wheel, land, water };
     return { group: g, grounds: [land, water, pieces, liftM], occluders: [], solids: [], foes: [], pip, items: [], chests: [], traps: [], cracks: [], exits: [{ side: 'w', at: 103, w: 6 }],
-      bounces: [], signs: [], spinners: [], flames: [], water: new THREE.Texture(), surfAt: surfCell, isWater, levelAt: () => 0, id: 'conch-cove', name: 'Conch Cove',
+      bounces: [], signs: [], spinners: [], flames: [], water: new THREE.Texture(), surfAt: surfCell, isWater, trapAt, levelAt: () => 0, id: 'conch-cove', name: 'Conch Cove',
       walls: Array.from({ length: D }, () => Array(W).fill('.')), size: [W, D], type: TYPE, start: st, tris: ROOM.countTris(g) };
   }
   /* the lift: step on at the bottom and it climbs the canyon wall; step off at the top and it comes back down */
@@ -333,5 +375,5 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
   const room = () => ({ cove: true, format: 'pip-room', version: 1, id: 'conch-cove', name: 'Conch Cove', type: 'clover_meadow', size: [W, D], start: { ...START } });
   // plug into the shared loader: a room marked `cove` is built here, every other room as before
   const plain = ROOM.build; ROOM.build = (r, ART) => r.cove ? build(r, ART) : plain(r, ART);
-  return { W, D, G, WALK, WET, KD, KIND, ROUTE, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift, room, update, surfCell, isWater, get built() { return built; } };
+  return { W, D, G, WALK, WET, KD, KIND, TRAP, BACK, trapAt, trapPatches, ROUTE, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift, room, update, surfCell, isWater, get built() { return built; } };
 })();
