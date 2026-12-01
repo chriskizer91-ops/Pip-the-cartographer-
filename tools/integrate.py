@@ -160,7 +160,7 @@ GROUPS = [  # folder, list name, tab label, {object key: [move buttons]}, note
   ('flora', 'FLORA_LIST', 'Trees & rocks', None, None),
   ('builds', 'BUILDS_LIST', 'Props', None, None),
 ]
-GDONE = {'gear', 'charms', 'relics'}
+GDONE = {'gear', 'charms', 'relics', 'finds'}
 gready = [gr for gr in GROUPS if gr[0] in GDONE and os.path.exists(f'{W}models/{gr[0]}/{gr[0]}.js')]
 if gready:
     rep('/* ======================= TREES + PROPS', '\n'.join(open(f'{W}models/{gr[0]}/{gr[0]}.js').read() for gr in gready) + '\n/* ======================= TREES + PROPS')
@@ -199,6 +199,21 @@ if gready:
     # stats: count the picked object's triangles
     rep("  const d = current.userData.tris ?? current.userData.tris;", "  let d = current.userData.tris; if (d === undefined) { d = 0; current.traverse(o => { if (o.isMesh && o.geometry) d += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); d = Math.round(d); }")
     rep("${current.userData.pieces} piece${current.userData.pieces > 1 ? 's' : ''}", "${current.userData.pieces || 1} piece${(current.userData.pieces || 1) > 1 ? 's' : ''}")
+if 'finds' in GDONE and 'charms' in GDONE and 'gear' in GDONE:  # Clover Hill: a chest, a pedestal with the Ember Acorn, a cracked boulder hiding the Star Compass; walk up and swing to open/break
+    rep("world = { g, occluders, solids, pip, bug,", """const finds = [];
+  { const ch = makeTreasureChest(); ch.position.set(3, 0, -7); ch.rotation.y = .4; g.add(ch); finds.push({ o: ch, kind: 'chest', done: false }); solids.push([3, -7, .5]); }
+  { const pd = makePedestal(); pd.position.set(-6, 0, -9); g.add(pd); const ac = makeEmberAcorn(); pd.userData.itemAnchor.add(ac); finds.push({ o: pd, kind: 'pedestal', item: ac, done: false }); solids.push([-6, -9, .5]); }
+  { const bd = makeCrackedBoulder(); bd.position.set(9, 0, 4); g.add(bd); const sc = makeStarCompass({ open: false }); sc.visible = false; sc.position.y = .45; bd.add(sc); finds.push({ o: bd, kind: 'boulder', item: sc, done: false }); solids.push([9, 4, .7]); }
+  { const rg = makeSparkleRing(); rg.position.set(-1, 0, 8); g.add(rg); finds.push({ o: rg, kind: 'ring', done: false }); }
+  world = { g, occluders, solids, pip, bug, finds,""")
+    rep("  bug.userData.anim(bug, t, bm, dt);", """  for (const f of W.finds) { const ud = f.o.userData; ud.anim && ud.anim(f.o, t, false, dt); if (f.item && f.item.userData.anim) f.item.userData.anim(f.item, t, false, dt);
+    const dd = new V3().subVectors(f.o.position, pip.position).setY(0).length();
+    if (!f.done && f.kind === 'ring' && dd < 1.1) { ud.play('collect'); f.done = true; }
+    if (!f.done && f.kind === 'pedestal' && dd < 1.6 && f.item) { f.item.visible = false; f.done = true; pipPlay(pip, 'victory'); } }
+  bug.userData.anim(bug, t, bm, dt);""")
+    rep("if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {", """for (const fd of W.finds) { const dv = new V3().subVectors(fd.o.position, pip.position).setY(0); if (fd.done || dv.length() > 2.6 || dv.clone().normalize().dot(f) < .2) continue;
+      if (fd.kind === 'chest') { fd.o.userData.play('open'); fd.done = true; } if (fd.kind === 'boulder') { fd.o.userData.play('break'); fd.item.visible = true; fd.item.userData.play('open'); fd.done = true; W.solids = W.solids.filter(q => q[0] !== 9 || q[1] !== 4); } }
+    if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {""")
 if 'gear' in GDONE:  # the new Clover Blade replaces the old sword in Pip's hand and in the tab
     rep("const sword = makeSword(); sword.rotation.set(1.0, 0, 0);", "const sword = makeCloverBlade(); sword.rotation.set(1.0, 0, 0);")
     rep("  blade: { label: 'Clover Blade', make: () => { pipInit(); return makeSword(); }, target: .2, dist: 2.3, budget: 400, note: 'Leaf blade with a green edge, clover-heart guard, wrapped grip and emerald pommel.' },\n", "")
