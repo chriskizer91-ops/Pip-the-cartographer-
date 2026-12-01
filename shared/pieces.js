@@ -1,5 +1,6 @@
 /* ======================= shared/pieces.js =======================
-   STAND-IN models for the dungeon pieces: chest, coin, the five findables and the spike trap.
+   STAND-IN models for the dungeon pieces: chest, the five findables and the spike trap.
+   The coin is the real one now, painted from Christopher's star coin (see coin() below).
    They are quick low-poly shapes in the colours of Christopher's item art (art/reference/items),
    built with the game's own mesh builder. The model conversation will replace them with sculpted,
    baked versions; the room file doesn't change when that happens, only these make() functions. */
@@ -13,9 +14,33 @@ const PIECES = (() => {
     let tris = b.tris; if (glow) { const gb = new B(4); glow(gb); g.add(gb.mesh(glowMat)); tris += gb.tris; }
     g.userData = { tris, spin: true }; return g;
   }
+  /* The coin: Christopher's painted star coin (the one the Clover Hill museum spins) on both faces of a
+     16-sided gold disc 0.76 m across, with a gold rim. It floats at Pip's knee and play.js turns it, so the
+     face, the rim and the back all come round. The faces are unlit, so the coin shines like the museum's. */
+  let coinParts = null;
+  function coinKit() {
+    if (coinParts) return coinParts;
+    const url = typeof window !== 'undefined' && window.__ROOMART && window.__ROOMART.items && window.__ROOMART.items.coin;
+    let face;
+    if (url) { const t = new THREE.TextureLoader().load(url); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+      face = new THREE.MeshBasicMaterial({ map: t }); }
+    else face = new THREE.MeshBasicMaterial({ color: C.gold });
+    const R = .38, TH = .09, N = 16;
+    const disc = new THREE.CircleGeometry(R, N);
+    const rb = new B(3); rb.add(new THREE.CylinderGeometry(R * 1.005, R * 1.005, TH, N, 1, true), C.goldD, { rot: [Math.PI / 2, 0, 0], shade: (c, n) => (Math.abs(n.y) > .5 ? 0x8a6410 : null), vary: .06 });
+    const rim = rb.mesh(makeMat({ grain: 18, amt: .14 }));            // one rim shared by every coin
+    coinParts = { R, TH, disc, face, rimMesh: () => rim.clone(), tris: N * 2 + rb.tris };
+    return coinParts;
+  }
+  function coin() {
+    const k = coinKit(), g = new THREE.Group(), c = new THREE.Group(); c.position.y = .78;
+    const f = new THREE.Mesh(k.disc, k.face); f.position.z = k.TH / 2; c.add(f);
+    const bk = new THREE.Mesh(k.disc, k.face); bk.position.z = -k.TH / 2; bk.rotation.y = Math.PI; c.add(bk);
+    c.add(k.rimMesh()); g.add(c);
+    g.userData = { tris: k.tris, spin: true, coin: true }; return g;
+  }
   const MAKE = {
-    coin: () => item(b => { b.add(new THREE.CylinderGeometry(.26, .26, .06, 8), C.gold, { rot: [Math.PI / 2, 0, Math.PI / 8], pos: [0, .45, 0], shade: (c, n) => Math.abs(n.z) > .9 ? null : C.goldD });
-      b.add(new THREE.OctahedronGeometry(.09), C.goldD, { pos: [0, .45, .04], scl: [1, 1, .3], vary: 0 }); }),
+    coin: () => coin(),
     ember_acorn: () => item(b => { b.add(new THREE.IcosahedronGeometry(.22, 0), C.ember, { pos: [0, .38, 0], scl: [1, 1.25, 1], shade: (c, n) => n.y > .3 ? C.emberL : null });
       b.add(new THREE.SphereGeometry(.24, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), C.cap, { pos: [0, .52, 0], scl: [1, .6, 1] });
       b.beam([0, .64, 0], [.04, .74, 0], .03, .02, 4, C.woodD); }),

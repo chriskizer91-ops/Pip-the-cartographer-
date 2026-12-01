@@ -53,7 +53,7 @@ A room is one small text file (JSON) ending in `.room.json`. The level builder w
 | `items` | Treasure to pick up: `coin`, `ember_acorn`, `gale_feather`, `glowcap_lantern`, `thistle_shield`, `star_compass`. `"hidden": true` keeps it invisible until Pip comes within about 2½ squares. |
 | `chests` | `holds` is `coins` (5 coins) or one of the findables. Swing at a chest to open it. A chest can be `hidden` too. |
 | `traps` | `spikes`: one square of floor spikes that come up for one second in every three. Pip loses a heart if he's standing on them, unless he's rolling. |
-| `start` | Where Pip appears, and which way he faces in degrees (0 = towards the top of the map, 180 = towards the camera). |
+| `start` | Where Pip appears, and which way he faces in degrees (0 = towards the top of the map, 180 = towards the bottom, where the camera starts; the player can turn the camera after that). |
 
 **Ground letters:** `g` grass, `d` dirt, `c` cobblestone, `b` creek bank, `p` planks, `l` autumn leaves, `m` mushroom soil, `w` water.
 

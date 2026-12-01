@@ -45,7 +45,7 @@ Hold every screenshot up against that picture.
    git merge origin/main          # the only clash should be README.md: keep both sides' sections
    ```
    - `main` has the real models: Pip v5, the six creatures, Bramble, the items, the findables, the trees and rocks, and the props.
-   - `level-builder` has the builder, the shared runtime, the level plan and all 66 new pictures.
+   - `level-builder` has the builder, the shared runtime, the level plan, all 66 new pictures, and Pip's sound set in `audio/`.
    - Don't merge into `main` or `level-builder` yourself. Don't edit `src/` or `models/`: those belong to the model builder. Use them read-only.
 2. **Read these first:**
    - `docs/epic-levels.md`: **the plan**.
@@ -64,6 +64,7 @@ Hold every screenshot up against that picture.
    - `art/reference/epic/` and `docs/screens/epic-art-overview.png`: all 66 of Christopher's new pictures. The texture tiles (T1–T18) are already 64×64. The codes are in `docs/epic-image-prompts.md`.
    - `docs/epic-models-brief.md`: which models are coming, their sizes, their moving parts, and the `userData.floor` decks Pip can stand on.
    - `reference/clover-hill-museum/`: Christopher's earlier Pip game, with notes in its `README.md` and screenshots in `docs/screens/museum-zone3.png` and `museum-zone4.png` (see section 4).
+   - `docs/sound-plan.md` (also in this project as `claude/pip-sound-plan.md`): Pip's sounds and how to play them.
 3. **The tools in this workspace:**
    - Get three.js for local tests with `npm pack three@0.170.0`. The game pages load it from jsDelivr.
    - Use headless Chrome (`/usr/bin/google-chrome`, swiftshader) for screenshots: phone size 412 × 915 with touch, laptop size 1280 × 720. Heavy scenes are slow there, so give screenshots a long timeout.
@@ -94,6 +95,7 @@ Christopher doesn't like its animation style, and its zone 3 cartoon shading isn
 - **Sculpted land (zone 4, `land4()`):** a height grid with the path and streams carved in through distance maps. Everything Pip stands on reads the same grid the picture is made from. That's "Day 2. Sculpted land".
 - **Bulk scenery (zone 4):** instanced plants, rocks and trees with simpler versions at a distance and picture-impostors far away, and batches switched off when out of view (`CULL`, `seesBox`). Its 1.5 million triangles is too many for a Pip room, so use the method with a smaller budget. That's "Day 6. Green things".
 - **Safe return (zone 4, `SAFE`):** step into deep water and Pip is put back on the last dry spot he stood on.
+- **Sound (all zones):** Pip's sound set is ready in `audio/`. `audio/sounds.json` says which sound plays at which moment, and `docs/sound-plan.md` says how to play them. That plan copies the museum's sound player into a new `shared/sound.js` and adds **squashing** (landing on a foe) next to the sword. Fit sound in with the plan: start the player and the sea bed on Day 5 (water), the conch notes on Day 9, and the sword, squash and creature sounds on Day 12 (life). Conch Cove's sea bed is `amb/amb_seaside.mp3` and its lighthouse is `amb/spot_foghorn.mp3`. If `audio/` isn't on your branch yet, run `git merge origin/level-builder`; it only adds new files.
 
 ## 5. How to work, so Christopher can watch
 

@@ -88,6 +88,14 @@ top = Image.open(os.path.join(PACK, 'tex_stone_top.png')).convert('RGB')
 out['walls'] = {'side': url(side.resize((64, 64), Image.LANCZOS), 'png'), 'top': url(top.resize((64, 64), Image.LANCZOS), 'png'),
                 'crackSide': url(cracked(side, 3).resize((64, 64), Image.LANCZOS), 'png'), 'crackTop': url(cracked(top, 5).resize((64, 64), Image.LANCZOS), 'png')}
 out['walls']['cliff'] = url(Image.open(os.path.join(PACK, 'tex_cliff.png')).convert('RGB').resize((64, 64), Image.LANCZOS), 'png')
+# the coin: Christopher's painted star coin (the one the Clover Hill museum spins), cropped to the coin and
+# shrunk to 64 x 64 so it has the game's pixel grain. Its rim colour comes from the darkest gold at its edge.
+COIN = os.path.join(ROOT, 'reference', 'clover-hill-museum', 'assets', 'coin_front.png')
+ci = Image.open(COIN).convert('RGBA'); ca = np.asarray(ci); ys, xs = np.where(ca[..., 3] > 127)
+side_ = max(xs.max() - xs.min(), ys.max() - ys.min()) + 1; cx, cy = (xs.min() + xs.max()) // 2, (ys.min() + ys.max()) // 2
+ci = ci.crop((cx - side_ // 2, cy - side_ // 2, cx - side_ // 2 + side_, cy - side_ // 2 + side_)).resize((64, 64), Image.LANCZOS)
+cf = Image.new('RGB', (64, 64), (178, 120, 20)); cf.paste(ci, (0, 0), ci)          # fill the corners with dark gold, no see-through
+out['items'] = {'coin': url(cf, 'png')}
 dst = os.path.join(ROOT, 'shared', 'room-art.json')
 json.dump(out, open(dst, 'w'))
 print(dst, os.path.getsize(dst), 'bytes')
