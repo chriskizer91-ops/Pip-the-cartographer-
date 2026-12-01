@@ -44,9 +44,8 @@ Status: **done** (in the shared code; use it), **building** (on Conch Cove now),
 | Land grid, stepped canyon walls, ramps, paths, decks, lifts, no-dead-ends check, chunked drawing | **done** | `shared/land.js` | See the top of `shared/land.js` and `levels/conch-cove-1/level.js` |
 | Cove pieces (arch, falls, stone and plank bridges, mill, wheel, flume, lift tower, conch post, survey pin), textured | **done** | `levels/cove-kit.js` | `const s = COVEKIT.sink(); COVEKIT.mill(s, M); ...; COVEKIT.piecesMesh(s)` |
 | Land detail: texture tiles, stacked block courses, grass lips, grassy canyon ledges, haze | **done** | `shared/land.js` (`LOOK`, `TILE`), `levels/page.js` | Automatic for every level built with `LAND.room`. See "Land detail" below |
-| Ground clutter (stones, shells, small rocks along edges) | planned | | |
 | Flowing water, foam edges, waterfall spray and mist | planned | | |
-| Green things in bulk (palms, ferns, tufts, flowers), swaying | planned | | |
+| Plants and clutter in bulk (palms, banana, ferns, hibiscus, tufts, coconuts, shells, driftwood, boulders, rocks), swaying | **done** | `shared/plants.js`; cove rules in `levels/cove-kit.js` | See "Plants" below |
 | Real models swapped in for grey boxes | planned | | |
 
 ## Land detail (done Dec 1, 2026)
@@ -81,7 +80,52 @@ Every level built with `LAND.room` gets this with no work:
 70,000 to 85,000, to 118,000 to 137,000; its whole level from the wide view is 298,000. Draw calls are
 unchanged (24 to 53). Budget: 200,000 to 600,000.
 
+## Plants (done Dec 1, 2026)
+
+`shared/plants.js` grows plants on any level's land by rules, draws them in bulk, and sways them.
+
+- **Shapes** (`PLANTS.SHAPES`): made in code, faceted, in the colours of Christopher's K1 tropical plant
+  kit picture. Real models from `src/` are drawn instanced: `boulder` (mossy boulder), `rock` (small rock),
+  `bush` (flower bush).
+
+  | Shape | Triangles |
+  |---|---|
+  | `palm` | about 360 |
+  | `palmLean` | about 360 |
+  | `palmYoung` | about 250 |
+  | `banana` | about 140 |
+  | `fern` | about 100 |
+  | `hibiscus` | about 120 |
+  | `tuft` | 6 |
+  | `coconuts` | about 60 |
+  | `shells` | about 30 |
+  | `driftwood` | about 90 |
+
+  The model builder's real palms replace the code palms when they arrive; the rules stay.
+- **Rules:** a list of `{ shape, every, size: [min, max], solid, lean, p }`.
+  - `every` is metres between tries.
+  - `solid` is a trunk radius Pip bumps into.
+  - `lean: 'water'` turns a leaning palm toward the nearest water.
+  - `p` is the chance, given the facts about the square: `f.k` its kind, `f.water` / `f.path` / `f.cliff` /
+    `f.edge` metres to water, the sandy path, the foot of a 2 m+ face, and a 2 m+ drop; `f.rim` is true on a
+    canyon ledge.
+  - Nothing grows on water, paths, decks, buildings, stepping blocks, or within 2.5 m of the level's ROUTE.
+  - The cove's list is `PLANT_RULES` in `levels/cove-kit.js`.
+- **Using it:**
+  - in `build()`: `const pl = PLANTS.build(L, PLANTS.scatter(L, MY_RULES, { route: ROUTE }));`
+  - pass `solids: pl.solids` and add `...pl.meshes` to `LAND.room`
+  - in `update`: `PLANTS.update(LAND.TIME.value)` (after `LAND.update`)
+- **Cost:** all plants in a 96 m area are merged into one mesh (one draw), so only areas in view are drawn.
+  Real models are one instanced draw each.
+  - Conch Cove (Level 0): about 37,000 plant triangles (27 palms, 5 leaning, 11 young, 30 banana,
+    290 ferns, 20 hibiscus, 772 tufts, plus clutter); about 125,000 drawn from Pip's camera.
+  - Conch Cove Extended (Level 1, 5 times): about 171,000 plant triangles (146 palms, 14 leaning, 56 young,
+    108 banana, 1,217 ferns, 80 hibiscus, 5,283 tufts, 95 small rocks, 11 boulders, clutter); 210,000 to
+    232,000 drawn from Pip's camera; 470,000 for the whole level from the wide view. 415 trunks and boulders
+    Pip bumps into. The route walk is unchanged (172.7 s, no snags).
+
 ## Change log
 
+- **Dec 1, 2026 (evening):** plants done: shared/plants.js, the cove's planting rules.
 - **Dec 1, 2026 (later):** land detail done: texture tiles, block courses, grass lips, grassy ledges, haze, textured cove pieces.
 - **Dec 1, 2026:** notes started. Land system shared (`shared/land.js`); Conch Cove Levels 0 and 1 grey-boxed.
