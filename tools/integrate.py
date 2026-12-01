@@ -160,7 +160,7 @@ GROUPS = [  # folder, list name, tab label, {object key: [move buttons]}, note
   ('flora', 'FLORA_LIST', 'Trees & rocks', None, None),
   ('builds', 'BUILDS_LIST', 'Props', None, None),
 ]
-GDONE = {'gear', 'charms', 'relics', 'finds', 'flora'}
+GDONE = {'gear', 'charms', 'relics', 'finds', 'flora', 'builds'}
 gready = [gr for gr in GROUPS if gr[0] in GDONE and os.path.exists(f'{W}models/{gr[0]}/{gr[0]}.js')]
 if gready:
     rep('/* ======================= TREES + PROPS', '\n'.join(open(f'{W}models/{gr[0]}/{gr[0]}.js').read() for gr in gready) + '\n/* ======================= TREES + PROPS')
@@ -218,6 +218,20 @@ if 'finds' in GDONE and 'charms' in GDONE and 'gear' in GDONE:  # Clover Hill: a
     rep("if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {", """for (const fd of W.finds) { const dv = new V3().subVectors(fd.o.position, pip.position).setY(0); if (fd.done || dv.length() > 2.6 || dv.clone().normalize().dot(f) < .2) continue;
       if (fd.kind === 'chest') { fd.o.userData.play('open'); fd.done = true; } if (fd.kind === 'boulder') { fd.o.userData.play('break'); fd.item.visible = true; fd.item.userData.play('open'); fd.done = true; W.solids = W.solids.filter(q => q[0] !== 9 || q[1] !== 4); } }
     if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) {""")
+if 'builds' in GDONE:  # Clover Hill: a windmill on the far side, a fence row, a signpost, two torches, a bounce mushroom Pip can hop on
+    rep("world = { g, occluders, solids, pip, bug,", """const builds = [];
+  { const wm = makeWindmill(); wm.position.set(-15, 0, -15); wm.rotation.y = .7; g.add(wm); builds.push(wm); solids.push([-15, -15, 2.2]); }
+  for (let i = 0; i < 6; i++) { const fc = makeFence(); fc.position.set(-11 + i * 1.6, 0, -9.5); g.add(fc); builds.push(fc); }
+  { const sp = makeSignpost(); sp.position.set(1.5, 0, 2.5); sp.rotation.y = -.5; g.add(sp); builds.push(sp); solids.push([1.5, 2.5, .25]); }
+  for (const [x, z] of [[-4.6, -2.4], [4, -8.4]]) { const tc = makeTorch(); tc.position.set(x, 0, z); g.add(tc); builds.push(tc); solids.push([x, z, .25]); }
+  const shroom = makeBounceMushroom(); shroom.position.set(5.5, 0, 1.5); g.add(shroom); builds.push(shroom);
+  world = { g, occluders, solids, pip, bug, builds, shroom, shroomCD: 0,""")
+    rep("  bug.userData.anim(bug, t, bm, dt);", """  for (const bo of W.builds) bo.userData.anim && bo.userData.anim(bo, t, false, dt);
+  W.shroomCD = Math.max(0, W.shroomCD - dt);
+  if (W.shroomCD <= 0 && new V3().subVectors(W.shroom.position, pip.position).setY(0).length() < .8) { W.shroom.userData.play('bounce'); if (!pip.userData.act) pipPlay(pip, 'jump'); W.shroomCD = 1.1; }
+  bug.userData.anim(bug, t, bm, dt);""")
+    for c in [(-11 + i * 1.6, -9.5) for i in range(7)]: pass
+
 if 'gear' in GDONE:  # the new Clover Blade replaces the old sword in Pip's hand and in the tab
     rep("const sword = makeSword(); sword.rotation.set(1.0, 0, 0);", "const sword = makeCloverBlade(); sword.rotation.set(1.0, 0, 0);")
     rep("  blade: { label: 'Clover Blade', make: () => { pipInit(); return makeSword(); }, target: .2, dist: 2.3, budget: 400, note: 'Leaf blade with a green edge, clover-heart guard, wrapped grip and emerald pommel.' },\n", "")
