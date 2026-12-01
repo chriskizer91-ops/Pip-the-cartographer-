@@ -12,12 +12,12 @@
    The camera always looks north. Heights: river and lagoon 0, banks 1 (west) and 2 (east),
    terraces 4 / 8 / 12, Lookout Bluff 16, canyon rim 32, back ridges 38 and up. */
 const COVE = (() => {
-  const W = 96, D = 128, RIM = 32, RIDGE = 38;
+  const W = 96, D = 128, RIM = 40;
   const KIND = { rock: 0, grass: 1, sand: 2, bank: 3, yard: 4, beach: 5, ledge: 6 };
   // grey-box colours: plain, but in the picture's families so the shapes read the same way
   const TOP = [0xb7a49a, 0x8fb257, 0xe6cd8c, 0x9ebd62, 0xb4aa98, 0xf0dca4, 0x9aae5a];
   const SIDE = [0xb09184, 0xcfa66a, 0xcfa66a, 0x9c7c54, 0x9a8f80, 0xd8c088, 0xcfa66a];
-  const WATER = 0x37bcc4, WATER_HI = 0x8fe6e0;
+  const WATER = 0x37bcc4, WATER_HI = 0x8fe6e0, FOAM = 0xe4fbf8;
 
   const G = new Float32Array(W * D), KD = new Uint8Array(W * D), WET = new Uint8Array(W * D), WALK = new Float32Array(W * D);
   const I = (x, z) => z * W + x;
@@ -25,99 +25,120 @@ const COVE = (() => {
   function inPoly(x, z, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
   function segT(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); return [t, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)]; }
   function lineDist(x, z, L) { let best = 1e9; for (let i = 0; i < L.length - 1; i++) best = Math.min(best, segT(x, z, L[i], L[i + 1])[1]); return best; }
+  function lineX(z, L) { for (let j = 1; j < L.length; j++) if (z < L[j][1]) { const a = L[j - 1], b = L[j], t = clamp((z - a[1]) / (b[1] - a[1]), 0, 1); return a[0] + (b[0] - a[0]) * t; } return L[L.length - 1][0]; }
   const h1 = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-  /* ---------------- the plan, in metres ---------------- */
-  // the floor of the cove, inside the canyon walls
-  const COVE_FLOOR = [[14, 12], [82, 12], [82, 86], [92, 90], [96, 90], [96, 128], [0, 128], [0, 92], [6, 62], [10, 30]];
-  // four terraces stepping down north and east from Lookout Bluff; edges wobble in whole metres, like stacked blocks
-  const TER = [{ xE: 46, zN: 58 }, { xE: 38, zN: 72 }, { xE: 28, zN: 86 }, { xE: 18, zN: 100 }];
-  const wobX = (z, k) => Math.round(1.6 * Math.sin(z * .19 + k * 1.7) + .9 * Math.sin(z * .47 + k * 2.3));
-  const wobZ = (x, k) => Math.round(1.6 * Math.sin(x * .17 + k * 2.9) + .9 * Math.sin(x * .41 + k));
-  function terrace(x, z) { let n = 0; for (let k = 0; k < 4; k++) { const t = TER[k]; if (x < t.xE + wobX(z, k) && z > t.zN + wobZ(x, k)) n = k + 1; else break; } return n; }
-  // the river: from the waterfall pool south past the mill to the lagoon
-  const RIVER = [[46, 20], [49, 30], [54, 38], [56, 50], [57, 62], [59, 74], [63, 86]];
-  const riverW = z => 4 + clamp((z - 30) / 56, 0, 1) * 1.2;
-  const POOL = { x: 46, z: 17, rx: 12.5, rz: 6.5 };
-  const LAGOON = [[50, 84], [66, 80], [80, 84], [90, 92], [92, 104], [88, 118], [74, 124], [52, 124], [45, 116], [45, 92]];
-  const STRAND = [[88, 92], [96, 90], [96, 124], [86, 122], [90, 110]];
-  const RACE = [[69, 40], [69, 46], [62, 49], [56, 50]];                 // the mill race back to the river
-  const LEDGE = [[9, 35], [20, 35], [21, 47], [9, 47]];                   // the side ledge on the west bank (the sluice crank, Day 8)
-  const ARCH = { x0: 40, x1: 54, z0: 6, z1: 12, top: RIM, soffit: 24 };  // the Great Arch: a deck of rock over the falls
-  const FALLS = { x0: 43, x1: 51, lip: 22 };                              // the notch behind the arch the water pours from
-  const BRIDGE = { x0: 51, x1: 64, z0: 62, z1: 66 };
-  const MILL = { x0: 64, x1: 74, z0: 28, z1: 38, eave: 9, ridge: 13 };
-  const WHEEL = { x: 69, z: 39.2, r: 3.2 };
-  const LIFT = { x0: 79, x1: 82, z0: 22, z1: 25, low: 2, high: RIM, speed: 2.5 };
+  /* ---------------- the plan, in metres ----------------
+     The land climbs AWAY from the camera, the way the concept picture does: the lagoon is lowest, at the
+     front; the river climbs north in four short cascades to the waterfall pool; both banks step up beside
+     it in terraces whose block faces turn toward you; the canyon walls start low at the front and step up
+     in broken ledges to 40 m at the back, round the Great Arch. Lookout Bluff stays high at the front left. */
+  const COVE_FLOOR = [[8, 12], [84, 12], [84, 64], [90, 80], [92, 90], [96, 90], [96, 128], [0, 128], [0, 98], [4, 80], [6, 40]];
+  // the river, the reach levels between cascades, and the terrace bands beside it
+  const RIVER = [[48, 22], [46, 36], [50, 48], [56, 60], [58, 72], [62, 84], [66, 94]];
+  const BANDS = [26, 48, 72, 90];                       // cascade lines, north to south (they wobble a little on land)
+  const REACH = [14, 10, 6, 2, 0];                      // water level north of the first line, between lines, south of the last
+  const riverW = z => 4.2 + clamp((z - 30) / 60, 0, 1) * 1.2;
+  const POOL = { x: 48, z: 18, rx: 13, rz: 7 };
+  const LAGOON = [[50, 90], [66, 88], [80, 90], [90, 94], [92, 104], [88, 118], [74, 124], [52, 124], [44, 116], [44, 96]];
+  const STRAND = [[88, 94], [96, 90], [96, 124], [86, 122], [90, 110]];
+  const RACE = [[63, 41], [63, 45], [56, 46], [49, 46]];                 // the mill race back to the river
+  const ARCH = { x0: 39, x1: 57, z0: 4, z1: 12, top: RIM, soffit: 34 };  // the Great Arch: a deck of rock over the falls
+  const FALLS = { x0: 43, x1: 53, lip: 30 };                              // the notch behind the arch the water pours from
+  const BRIDGE = { x0: 46, x1: 66, z0: 58, z1: 62, top: 10 };
+  const MILL = { x0: 58, x1: 68, z0: 30, z1: 40, y: 13, eave: 20, ridge: 24 };
+  const WHEEL = { x: 63, z: 41.2, r: 3.2, y: 12.2 };
+  const LIFT = { x0: 81, x1: 84, z0: 29, z1: 32, low: 13, high: RIM, speed: 2.5 };
+  const LANDING = [[84, 25], [96, 25], [96, 37], [84, 37]];              // a sheer stretch of the east wall where the lift arrives
+  const BLUFF = { x1: 20, z0: 98, h: 16 };
   // the sandy path: [from, to, height at start, height at end]; a flat stretch has equal heights
   const RAMPS = [
-    [[9.5, 106], [9.5, 93], 16, 12],      // bluff down to terrace 3
-    [[22, 92.5], [34, 92.5], 12, 8],      // terrace 3 down to terrace 2
-    [[33.5, 85], [33.5, 66], 8, 4],       // terrace 2 down to terrace 1
-    [[40, 64.5], [52, 64.5], 4, 1],       // terrace 1 down to the river bank
-    [[30.5, 45.5], [19, 45.5], 1, 5]      // the river bank up onto the side ledge
+    [[14.5, 105], [14.5, 95], 16, 12],    // down the bluff face
+    [[14.5, 95], [24.5, 95], 12, 12],     // a landing
+    [[24.5, 95], [24.5, 84], 12, 6],      // down to the lower west terrace
+    [[26.5, 78], [26.5, 66], 6, 10],      // up to the bridge terrace
+    [[70.5, 54], [70.5, 45], 10, 13],     // up to the mill shelf
+    [[34.5, 54], [34.5, 44], 10, 14],     // up to the west bank by the pool (side trip)
+    [[26, 37.5], [15, 37.5], 14, 18]      // up onto the side ledge (the sluice crank, Day 8)
   ];
-  const PATHS = [[[5, 123], [9.5, 106]], [[9.5, 93], [9.5, 92.5], [22, 92.5]], [[34, 92.5], [33.5, 85]], [[33.5, 66], [33.5, 64.5], [40, 64.5]],
-    [[64, 64], [74, 52], [78, 30], [80.5, 25]]];
+  const PATHS = [[[8, 120], [14.5, 105]], [[24.5, 84], [26.5, 78]], [[26.5, 66], [26.5, 60], [46, 60]], [[66, 60], [70.5, 54]], [[70.5, 45], [78, 36], [82.5, 30.5]]];
   // the way Pip walks from the bluff to the top of the arch (also the walk-time test)
-  const ROUTE = [[6, 122], [9.5, 106], [9.5, 93], [9.5, 92.5], [22, 92.5], [34, 92.5], [33.5, 85], [33.5, 66], [33.5, 64.5], [40, 64.5], [52, 64.5],
-    [64, 64.5], [74, 52], [78, 30], [80.5, 23.5], 'lift', [84, 23.5], [87, 10], [47, 9]];
-  const CONCHS = [[10.5, 115], [65.5, 61], [56, 9]];                     // bluff, bridge, arch
-  const PINS = [[3.5, 108], [69, 33, 'roof'], [47, 9]];                  // bluff, mill roof, top of the arch
-  const START = { x: 6, z: 122, face: 0 };
+  const ROUTE = [[8, 120], [14.5, 105], [14.5, 95], [24.5, 95], [24.5, 84], [26.5, 78], [26.5, 66], [26.5, 60], [46, 60], [66, 60], [70.5, 54], [70.5, 45],
+    [78, 36], [82.5, 30.5], 'lift', [88, 30.5], [91, 10], [91, 4.6], [48, 4.6], [48, 7]];
+  const CONCHS = [[17, 112], [67, 56.5], [58, 8]];                       // bluff, bridge, arch
+  const PINS = [[4, 110], [63, 35, 'roof'], [48, 8]];                    // bluff, mill roof, top of the arch
+  const START = { x: 8, z: 120, face: 0 };
 
   /* ---------------- shape the grid ---------------- */
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    const cx = x + .5, cz = z + .5, i = I(x, z);
-    let h = RIM, k = KIND.rock, wet = 0;
-    if (cz < 2 || cx > 94 || (cx < 2 && cz < 92)) h = RIDGE + Math.floor(h1(Math.floor(cx / 4), Math.floor(cz / 4)) * 3) * 2;   // the ridges behind the rim
-    else if (inPoly(cx, cz, COVE_FLOOR)) {
-      const t = terrace(cx, cz);
-      if (t) { h = t * 4; k = KIND.grass; }
-      else { const rx = RIVER.reduce((a, p, j) => j && cz >= RIVER[j - 1][1] && cz < p[1] ? RIVER[j - 1][0] + (p[0] - RIVER[j - 1][0]) * (cz - RIVER[j - 1][1]) / (p[1] - RIVER[j - 1][1]) : a, cz < 20 ? 46 : 63);
-        h = cx > rx ? 2 : 1; k = KIND.bank; }
-      if (cz > 123 && cx > 44) { h = 3; k = KIND.rock; }
-    }
-    G[i] = h; KD[i] = k; WET[i] = wet;
-  }
   const each = (fn) => { for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) fn(x, z, x + .5, z + .5, I(x, z)); };
-  // the mill yard, the side ledge, the strand
+  const wob = (v, k) => Math.round(1.4 * Math.sin(v * .21 + k * 1.7) + .8 * Math.sin(v * .53 + k * 2.3));
+  const band = (cx, cz) => { let b = 0; for (let k = 0; k < BANDS.length; k++) if (cz > BANDS[k] + wob(cx, k)) b = k + 1; return b; };
+  const FLOOR = new Uint8Array(W * D);
   each((x, z, cx, cz, i) => {
-    if (cx > 59 && cx < 82 && cz > 22 && cz < 54 && G[i] === 2) KD[i] = KIND.yard;
-    if (inPoly(cx, cz, LEDGE)) { G[i] = 5; KD[i] = KIND.ledge; }
-    if (inPoly(cx, cz, STRAND)) { G[i] = 1; KD[i] = KIND.beach; }
+    if (!inPoly(cx, cz, COVE_FLOOR)) return;
+    FLOOR[i] = 1;
+    const b = band(cx, cz), east = cx > lineX(cz, RIVER);
+    let h = REACH[b] + (b === 4 ? 3 : 4), k = b === 4 ? KIND.beach : KIND.grass;
+    if (east && b === 1) { h = MILL.y; k = KIND.yard; }                            // the mill shelf
+    if (east && b === 0) h = 18;
+    if (!east && b <= 1 && cx < 22) { h += 4; k = KIND.ledge; }                    // the upper west terraces
+    if (east && b === 3 && cz > 84) { h = 2; k = KIND.beach; }                     // the east beach
+    if (cx < BLUFF.x1 + wob(cz, 5) && cz > BLUFF.z0 + wob(cx, 6)) { h = BLUFF.h; k = KIND.grass; }
+    if (cz > 124 && cx > 44) { h = 2; k = KIND.rock; }
+    G[i] = h; KD[i] = k;
   });
-  // water: the pool, the river, the mill race, the lagoon; the notch and the hole under the arch
+  // the canyon walls: every square outside the floor rises in ledges with its distance from the floor,
+  // starting a few metres above the floor beside it and topping out at the rim, which is lower at the front
+  {
+    const dist = new Int16Array(W * D).fill(-1), base = new Float32Array(W * D), q = [];
+    each((x, z, cx, cz, i) => { if (FLOOR[i]) { dist[i] = 0; base[i] = G[i]; q.push(i); } });
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % W, z = (i - x) / W;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue; const n = I(nx, nz); if (dist[n] < 0) { dist[n] = dist[i] + 1; base[n] = base[i]; q.push(n); } }
+    }
+    const rimAt = z => z < 60 ? RIM : Math.max(20, RIM - Math.floor((z - 60) / 8) * 3);
+    each((x, z, cx, cz, i) => {
+      if (FLOOR[i]) return;
+      const d = dist[i], step = Math.ceil(d / 2) * 8 + (h1(Math.floor(cx / 3), Math.floor(cz / 3)) > .6 ? 2 : 0);
+      let h = Math.min(rimAt(cz), base[i] + step);
+      if ((cz < 2 || cx > 94 || cx < 2) && h >= rimAt(cz)) h += 4 + Math.floor(h1(Math.floor(cx / 4), Math.floor(cz / 4)) * 3) * 2;   // the ridges behind the rim
+      if (inPoly(cx, cz, LANDING)) h = RIM;
+      if (cz < ARCH.z1 && ((cx > ARCH.x0 - 4 && cx < ARCH.x0) || (cx > ARCH.x1 && cx < ARCH.x1 + 4))) h = RIM;   // the arch's own pillars rise sheer
+      G[i] = h; KD[i] = KIND.rock;
+    });
+  }
+  // the strand
+  each((x, z, cx, cz, i) => { if (inPoly(cx, cz, STRAND)) { G[i] = 1; KD[i] = KIND.beach; } });
+  // water: the pool, the river in its reaches, the mill race, the lagoon; the notch and the hole under the arch
   each((x, z, cx, cz, i) => {
-    const inCove = inPoly(cx, cz, COVE_FLOOR);
-    let w = false;
-    if (inCove && ((cx - POOL.x) / POOL.rx) ** 2 + ((cz - POOL.z) / POOL.rz) ** 2 < 1) w = true;
-    if (inCove && cz >= 18 && cz < 88 && lineDist(cx, cz, RIVER) < riverW(cz)) w = true;
-    if (inCove && lineDist(cx, cz, RACE) < 1.8) w = true;
-    if (inPoly(cx, cz, LAGOON) && !inPoly(cx, cz, STRAND)) w = true;
-    if (cx > ARCH.x0 && cx < ARCH.x1 && cz > ARCH.z0 && cz < ARCH.z1) w = true;                 // the pool reaches in under the arch
+    let lvl = -1;
+    if (FLOOR[i] && ((cx - POOL.x) / POOL.rx) ** 2 + ((cz - POOL.z) / POOL.rz) ** 2 < 1) lvl = REACH[0];
+    if (FLOOR[i] && cz >= 20 && cz < 96 && lineDist(cx, cz, RIVER) < riverW(cz)) { let b = 0; for (let k = 0; k < BANDS.length; k++) if (cz > BANDS[k]) b = k + 1; lvl = REACH[b]; }
+    if (FLOOR[i] && lineDist(cx, cz, RACE) < 1.8) lvl = REACH[1];
+    if (inPoly(cx, cz, LAGOON) && !inPoly(cx, cz, STRAND)) lvl = 0;
+    if (cx > ARCH.x0 && cx < ARCH.x1 && cz > ARCH.z0 && cz < ARCH.z1) lvl = REACH[0];   // the pool reaches in under the arch
     if (cx > FALLS.x0 && cx < FALLS.x1 && cz < ARCH.z0) { G[i] = FALLS.lip; KD[i] = KIND.rock; WET[i] = 1; return; }
-    if (w) { G[i] = 0; WET[i] = 1; }
+    if (lvl >= 0) { G[i] = lvl; WET[i] = 1; }
   });
   // stepping blocks across the lagoon toward Hermit's Strand: the last one stops a jump short
-  const STEPS = [[79, 88], [82, 93], [84.5, 98.5], [86, 104]];
+  const STEPS = [[76, 94], [80, 99], [83, 104], [86, 110]];
   for (const [sx, sz] of STEPS) for (let z = sz - 1; z < sz + 1; z++) for (let x = sx - 1; x < sx + 1; x++) { const i = I(x, z); G[i] = 1.5; KD[i] = KIND.rock; WET[i] = 0; }
   // the sandy path: ramps change the height, flat stretches only change the ground
-  for (const L of PATHS) each((x, z, cx, cz, i) => { if (!WET[i] && G[i] < RIM && lineDist(cx, cz, L) < 1.6) KD[i] = KIND.sand; });
+  for (const L of PATHS) each((x, z, cx, cz, i) => { if (!WET[i] && FLOOR[i] && lineDist(cx, cz, L) < 1.6) KD[i] = KIND.sand; });
   for (const [a, b, h0, h1v] of RAMPS) each((x, z, cx, cz, i) => { const [t, d] = segT(cx, cz, a, b); if (d < 1.6) { G[i] = h0 + (h1v - h0) * t; KD[i] = KIND.sand; WET[i] = 0; } });
 
   /* ---------------- where Pip can stand ---------------- */
   WALK.set(G);
   const BLOCK = 99;
+  const inArch = (cx, cz) => cx > ARCH.x0 && cx < ARCH.x1 && cz > ARCH.z0 && cz < ARCH.z1;
+  const inBridge = (cx, cz) => cx > BRIDGE.x0 && cx < BRIDGE.x1 && cz > BRIDGE.z0 && cz < BRIDGE.z1;
   each((x, z, cx, cz, i) => {
-    if (cx > ARCH.x0 && cx < ARCH.x1 && cz > ARCH.z0 && cz < ARCH.z1) WALK[i] = ARCH.top;          // the top of the arch is part of the rim path
-    if (cx > BRIDGE.x0 && cx < BRIDGE.x1 && cz > BRIDGE.z0 && cz < BRIDGE.z1) {                  // the bridge humps up over the river
-      WALK[i] = cx < 55.5 ? 1 + (cx - 51) * .45 : cx < 61 ? 3 : 3 - (cx - 61) * .33;
-    }
+    if (inArch(cx, cz)) WALK[i] = ARCH.top;                       // the top of the arch is part of the rim path
+    if (inBridge(cx, cz)) WALK[i] = BRIDGE.top;
     if (cx > MILL.x0 && cx < MILL.x1 && cz > MILL.z0 && cz < MILL.z1) WALK[i] = BLOCK;
     if (Math.abs(cx - WHEEL.x) < WHEEL.r && cz > MILL.z1 && cz < MILL.z1 + 2) WALK[i] = BLOCK;
   });
-  const isDeck = (cx, cz) => (cx > ARCH.x0 && cx < ARCH.x1 && cz > ARCH.z0 && cz < ARCH.z1) || (cx > BRIDGE.x0 && cx < BRIDGE.x1 && cz > BRIDGE.z0 && cz < BRIDGE.z1);
+  const isDeck = (cx, cz) => inArch(cx, cz) || inBridge(cx, cz);
   const lift = { y: LIFT.low, state: 'down', t: 0 };
   const onLiftCell = (x, z) => x >= LIFT.x0 && x < LIFT.x1 && z >= LIFT.z0 && z < LIFT.z1;
   function surfCell(x, z) {
@@ -184,6 +205,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
         if (n >= h - 1e-3) continue;
         // the face, from the neighbour's height up to this one's, in courses
         const [ax, az, bx, bz] = d === 0 ? [x + 1, z + 1, x + 1, z] : d === 1 ? [x, z, x, z + 1] : d === 2 ? [x, z + 1, x + 1, z + 1] : [x + 1, z, x, z];
+        if (WET[i] && !out && WET[I(nx, nz)] && G[I(nx, nz)] < G[i] - .5) quadTo(wP, wC, [ax, G[I(nx, nz)], az], [bx, G[I(nx, nz)], bz], [bx, G[i], bz], [ax, G[i], az], FOAM, .95 + h1(x, z) * .1);   // a cascade
         for (let y = n; y < h - 1e-3;) {
           const yb = Math.min(h, (Math.floor(y / course + 1e-4) + 1) * course), band = Math.floor(y / course + 1e-4);
           const tint = ((x + z + band) & 1 ? .93 : 1.02) * (.97 + h1(x * 3 + d, band) * .06);
@@ -217,30 +239,34 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     const ROCK = TOP[KIND.rock], STONE = 0xa9a295, WOOD = 0x8a5a2e, PLASTER = 0xeee2c6, ROOF = 0xc2603a;
     // the Great Arch: the deck, then stepped corners so the opening reads round
     boxTo(P, C, ARCH.x0, ARCH.soffit, ARCH.z0, ARCH.x1, ARCH.top, ARCH.z1, ROCK);
-    for (const [w, y0] of [[3, 19], [1.6, 14], [.8, 9]]) { boxTo(P, C, ARCH.x0, y0, ARCH.z0, ARCH.x0 + w, ARCH.soffit, ARCH.z1, ROCK); boxTo(P, C, ARCH.x1 - w, y0, ARCH.z0, ARCH.x1, ARCH.soffit, ARCH.z1, ROCK); }
+    for (const [w, y0] of [[3.2, 29], [1.8, 24], [.9, 19]]) { boxTo(P, C, ARCH.x0, y0, ARCH.z0, ARCH.x0 + w, ARCH.soffit, ARCH.z1, ROCK); boxTo(P, C, ARCH.x1 - w, y0, ARCH.z0, ARCH.x1, ARCH.soffit, ARCH.z1, ROCK); }
     // the bridge: piers on each bank, a slab, low parapets
-    boxTo(P, C, 51, -1, 62, 54, 2.4, 66, STONE); boxTo(P, C, 61, -1, 62, 64, 2.4, 66, STONE);
-    boxTo(P, C, 53.5, 1.6, 62, 61.5, 2.2, 66, STONE); boxTo(P, C, 54, 2.2, 62, 61, 3, 66, STONE);
-    for (const z of [61.7, 66]) boxTo(P, C, 52, 2.4, z, 63, 3.6, z + .3, STONE);
+    const bt = BRIDGE.top, bz0 = BRIDGE.z0, bz1 = BRIDGE.z1;
+    boxTo(P, C, BRIDGE.x0, 3, bz0, BRIDGE.x0 + 3.5, bt - .6, bz1, STONE); boxTo(P, C, BRIDGE.x1 - 3.5, 3, bz0, BRIDGE.x1, bt - .6, bz1, STONE);
+    boxTo(P, C, BRIDGE.x0 + 3, bt - 1.6, bz0, BRIDGE.x1 - 3, bt - .6, bz1, STONE); boxTo(P, C, BRIDGE.x0, bt - .6, bz0, BRIDGE.x1, bt, bz1, STONE);
+    for (const z of [bz0 - .3, bz1]) boxTo(P, C, BRIDGE.x0 + .5, bt, z, BRIDGE.x1 - .5, bt + 1.1, z + .3, STONE);
     // the mill: plaster walls, a gable roof, a chimney, a door
-    boxTo(P, C, MILL.x0, 2, MILL.z0, MILL.x1, MILL.eave, MILL.z1, PLASTER);
+    boxTo(P, C, MILL.x0, MILL.y, MILL.z0, MILL.x1, MILL.eave, MILL.z1, PLASTER);
     const rz = (MILL.z0 + MILL.z1) / 2, e = .7;
     quadTo(P, C, [MILL.x0 - e, MILL.eave - .4, MILL.z1 + e], [MILL.x1 + e, MILL.eave - .4, MILL.z1 + e], [MILL.x1 + e, MILL.ridge, rz], [MILL.x0 - e, MILL.ridge, rz], ROOF, 1);
     quadTo(P, C, [MILL.x1 + e, MILL.eave - .4, MILL.z0 - e], [MILL.x0 - e, MILL.eave - .4, MILL.z0 - e], [MILL.x0 - e, MILL.ridge, rz], [MILL.x1 + e, MILL.ridge, rz], ROOF, .82);
     // gable ends (triangles drawn as quads with two shared corners)
     quadTo(P, C, [MILL.x1, MILL.eave, MILL.z1], [MILL.x1, MILL.eave, MILL.z0], [MILL.x1, MILL.ridge - .3, rz], [MILL.x1, MILL.ridge - .3, rz], PLASTER, .92);
     quadTo(P, C, [MILL.x0, MILL.eave, MILL.z0], [MILL.x0, MILL.eave, MILL.z1], [MILL.x0, MILL.ridge - .3, rz], [MILL.x0, MILL.ridge - .3, rz], PLASTER, .88);
-    boxTo(P, C, 71, 10, 30, 72.6, 15.5, 31.6, STONE);
-    boxTo(P, C, 66.5, 2, MILL.z1, 68.3, 5.2, MILL.z1 + .15, WOOD);
-    // the sluice gate in the north wall and the wooden flume on posts, down to the top of the wheel
-    boxTo(P, C, 58.5, 8.5, 12, 61.5, 12.5, 13.2, WOOD);
-    const fa = [60, 10.6, 13], fb = [WHEEL.x, 9.1, MILL.z1 + 1.2], n = 9;
-    for (let j = 0; j < n; j++) {
-      const t0 = j / n, t1 = (j + 1) / n, p0 = fa.map((v, q) => v + (fb[q] - v) * t0), p1 = fa.map((v, q) => v + (fb[q] - v) * t1);
-      const dx = p1[0] - p0[0], dz = p1[2] - p0[2], L = Math.hypot(dx, dz), sx = -dz / L * .7, sz = dx / L * .7;
-      quadTo(P, C, [p0[0] - sx, p0[1], p0[2] - sz], [p0[0] + sx, p0[1], p0[2] + sz], [p1[0] + sx, p1[1], p1[2] + sz], [p1[0] - sx, p1[1], p1[2] - sz], WOOD, 1.05);
-      quadTo(P, C, [p0[0] + sx, p0[1] - .5, p0[2] + sz], [p0[0] - sx, p0[1] - .5, p0[2] - sz], [p1[0] - sx, p1[1] - .5, p1[2] - sz], [p1[0] + sx, p1[1] - .5, p1[2] + sz], WOOD, .7);
-      if (j % 2 === 1) { const gx = Math.floor(p1[0]), gz = Math.floor(p1[2]); boxTo(P, C, p1[0] - .2, G[I(clamp(gx, 0, W - 1), clamp(gz, 0, D - 1))] - .5, p1[2] - .2, p1[0] + .2, p1[1] - .5, p1[2] + .2, WOOD); }
+    boxTo(P, C, MILL.x1 - 3, MILL.eave + 1, MILL.z0 + 2, MILL.x1 - 1.4, MILL.ridge + 2.5, MILL.z0 + 3.6, STONE);
+    boxTo(P, C, MILL.x0 + 1.5, MILL.y, MILL.z1, MILL.x0 + 3.3, MILL.y + 3.2, MILL.z1 + .15, WOOD);
+    // the sluice gate high in the north wall and the wooden flume on posts, round the mill to the top of the wheel
+    boxTo(P, C, 58.5, 24.5, 12, 61.5, 28.5, 13.2, WOOD);
+    const FL = [[60, 26.6, 13], [71.5, 21, 28], [71.5, 18.6, 42.6], [WHEEL.x + .5, WHEEL.y + WHEEL.r + 1, 42.6]];
+    for (let s = 0; s < FL.length - 1; s++) {
+      const fa = FL[s], fb = FL[s + 1], n = Math.max(2, Math.round(Math.hypot(fb[0] - fa[0], fb[2] - fa[2]) / 3));
+      for (let j = 0; j < n; j++) {
+        const t0 = j / n, t1 = (j + 1) / n, p0 = fa.map((v, q) => v + (fb[q] - v) * t0), p1 = fa.map((v, q) => v + (fb[q] - v) * t1);
+        const dx = p1[0] - p0[0], dz = p1[2] - p0[2], L = Math.hypot(dx, dz), sx = -dz / L * .7, sz = dx / L * .7;
+        quadTo(P, C, [p0[0] - sx, p0[1], p0[2] - sz], [p0[0] + sx, p0[1], p0[2] + sz], [p1[0] + sx, p1[1], p1[2] + sz], [p1[0] - sx, p1[1], p1[2] - sz], WOOD, 1.05);
+        quadTo(P, C, [p0[0] + sx, p0[1] - .5, p0[2] + sz], [p0[0] - sx, p0[1] - .5, p0[2] - sz], [p1[0] - sx, p1[1] - .5, p1[2] - sz], [p1[0] + sx, p1[1] - .5, p1[2] + sz], WOOD, .7);
+        if (j % 2 === 1) { const gx = Math.floor(p1[0]), gz = Math.floor(p1[2]); boxTo(P, C, p1[0] - .2, G[I(clamp(gx, 0, W - 1), clamp(gz, 0, D - 1))] - .5, p1[2] - .2, p1[0] + .2, p1[1] - .5, p1[2] + .2, WOOD); }
+      }
     }
     // the lift tower against the east wall
     for (const x of [LIFT.x0 - .3, LIFT.x1 + .05]) boxTo(P, C, x, LIFT.low, LIFT.z0 - .3, x + .3, LIFT.high + 3, LIFT.z0, WOOD);
@@ -257,7 +283,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
       boxTo(P, C, x - .45, y, z - .45, x + .45, y + .25, z + .45, STONE); boxTo(P, C, x - .12, y + .25, z - .12, x + .12, y + 1.6, z + .12, 0xe0aa3a);
     }
     // the shell-mark rock by the pool
-    boxTo(P, C, 32.5, 1, 23.5, 34.5, 2.6, 25, STONE);
+    boxTo(P, C, 33, G[I(33, 24)], 23.5, 35, G[I(33, 24)] + 1.6, 25, STONE);
     return geo(P, C);
   }
   function wheelMesh(mat) {
@@ -265,7 +291,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     b.add(new THREE.TorusGeometry(WHEEL.r - .25, .25, 4, 16), WOOD, {});
     b.add(new THREE.CylinderGeometry(.45, .45, 1.4, 8), WOODD, { rot: [Math.PI / 2, 0, 0] });
     for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2; b.add(new THREE.BoxGeometry(.25, WHEEL.r * 2 - .4, .25), WOODD, { rot: [0, 0, a] }); b.add(new THREE.BoxGeometry(.9, .2, 1.2), WOOD, { pos: [Math.cos(a) * WHEEL.r, Math.sin(a) * WHEEL.r, 0], rot: [0, 0, a] }); }
-    const m = b.mesh(mat); m.position.set(WHEEL.x, 2 + WHEEL.r + .1, WHEEL.z + .6); return m;
+    const m = b.mesh(mat); m.position.set(WHEEL.x, WHEEL.y, WHEEL.z + .6); return m;
   }
 
   /* ---------------- build: returns what ROOM.build returns, so play.js plays it unchanged ---------------- */
@@ -278,8 +304,8 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     const pieces = new THREE.Mesh(piecesGeo(), landMat({ grain: 3 }));
     // the waterfall: a pale sheet from the lip to the pool, and a ring of foam where it lands
     const fP = [], fC = [];
-    quadTo(fP, fC, [FALLS.x0 + .3, 0, ARCH.z0 + .15], [FALLS.x1 - .3, 0, ARCH.z0 + .15], [FALLS.x1 - .3, FALLS.lip, ARCH.z0 + .15], [FALLS.x0 + .3, FALLS.lip, ARCH.z0 + .15], 0xd8f6f4, 1);
-    for (let j = 0; j < 10; j++) { const a0 = j / 10 * Math.PI, a1 = (j + 1) / 10 * Math.PI, cx = (FALLS.x0 + FALLS.x1) / 2, R = 5, r = 3.2, y = .06, cz = ARCH.z0 + .2;
+    quadTo(fP, fC, [FALLS.x0 + .3, REACH[0], ARCH.z0 + .15], [FALLS.x1 - .3, REACH[0], ARCH.z0 + .15], [FALLS.x1 - .3, FALLS.lip, ARCH.z0 + .15], [FALLS.x0 + .3, FALLS.lip, ARCH.z0 + .15], 0xd8f6f4, 1);
+    for (let j = 0; j < 10; j++) { const a0 = j / 10 * Math.PI, a1 = (j + 1) / 10 * Math.PI, cx = (FALLS.x0 + FALLS.x1) / 2, R = 5.5, r = 3.4, y = REACH[0] + .06, cz = ARCH.z0 + .2;
       quadTo(fP, fC, [cx + Math.cos(a0) * r, y, cz + Math.sin(a0) * r], [cx + Math.cos(a0) * R, y, cz + Math.sin(a0) * R], [cx + Math.cos(a1) * R, y, cz + Math.sin(a1) * R], [cx + Math.cos(a1) * r, y, cz + Math.sin(a1) * r], 0xf4ffff, 1); }
     const falls = new THREE.Mesh(geo(fP, fC), landMat({ transparent: true, opacity: .8, cut: false, amt: .3, grain: 3 }));
     const lP = [], lC = []; boxTo(lP, lC, LIFT.x0, -.5, LIFT.z0, LIFT.x1, 0, LIFT.z1, 0xa06a36);

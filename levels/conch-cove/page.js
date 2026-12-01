@@ -19,7 +19,7 @@
 
   /* special views, for screenshots and for looking around: they only move the camera */
   const VIEWS = {
-    postcard: { pos: [6, 27, 140], look: [50, 13, 20], fov: 40 },
+    postcard: { pos: [10, 30, 140], look: [52, 20, 14], fov: 40 },
     top: { pos: [48, 230, 66], look: [48, 0, 64], fov: 40, up: [0, 0, -1] }
   };
   let view = null;

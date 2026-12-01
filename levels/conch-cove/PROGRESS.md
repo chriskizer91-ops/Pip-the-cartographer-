@@ -41,5 +41,51 @@ draw in the last pass, and in a room bigger than about 70 m they paint over far 
 showed up in the middle of the cove). The level page sets them to opaque, drawn first and never in front.
 Worth doing in `play.js` itself.
 
-**Next.** Christopher's answer on the reshape, then Day 2 (sculpted land in `shared/land.js`, Pip walking
-slopes, decks for the bridge and arch, a top-down height picture).
+## Day 1b. Christopher's answers: reshape, joystick, movable camera (Dec 1, 2026)
+
+**Christopher's decisions** (read these, coordinator, they change the plan):
+- **The camera moves.** Not a fixed angle any more: the player turns it round Pip, tilts it and zooms.
+  Camera zones (Day 3) become optional nice-to-haves, not the only way to see the postcard.
+- **Controls:** a joystick bottom left on the phone (lean a little to walk, push to the edge to run);
+  WASD or arrows on the laptop, tapping a direction twice and holding it runs. Not fancy, two speeds.
+- **The concept picture is a style reference** (it's like an advert for the game), not a layout to match
+  shot for shot. Somewhere in the game should look like it.
+- **Yes to the reshape:** the land climbs away from the camera.
+
+**Done.**
+- `shared/play.js` (the only shared file touched, and only in Play; the builder's editing is unchanged):
+  - **Camera:** drag (finger or mouse) to turn and tilt, pinch or mouse wheel or +/- to zoom (5 to 48 m),
+    Q/E to turn. It starts at the old angle. Fog scales with zoom. The camera rides up over any land
+    between it and Pip (checked at 11 points along the line, including just past the room's edge).
+  - **Movement:** relative to the camera. Walk 3.6 m/s (the old speed), run 6.4 m/s. The run cycle plays
+    1.55 times faster when running (Pip has one run cycle in `src/`; a real walk cycle is a model-builder job).
+  - **Joystick** (`STICK` at the top of `play.js`): only on touch screens, inside the play view, so the
+    builder's Play gets it too with no change to `editor.js`. A quick tap on the view still walks Pip there.
+  - **Keys changed:** Shift now runs (it used to roll). Roll is K (and the Roll button), as before.
+- `cove.js`: the cove reshaped.
+  - The lagoon is lowest, at the front. The river climbs north in four cascades (water at 0, 2, 6, 10, 14 m)
+    to the waterfall pool. The banks step up beside it, and their block faces turn toward the camera.
+  - The walls are stepped in ledges from the floor and capped by a rim that is 40 m at the back and lower
+    toward the front.
+  - The arch is bigger (18 m wide, a 20 m opening) and its pillars rise sheer. The mill sits on a shelf
+    with the wheel over its race. The lift goes from the shelf to a sheer landing on the east rim.
+
+**Numbers.**
+- Walk, bluff to the top of the arch: **72 s** (61 s walking, 11 s on the lift).
+- Triangles drawn: 53,000 to 58,000. Draw calls: 12 to 24. Frame rate on the test machine
+  (software graphics): 48 to 60 in play.
+- Controls, measured with real input events:
+  - stick leaned 3.3 m/s, stick pushed 6.4 m/s
+  - D held 3.6 m/s, D tapped twice and held 6.4 m/s
+  - a 100 px drag turns the camera 56°
+  - stick-up after turning goes within 1° of "away from the camera"
+  - the laptop shows no joystick
+- Screens: `screens/day1b-*.png`.
+
+**For the coordinator.**
+- `builder/index.html` needs a rebuild to pick up the new controls. I didn't touch it, as it's your file.
+  I built it locally: no errors, and its Play shows the joystick.
+- The backdrop-band note above still stands.
+
+**Next.** Day 2: sculpted land in `shared/land.js`, so the cove's height grid becomes the shared format
+(smooth slopes and real decks for the bridge and arch), plus a top-down height picture.

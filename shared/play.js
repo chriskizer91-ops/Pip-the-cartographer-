@@ -1,10 +1,45 @@
 /* ======================= shared/play.js =======================
-   Plays a room: the game's fixed-angle follow camera, the dither fade on trees in the way, tap-to-walk,
-   Attack and Roll, and Thornbugs that wander their patrol box. The camera, fade and combat numbers
-   are the same ones as the Clover Hill test room in src/app.js. */
+   Plays a room: a follow camera you can turn and zoom, the dither fade on trees in the way, a joystick
+   (phone) or WASD (laptop) to walk and run, tap-to-walk, Attack and Roll, and Thornbugs that wander their
+   patrol box. The camera starts at the same angle as the Clover Hill test room in src/app.js.
+
+   Controls (Dec 2026, Christopher's ask):
+   - Phone: joystick bottom left. Lean it a little to walk, push it to the edge to run. Drag anywhere else
+     on the view to turn the camera round Pip and tilt it; pinch to zoom. A quick tap still walks Pip there.
+   - Laptop: WASD or the arrow keys walk; tap a direction twice quickly and hold it to run (Shift also runs).
+     Drag with the mouse to turn the camera, mouse wheel (or + and -) to zoom, Q and E turn it too.
+   Walking is relative to the camera: "up" on the stick is always away from the camera. */
+/* the joystick: bottom left, only on touch screens. It reports x (right) and y (forward), each -1..1. */
+const STICK = (() => {
+  const CSS = `.pip-stick{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:136px;height:136px;border-radius:50%;
+background:radial-gradient(circle,#1b241740 0 55%,#1b241766 56% 100%);box-shadow:inset 0 0 0 3px #f5e7d366;touch-action:none;z-index:2}
+.pip-stick i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#fff8ee;box-shadow:0 4px 0 #0004;transition:background .12s}
+.pip-stick.run i{background:#e9741f}`;
+  function mount(wrap, set) {
+    const coarse = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    if (!coarse || !wrap) return null;
+    if (!document.getElementById('pip-stick-css')) { const s = document.createElement('style'); s.id = 'pip-stick-css'; s.textContent = CSS; document.head.append(s); }
+    const el = document.createElement('div'), knob = document.createElement('i'); el.className = 'pip-stick'; el.setAttribute('aria-label', 'Walk: lean to walk, push to the edge to run'); el.append(knob); wrap.append(el);
+    const R = 52; let id = null;
+    function move(e) {
+      const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), L = Math.hypot(dx, dy), k = L > R ? R / L : 1;
+      knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; const x = dx * k / R, y = -dy * k / R;
+      el.classList.toggle('run', Math.hypot(x, y) > .78); set(x, y);
+    }
+    function end(e) { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; el.classList.remove('run'); set(0, 0); }
+    el.addEventListener('pointerdown', e => { id = e.pointerId; el.setPointerCapture(id); move(e); e.preventDefault(); });
+    el.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    return el;
+  }
+  return { mount };
+})();
 const PLAY = (() => {
   const V3 = THREE.Vector3, sm = x => x * x * (3 - 2 * x);
   const CAM_OFF = new V3(0, 7.5, 11), RES_H = 360, RES_W = 240;
+  const WALK = 3.6, RUN = 6.4;                            // metres per second; walking is the old speed
+  const CAM0 = { yaw: 0, pitch: Math.atan2(7.5, 11), dist: Math.hypot(7.5, 11) };   // the old fixed angle
+  const PITCH = [.12, 1.35], DIST = [5, 48];
   function create({ canvas, wrap, onTris, onHud, onMsg, onTravel, onEnter }) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -44,7 +79,7 @@ const PLAY = (() => {
       band(A.mtn, 80, 2 * Math.PI * 80 / 3 / A.mtnAspect, -2.5, 3, true, -11);
       band(A.hills, 70, 2 * Math.PI * 70 / 4 / A.hillsAspect * .9, -2.5, 4, true, -10);
       W = ROOM.build(room, ART);
-      scene.add(W.group); scene.background = new THREE.Color(W.type.sky); scene.fog = new THREE.Fog(W.type.fog, 26 * camK, 60 * camK);
+      scene.add(W.group); scene.background = new THREE.Color(W.type.sky); scene.fog = new THREE.Fog(W.type.fog, 26 * camK, 60 * camK); fogFit();
       W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.fly = null; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
       Object.defineProperties(W, { hearts: { get: () => S.hearts, set: v => S.hearts = v }, coins: { get: () => S.coins, set: v => S.coins = v }, found: { get: () => S.found } });
       // put back what this journey already changed here
@@ -63,22 +98,59 @@ const PLAY = (() => {
       const k = Math.max(RES_H / h, RES_W / w); renderer.setSize(Math.round(w * k), Math.round(h * k), false);
       camera.aspect = w / h; camera.updateProjectionMatrix();
       camK = THREE.MathUtils.clamp(.75 / camera.aspect, 1, 1.7);
-      if (W) scene.fog.near = 26 * camK, scene.fog.far = 60 * camK;
+      if (W) fogFit();
     }
     new ResizeObserver(resize).observe(wrap);
 
-    /* ---------- input: tap or hold to walk ---------- */
-    let held = null;
+    /* ---------- the camera: turn round Pip, tilt, zoom ---------- */
+    const cam = { ...CAM0 };
+    const zoomK = () => Math.max(1, cam.dist / CAM0.dist);
+    // fog keeps the same distances past Pip at every zoom, so zooming out shows more of the room, not more fog
+    function fogFit() { if (!scene.fog) return; const z = zoomK(); scene.fog.near = 26 * camK * z; scene.fog.far = 60 * camK * z; camera.far = Math.max(200, scene.fog.far * 1.6); camera.updateProjectionMatrix(); }
+    function orbit(dYaw, dPitch) { cam.yaw += dYaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dPitch, PITCH[0], PITCH[1]); }
+    function zoom(f) { cam.dist = THREE.MathUtils.clamp(cam.dist * f, DIST[0], DIST[1]); fogFit(); }
+    function resetCam() { Object.assign(cam, CAM0); fogFit(); }
+
+    /* ---------- input ---------- */
+    // the stick: x right, y forward, each -1..1; run when pushed past RUN_AT
+    const stick = { x: 0, y: 0 }, RUN_AT = .78, DEAD = .14;
+    function setStick(x, y) { stick.x = x; stick.y = y; }
+    // keys: a direction tapped twice within 300 ms and held runs
+    const dirKeys = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
+    let keyRun = false, lastTap = { dir: null, t: 0 };
+    // canvas: one finger or the mouse drags the camera round; a quick tap walks there; two fingers pinch to zoom
+    const ptrs = new Map(); let drag = null, pinch0 = 0;
     function groundAt(cx, cy) {
       const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), camera);
       const hit = ray.intersectObjects(W.grounds)[0]; return hit ? hit.point.setY(0) : null;
     }
-    canvas.addEventListener('pointerdown', e => { if (!running || W.intro < 1) return; canvas.setPointerCapture(e.pointerId); held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; const p = groundAt(e.clientX, e.clientY); if (p) { W.target = p; spawnMarker(p); } });
-    canvas.addEventListener('pointermove', e => { if (!running || !held || held.id !== e.pointerId) return; const p = groundAt(e.clientX, e.clientY); if (p) W.target = p; });
-    const up = e => { if (held && held.id === e.pointerId) held = null; };
+    canvas.addEventListener('pointerdown', e => {
+      if (!running || W.intro < 1) return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 1) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      else { drag = null; const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0 > 0 && d > 0) zoom(pinch0 / d); pinch0 = d; return; }
+      if (!drag || drag.id !== e.pointerId) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) drag.moved = true;
+      if (drag.moved) { const s = 4 / Math.max(300, canvas.clientWidth); orbit(-(e.clientX - drag.x) * s, (e.clientY - drag.y) * s * .7); }
+      drag.x = e.clientX; drag.y = e.clientY;
+    });
+    const up = e => {
+      if (drag && drag.id === e.pointerId && !drag.moved && performance.now() - drag.t < 350 && W && W.intro >= 1) { const p = groundAt(e.clientX, e.clientY); if (p) { W.target = p; spawnMarker(p); } }
+      ptrs.delete(e.pointerId); if (drag && drag.id === e.pointerId) drag = null; if (ptrs.size < 2) pinch0 = 0;
+    };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-    addEventListener('keydown', e => { if (!running) return; const k = e.key.toLowerCase(); keys.add(k); if (k === 'j') attack(); if (k === ' ') { jump(); e.preventDefault(); } if (k === 'k' || k === 'shift') roll(); });
-    addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+    canvas.addEventListener('wheel', e => { if (!running) return; e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, { passive: false });
+    addEventListener('keydown', e => {
+      if (!running) return; const k = e.key.toLowerCase();
+      if (dirKeys[k] && !e.repeat) { const now = performance.now(); if (lastTap.dir === dirKeys[k] && now - lastTap.t < 300) keyRun = true; lastTap = { dir: dirKeys[k], t: now }; if (k.startsWith('arrow')) e.preventDefault(); }
+      keys.add(k); if (k === 'j') attack(); if (k === ' ') { jump(); e.preventDefault(); } if (k === 'k') roll();
+      if (k === '+' || k === '=') zoom(.85); if (k === '-' || k === '_') zoom(1 / .85);
+    });
+    addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (!Object.keys(dirKeys).some(k => keys.has(k))) keyRun = false; });
+    addEventListener('blur', () => { keys.clear(); keyRun = false; });
     function attack() { if (!W || W.pip.userData.act) return; W.target = null; MODELS.pipPlay(W.pip, 'attack'); W.hitAt = .26; }
     const hud = () => onHud?.({ hearts: W.hearts, coins: W.coins, found: W.found.slice() });
     const say = m => onMsg?.(m);
@@ -126,12 +198,21 @@ const PLAY = (() => {
       if (act === 'jump' && W.jumpFwd) pip.position.addScaledVector(fwdV, 3.4 * dt);
       if (W.fly) pip.position.addScaledVector(W.fly, dt);
       if (act && act !== 'roll') W.target = null;
-      const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kz = (keys.has('s') || keys.has('arrowdown')) - (keys.has('w') || keys.has('arrowup'));
-      if (!act && (kx || kz)) W.target = pip.position.clone().add(new V3(kx, 0, kz).normalize().multiplyScalar(.6));
-      if (W.target) {
+      // the stick or the keys, turned to match the camera: forward is away from the camera
+      const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kf = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
+      let ix = stick.x, iy = stick.y, mag = Math.min(1, Math.hypot(ix, iy)), run = mag > RUN_AT;
+      if (kx || kf) { const n = Math.hypot(kx, kf); ix = kx / n; iy = kf / n; mag = 1; run = keyRun || keys.has('shift'); }
+      W.running = false;
+      if (mag > DEAD) {
+        W.target = null;
+        if (!act) {
+          const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), d = tmpV.set(ix * cy - iy * sy, 0, -ix * sy - iy * cy).normalize();
+          pip.position.addScaledVector(d, (run ? RUN : WALK) * dt); turnTo(pip, d, Math.min(1, dt * 14)); moving = true; W.running = run;
+        }
+      } else if (W.target) {
         const d = tmpV.subVectors(W.target, pip.position).setY(0), L = d.length();
-        if (L > .15) { d.normalize(); pip.position.addScaledVector(d, Math.min(L, 3.6 * dt)); turnTo(pip, d, Math.min(1, dt * 14)); moving = true; }
-        else if (!held) W.target = null;
+        if (L > .15) { d.normalize(); pip.position.addScaledVector(d, Math.min(L, WALK * dt)); turnTo(pip, d, Math.min(1, dt * 14)); moving = true; }
+        else W.target = null;
       }
       if (W.knock) { pip.position.addScaledVector(W.knock, dt); W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
       W.ouch = Math.max(0, W.ouch - dt);
@@ -186,7 +267,9 @@ const PLAY = (() => {
         tr.m.userData.spikes.position.y = -.48 + tr.up * .48 + (ph > 1.35 && ph < 1.75 ? Math.sin(t * 60) * .02 + .06 : 0);
         if (tr.up > .6 && Math.abs(pip.position.x - tr.x) < .62 && Math.abs(pip.position.z - tr.z) < .62 && pip.userData.act !== 'roll') hurt(new V3(tr.x, 0, tr.z));
       }
-      pip.userData.anim(pip, t, moving, dt);
+      // the run cycle has one speed, so walking plays it a little slower and running a lot faster
+      W.gait = (W.gait ?? t) + dt * (!moving ? 1 : W.running ? 1.55 : 1);
+      pip.userData.anim(pip, W.gait, moving, dt);
       // Thornbugs: wander inside the patrol box, chase Pip when he comes close, give up when he leaves the box
       let engaged = null, best = 7;
       for (const f of W.foes) {
@@ -223,16 +306,24 @@ const PLAY = (() => {
         if (k.shake > 0) { k.shake -= dt; k.m.position.x = Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
         if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
       }
-      // fixed-angle follow camera; on arrival it first swoops down from straight above, like the map coming to life
-      W.camPos.lerp(pip.position, Math.min(1, dt * 4));
-      camera.position.copy(W.camPos).addScaledVector(CAM_OFF, camK); const look = new V3(W.camPos.x, W.camPos.y + 1, W.camPos.z);
+      // follow camera, turned and zoomed by the player; on arrival it first swoops down from straight above, like the map coming to life
+      W.camPos.lerp(pip.position, Math.min(1, dt * (W.running ? 7 : 4)));
+      for (const [kk, s] of [['q', 1], ['e', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
+      const cp = Math.cos(cam.pitch), R = cam.dist * camK;
+      camera.position.set(W.camPos.x + Math.sin(cam.yaw) * cp * R, W.camPos.y + Math.sin(cam.pitch) * R, W.camPos.z + Math.cos(cam.yaw) * cp * R);
+      // never inside the land: ride up over any hill between Pip and the camera
+      { let lift = 0; for (let f = 1; f > .2; f -= .075) { const x = W.camPos.x + (camera.position.x - W.camPos.x) * f, z = W.camPos.z + (camera.position.z - W.camPos.z) * f;
+          const s = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01));   // past the edge, the land carries on at the edge's height
+          if (s !== null && s < 90) { const gy = s + 1.6 - (W.camPos.y + (camera.position.y - W.camPos.y) * f); lift = Math.max(lift, gy / f); } }
+        W.camLift = THREE.MathUtils.lerp(W.camLift || 0, Math.max(0, lift), Math.min(1, dt * 6)); camera.position.y += W.camLift; }
+      const look = new V3(W.camPos.x, W.camPos.y + 1, W.camPos.z);
       if (W.intro < 1) {
         W.intro = Math.min(1, W.intro + dt / 1.9); const e = sm(sm(W.intro)), fh = Math.tan(camera.fov * Math.PI / 360);
         const H0 = Math.max(rd / 2 / fh, rw / 2 / (fh * camera.aspect)) * 1.08, P0 = new V3(rw / 2, H0, rd / 2 + H0 * .04), L0 = new V3(rw / 2, 0, rd / 2);
         camera.far = Math.max(200, H0 * 1.5); camera.updateProjectionMatrix();
         camera.position.lerpVectors(P0, camera.position, e); look.lerpVectors(L0, look, e);
-        scene.fog.near = THREE.MathUtils.lerp(H0 * 2, 26 * camK, e); scene.fog.far = THREE.MathUtils.lerp(H0 * 3, 60 * camK, e);
-        if (W.intro >= 1) { camera.far = 200; camera.updateProjectionMatrix(); }
+        scene.fog.near = THREE.MathUtils.lerp(H0 * 2, 26 * camK * zoomK(), e); scene.fog.far = THREE.MathUtils.lerp(H0 * 3, 60 * camK * zoomK(), e);
+        if (W.intro >= 1) fogFit();
       }
       camera.lookAt(look);
       // trees in the sightline to Pip, or to the foe he's fighting, dither out; foes never fade
@@ -257,7 +348,7 @@ const PLAY = (() => {
       requestAnimationFrame(tick);
     }
     function start() { if (running) return; running = true; last = 0; resize(); requestAnimationFrame(tick); }
-    function stop() { running = false; held = null; keys.clear(); }
+    function stop() { running = false; drag = null; ptrs.clear(); keys.clear(); keyRun = false; setStick(0, 0); }
     /* a small picture of a model, for the builder's map and menus */
     function snapshot(obj, { px = 96, half = 2, tilt = 90, lookY = 0 } = {}) {
       const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l); s.add(obj);
@@ -269,7 +360,8 @@ const PLAY = (() => {
       for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);   // flip: GL reads bottom-up
       cx.putImageData(id, 0, 0); return c;
     }
-    return { load, playWorld, start, stop, attack, roll, jump, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene };
+    STICK.mount(wrap, setStick);
+    return { load, playWorld, start, stop, attack, roll, jump, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
   }
-  return { create, CAM_OFF };
+  return { create, CAM_OFF, CAM0, WALK, RUN };
 })();
