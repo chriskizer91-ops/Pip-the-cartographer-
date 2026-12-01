@@ -1,4 +1,10 @@
-# Conch Cove: progress
+# Conch Cove (Level 0, the demo level): progress
+
+Level 1, Conch Cove Extended (the same place at 5 times the area), is in `levels/conch-cove-1/`.
+
+Since Dec 1 the level is built with the shared land system (`shared/land.js`) and the cove pieces
+(`levels/cove-kit.js`). The page and build are shared too: `levels/build.py conch-cove ...`, `levels/page.js`,
+`levels/shell.html`. The level's own file is `level.js` (it was `cove.js`).
 
 Playable page: `levels/conch-cove/index.html` (built by `build.py`), published for Christopher at
 https://claude.ai/artifact/KcaaJv2sUHffpmJaaYXKnY (same link every day; it's republished in place).
