@@ -118,20 +118,17 @@ const LEVEL = (() => {
 
   /* ---------------- the grey boxes ---------------- */
   function pieces() {
-    const P = [], C = [], K = COVEKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
-    K.arch(P, C, ARCH); K.bridge(P, C, BRIDGE); K.mill(P, C, MILL);
-    // the high plank bridge: a wooden deck on two trestles, with rope rails
-    LAND.boxTo(P, C, PLANKS.x0, PLANKS.top - .4, PLANKS.z0, PLANKS.x1, PLANKS.top, PLANKS.z1, 0xb07a44);
-    for (const x of [PLANKS.x0 + 7, PLANKS.x1 - 7]) LAND.boxTo(P, C, x - .4, REACH[1] - 1.6, PLANKS.z0 + .3, x + .4, PLANKS.top - .4, PLANKS.z1 - .3, 0x8a5a2e);
-    for (const z of [PLANKS.z0 - .15, PLANKS.z1]) LAND.boxTo(P, C, PLANKS.x0, PLANKS.top + .9, z, PLANKS.x1, PLANKS.top + 1.05, z + .15, 0x8a5a2e);
-    K.flume(P, C, [[118, 25, 82], [150, 24, 110], [150, 23.2, 143], [WHEEL.x + .5, WHEEL.y + WHEEL.r + 1, 143]], gAt);
-    K.liftTower(P, C, LIFT);
-    for (const [x, z] of CONCHS) K.conch(P, C, x, walkAt(x, z), z);
-    for (const [x, z, on] of PINS) K.pin(P, C, x, on === 'roof' ? MILL.ridge : walkAt(x, z), z);
-    K.stone(P, C, 86, gAt(86, 31), 30, 88, gAt(86, 31) + 1.6, 31.5);   // the shell-mark rock by the pool
-    return K.piecesMesh(P, C);
+    const S = COVEKIT.sink(), K = COVEKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
+    K.arch(S, ARCH); K.bridge(S, BRIDGE); K.mill(S, MILL);
+    K.planks(S, { ...PLANKS, foot: REACH[1] - 1.6 });   // the high plank bridge
+    K.flume(S, [[118, 25, 82], [150, 24, 110], [150, 23.2, 143], [WHEEL.x + .5, WHEEL.y + WHEEL.r + 1, 143]], gAt);
+    K.liftTower(S, LIFT);
+    for (const [x, z] of CONCHS) K.conch(S, x, walkAt(x, z), z);
+    for (const [x, z, on] of PINS) K.pin(S, x, on === 'roof' ? MILL.ridge : walkAt(x, z), z);
+    K.stone(S, 86, gAt(86, 31), 30, 88, gAt(86, 31) + 1.6, 31.5);   // the shell-mark rock by the pool
+    return K.piecesMesh(S);
   }
-  const TYPE = { name: 'Conch Cove Extended', fog: 0xa6d2d0, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
+  const TYPE = { name: 'Conch Cove Extended', fog: 0xbfcbe4, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
   function build(room) {
     const pm = pieces();
     return LAND.room(L, { id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
@@ -142,7 +139,7 @@ const LEVEL = (() => {
     id: 'conch-cove-1', name: 'Conch Cove Extended', subtitle: 'Level 1 · grey-box',
     room: () => ({ level: 'conch-cove-1', format: 'pip-room', version: 1, id: 'conch-cove-1', name: 'Conch Cove Extended', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update: (dt, Wd) => LAND.update(L, dt, Wd),
-    VIEWS: { postcard: { pos: [30, 62, 316], look: [118, 32, 60], fov: 40 }, top: { pos: [108, 470, 140], look: [108, 0, 144], fov: 40, up: [0, 0, -1] } },
+    VIEWS: { postcard: { pos: [30, 62, 316], look: [118, 32, 60], fov: 40, hazeNear: 150, hazeFar: 800 }, top: { pos: [108, 470, 140], look: [108, 0, 144], fov: 40, up: [0, 0, -1] } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift,
     surfCell: (x, z) => LAND.surf(L, x, z), isWater: (x, z) => LAND.isWater(L, x, z), trapAt: (x, z) => LAND.trapAt(L, x, z), trapPatches: () => LAND.trapPatches(L)
   };

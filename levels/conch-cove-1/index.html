@@ -47,6 +47,7 @@ body.still #pad,body.still #hud{display:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
+const LANDTILES = {"T1": "data:image/png;base64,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", "T2": "data:image/png;base64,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", "T3": "data:image/png;base64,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", "T4": "data:image/png;base64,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", "T5": "data:image/png;base64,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", "T14": "data:image/png;base64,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"};
 /* ======================= the game's own models, read from src/app.js ======================= */
 const MODELS = (() => {
 const TEX = window.__TEX;
@@ -3476,23 +3477,44 @@ const LAND = (() => {
 
   /* ---------------- drawing ---------------- */
   // flat facets, pixel grain, and the see-through tube to Pip (the same dither as the trees and walls)
-  function mat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14 } = {}) {
+  /* the texture sheet: Christopher's 64 px tiles packed 4 x 4 into one 256 px picture, so all the land in a
+     chunk is still one mesh and one draw. Each corner of the land carries (tile, u, v); u and v are in tiles
+     and repeat. Slots: see TILE. Filled from the room art (grass, cobbles, planks, water, dirt) and the epic
+     tiles (T1 sand, T2 sandstone blocks, T3 wet sand, T4 roof, T5 plaster, T14 pale banded cliff), which levels/build.py puts in LANDTILES. */
+  const TILE = { grass: 0, sand: 1, block: 2, wet: 3, cobble: 4, plank: 5, water: 6, dirt: 7, roof: 8, plaster: 9, cliff: 10 };
+  let ATLAS = null;
+  function atlas() {
+    if (ATLAS) return ATLAS;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const cx = cv.getContext('2d');
+    cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, 256, 256);
+    ATLAS = new THREE.CanvasTexture(cv); ATLAS.magFilter = ATLAS.minFilter = THREE.NearestFilter; ATLAS.generateMipmaps = false;
+    const RA = (typeof window !== 'undefined' && window.__ROOMART) || { tiles: {} }, LT = typeof LANDTILES !== 'undefined' ? LANDTILES : {};
+    const src = { grass: RA.tiles.g, sand: LT.T1, block: LT.T2, wet: LT.T3, cobble: RA.tiles.c, plank: RA.tiles.p, water: RA.tiles.w, dirt: RA.tiles.d, roof: LT.T4, plaster: LT.T5, cliff: LT.T14 };
+    for (const [k, slot] of Object.entries(TILE)) if (src[k]) { const im = new Image(); im.onload = () => { cx.drawImage(im, (slot % 4) * 64, Math.floor(slot / 4) * 64, 64, 64); ATLAS.needsUpdate = true; }; im.src = src[k]; }
+    return ATLAS;
+  }
+  // flat facets, pixel grain, the see-through tube to Pip (the same dither as the trees and walls), and the texture sheet
+  function mat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14, tex = false } = {}) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent, opacity, side: transparent ? THREE.DoubleSide : THREE.FrontSide });
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, ROOM.CUT, { uGrain: { value: grain }, uAmt: { value: amt } });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      Object.assign(sh.uniforms, ROOM.CUT, { uGrain: { value: grain }, uAmt: { value: amt } }, tex ? { uAtlas: { value: atlas() } } : {});
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (tex ? '\nattribute vec3 tinfo; varying vec3 vT;' : ''))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (tex ? '\nvT = tinfo;' : ''));
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR, uGrain, uAmt;
+${tex ? 'varying vec3 vT; uniform sampler2D uAtlas;' : ''}
 float h3(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
 float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+${tex ? `if (vT.x > -.5) { float t = floor(vT.x + .5); vec2 c = vec2(mod(t, 4.), floor(t / 4.)), f = fract(vT.yz);
+  vec2 uv = vec2((c.x + clamp(f.x, .008, .992)) / 4., 1. - (c.y + 1. - clamp(f.y, .008, .992)) / 4.);
+  diffuseColor.rgb *= pow(texture2D(uAtlas, uv).rgb, vec3(2.2)); }` : ''}
 { float n = h3(floor(vWP * uGrain + .001)); diffuseColor.rgb *= 1. + uAmt * (n - .5); }
 ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }' : ''}`);
     };
-    m.customProgramCacheKey = () => 'land' + (cut ? 'c' : '') + (transparent ? 't' : '') + grain;
+    m.customProgramCacheKey = () => 'land' + (cut ? 'c' : '') + (transparent ? 't' : '') + (tex ? 'x' : '') + grain;
     return m;
   }
   // geometry helpers: flat colour triangles into plain arrays (for the land, and for a level's grey boxes)
@@ -3506,37 +3528,93 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     quadTo(P, C, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex, .92);   // east
     quadTo(P, C, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex, .88);   // west
   }
-  function geo(P, C) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
+  /* textured quads and boxes for a level's pieces: the texture is laid in world space (S metres per tile),
+     projected along the face's main direction. tex = [tile, S]; with no tex the face is plain colour (tile -1). */
+  function quadT(P, C, T, a, b, c, d, hex, k = 1, tex) {
+    quadTo(P, C, a, b, c, d, hex, k);
+    if (!tex) { for (let j = 0; j < 6; j++) T.push(-1, 0, 0); return; }
+    const [tile, S] = tex, e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [Math.abs(e1[1] * e2[2] - e1[2] * e2[1]), Math.abs(e1[2] * e2[0] - e1[0] * e2[2]), Math.abs(e1[0] * e2[1] - e1[1] * e2[0])];
+    const uv = p => n[1] >= n[0] && n[1] >= n[2] ? [p[0] / S, -p[2] / S] : n[0] >= n[2] ? [p[2] / S, p[1] / S] : [p[0] / S, p[1] / S];
+    for (const v of [a, b, c, a, c, d]) T.push(tile, ...uv(v));
+  }
+  function boxT(P, C, T, x0, y0, z0, x1, y1, z1, hex, tex, bottom = true) {
+    quadT(P, C, T, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], hex, 1.04, tex);
+    if (bottom) quadT(P, C, T, [x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], hex, .8, tex);
+    quadT(P, C, T, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex, .96, tex);
+    quadT(P, C, T, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], hex, .9, tex);
+    quadT(P, C, T, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex, .92, tex);
+    quadT(P, C, T, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex, .88, tex);
+  }
+  function geo(P, C, T) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); if (T) g.setAttribute('tinfo', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
 
-  /* one chunk of land: tops merged into runs along each row, sides cut into 1 m (terraces) or 2 m (canyon)
-     courses of blocks, water drawn over a bed (so nothing shows through), and white water where one reach
-     of a river spills into the next */
+  /* how each kind of ground is drawn: [tile, tint, metres per tile] for its top and for its cliff faces.
+     Grass-topped kinds get a grass lip over their edges. Canyon rock is Christopher's pale banded cliff (T14),
+     with grass on every ledge (jungle on the ledges, like the concept picture). */
+  const LOOK = [
+    /* rock  */ { top: [TILE.grass, 0x86a86a, 4], side: [TILE.cliff, 0xf0e0dc, 7], lip: true },
+    /* grass */ { top: [TILE.grass, 0xfff8e0, 6], side: [TILE.block, 0xffffff, 4], lip: true, courses: true },
+    /* sand  */ { top: [TILE.sand, 0xffffff, 4], side: [TILE.block, 0xf4e6d0, 4], courses: true },
+    /* bank  */ { top: [TILE.grass, 0xd8e0b8, 4], side: [TILE.dirt, 0xd0b090, 4], lip: true },
+    /* yard  */ { top: [TILE.cobble, 0xffffff, 3], side: [TILE.block, 0xe4dcd0, 4], courses: true },
+    /* beach */ { top: [TILE.sand, 0xfff6e8, 4], side: [TILE.sand, 0xe8d8b8, 4] },
+    /* ledge */ { top: [TILE.grass, 0xd4e8b0, 6], side: [TILE.block, 0xf8ecdc, 4], lip: true, courses: true }
+  ];
+  const LIP_OUT = .28, LIP_DROP = .5;
+  /* one chunk of land: tops merged into runs along each row; cliff faces in courses of textured blocks, some
+     courses standing a little proud so the face looks stacked; grass lips hanging over the edges; water over
+     a bed of wet sand (so nothing shows through), and white water where one reach spills into the next */
   function chunkGeo(L, X0, Z0, X1, Z1) {
-    const { W, D, G, KD, WET } = L, P = [], C = [], wP = [], wC = [], bedOf = i => WET[i] ? G[i] - BED : G[i];
+    const { W, D, G, KD, WET } = L, P = [], C = [], T = [], wP = [], wC = [], wT = [], bedOf = i => WET[i] ? G[i] - BED : G[i];
+    // a quad with its texture: corners a b c d (counter-clockwise from outside), uv for each corner in tiles
+    const q = (P, C, T, a, b, c, d, hex, k, tile, ua, ub, uc, ud) => { quadTo(P, C, a, b, c, d, hex, k); for (const u of [ua, ub, uc, ua, uc, ud]) T.push(tile, u[0], u[1]); };
+    const flat = (P, C, T, x0, z0, x1, z1, y, [tile, tint, S], k) => q(P, C, T, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], tint, k, tile, [x0 / S, -z0 / S], [x0 / S, -z1 / S], [x1 / S, -z1 / S], [x1 / S, -z0 / S]);
     for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1;) {
       const i = z * W + x, h = G[i], k = KD[i], wet = WET[i];
       let x1 = x + 1; while (x1 < X1 && G[z * W + x1] === h && KD[z * W + x1] === k && WET[z * W + x1] === wet && x1 - x < 8) x1++;
-      if (wet) { quadTo(wP, wC, [x, h, z], [x, h, z + 1], [x1, h, z + 1], [x1, h, z], h1(x, z) > .8 ? WATER_HI : WATER, .97 + h1(z, x) * .06);
-        quadTo(P, C, [x, h - BED, z], [x, h - BED, z + 1], [x1, h - BED, z + 1], [x1, h - BED, z], BED_COL, .9 + h1(x, z) * .1); }
-      else quadTo(P, C, [x, h, z], [x, h, z + 1], [x1, h, z + 1], [x1, h, z], TOP[k], .94 + h1(x, z) * .12);
+      if (wet) { flat(wP, wC, wT, x, z, x1, z + 1, h, [TILE.water, h1(x, z) > .85 ? 0xe8fffc : 0xffffff, 4], .97 + h1(z, x) * .06);
+        flat(P, C, T, x, z, x1, z + 1, h - BED, [TILE.wet, 0x9ab8b0, 4], .9 + h1(x, z) * .1); }
+      else flat(P, C, T, x, z, x1, z + 1, h, LOOK[k].top, .94 + h1(x, z) * .12);
       x = x1;
     }
     const N = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) {
-      const i = z * W + x, h = bedOf(i), k = WET[i] ? KIND.rock : KD[i], course = k === KIND.rock ? 2 : 1;
+      const i = z * W + x, h = bedOf(i), k = WET[i] ? KIND.rock : KD[i], look = LOOK[k], [tile, tint, S] = look.side;
       for (let d = 0; d < 4; d++) {
         const nx = x + N[d][0], nz = z + N[d][1], out = nx < 0 || nz < 0 || nx >= W || nz >= D, n = out ? Math.min(h, 0) - 2 : bedOf(nz * W + nx);
         if (n >= h - 1e-3) continue;
         const [ax, az, bx, bz] = d === 0 ? [x + 1, z + 1, x + 1, z] : d === 1 ? [x, z, x, z + 1] : d === 2 ? [x, z + 1, x + 1, z + 1] : [x + 1, z, x, z];
-        if (WET[i] && !out && WET[nz * W + nx] && G[nz * W + nx] < G[i] - .5) quadTo(wP, wC, [ax, G[nz * W + nx], az], [bx, G[nz * W + nx], bz], [bx, G[i], bz], [ax, G[i], az], FOAM, .95 + h1(x, z) * .1);   // a cascade
+        const ox = N[d][0], oz = N[d][1], along = p => (d < 2 ? p[1] : p[0]) * (d === 0 || d === 3 ? -1 : 1);   // texture runs along the face
+        if (WET[i] && !out && WET[nz * W + nx] && G[nz * W + nx] < G[i] - .5) { const lo = G[nz * W + nx], hi = G[i];
+          q(wP, wC, wT, [ax, lo, az], [bx, lo, bz], [bx, hi, bz], [ax, hi, az], FOAM, .95 + h1(x, z) * .1, TILE.water, [along([ax, az]) / 2, lo / 2], [along([bx, bz]) / 2, lo / 2], [along([bx, bz]) / 2, hi / 2], [along([ax, az]) / 2, hi / 2]); }   // a cascade
+        const course = k === KIND.rock ? 2 : 1, ua = along([ax, az]) / S, ub = along([bx, bz]) / S;
         for (let y = n; y < h - 1e-3;) {
           const yb = Math.min(h, (Math.floor(y / course + 1e-4) + 1) * course), band = Math.floor(y / course + 1e-4);
-          quadTo(P, C, [ax, y, az], [bx, y, bz], [bx, yb, bz], [ax, yb, az], SIDE[k], ((x + z + band) & 1 ? .93 : 1.02) * (.97 + h1(x * 3 + d, band) * .06));
+          // a course of blocks: some stand a little proud of the face (0, 8 or 16 cm), with their own top and ends
+          const off = look.courses && !WET[i] && h - n >= .9 ? [0, 0, .08, .16][Math.floor(h1(x * 7 + z * 3 + d, band * 5) * 4)] : 0;
+          const a0 = [ax + ox * off, y, az + oz * off], b0 = [bx + ox * off, y, bz + oz * off], b1 = [bx + ox * off, yb, bz + oz * off], a1 = [ax + ox * off, yb, az + oz * off], kk = .96 + h1(x * 3 + d, band) * .08;
+          q(P, C, T, a0, b0, b1, a1, tint, kk, tile, [ua, y / S], [ub, y / S], [ub, yb / S], [ua, yb / S]);
+          if (off > 0) {
+            q(P, C, T, [ax, yb, az], a1, b1, [bx, yb, bz], tint, kk * 1.08, tile, [ua, 0], [ua, off / S], [ub, off / S], [ub, 0]);                           // its top
+            q(P, C, T, [ax, y, az], a0, a1, [ax, yb, az], tint, kk * .85, tile, [0, y / S], [off / S, y / S], [off / S, yb / S], [0, yb / S]);                // its ends
+            q(P, C, T, b0, [bx, y, bz], [bx, yb, bz], b1, tint, kk * .85, tile, [0, y / S], [off / S, y / S], [off / S, yb / S], [0, yb / S]);
+          }
           y = yb;
+        }
+        // a grass lip over the top edge: a short overhang and a ragged fringe hanging down
+        if (look.lip && !WET[i] && h - n >= .9) {
+          const g = LOOK[k].top, o = LIP_OUT, y0 = h + .03, A = [ax + ox * o, y0, az + oz * o], B = [bx + ox * o, y0, bz + oz * o];
+          q(P, C, T, [ax, y0, az], A, B, [bx, y0, bz], g[1], 1, g[0], [ax / 4, -az / 4], [A[0] / 4, -A[2] / 4], [B[0] / 4, -B[2] / 4], [bx / 4, -bz / 4]);
+          q(P, C, T, [A[0], y0 - .16, A[2]], [B[0], y0 - .16, B[2]], B, A, g[1], .7, g[0], [0, 0], [1 / 4, 0], [1 / 4, .04], [0, .04]);
+          for (let j = 0; j < 4; j++) {
+            const t0 = j / 4, t1 = (j + 1) / 4, tm = (t0 + t1) / 2, dr = .16 + LIP_DROP * h1(x * 13 + j, z * 7 + d);
+            const P0 = [A[0] + (B[0] - A[0]) * t0, y0 - .16, A[2] + (B[2] - A[2]) * t0], P1 = [A[0] + (B[0] - A[0]) * t1, y0 - .16, A[2] + (B[2] - A[2]) * t1], Pm = [A[0] + (B[0] - A[0]) * tm, y0 - .16 - dr, A[2] + (B[2] - A[2]) * tm];
+            q(P, C, T, P0, Pm, P1, P1, g[1], .62, g[0], [0, 0], [.03, -.1], [.06, 0], [.06, 0]);
+          }
         }
       }
     }
-    return { land: P.length ? geo(P, C) : null, water: wP.length ? geo(wP, wC) : null };
+    return { land: P.length ? geo(P, C, T) : null, water: wP.length ? geo(wP, wC, wT) : null };
   }
   /* the land round the level: it carries on from the edge, then climbs into jungle ridges */
   function skirtGeo(L, margin = 110) {
@@ -3557,7 +3635,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
      Returns the same shape ROOM.build returns, so shared/play.js plays a hand-made level unchanged.
      o: { id, name, type: { name, fog, sky, tint }, start: { x, z, face }, exits, add: [meshes], grounds: [meshes] } */
   function room(L, o) {
-    const g = new THREE.Group(), grounds = [], landM = mat(), waterM = mat({ transparent: true, opacity: .86, cut: false, amt: .06 });
+    const g = new THREE.Group(), grounds = [], landM = mat({ tex: true }), waterM = mat({ transparent: true, opacity: .86, cut: false, amt: .06, tex: true });
     let chunks = 0;
     for (let Z = 0; Z < L.D; Z += CHUNK) for (let X = 0; X < L.W; X += CHUNK) {
       const c = chunkGeo(L, X, Z, Math.min(L.W, X + CHUNK), Math.min(L.D, Z + CHUNK)); chunks++;
@@ -3598,88 +3676,100 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     LEVELS[id] = build;
     if (!ROOM.build.__land) { const plain = ROOM.build; ROOM.build = (r, ART) => LEVELS[r.level] ? LEVELS[r.level](r, ART) : plain(r, ART); ROOM.build.__land = true; }
   }
-  return { KIND, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
+  return { quadT, boxT, KIND, TILE, LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
     surf, isWater, trapAt, traps, trapPatches, mat, quadTo, boxTo, geo, room, update, register };
 })();
 
 /* ======================= levels/cove-kit.js =======================
-   The grey-box pieces of Conch Cove, shared by Level 0 (conch-cove) and Level 1 (conch-cove-1):
-   the Great Arch, the waterfall, the stone bridge, the watermill and its wheel, the sluice and flume,
-   the lift tower, conch posts and survey pins. Plain blocks at the right size, until the model builder's
-   real models arrive (docs/models-epic.md on epic-models). Each one draws into plain arrays with
-   LAND.quadTo / LAND.boxTo, so a level merges all its pieces into one mesh. */
+   The pieces of Conch Cove, shared by Level 0 (conch-cove) and Level 1 (conch-cove-1): the Great Arch, the
+   waterfall, the stone bridge, the watermill and its wheel, the sluice and flume, the lift tower, conch posts
+   and survey pins. Blocks at the right size, textured with Christopher's tiles (stone, plaster, roof tiles,
+   planks), until the model builder's real models arrive (docs/models-epic.md on epic-models).
+
+   Every piece draws into a sink, s = COVEKIT.sink(), so a level merges all its pieces into one mesh:
+   COVEKIT.piecesMesh(s). The texture is laid in world space: [tile, metres per tile]. */
 const COVEKIT = (() => {
-  const { quadTo, boxTo, geo, mat, TOP, KIND } = LAND;
-  const ROCK = TOP[KIND.rock], STONE = 0xa9a295, WOOD = 0x8a5a2e, WOODD = 0x6a3f1e, PLASTER = 0xeee2c6, ROOF = 0xc2603a, BRASS = 0xe0aa3a, SHELL = 0xf2a4a4;
+  const { quadT, boxT, geo, mat, TILE, LOOK, KIND } = LAND;
+  const ROCKX = [TILE.block, 8], STONEX = [TILE.block, 3], PLASTERX = [TILE.plaster, 4], ROOFX = [TILE.roof, 3], WOODX = [TILE.plank, 2];
+  const ROCK = LOOK[KIND.rock].side[1], STONE = 0xd8d2cc, WOOD = 0xe0c0a0, PLASTER = 0xffffff, ROOF = 0xffffff, BRASS = 0xe0aa3a, SHELL = 0xf2a4a4, PLAIN = 0xa9a295;
+  const sink = () => ({ P: [], C: [], T: [] });
+  const box = (s, x0, y0, z0, x1, y1, z1, hex, tex, bottom) => boxT(s.P, s.C, s.T, x0, y0, z0, x1, y1, z1, hex, tex, bottom);
+  const quad = (s, a, b, c, d, hex, k, tex) => quadT(s.P, s.C, s.T, a, b, c, d, hex, k, tex);
   // the Great Arch: a deck of rock over the opening, with stepped corners so the opening reads round
-  function arch(P, C, A) {
-    boxTo(P, C, A.x0, A.soffit, A.z0, A.x1, A.top, A.z1, ROCK);
-    const s = (A.x1 - A.x0) / 18;
-    for (const [w, dy] of [[3.2, 5], [1.8, 10], [.9, 15]]) { boxTo(P, C, A.x0, A.soffit - dy, A.z0, A.x0 + w * s, A.soffit, A.z1, ROCK); boxTo(P, C, A.x1 - w * s, A.soffit - dy, A.z0, A.x1, A.soffit, A.z1, ROCK); }
+  function arch(s, A) {
+    box(s, A.x0, A.soffit, A.z0, A.x1, A.top, A.z1, ROCK, ROCKX);
+    const w = (A.x1 - A.x0) / 18;
+    for (const [k, dy] of [[3.2, 5], [1.8, 10], [.9, 15]]) { box(s, A.x0, A.soffit - dy, A.z0, A.x0 + k * w, A.soffit, A.z1, ROCK, ROCKX); box(s, A.x1 - k * w, A.soffit - dy, A.z0, A.x1, A.soffit, A.z1, ROCK, ROCKX); }
   }
-  // the waterfall: a pale sheet from the lip down to the pool, and a half ring of foam where it lands
+  // the waterfall: a pale sheet from the lip down to the pool, and a half ring of foam where it lands (its own see-through mesh)
   function falls(F, A, poolY) {
     const P = [], C = [], z = A.z0 + .15, cx = (F.x0 + F.x1) / 2, R = (F.x1 - F.x0) * .55, r = R * .62;
-    quadTo(P, C, [F.x0 + .3, poolY, z], [F.x1 - .3, poolY, z], [F.x1 - .3, F.lip, z], [F.x0 + .3, F.lip, z], 0xd8f6f4, 1);
+    LAND.quadTo(P, C, [F.x0 + .3, poolY, z], [F.x1 - .3, poolY, z], [F.x1 - .3, F.lip, z], [F.x0 + .3, F.lip, z], 0xd8f6f4, 1);
     for (let j = 0; j < 10; j++) { const a0 = j / 10 * Math.PI, a1 = (j + 1) / 10 * Math.PI, y = poolY + .06;
-      quadTo(P, C, [cx + Math.cos(a0) * r, y, z + Math.sin(a0) * r], [cx + Math.cos(a0) * R, y, z + Math.sin(a0) * R], [cx + Math.cos(a1) * R, y, z + Math.sin(a1) * R], [cx + Math.cos(a1) * r, y, z + Math.sin(a1) * r], 0xf4ffff, 1); }
+      LAND.quadTo(P, C, [cx + Math.cos(a0) * r, y, z + Math.sin(a0) * r], [cx + Math.cos(a0) * R, y, z + Math.sin(a0) * R], [cx + Math.cos(a1) * R, y, z + Math.sin(a1) * R], [cx + Math.cos(a1) * r, y, z + Math.sin(a1) * r], 0xf4ffff, 1); }
     return new THREE.Mesh(geo(P, C), mat({ transparent: true, opacity: .8, cut: false, amt: .3, grain: 3 }));
   }
   // the stone bridge: piers on each bank, a slab, low parapets. B: { x0, x1, z0, z1, top, foot }
-  function bridge(P, C, B) {
+  function bridge(s, B) {
     const bt = B.top, foot = B.foot ?? bt - 7;
-    boxTo(P, C, B.x0, foot, B.z0, B.x0 + 3.5, bt - .6, B.z1, STONE); boxTo(P, C, B.x1 - 3.5, foot, B.z0, B.x1, bt - .6, B.z1, STONE);
-    boxTo(P, C, B.x0 + 3, bt - 1.6, B.z0, B.x1 - 3, bt - .6, B.z1, STONE); boxTo(P, C, B.x0, bt - .6, B.z0, B.x1, bt, B.z1, STONE);
-    for (const z of [B.z0 - .3, B.z1]) boxTo(P, C, B.x0 + .5, bt, z, B.x1 - .5, bt + 1.1, z + .3, STONE);
+    box(s, B.x0, foot, B.z0, B.x0 + 3.5, bt - .6, B.z1, STONE, STONEX); box(s, B.x1 - 3.5, foot, B.z0, B.x1, bt - .6, B.z1, STONE, STONEX);
+    box(s, B.x0 + 3, bt - 1.6, B.z0, B.x1 - 3, bt - .6, B.z1, STONE, STONEX); box(s, B.x0, bt - .6, B.z0, B.x1, bt, B.z1, STONE, [TILE.cobble, 2]);
+    for (const z of [B.z0 - .3, B.z1]) box(s, B.x0 + .5, bt, z, B.x1 - .5, bt + 1.1, z + .3, STONE, STONEX);
   }
-  // the watermill: plaster walls, a gable roof, a chimney, a door. M: { x0, x1, z0, z1, y, eave, ridge }
-  function mill(P, C, M) {
-    boxTo(P, C, M.x0, M.y, M.z0, M.x1, M.eave, M.z1, PLASTER);
+  // a plank bridge on two trestles, with rope rails. B: { x0, x1, z0, z1, top, foot }
+  function planks(s, B) {
+    box(s, B.x0, B.top - .4, B.z0, B.x1, B.top, B.z1, WOOD, WOODX);
+    for (const x of [B.x0 + 7, B.x1 - 7]) box(s, x - .4, B.foot, B.z0 + .3, x + .4, B.top - .4, B.z1 - .3, WOOD, WOODX);
+    for (const z of [B.z0 - .15, B.z1]) box(s, B.x0, B.top + .9, z, B.x1, B.top + 1.05, z + .15, 0x8a5a2e);
+  }
+  // the watermill: plaster walls, a tiled gable roof, a stone chimney, a plank door. M: { x0, x1, z0, z1, y, eave, ridge }
+  function mill(s, M) {
+    box(s, M.x0, M.y, M.z0, M.x1, M.eave, M.z1, PLASTER, PLASTERX, false);
     const rz = (M.z0 + M.z1) / 2, e = .7;
-    quadTo(P, C, [M.x0 - e, M.eave - .4, M.z1 + e], [M.x1 + e, M.eave - .4, M.z1 + e], [M.x1 + e, M.ridge, rz], [M.x0 - e, M.ridge, rz], ROOF, 1);
-    quadTo(P, C, [M.x1 + e, M.eave - .4, M.z0 - e], [M.x0 - e, M.eave - .4, M.z0 - e], [M.x0 - e, M.ridge, rz], [M.x1 + e, M.ridge, rz], ROOF, .82);
-    quadTo(P, C, [M.x1, M.eave, M.z1], [M.x1, M.eave, M.z0], [M.x1, M.ridge - .3, rz], [M.x1, M.ridge - .3, rz], PLASTER, .92);   // gable ends
-    quadTo(P, C, [M.x0, M.eave, M.z0], [M.x0, M.eave, M.z1], [M.x0, M.ridge - .3, rz], [M.x0, M.ridge - .3, rz], PLASTER, .88);
-    boxTo(P, C, M.x1 - 3, M.eave + 1, M.z0 + 2, M.x1 - 1.4, M.ridge + 2.5, M.z0 + 3.6, STONE);
-    boxTo(P, C, M.x0 + 1.5, M.y, M.z1, M.x0 + 3.3, M.y + 3.2, M.z1 + .15, WOOD);
+    quad(s, [M.x0 - e, M.eave - .4, M.z1 + e], [M.x1 + e, M.eave - .4, M.z1 + e], [M.x1 + e, M.ridge, rz], [M.x0 - e, M.ridge, rz], ROOF, 1, ROOFX);
+    quad(s, [M.x1 + e, M.eave - .4, M.z0 - e], [M.x0 - e, M.eave - .4, M.z0 - e], [M.x0 - e, M.ridge, rz], [M.x1 + e, M.ridge, rz], ROOF, .82, ROOFX);
+    quad(s, [M.x1, M.eave, M.z1], [M.x1, M.eave, M.z0], [M.x1, M.ridge - .3, rz], [M.x1, M.ridge - .3, rz], PLASTER, .92, PLASTERX);   // gable ends
+    quad(s, [M.x0, M.eave, M.z0], [M.x0, M.eave, M.z1], [M.x0, M.ridge - .3, rz], [M.x0, M.ridge - .3, rz], PLASTER, .88, PLASTERX);
+    box(s, M.x1 - 3, M.eave + 1, M.z0 + 2, M.x1 - 1.4, M.ridge + 2.5, M.z0 + 3.6, STONE, [TILE.block, 2]);
+    box(s, M.x0 + 1.5, M.y, M.z1, M.x0 + 3.3, M.y + 3.2, M.z1 + .15, WOOD, WOODX);
   }
   // the sluice gate in a wall and a wooden flume on posts along a list of [x, y, z] points. groundAt(x, z) gives where posts stand.
-  function flume(P, C, FL, groundAt) {
-    const g = FL[0]; boxTo(P, C, g[0] - 1.5, g[1] - 2, g[2] - 1, g[0] + 1.5, g[1] + 2, g[2] + .2, WOOD);
-    for (let s = 0; s < FL.length - 1; s++) {
-      const fa = FL[s], fb = FL[s + 1], n = Math.max(2, Math.round(Math.hypot(fb[0] - fa[0], fb[2] - fa[2]) / 3));
+  function flume(s, FL, groundAt) {
+    const g = FL[0]; box(s, g[0] - 1.5, g[1] - 2, g[2] - 1, g[0] + 1.5, g[1] + 2, g[2] + .2, WOOD, WOODX);
+    for (let k = 0; k < FL.length - 1; k++) {
+      const fa = FL[k], fb = FL[k + 1], n = Math.max(2, Math.round(Math.hypot(fb[0] - fa[0], fb[2] - fa[2]) / 3));
       for (let j = 0; j < n; j++) {
         const t0 = j / n, t1 = (j + 1) / n, p0 = fa.map((v, q) => v + (fb[q] - v) * t0), p1 = fa.map((v, q) => v + (fb[q] - v) * t1);
         const dx = p1[0] - p0[0], dz = p1[2] - p0[2], L = Math.hypot(dx, dz), sx = -dz / L * .7, sz = dx / L * .7;
-        quadTo(P, C, [p0[0] - sx, p0[1], p0[2] - sz], [p0[0] + sx, p0[1], p0[2] + sz], [p1[0] + sx, p1[1], p1[2] + sz], [p1[0] - sx, p1[1], p1[2] - sz], WOOD, 1.05);
-        quadTo(P, C, [p0[0] + sx, p0[1] - .5, p0[2] + sz], [p0[0] - sx, p0[1] - .5, p0[2] - sz], [p1[0] - sx, p1[1] - .5, p1[2] - sz], [p1[0] + sx, p1[1] - .5, p1[2] + sz], WOOD, .7);
-        if (j % 2 === 1) boxTo(P, C, p1[0] - .2, groundAt(p1[0], p1[2]) - .5, p1[2] - .2, p1[0] + .2, p1[1] - .5, p1[2] + .2, WOOD);
+        quad(s, [p0[0] - sx, p0[1], p0[2] - sz], [p0[0] + sx, p0[1], p0[2] + sz], [p1[0] + sx, p1[1], p1[2] + sz], [p1[0] - sx, p1[1], p1[2] - sz], WOOD, 1.05, WOODX);
+        quad(s, [p0[0] + sx, p0[1] - .5, p0[2] + sz], [p0[0] - sx, p0[1] - .5, p0[2] - sz], [p1[0] - sx, p1[1] - .5, p1[2] - sz], [p1[0] + sx, p1[1] - .5, p1[2] + sz], WOOD, .7, WOODX);
+        if (j % 2 === 1) box(s, p1[0] - .2, groundAt(p1[0], p1[2]) - .5, p1[2] - .2, p1[0] + .2, p1[1] - .5, p1[2] + .2, WOOD, WOODX, false);
       }
     }
   }
   // the lift tower: two tall posts and a beam over the platform
-  function liftTower(P, C, lf) {
-    for (const x of [lf.x0 - .3, lf.x1 + .05]) boxTo(P, C, x, lf.low, lf.z0 - .3, x + .3, lf.high + 3, lf.z0, WOOD);
-    boxTo(P, C, lf.x0 - .3, lf.high + 2.6, lf.z0 - .3, lf.x1 + .35, lf.high + 3.2, lf.z0, WOOD);
+  function liftTower(s, lf) {
+    for (const x of [lf.x0 - .3, lf.x1 + .05]) box(s, x, lf.low, lf.z0 - .3, x + .3, lf.high + 3, lf.z0, WOOD, WOODX, false);
+    box(s, lf.x0 - .3, lf.high + 2.6, lf.z0 - .3, lf.x1 + .35, lf.high + 3.2, lf.z0, WOOD, WOODX);
   }
   // a conch post: a tall post, an arm, a pink shell hanging
-  function conch(P, C, x, y, z) {
-    boxTo(P, C, x - .2, y, z - .2, x + .2, y + 4.2, z + .2, WOOD); boxTo(P, C, x - .2, y + 3.8, z - .2, x + 1.5, y + 4.2, z + .2, WOOD);
-    boxTo(P, C, x + 1.0, y + 2.4, z - .3, x + 1.6, y + 3.3, z + .3, SHELL);
+  function conch(s, x, y, z) {
+    box(s, x - .2, y, z - .2, x + .2, y + 4.2, z + .2, WOOD, WOODX, false); box(s, x - .2, y + 3.8, z - .2, x + 1.5, y + 4.2, z + .2, WOOD, WOODX);
+    box(s, x + 1.0, y + 2.4, z - .3, x + 1.6, y + 3.3, z + .3, SHELL);
   }
   // a survey pin: a brass spike on a stone foot
-  function pin(P, C, x, y, z) { boxTo(P, C, x - .45, y, z - .45, x + .45, y + .25, z + .45, STONE); boxTo(P, C, x - .12, y + .25, z - .12, x + .12, y + 1.6, z + .12, BRASS); }
-  function stone(P, C, x0, y0, z0, x1, y1, z1) { boxTo(P, C, x0, y0, z0, x1, y1, z1, STONE); }
+  function pin(s, x, y, z) { box(s, x - .45, y, z - .45, x + .45, y + .25, z + .45, PLAIN); box(s, x - .12, y + .25, z - .12, x + .12, y + 1.6, z + .12, BRASS); }
+  function stone(s, x0, y0, z0, x1, y1, z1) { box(s, x0, y0, z0, x1, y1, z1, STONE, [TILE.block, 2]); }
   // the mill wheel, its own mesh so it can turn (Day 8). Wh: { x, y, z, r }
   function wheel(Wh) {
-    const b = new MODELS.B(41);
-    b.add(new THREE.TorusGeometry(Wh.r - .25, .25, 4, 16), WOOD, {});
-    b.add(new THREE.CylinderGeometry(.45, .45, 1.4, 8), WOODD, { rot: [Math.PI / 2, 0, 0] });
-    for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2; b.add(new THREE.BoxGeometry(.25, Wh.r * 2 - .4, .25), WOODD, { rot: [0, 0, a] }); b.add(new THREE.BoxGeometry(.9, .2, 1.2), WOOD, { pos: [Math.cos(a) * Wh.r, Math.sin(a) * Wh.r, 0], rot: [0, 0, a] }); }
+    const b = new MODELS.B(41), W1 = 0x8a5a2e, W2 = 0x6a3f1e;
+    b.add(new THREE.TorusGeometry(Wh.r - .25, .25, 4, 16), W1, {});
+    b.add(new THREE.CylinderGeometry(.45, .45, 1.4, 8), W2, { rot: [Math.PI / 2, 0, 0] });
+    for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2; b.add(new THREE.BoxGeometry(.25, Wh.r * 2 - .4, .25), W2, { rot: [0, 0, a] }); b.add(new THREE.BoxGeometry(.9, .2, 1.2), W1, { pos: [Math.cos(a) * Wh.r, Math.sin(a) * Wh.r, 0], rot: [0, 0, a] }); }
     const m = b.mesh(MODELS.makeMat({ grain: 9 })); m.position.set(Wh.x, Wh.y, Wh.z + .6); return m;
   }
-  const piecesMesh = (P, C) => new THREE.Mesh(geo(P, C), mat({ grain: 3 }));
-  return { arch, falls, bridge, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
+  const piecesMesh = s => new THREE.Mesh(geo(s.P, s.C, s.T), mat({ grain: 3, tex: true }));
+  return { sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
 })();
 
 /* ======================= levels/conch-cove-1/level.js =======================
@@ -3802,20 +3892,17 @@ const LEVEL = (() => {
 
   /* ---------------- the grey boxes ---------------- */
   function pieces() {
-    const P = [], C = [], K = COVEKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
-    K.arch(P, C, ARCH); K.bridge(P, C, BRIDGE); K.mill(P, C, MILL);
-    // the high plank bridge: a wooden deck on two trestles, with rope rails
-    LAND.boxTo(P, C, PLANKS.x0, PLANKS.top - .4, PLANKS.z0, PLANKS.x1, PLANKS.top, PLANKS.z1, 0xb07a44);
-    for (const x of [PLANKS.x0 + 7, PLANKS.x1 - 7]) LAND.boxTo(P, C, x - .4, REACH[1] - 1.6, PLANKS.z0 + .3, x + .4, PLANKS.top - .4, PLANKS.z1 - .3, 0x8a5a2e);
-    for (const z of [PLANKS.z0 - .15, PLANKS.z1]) LAND.boxTo(P, C, PLANKS.x0, PLANKS.top + .9, z, PLANKS.x1, PLANKS.top + 1.05, z + .15, 0x8a5a2e);
-    K.flume(P, C, [[118, 25, 82], [150, 24, 110], [150, 23.2, 143], [WHEEL.x + .5, WHEEL.y + WHEEL.r + 1, 143]], gAt);
-    K.liftTower(P, C, LIFT);
-    for (const [x, z] of CONCHS) K.conch(P, C, x, walkAt(x, z), z);
-    for (const [x, z, on] of PINS) K.pin(P, C, x, on === 'roof' ? MILL.ridge : walkAt(x, z), z);
-    K.stone(P, C, 86, gAt(86, 31), 30, 88, gAt(86, 31) + 1.6, 31.5);   // the shell-mark rock by the pool
-    return K.piecesMesh(P, C);
+    const S = COVEKIT.sink(), K = COVEKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
+    K.arch(S, ARCH); K.bridge(S, BRIDGE); K.mill(S, MILL);
+    K.planks(S, { ...PLANKS, foot: REACH[1] - 1.6 });   // the high plank bridge
+    K.flume(S, [[118, 25, 82], [150, 24, 110], [150, 23.2, 143], [WHEEL.x + .5, WHEEL.y + WHEEL.r + 1, 143]], gAt);
+    K.liftTower(S, LIFT);
+    for (const [x, z] of CONCHS) K.conch(S, x, walkAt(x, z), z);
+    for (const [x, z, on] of PINS) K.pin(S, x, on === 'roof' ? MILL.ridge : walkAt(x, z), z);
+    K.stone(S, 86, gAt(86, 31), 30, 88, gAt(86, 31) + 1.6, 31.5);   // the shell-mark rock by the pool
+    return K.piecesMesh(S);
   }
-  const TYPE = { name: 'Conch Cove Extended', fog: 0xa6d2d0, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
+  const TYPE = { name: 'Conch Cove Extended', fog: 0xbfcbe4, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
   function build(room) {
     const pm = pieces();
     return LAND.room(L, { id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
@@ -3826,7 +3913,7 @@ const LEVEL = (() => {
     id: 'conch-cove-1', name: 'Conch Cove Extended', subtitle: 'Level 1 · grey-box',
     room: () => ({ level: 'conch-cove-1', format: 'pip-room', version: 1, id: 'conch-cove-1', name: 'Conch Cove Extended', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update: (dt, Wd) => LAND.update(L, dt, Wd),
-    VIEWS: { postcard: { pos: [30, 62, 316], look: [118, 32, 60], fov: 40 }, top: { pos: [108, 470, 140], look: [108, 0, 144], fov: 40, up: [0, 0, -1] } },
+    VIEWS: { postcard: { pos: [30, 62, 316], look: [118, 32, 60], fov: 40, hazeNear: 150, hazeFar: 800 }, top: { pos: [108, 470, 140], look: [108, 0, 144], fov: 40, up: [0, 0, -1] } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift,
     surfCell: (x, z) => LAND.surf(L, x, z), isWater: (x, z) => LAND.isWater(L, x, z), trapAt: (x, z) => LAND.trapAt(L, x, z), trapPatches: () => LAND.trapPatches(L)
   };
@@ -3861,7 +3948,7 @@ const LEVEL = (() => {
   game.renderer.render = (s, c) => {
     if (window.__noRender) return;
     if (view) { const f = c.fov; c.fov = view.fov; c.far = 400; c.position.set(...view.pos); c.up.set(...(view.up || [0, 1, 0])); c.lookAt(...view.look); c.updateProjectionMatrix();
-      const fn = s.fog.near, ff = s.fog.far; s.fog.near = 400; s.fog.far = 900; render(s, c); s.fog.near = fn; s.fog.far = ff; c.fov = f; c.far = 200; c.up.set(0, 1, 0); c.updateProjectionMatrix(); }
+      const fn = s.fog.near, ff = s.fog.far; s.fog.near = view.hazeNear || 70; s.fog.far = view.hazeFar || 420; /* the far land fades into a lavender haze, as in the concept picture */ render(s, c); s.fog.near = fn; s.fog.far = ff; c.fov = f; c.far = 200; c.up.set(0, 1, 0); c.updateProjectionMatrix(); }
     else render(s, c);
   };
   /* the level's own moving parts (the lift), and the counters */
