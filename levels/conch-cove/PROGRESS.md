@@ -173,5 +173,19 @@ but L works there.
 - `builder/shell.html` could get a Dash button (game.dash()).
 - The double-tap timing uses the game's own clock (`clockT`).
 
-**Next.** Day 2: sculpted land in `shared/land.js`, so the cove's height grid becomes the shared format
-(smooth slopes and real decks for the bridge and arch), plus a top-down height picture.
+## Christopher's decisions on levels (Dec 1, 2026, 1 pm)
+
+- **Conch Cove is Level 0, the demo level.** The levels after it are the real ones.
+- **Level 1 and on must be much bigger:** at least 3 times Conch Cove's area, with the odd small level
+  allowed at 2 times. He'd like to see 10 times tried. They should feel like genuine levels, a few minutes
+  of running each.
+- **He is happy with Pip's moves and the grey-box style.** No more moves are needed for now.
+- **Order of work stays:** grey-box first, then land detail, water and plants, then real models and textures.
+- **More levels at once:** he asked whether one or two extra conversations should grey-box levels in
+  parallel. My answer: yes, once the shared land step is in (see Next).
+
+**Next.** Day 2: the shared land step, `shared/land.js`.
+- The cove's height grid, decks, "can Pip get back" check and mesher become the shared format.
+- Land is built in chunks, and only the chunks near the camera are drawn, so a level can be 10 times
+  this size.
+- Then a brief for the grey-box conversations, then Conch Cove's detail.
