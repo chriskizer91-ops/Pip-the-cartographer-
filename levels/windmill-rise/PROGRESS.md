@@ -200,7 +200,7 @@ Clover Hill museum's zone 4 method for big distant forests.
     they are drawn 1.5 to 1.8 times bigger here. Apple trees and willows have no Flora model and stay as code
     shapes.
   - **Stand-ins left**: Aunt Vellum (owl, as asked) and Fennimore (no model yet).
-- **Big distant forests** (`MEADOWKIT.forest` / `bake`, the museum's zone 4 impostors): about 2,500 trees
+- **Big distant forests** (`MEADOWKIT.forest` / `bake`, the museum's zone 4 impostors): 4,157 trees (Mirrormere 5,114)
   on the hills round the level. Each Flora tree is photographed from 8 sides into one picture once the tree
   texture has loaded; every far tree is a card that turns to the camera and shows the photo from the side the
   camera is on. One draw, 2 triangles a tree. A clearing is kept where the postcard view stands.
