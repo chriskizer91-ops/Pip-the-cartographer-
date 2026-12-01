@@ -1,0 +1,38 @@
+{
+ "tris": 166,
+ "dense": 1101558,
+ "iou": {
+  "three_quarter": 0.896
+ },
+ "tex_kb": 13,
+ "pieces": {
+  "palm": 166
+ },
+ "per_part": {
+  "trunk": 66,
+  "f1": 20,
+  "f2": 20,
+  "f3": 20,
+  "f4": 20,
+  "f5": 20
+ },
+ "parts": [
+  "palm"
+ ],
+ "pivot": [
+  0.0058,
+  1.3559,
+  0.0
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "Only one view of the palm exists. The back and sides are made up to match it: the fifth frond, rising behind the crown, is a turned copy of the drawn upper-right frond and uses its paint, and the back of the trunk is the drawn front carried round.",
+  "In the drawing the middle of the crown, between the two rising fronds, is dark green stems. In the game that gap is partly filled by the back frond, which is painted lighter yellow-green, so the crown's centre reads a little lighter than drawn.",
+  "The drawn fronds face the viewer like flat paper. To make them read from above and from the side too, the game fronds are tilted to face up and out; from straight at the side the crown is thinner than from the front.",
+  "Each frond has 4 saw-teeth per side (20 triangles). The drawn fronds have smoother, rounder lobes and fuller tips; the game teeth are sharper and the frond tips a little narrower (outline overlap 0.90).",
+  "The trunk has 6 flat sides. The drawn ring ledges are partly modelled (the wide foot and the step above it) and the rest are painted on, so the outline shows fewer small steps than the drawing.",
+  "Texture detail is coarser than the art: the 128 tile gives about 33 texels per metre against the drawing's ~87 px per metre, so leaf shading and bark speckle are softer and blockier (fine at game distance).",
+  "The wind sway is gentle (9 cm at a frond tip), so the four sway frames look almost the same in still pictures."
+ ]
+}

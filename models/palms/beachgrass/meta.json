@@ -1,0 +1,13 @@
+{
+ "key": "beachgrass",
+ "label": "Beach grass tuft",
+ "make": "makeBeachGrass",
+ "acts": [],
+ "note": "A 0.7 m tuft of thirteen faceted yellow-green grass blades that sway in the wind.",
+ "dense": 419571,
+ "doc": "makeBeachGrass(opts): 0.7 m tall beach grass tuft, foot centred at the origin; one piece, grass (13 blades, wind sway); no floor; no one-shots; opts { mat, sway }",
+ "rig": {
+  "r": 0.473,
+  "h": 0.7
+ }
+}

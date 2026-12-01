@@ -1,0 +1,8 @@
+[
+ "Only one view of the pile exists. The backs and undersides of the coconuts are made up: the drawn fronts turned round each coconut's own axis (from a copy without the eyes, so the eyes exist once, as drawn). From behind they look smoother and a little streaky.",
+ "Each coconut is 26 flat triangles (a five-sided top, a ten-faced middle band, a five-sided bottom). The drawn coconuts have many more, smaller facets; those facet lines are painted on, and the game outline is a bit more angular (outline overlap still 0.96).",
+ "The eyes are only 2-3 texels each on the 128 tile, so they read as small dark square specks, not round holes; the lower eye on the right coconut is slightly smeared across a facet edge.",
+ "Between the two front coconuts a thin lighter sliver shows where the drawing has a dark shadow crease.",
+ "Under the game's lights the coconuts come out a little brighter and more orange than the drawing, and the texture is coarser (about 90 texels per metre on the upper halves, 43 on the lower halves, against the drawing's ~300 px per metre).",
+ "The drawing does not show how deep the back coconut sits; it is placed resting in the groove behind the two front ones (K1 sheet's 15 degree camera, same as the other K1 models), so from the side it sits a little behind them."
+]

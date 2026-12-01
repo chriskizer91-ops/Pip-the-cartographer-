@@ -1,0 +1,9 @@
+[
+ "Only one view of the fern exists. The back and sides are made up to match it: the nine drawn fronds are spread round the root (three rise at the back), and where the drawing hides a frond it carries its own drawn greens. From straight behind and from the sides some fronds are seen edge-on, so the clump looks thinner and more open there than from the front.",
+ "The drawn fronds have 6 to 8 square-ended leaflets per side. The game fronds have only 2 to 4 saw-teeth per side (the tall back frond 4, six fronds 3, the two smallest 2), so the outline is a coarser zigzag; the finer leaflets show only in the paint (outline overlap 0.85).",
+ "The front drooping frond's tip is about 12 px (8 cm) shorter than drawn, and the very tips of the left and upper-right fronds are a little blunter.",
+ "The drawing has a dark green mass of stems at the foot. In the game all fronds meet at one point just above the ground with no stem mass, so the foot is narrower and shows a few gaps.",
+ "Texture detail is coarser than the art: the 128 tile gives about 42 texels per metre against the drawing's ~150 px per metre, so leaflet edges and speckle are softer and blockier (fine at game distance).",
+ "The camera pitch (15 degrees) is taken from the palms on the same sheet; the fern itself has no ground mark to measure it from.",
+ "The wind sway is gentle (5 cm at a frond tip), so the four sway frames look almost the same in still pictures."
+]
