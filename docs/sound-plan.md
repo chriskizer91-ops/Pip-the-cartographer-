@@ -41,7 +41,7 @@ Put it in a new file, `shared/sound.js`, read `audio/sounds.json`, and call it f
 
 ## Prompts for new sounds (and optional upgrades)
 
-Items 1–10 and 13–15 below are **optional upgrades** of sounds that are already approved; only make them if Christopher wants a richer version later. Items 11–12 (creatures), 16–17 (conch) and the places list are **still needed**. Use these in the same sound generator that made the museum sounds. Make each as a short single sound with no music and no voice. Then turn it to 22 kHz to match: `ffmpeg -i in.mp3 -af "lowpass=f=8500,aresample=22050" -ac 2 -ar 22050 -b:a 80k out.mp3`. Save an upgrade over the old file's name in `audio/sfx/`; add a new sound as a new entry in `sounds.json` with `approved: false` until Christopher hears it.
+Items 1–11 and 13–15 below are **optional upgrades** of sounds that are already approved; only make them if Christopher wants a richer version later. Item 12 (the creatures' own sounds), items 16–17 (conch) and the places list are **still needed**. Use these in the same sound generator that made the museum sounds. Make each as a short single sound with no music and no voice. Then turn it to 22 kHz to match: `ffmpeg -i in.mp3 -af "lowpass=f=8500,aresample=22050" -ac 2 -ar 22050 -b:a 80k out.mp3`. Save an upgrade over the old file's name in `audio/sfx/`; add a new sound as a new entry in `sounds.json` with `approved: false` until Christopher hears it.
 
 **Sword**
 1. `pip_sword_swing_1..3`: "Quick light sword swing whoosh, a small blade cutting the air fast, retro PS1 action game sound effect, 0.25 seconds, dry, no impact". Make 3 takes.
