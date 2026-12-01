@@ -124,7 +124,7 @@ const PLAY = (() => {
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
       W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
       W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
-      if (!W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
+      if (!(W.wetAt ? W.wetAt(W.pip.position.x, W.pip.position.z) : W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z)))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
       W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 12), new THREE.MeshBasicMaterial({ color: 0x1b2417, transparent: true, opacity: .3, depthWrite: false }));
       W.shadow.rotation.x = -Math.PI / 2; W.shadow.renderOrder = 2; W.shadow.position.set(W.pip.position.x, W.py + .04, W.pip.position.z); W.group.add(W.shadow);
@@ -279,7 +279,7 @@ const PLAY = (() => {
     /* a square blocks the way if a wall still stands on it, if it is water, or if its ground is higher
        than the feet can climb. Water only blocks on the ground: in the air (`over`) Pip may cross it. */
     const solidAt = (x, z, feet, reach, over) => { const r = W.walls[z]; if (!r) return true; const c = r[x]; if (c === undefined || c === '#' || c === '-' || c === 'x') return true;
-      if (!over && W.isWater(x, z)) return true; return feet !== undefined && W.surfAt(x, z) > feet + reach; };
+      if (!over && (W.wetCell ? W.wetCell(x, z) : W.isWater(x, z))) return true; return feet !== undefined && W.surfAt(x, z) > feet + reach; };
     function pushOut(p, rad, feet, reach, over) {
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -298,7 +298,10 @@ const PLAY = (() => {
     const veil = document.createElement('div');   // the blink: a cream sheet over the view, clear except during a pop back
     veil.style.cssText = 'position:absolute;inset:0;background:#fff8ee;opacity:0;pointer-events:none;z-index:1';
     wrap?.append(veil);
-    const goodSpot = s => s && !W.isWater(Math.floor(s.x), Math.floor(s.z)) && !W.trapAt?.(s.x, s.z) && Math.abs(W.surfAt(s.x, s.z) - s.y) < .1;
+    // water under a point. A hand-made level can answer for the exact point (W.wetAt), so a moving floor over water
+    // (a ferry) counts as dry only where it really is; whole squares (W.wetCell) are what blocks walking.
+    const wetAt = (x, z) => W.wetAt ? W.wetAt(x, z) : W.isWater(Math.floor(x), Math.floor(z));
+    const goodSpot = s => s && !wetAt(s.x, s.z) && !W.onMover?.(s.x, s.z) && !W.trapAt?.(s.x, s.z) && Math.abs(W.surfAt(s.x, s.z) - s.y) < .1;
     function safeSpot() { for (const s of [W.lastSafe, ...W.safeLog.slice().reverse()]) if (goodSpot(s)) return s; const st = { x: W.start.x, y: W.surfAt(W.start.x, W.start.z), z: W.start.z }; return goodSpot(st) ? st : null; }
     const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.' };
     function popBack(why = 'trap') {
@@ -308,6 +311,9 @@ const PLAY = (() => {
       return true;
     }
     const NAMES = PIECES.ITEMS;
+    const folkView = new THREE.Frustum(), folkBall = new THREE.Sphere(new V3(), 2.6), tmpM = new THREE.Matrix4();
+    let folkBudget = 32, folkUsed = 0; const DRAW_CAP = 78;
+    const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
     function hurt(from) {
       if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt'); W.vel.set(0, 0, 0);
       const k = new V3().subVectors(W.pip.position, from).setY(0); if (k.lengthSq() < 1e-4) k.set(0, 0, 1); W.knock = k.normalize().multiplyScalar(5);
@@ -405,12 +411,12 @@ const PLAY = (() => {
         if (!W.air && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
       }
       // touching down on water, or where the level says there is no way out, sends him back
-      if (!W.air && !W.pop) { if (W.isWater(Math.floor(pip.position.x), Math.floor(pip.position.z))) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
+      if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
       // remember where he is once he has been on good, still ground for a quarter of a second
       { const key = Math.floor(pip.position.x) + Math.floor(pip.position.z) * 4096, lifted = key === W.gKey && Math.abs(g0 - W.gLast) > 1e-4; W.gKey = key; W.gLast = g0;
         // (and not at the very brink: a third of a metre every way must also be dry ground with no drop)
-        const px = pip.position.x, pz = pip.position.z, firm = (x, z) => !W.isWater(Math.floor(x), Math.floor(z)) && !W.trapAt?.(x, z) && W.surfAt(x, z) > g0 - .6;
-        const good = !W.air && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
+        const px = pip.position.x, pz = pip.position.z, firm = (x, z) => !wetAt(x, z) && !W.trapAt?.(x, z) && W.surfAt(x, z) > g0 - .6;
+        const good = !W.air && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && !W.onMover?.(px, pz) && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
         W.safeT = good ? W.safeT + dt : 0;
         if (W.safeT >= SAFE_T) { const s = W.lastSafe ||= {}; s.x = pip.position.x; s.y = g0; s.z = pip.position.z;
           const o = W.safeLog[W.safeLog.length - 1]; if (!o || Math.hypot(o.x - s.x, o.z - s.z) > 2) { W.safeLog.push({ x: s.x, y: s.y, z: s.z }); if (W.safeLog.length > 8) W.safeLog.shift(); } } }
@@ -465,34 +471,69 @@ const PLAY = (() => {
       // the second jump is a forward flip round the belly (0.9 m up, the same point a roll turns round)
       if (W.dashT > 0 && W.flip === undefined && u.act !== 'roll') u.rig.rotation.x += .35;                 // he leans into a dash
       if (W.flip !== undefined) { W.flip += dt; const a = sm(Math.min(1, W.flip / .5)) * Math.PI * 2; u.rig.rotation.x = a; u.rig.position.set(0, .9 - .9 * Math.cos(a), -.9 * Math.sin(a)); if (W.flip >= .5) W.flip = undefined; }
+      // creatures and folk past the fog are not drawn or animated (they still think and move): a character is up to
+      // 17 moving pieces, so a whole cove of them would cost 200 draws in a wide view where none of them can be seen
+      // (decided as each picture is drawn, from the camera actually drawing it, so a postcard or vista camera counts too)
+      const drawn = m => m.userData.seen !== false;
+      //  and at most FOLK_DRAWS draws of them, nearest first, so zooming right out over a crowded cove stays under budget
+      //  (only the ones inside the picture count: the rest are skipped anyway)
+      scene.onBeforeRender = (r, sc, cam) => { const far = Math.min(sc.fog ? sc.fog.far + 4 : 1e9, FOLK_FAR); let used = 0;
+        cam.updateMatrixWorld(); folkView.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        const all = [...W.foes.filter(f => f.m.visible).map(f => f.m), ...(W.npcs || []).map(n => n.m)].map(m => [cam.position.distanceTo(m.position), m]).sort((a, b) => a[0] - b[0]);
+        for (const [d, m] of all) { const n = m.userData.draws ??= (() => { let k = 0; m.traverse(o => { if (o.isMesh) k++; }); return k; })();
+          folkBall.center.copy(m.position).y += 1.2;
+          const on = d < far && folkView.intersectsSphere(folkBall) && used + n <= folkBudget; if (on) used += n;
+          if (on !== m.userData.seen) { m.userData.seen = on; for (const c of m.children) c.visible = on; } }
+        folkUsed = used; };
+      // the folk get what the rest of the picture leaves under the draw budget (measured on the last picture), at most FOLK_DRAWS
+      scene.onAfterRender = r => { folkBudget = THREE.MathUtils.clamp(DRAW_CAP - (r.info.render.calls - folkUsed), 0, FOLK_DRAWS); };
       // Thornbugs: wander inside the patrol box, chase Pip when he comes close, give up when he leaves the box
       let engaged = null, best = 7;
       for (const f of W.foes) {
-        const bug = f.m, [px, pz, pw, pd] = f.patrol, toPip = new V3().subVectors(pip.position, bug.position).setY(0), dp = toPip.length();
+        const bug = f.m, ox = bug.position.x, oz = bug.position.z, [px, pz, pw, pd] = f.patrol, toPip = new V3().subVectors(pip.position, bug.position).setY(0), dp = toPip.length();
         const near = pip.position.x > px - 3 && pip.position.x < px + pw + 3 && pip.position.z > pz - 3 && pip.position.z < pz + pd + 3;
         let bm = false, face = null;
-        if (!bug.visible || f.vel) { /* stunned or gone */ }
+        if (f.brain) { if (bug.visible && !f.vel && f.poof === undefined) bm = f.brain(f, dt, { t, pip, W, toPip, dp, near, hurt, say, turnTo }); }   // a foe with its own way of acting (Snapclaw)
+        else if (!bug.visible || f.vel) { /* stunned or gone */ }
         else if (dp < 6 && near) { face = toPip; if (dp > 2.4) { bug.position.addScaledVector(toPip.clone().normalize(), 1.4 * dt); bm = true; } }
         else { f.wait -= dt; const gv = new V3().subVectors(f.goal, bug.position).setY(0);
           if (gv.length() < .3) { if (f.wait <= 0) { f.goal.set(px + .8 + Math.random() * (pw - 1.6), 0, pz + .8 + Math.random() * (pd - 1.6)); f.wait = 1.5 + Math.random() * 2; } }
           else { bug.position.addScaledVector(gv.normalize(), 1.1 * dt); face = gv; bm = true; } }
         if (face) turnTo(bug, face, Math.min(1, dt * 5));
         if (f.vel) { bug.position.addScaledVector(f.vel, dt); f.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); if (f.vel.length() < .05) f.vel = null; }
-        bug.position.x = THREE.MathUtils.clamp(bug.position.x, px, px + pw); bug.position.z = THREE.MathUtils.clamp(bug.position.z, pz, pz + pd); pushOut(bug.position, .6, bug.position.y, .55); bug.position.y += (W.surfAt(bug.position.x, bug.position.z) - bug.position.y) * Math.min(1, dt * 10);
-        f.flash = Math.max(0, (f.flash || 0) - dt); f.mat.emissive.setRGB(f.flash > 0 ? .9 : 0, f.flash > 0 ? .25 : 0, f.flash > 0 ? .1 : 0);
+        bug.position.x = THREE.MathUtils.clamp(bug.position.x, px, px + pw); bug.position.z = THREE.MathUtils.clamp(bug.position.z, pz, pz + pd); pushOut(bug.position, .6, bug.position.y, .55);
+        // never off a ledge or into water: a foe stays on the ground it lives on (and a wanderer picks a new spot)
+        if (Math.abs(W.surfAt(bug.position.x, bug.position.z) - W.surfAt(ox, oz)) > .6 || (W.wetAt ? W.wetAt(bug.position.x, bug.position.z) : W.isWater(Math.floor(bug.position.x), Math.floor(bug.position.z)))) {
+          bug.position.x = ox; bug.position.z = oz; f.goal.set(ox, 0, oz); if (f.vel) f.vel = null; }
+        bug.position.y += (W.surfAt(bug.position.x, bug.position.z) - bug.position.y) * Math.min(1, dt * 10);
+        f.flash = Math.max(0, (f.flash || 0) - dt);
+        if (f.mat) f.mat.emissive.setRGB(f.flash > 0 ? .9 : 0, f.flash > 0 ? .25 : 0, f.flash > 0 ? .1 : 0); else bug.userData.setFlash?.(f.flash > 0 ? 1 : 0);   // baked models flash themselves
         if (f.poof !== undefined) { f.poof -= dt; bug.scale.setScalar(Math.max(.01, ROOM.FOES[f.k].scale * f.poof / .35)); if (f.poof <= 0) { f.poof = undefined; bug.visible = false; f.respawn = 4; MODELS.pipPlay(pip, 'victory'); } }
-        if (f.respawn !== undefined) { f.respawn -= dt; if (f.respawn <= 0) { f.respawn = undefined; bug.position.copy(f.home); f.goal.copy(f.home); bug.scale.setScalar(ROOM.FOES[f.k].scale); bug.visible = true; } }
-        bug.userData.anim(bug, t, bm, dt);
+        if (f.respawn !== undefined) { f.respawn -= dt; if (f.respawn <= 0) { f.respawn = undefined; bug.position.copy(f.home); f.goal.copy(f.home); bug.scale.setScalar(ROOM.FOES[f.k].scale); bug.visible = true; f.reset?.(f); } }
+        if (drawn(bug)) bug.userData.anim(bug, t, bm, dt);
         if (bug.visible && dp < best) { best = dp; engaged = f; }
       }
+      // the folk who live here: they turn to Pip when he comes near and say their lines one at a time
+      for (const n of W.npcs || []) {
+        const m = n.m, dx = pip.position.x - m.position.x, dz = pip.position.z - m.position.z, dn = Math.hypot(dx, dz), u2 = m.userData;
+        if (n.still) { /* it keeps its own heading (Shellback) */ }
+        else if (dn < (n.look || 6) && Math.abs(W.py - m.position.y) < 3) turnTo(m, new V3(dx, 0, dz), Math.min(1, dt * 3)); else if (n.face !== undefined) turnTo(m, new V3(Math.sin(n.face), 0, Math.cos(n.face)), Math.min(1, dt * 1.5));
+        if (dn < (n.talk || 2.8) && Math.abs(W.py - m.position.y) < 2 && t - (n.said ?? -99) > (n.gap || 6) && n.lines?.length) {
+          n.said = t; const k = n.next || 0; n.next = (k + 1) % n.lines.length; say(n.lines[k]); const act = k === 0 && n.hello ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (act) u2.play?.(act); }
+        n.tick?.(n, dt, t, dn, W);
+        if (drawn(m)) u2.anim?.(m, t, !!n.moving, dt);
+      }
+      // a foe with a hard front (Snapclaw's stone shell) shrugs off a hit from in front: a clink and a little push back for Pip
+      function guarded(f, d) { if (!f.guard?.(f, d)) return false; f.hurt = 0; W.knock = d.clone().setY(0).normalize().multiplyScalar(-4); f.m.userData.play?.('hurt');
+        if (!W.told.guard) { W.told.guard = true; say(f.guardSay || 'Clink! Too hard from the front. Get behind it!'); } return true; }
       // sword hits: knockback, flash, three hits and it poofs
       // a dash attack hits every foe it passes, once each: a strong hit (it counts as two) that knocks them well back
       if (W.dashAtk && W.dashT > 0) for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
-        if (f.m.visible && f.poof === undefined && f.dashHit !== W.dashId && d.length() < 2.2 && Math.abs(f.m.position.y - W.py) < 3) { f.dashHit = W.dashId; f.vel = d.normalize().multiplyScalar(11); f.flash = .2; f.hits += 2; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
+        if (f.m.visible && f.poof === undefined && f.dashHit !== W.dashId && d.length() < 2.2 && Math.abs(f.m.position.y - W.py) < 3) { f.dashHit = W.dashId; if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(11); f.flash = .2; f.hits += 2; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
       if (W.hitAt !== undefined) { W.hitAt -= dt; if (W.hitAt <= 0) { W.hitAt = undefined;
         const fwd = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
         for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
-          if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
+          if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; f.m.userData.play?.('hurt'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
           if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); give(c.holds); } }

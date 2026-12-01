@@ -37,7 +37,7 @@ const LAND = (() => {
   function create(W, D) {
     const n = W * D;
     return { W, D, G: new Float32Array(n), KD: new Uint8Array(n), WET: new Uint8Array(n), FLOOR: new Uint8Array(n), WALK: new Float32Array(n), DECK: new Uint8Array(n),
-      SKIP: new Uint8Array(n), TRAP: new Uint8Array(n), BACK: new Uint8Array(n), lifts: [], start: null };
+      SKIP: new Uint8Array(n), TRAP: new Uint8Array(n), BACK: new Uint8Array(n), lifts: [], movers: [], links: [], start: null };
   }
   const I = (L, x, z) => z * L.W + x;
   function each(L, fn) { const { W, D } = L; for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) fn(x, z, x + .5, z + .5, z * W + x); }
@@ -70,6 +70,15 @@ const LAND = (() => {
   // a solid thing (a building, a wheel): Pip can't stand on it or walk through it
   function block(L, test) { each(L, (x, z, cx, cz, i) => { if (test(cx, cz)) L.WALK[i] = BLOCK; }); }
   // a lift: stand on it at the bottom and it climbs; step off at the top and it comes back down
+  /* a moving floor: something that carries Pip (Shellback's shell). The level moves it by setting x, z, y (the
+     floor's top) and `moving`; Pip within r of its centre stands on it, is carried along with it, and while it is
+     moving he stays on (he holds the rail). It is never a safe spot to come back to. */
+  function mover(L, o) { const mv = { x: 0, z: 0, y: 0, r: 1, moving: false, ...o, px: null, pz: null, rider: false }; L.movers.push(mv); return mv; }
+  const moverAt = (L, x, z) => { for (const mv of L.movers) if (Math.hypot(x - mv.x, z - mv.z) < mv.r) return mv; return null; };
+  // squares a moving floor covers part of are not water for walking (so Pip can step on and off it)
+  const moverCell = (L, x, z) => { for (const mv of L.movers) if (Math.hypot(clamp(mv.x, x, x + 1) - mv.x, clamp(mv.z, z, z + 1) - mv.z) < mv.r) return mv; return null; };
+  // a way across that is not land (a ferry): the squares in rect a and rect b ([x0, z0, x1, z1]) reach each other, for the trap check
+  function link(L, a, b) { L.links.push([a, b]); }
   function lift(L, o) { const lf = { ...o, y: o.low, state: 'down', t: 0, mesh: null }; L.lifts.push(lf); return lf; }
   const onLift = (lf, x, z) => x >= lf.x0 && x < lf.x1 && z >= lf.z0 && z < lf.z1;
   function surf(L, x, z) {
@@ -99,6 +108,10 @@ const LAND = (() => {
       each(L, (x, z, cx, cz, i) => { if (onLift(lf, x, z)) bottom.push(i);
         else if (x >= lf.x0 - 1 && x <= lf.x1 && z >= lf.z0 - 1 && z <= lf.z1 && Math.abs(WALK[i] - lf.high) < .6) top.push(i); });
       for (const a of bottom) for (const b of top) { link(a, b); link(b, a); }
+    }
+    for (const [ra, rb] of L.links) {
+      const cells = r => { const out = []; each(L, (x, z, cx, cz, i) => { if (x >= r[0] && x < r[2] && z >= r[1] && z < r[3] && standable(i)) out.push(i); }); return out; };
+      const A = cells(ra), B = cells(rb); for (const a of A) for (const b of B) { link(a, b); link(b, a); }
     }
     const s0 = Math.floor(start.z) * W + Math.floor(start.x), q = [s0]; BACK[s0] = 1;
     const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -299,9 +312,16 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     grounds.push(...(o.grounds || []));
     const st = o.start, pip = MODELS.makePip();
     pip.position.set(st.x, surf(L, st.x, st.z), st.z); pip.rotation.y = (180 - st.face) * Math.PI / 180; g.add(pip);
-    return { group: g, grounds, occluders: [], solids: o.solids || [], foes: [], pip, items: [], chests: [], traps: [], cracks: [], exits: o.exits || [],
+    for (const f of o.foes || []) g.add(f.m);
+    for (const n of o.npcs || []) g.add(n.m);
+    const solids = [...(o.solids || []), ...(o.npcs || []).filter(n => n.r).map(n => [n.m.position.x, n.m.position.z, n.r])];
+    return { group: g, grounds, occluders: [], solids, foes: o.foes || [], npcs: o.npcs || [], pip, items: [], chests: [], traps: [], cracks: [], exits: o.exits || [],
       bounces: [], signs: [], spinners: [], flames: [], water: new THREE.Texture(),
-      surfAt: (x, z) => surf(L, x, z), isWater: (x, z) => isWater(L, x, z), trapAt: (x, z) => trapAt(L, x, z), levelAt: () => 0,
+      surfAt: (x, z) => { const s = surf(L, x, z), mv = moverAt(L, x, z); return mv ? Math.max(s, mv.y) : s; },
+      isWater: (x, z) => isWater(L, Math.floor(x), Math.floor(z)),
+      wetAt: (x, z) => !moverAt(L, x, z) && isWater(L, Math.floor(x), Math.floor(z)),
+      wetCell: (x, z) => !moverCell(L, x, z) && isWater(L, x, z),
+      onMover: (x, z) => !!moverAt(L, x, z), trapAt: (x, z) => trapAt(L, x, z), levelAt: () => 0,
       id: o.id, name: o.name, walls: Array.from({ length: L.D }, () => Array(L.W).fill('.')), size: [L.W, L.D], type: o.type, start: st,
       tris: ROOM.countTris(g), chunks };
   }
@@ -310,6 +330,13 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     TIME.value += dt;
     if (!Wd) return;
     const p = Wd.pip.position;
+    for (const mv of L.movers) {
+      const dx = mv.px === null ? 0 : mv.x - mv.px, dz = mv.pz === null ? 0 : mv.z - mv.pz; mv.px = mv.x; mv.pz = mv.z;
+      mv.rider = !Wd.air && !Wd.pop && Math.abs(Wd.py - mv.y) < .45 && Math.hypot(p.x - (mv.x - dx), p.z - (mv.z - dz)) < mv.r;
+      if (!mv.rider) continue;
+      p.x += dx; p.z += dz; Wd.camPos.x += dx; Wd.camPos.z += dz;
+      if (mv.moving) { const ox = p.x - mv.x, oz = p.z - mv.z, d = Math.hypot(ox, oz), R = mv.r - .3; if (d > R) { p.x = mv.x + ox / d * R; p.z = mv.z + oz / d * R; } }   // he holds on while it moves
+    }
     for (const lf of L.lifts) {
       const on = onLift(lf, Math.floor(p.x), Math.floor(p.z)) && Math.abs(Wd.py - lf.y) < .8; lf.t += dt;
       if (lf.state === 'down') { if (on) { if (lf.t > .5) lf.state = 'up'; } else lf.t = 0; }
@@ -325,6 +352,6 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     LEVELS[id] = build;
     if (!ROOM.build.__land) { const plain = ROOM.build; ROOM.build = (r, ART) => LEVELS[r.level] ? LEVELS[r.level](r, ART) : plain(r, ART); ROOM.build.__land = true; }
   }
-  return { TIME, quadT, boxT, KIND, TILE, LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
+  return { TIME, quadT, boxT, KIND, TILE, LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift, mover, link,
     surf, isWater, trapAt, traps, trapPatches, mat, quadTo, boxTo, geo, room, update, register };
 })();

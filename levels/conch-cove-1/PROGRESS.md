@@ -52,3 +52,35 @@ Level 0, Conch Cove (`levels/conch-cove/`), is the demo level. This is the same 
 1. Christopher plays it.
 2. Then the brief for the grey-box conversations (the next two levels).
 3. Then detail: block cliffs, water, plants. They go into shared/kit code, so Levels 0 and 1 both get them.
+
+## Folk: creatures and characters (Dec 1, 2026, evening)
+
+Christopher asked for creatures and characters next. Pages: "Conch Cove Extended · Level 1 · folk" (same link).
+
+**What's in.** All real baked models: the model builder's Odo, Snapclaw and Shellback, and Thornbug and Bramble from the game.
+- **Odo** the otter miller turns to Pip and talks: who he is, that his wheel is stuck because the sluice
+  jammed and the crank is up past the Thornbugs, and a warning that one sandstone block has legs.
+- **Bramble** the badger rests on the bridge and talks about his shop in Bramblewick.
+- **Snapclaw** sits as a plain sandstone block until Pip comes close, then pops out and scuttles side to
+  side. A hit on its stone front clinks off ("get round behind it"); hit it from behind or the side, after a
+  roll or a dash. Standing in front of it gets Pip pinched (one heart).
+- **Thornbugs** wander and chase as before, now as the baked model. Foes no longer walk off ledges or into water.
+- **Shellback** waits at a sand slipway on the east beach, swims round the stepping blocks and lands Pip on
+  Hermit's Strand in **15.2 s**, with no falls. Hermit's Strand is no longer a trap: the ferry is the way
+  there now, as planned. Wait by the other slipway and he comes back for Pip (15.8 s).
+- **Who's where:** Odo at his mill. Bramble resting on the stone bridge. Seven Thornbugs: three on the
+  highlands (where the sluice crank will be), four on the terraces. Five Snapclaws: one on the path just
+  below the bridge-terrace ramp, one on each beach, two on Hermit's Strand.
+
+**Numbers** (`tests/folk.py`, game clock):
+- Snapclaw: still a block when Pip is 5.5 m away, out when he's 2.3 m away; front hit 0 damage and a clink;
+  hit from behind counts; standing in front costs a heart.
+- Route walk unchanged: 172.7 s. Trap squares: 2 single specks (the strand is fixed).
+- From Pip's camera: 84,000 to 245,000 triangles, 38 to 54 draws. Zoomed right out over the bridge: 423,000
+  triangles, 73 draws. Postcard: 472,000 triangles, 78 draws.
+- A character is up to 17 moving pieces, each one draw. So characters are only drawn when they're in the
+  picture, within 140 m and inside the fog, and only up to what the rest of the picture leaves under 78 draws.
+
+**Pictures:** `screens/folk-odo-phone.png`, `folk-crab-phone.png`, `folk-ferry-phone.png`, `folk-bramble-laptop.png`, `folk-thornbug-laptop.png`.
+
+**Next.** Water detail, or the model builder's cove buildings and palms in place of the grey boxes.

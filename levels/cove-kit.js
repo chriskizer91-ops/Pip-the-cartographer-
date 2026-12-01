@@ -107,5 +107,31 @@ const COVEKIT = (() => {
   ];
   // grow the cove's plants on a level's land, keeping clear of its route: returns { meshes, solids, tris, counts }
   const plants = (L, route) => PLANTS.build(L, PLANTS.scatter(L, PLANT_RULES, { route }));
-  return { plants, PLANT_RULES, sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
+
+  /* ---------------- the folk of the cove (shared/folk.js) ----------------
+     Who lives here, as the level plan says: Thornbugs on the terraces, Snapclaw crabs that sit as sandstone blocks
+     (one on a terrace path, more on the beaches), Odo the otter miller at his mill, Bramble the badger resting on
+     the bridge, and Shellback the ferry turtle across the lagoon to Hermit's Strand.
+     at: { odo: [x, z, lookX, lookZ], bramble: [...], thornbugs: [[x, z, r], ...], snapclaws: [[x, z, faceDeg], ...],
+           ferry: { a, b, via, landA, landB } }. Call it after LAND.walk/deck/lift and before LAND.traps. */
+  const LINES = {
+    odo: ["Odo: Ahoy there, little mapmaker! Odo's the name. I grind the cove's flour.",
+          "Odo: My wheel's been still since the sluice jammed. The crank is up on the west ledge, past the Thornbugs.",
+          "Odo: Mind the sandstone blocks on the terraces. One of them has legs!"],
+    bramble: ["Bramble: Oof, my paws. It's a long walk from Bramblewick.",
+              "Bramble: My shop's back home, past the bridge nobody can lower. Come and visit when it's down!"],
+    ferry: ["Shellback: Hop on my shell, little fox. I'll paddle you over to Hermit's Strand.",
+            "Shellback: Hold tight to the rail!"]
+  };
+  function folk(L, at) {
+    const foes = [], npcs = [];
+    for (const [x, z, r] of at.thornbugs) foes.push(FOLK.foe(L, 'thornbug2', x, z, { r }));
+    for (const [x, z, face = 0] of at.snapclaws) foes.push(FOLK.snapclaw(L, x, z, { face: face * Math.PI / 180 }));
+    npcs.push(FOLK.npc(L, MODELS.makeOdo, at.odo[0], at.odo[1], { lookAt: at.odo.slice(2), lines: LINES.odo, hello: 'wave' }));
+    npcs.push(FOLK.npc(L, MODELS.makeBramble, at.bramble[0], at.bramble[1], { lookAt: at.bramble.slice(2), lines: LINES.bramble, hello: 'wave', r: .9 }));
+    npcs.push(FOLK.ferry(L, { ...at.ferry, water: 0, lines: LINES.ferry }));
+    return { foes, npcs };
+  }
+
+  return { folk, LINES, plants, PLANT_RULES, sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
 })();

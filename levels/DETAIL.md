@@ -46,7 +46,8 @@ Status: **done** (in the shared code; use it), **building** (on Conch Cove now),
 | Land detail: texture tiles, stacked block courses, grass lips, grassy canyon ledges, haze | **done** | `shared/land.js` (`LOOK`, `TILE`), `levels/page.js` | Automatic for every level built with `LAND.room`. See "Land detail" below |
 | Flowing water, foam edges, waterfall spray and mist | planned | | |
 | Plants and clutter in bulk (palms, banana, ferns, hibiscus, tufts, coconuts, shells, driftwood, boulders, rocks), swaying | **done** | `shared/plants.js`; cove rules in `levels/cove-kit.js` | See "Plants" below |
-| Real models swapped in for grey boxes | planned | | |
+| Creatures and characters: foes, Snapclaw, people who talk, a ferry Pip rides, moving floors | **done** | `shared/folk.js`, hooks in `shared/play.js` and `shared/land.js`; the cove's cast in `levels/cove-kit.js` | See "Creatures and folk" below |
+| Real models swapped in for grey boxes | **building** (characters are in; the cove buildings and palms are next) | `levels/build.py` reads the model builder's groups | Add a group to `EPIC` in `levels/build.py` |
 
 ## Land detail (done Dec 1, 2026)
 
@@ -124,7 +125,51 @@ unchanged (24 to 53). Budget: 200,000 to 600,000.
     232,000 drawn from Pip's camera; 470,000 for the whole level from the wide view. 415 trunks and boulders
     Pip bumps into. The route walk is unchanged (172.7 s, no snags).
 
+## Creatures and folk (done Dec 1, 2026)
+
+`shared/folk.js` makes the creatures and characters; `shared/play.js` plays them. Models are the real baked ones:
+Thornbug and Bramble from `src/`, and the model builder's Cove folk (Odo, Snapclaw, Shellback), which
+`levels/build.py` reads straight from the `epic-models` branch (it never copies or edits `models/`). To use
+another finished group, add it to `EPIC` in `levels/build.py` with its make functions.
+
+- **`FOLK.foe(L, 'thornbug2', x, z, { r })`:** wanders a box r metres each way, chases Pip when he's close.
+  Three sword hits (a dash attack counts as two) and it poofs, then comes back 4 s later.
+- **`FOLK.snapclaw(L, x, z, { face })`:** sits as a plain sandstone block. When Pip comes within 3.6 m on its
+  level it pops out, keeps its stone front turned toward him (slowly), scuttles side to side and pinches
+  (one heart) if he stands in front. Hits from in front clink off ("get round behind it", said once); hits
+  from behind or the side count. A roll or a dash gets round it. It goes home and tucks in when Pip leaves.
+- **Any foe can have its own brain:** give the foe object `brain(f, dt, ctx)` (return true while it walks),
+  `guard(f, d)` (true = this hit is shrugged off) and `reset(f)` (on respawn). `ctx` has `pip, W, toPip, dp,
+  near, hurt, say, turnTo`. Foes never step off a ledge (more than 0.6 m) or into water.
+- **`FOLK.npc(L, make, x, z, { lookAt, lines, hello })`:** stands facing `lookAt`, turns to Pip within 6 m,
+  says the next of its `lines` when he's within 2.8 m (every 6 s at most), playing `hello` the first time
+  and `talk` after. Pip bumps into it.
+- **`FOLK.ferry(L, { a, b, via, landA, landB, lines })`:** Shellback, drawn 1.35 times the model's size.
+  - He waits at dock `a`. When Pip has stood on his shell for 0.8 s, he swims the path to `b` (3.4 m/s,
+    easing in and out); while moving, Pip holds on and can't walk off.
+  - If Pip waits by the other dock (within 4 m of its `land` point for 1.2 s), he swims over to fetch him.
+  - Give each dock a sand slipway down to 0.6 m (a `LAND.ramps` entry) so Pip steps on and off; the shell
+    top floats at about 0.75 m.
+  - Create the ferry **before** `LAND.traps`: it joins the two docks for the no-dead-ends check, so land only
+    the ferry reaches (Hermit's Strand on Level 1) is not a trap.
+- **Moving floors** (`LAND.mover(L, { r })`, used by the ferry): the level sets `x, z, y` (the top) and
+  `moving` each frame; Pip within `r` stands on it and is carried. Over water it counts as dry only where it
+  really is. A rider is never saved as a safe spot to come back to. Rootback in Amberfall and the mine cart
+  in Lantern Deep can use the same thing.
+- **Using it:** call `COVEKIT.folk(L, { odo, bramble, thornbugs, snapclaws, ferry })` (or the FOLK functions
+  yourself) after `LAND.walk`/`deck`/`lift` and before `LAND.traps`, then pass `foes` and `npcs` to `LAND.room`.
+- **Draw cost:** a character is 8 to 17 moving pieces (Thornbug 14, Snapclaw 17, Odo 10, Bramble 9,
+  Shellback 8), each one draw. So characters are only drawn when they're in the picture, within 140 m and
+  inside the fog, nearest first, and only up to what the rest of the picture leaves under 78 draws (32 at
+  most). Characters that aren't drawn still move and think, but aren't animated.
+  - Level 0: 15 to 29 draws and about 1,500 to 3,000 triangles from Pip's camera; the whole view stays
+    50 to 64 draws.
+  - Level 1: 54 draws in play, 73 zoomed right out, 78 at the postcard.
+- **Tests:** `levels/tests/folk.py` proves the crab, the talking and the ferry; `folkshots.py` takes the
+  pictures; `viewcost.py` measures a view with and without the characters.
+
 ## Change log
+- **Dec 1, 2026 (night):** creatures and folk done: shared/folk.js, Snapclaw, talking characters, Shellback's ferry, moving floors, the model builder's Cove folk read into the build.
 
 - **Dec 1, 2026 (evening):** plants done: shared/plants.js, the cove's planting rules.
 - **Dec 1, 2026 (later):** land detail done: texture tiles, block courses, grass lips, grassy ledges, haze, textured cove pieces.

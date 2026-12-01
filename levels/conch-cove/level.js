@@ -43,7 +43,9 @@ const LEVEL = (() => {
     [[34.5, 54], [34.5, 44], 10, 14],     // up to the west bank by the pool (side trip)
     [[26, 37.5], [15, 37.5], 14, 18],     // up onto the side ledge (the sluice crank, Day 8)
     [[37.5, 96], [37.5, 85], 3, 6],       // the west beach up to the lower terrace
-    [[74.5, 89], [74.5, 79], 2, 6]        // the east beach up to the lower terrace
+    [[74.5, 89], [74.5, 79], 2, 6],       // the east beach up to the lower terrace
+    [[70.5, 87], [70.5, 91.6], 2, .6],    // Shellback's slipways: down to the water on the east beach,
+    [[90.5, 116], [86.4, 116], 1, .6]     //   and on Hermit's Strand
   ];
   const PATHS = [[[8, 120], [14.5, 105]], [[37.5, 96], [37.5, 100]], [[24.5, 84], [26.5, 78]], [[26.5, 66], [26.5, 60], [46, 60]], [[66, 60], [70.5, 54]], [[70.5, 45], [78, 36], [82.5, 30.5]]];
   // the way Pip walks from the bluff to the top of the arch (also the walk-time test)
@@ -100,6 +102,14 @@ const LEVEL = (() => {
   LAND.block(L, (cx, cz) => cx > MILL.x0 && cx < MILL.x1 && cz > MILL.z0 && cz < MILL.z1);
   LAND.block(L, (cx, cz) => Math.abs(cx - WHEEL.x) < WHEEL.r && cz > MILL.z1 && cz < MILL.z1 + 2);
   const lift = LAND.lift(L, LIFT);
+  // who lives here (before the trap check: the ferry joins the strand to the beach)
+  const FOLKS = COVEKIT.folk(L, {
+    odo: [68, 44, 70.5, 52],                                   // at his mill, watching the ramp up from the bridge
+    bramble: [56, 61.2, 56, 68],                               // resting on the stone bridge
+    thornbugs: [[10, 37, 3.5], [15, 42, 2.4], [36, 66, 4.5], [31, 91, 3]],   // the side ledge (by the crank), the bridge terrace, the west beach
+    snapclaws: [[20, 93.8, 0], [81, 86.5, 180], [92, 112, -90]],             // on the terrace path, the east beach, Hermit's Strand
+    ferry: { a: [70.5, 94.3], b: [83.8, 116], via: [[76.5, 104.5]], landA: [70.5, 89], landB: [90, 116] }
+  });
   LAND.traps(L, { start: START });
 
   /* ---------------- the grey boxes ---------------- */
@@ -117,18 +127,18 @@ const LEVEL = (() => {
   const built = {};
   function build(room) {
     const pm = pieces(), pl = COVEKIT.plants(L, ROUTE); built.plants = pl;
-    return LAND.room(L, { solids: pl.solids, id: 'conch-cove', name: 'Conch Cove', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 103, w: 6 }],
+    return LAND.room(L, { solids: pl.solids, foes: FOLKS.foes, npcs: FOLKS.npcs, id: 'conch-cove', name: 'Conch Cove', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 103, w: 6 }],
       add: [pm, ...pl.meshes, COVEKIT.falls(FALLS, ARCH, REACH[0]), COVEKIT.wheel({ ...WHEEL })], grounds: [pm] });
   }
   LAND.register('conch-cove', build);
   return {
-    id: 'conch-cove', name: 'Conch Cove', subtitle: 'Level 0 · detail',
+    id: 'conch-cove', name: 'Conch Cove', subtitle: 'Level 0 · folk',
     room: () => ({ level: 'conch-cove', format: 'pip-room', version: 1, id: 'conch-cove', name: 'Conch Cove', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); },
     get plants() { return built.plants; },
     VIEWS: { postcard: { pos: [10, 30, 140], look: [52, 20, 14], fov: 40 }, top: { pos: [48, 230, 66], look: [48, 0, 64], fov: 40, up: [0, 0, -1] } },
     // for the tests
-    L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift,
+    L, W, D, G, WALK, WET, KD, KIND, FOLKS, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift,
     surfCell: (x, z) => LAND.surf(L, x, z), isWater: (x, z) => LAND.isWater(L, x, z), trapAt: (x, z) => LAND.trapAt(L, x, z), trapPatches: () => LAND.trapPatches(L)
   };
 })();
