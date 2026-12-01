@@ -27,7 +27,7 @@ Another conversation, the **level builder** (on branch `level-builder`), is desi
 
 ## 3. Get set up
 
-1. Clone `chriskizer91-ops/Pip-the-cartographer-` and work on a new branch from `main` called `epic-models`.
+1. Clone `chriskizer91-ops/Pip-the-cartographer-` and work on a new branch called `epic-models`, made from the branch **`epic-art`**. `epic-art` is `main` plus all 66 of Christopher's pictures (in `art/reference/epic/`), this brief, the prompt list and an overview sheet of every picture (`docs/screens/epic-art-overview.png`).
    - Don't merge into `main` without asking Christopher.
    - Don't touch the `level-builder` branch, or the `builder/`, `shared/` and `rooms/` folders: those belong to the level builder.
 2. **Read these first.** They are your method, and they hold every lesson learned so far:
@@ -51,8 +51,8 @@ Another conversation, the **level builder** (on branch `level-builder`), is desi
    - `tools/integrate.py` won't run as it is: it expects an `app_pip_v5.js` that isn't in the repo, and everything it did is already inside `src/app.js`. Add new groups the same way by hand, or write a small `tools/integrate_epic.py` (section 7).
    - For local tests, get three.js with `npm pack three@0.170.0` and use its `build/three.module.js`.
 4. **The pictures come from Christopher.** The image prompts are `docs/epic-image-prompts.md` (66 prompts, in 5 batches, codes like K2 or C3). They're in this project as `claude/pip-epic-image-prompts.md` too.
-   - He generates them and adds them to `art/reference/epic/`, or uploads them in your conversation, named with their code first (for example `K2_cove_structures.png`).
-   - **Before starting a group, check its pictures exist.** If they don't, tell him exactly which codes you need and stop there. Never model a group from a description alone.
+   - **All 66 are made** and in `art/reference/epic/` on `epic-art`, named with their code first (for example `K2_cove_structures_kit.png`, `C3_shellback.png`). The texture tiles (T1–T18) are already 64×64.
+   - **Before starting a group, check its pictures are there and show what you expect.** If one is missing or wrong, tell him exactly which code and stop there. Never model a group from a description alone.
 
 ## 4. Conventions every model follows
 
@@ -366,7 +366,7 @@ Tell Christopher when a batch is finished, so he can tell the level conversation
 
 ## 10. Order of work
 
-1. Batch 1 (`covefolk`, `coveworks`, `palms`, `survey`), as soon as Christopher has made those pictures. Conch Cove is the first level the level builder builds, starting with grey stand-ins.
+1. Batch 1 (`covefolk`, `coveworks`, `palms`, `survey`). Its pictures are ready. Conch Cove is the first level the level builder builds, starting with grey stand-ins.
 2. Batch 2, then 3, 4 and 5, in that order.
 3. The two upgrades (windmill sails, Rootback's shell top) when Christopher says yes.
 4. `variants` any time it fits; it needs no pictures.
