@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 {
 const TEX = window.__TEX;
+window.__ITEM_MOVES = {"cloverblade": ["glint"], "starcompass": ["open", "close"], "emberacorn": ["throw"], "galefeather": ["gust"], "glowcaplantern": ["reveal"], "thistleshield": ["block"], "chest": ["open", "close"], "treasurechest": ["open", "close"], "sparklering": ["collect"], "crackedboulder": ["break"], "boulder": ["break"], "windmill": [], "torch": []};
 document.getElementById('ref').src = TEX.ref;
 const V3 = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler;
 const UP = new V3(0, 1, 0), FWD = new V3(0, 0, 1);
@@ -262,8 +263,8 @@ function makePip() {
   grp('body', rig); grp('head', rig); grp('tail', rig);
   for (const S of ['L', 'R']) { grp('arm' + S, rig); grp('elbow' + S, J['arm' + S], 'arm' + S); grp('hand' + S, J['elbow' + S], 'elbow' + S); grp('leg' + S, rig); grp('knee' + S, J['leg' + S], 'leg' + S); }
   J.smile = new THREE.Object3D(); J.head.add(J.smile);   // the smile is part of the face textures now
-  const sword = makeSword(); sword.rotation.set(1.0, 0, 0); sword.scale.setScalar(1.3); J.handL.add(sword); J.sword = sword;
-  root.userData = { J, rig, tris: tris + sword.userData.tris, pieces: pieces + 1, anim: animPip, loop: 'idle', act: null, actT: 0, face: 'neutral', blinkT: 2 };
+  const sword = makeCloverBlade(); sword.rotation.set(1.0, 0, 0); sword.scale.setScalar(1.3); J.handL.add(sword); J.sword = sword;
+  root.userData = { J, rig, tris: tris + (sword.userData.tris || 0), pieces: pieces + 1, anim: animPip, loop: 'idle', act: null, actT: 0, face: 'neutral', blinkT: 2 };
   return root;
 }
 
@@ -388,6 +389,1877 @@ function animBug(m, t, moving, dt) {
   p.head.rotation.x = Math.sin(t * (k > .5 ? 9 : 3)) * .06;
 }
 
+/* ======================= THORNBUG v2: a 2.1-million-triangle sculpt fitted to the thornbug turnaround, painted from the art,
+   baked onto this ~1,400-triangle game model and one atlas (nearest filtering). Paste after makeThornbug() in app.js.
+   Needs: THREE, TEX (window.__TEX with thornbug_atlas, thornbug_mesh, thornbug_rig), tex(key). Feet at y=0, faces +z.
+   Pieces: body (shell, belly, 15 spikes), head (with mandibles), and per leg a hip (knob + upper leg) and a shin.
+   L/R in names = the bug's own left (+x) / right. Moves: idle, walk (tripod gait), play('lunge'), play('hurt'); setFlash(0..1). ======================= */
+let THORNBUG_ATLAS = null, THORNBUG_PARTS = null, THORNBUG_RIG = null;
+function thornbugInit() {
+  if (THORNBUG_PARTS) return;
+  THORNBUG_ATLAS = tex('thornbug_atlas', 1); THORNBUG_ATLAS.wrapS = THORNBUG_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  THORNBUG_RIG = JSON.parse(TEX.thornbug_rig); THORNBUG_PARTS = thornbugReadMesh();
+}
+function thornbugReadMesh() {
+  const s = atob(TEX.thornbug_mesh.slice(TEX.thornbug_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// same look as Pip's baked material (art shading kept, 30% scene light, dithered fade), plus a hit-flash tint; one per bug so flashes stay separate
+function makeThornbugMat() {
+  const m = new THREE.MeshLambertMaterial({ map: THORNBUG_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\noutgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'thornbugBake';
+  return m;
+}
+const THORNBUG_TRIPOD = { hipL0: 0, hipR1: 0, hipL2: 0, hipR0: Math.PI, hipL1: Math.PI, hipR2: Math.PI };
+function makeThornbug2() {
+  thornbugInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const mat = makeThornbugMat(), PV = THORNBUG_RIG.pivots, PAR = THORNBUG_RIG.parent, J = {};
+  let tris = 0, pieces = 0;
+  // every joint sits at its measured pivot; its baked mesh is stored relative to that pivot
+  const make = name => {
+    if (J[name]) return J[name];
+    const par = PAR[name] ? make(PAR[name]) : rig, pp = PAR[name] ? PV[PAR[name]] : [0, 0, 0], p = PV[name];
+    const g = new THREE.Group(); g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]); g.userData.rest = g.position.clone(); par.add(g); J[name] = g;
+    const part = THORNBUG_PARTS[name]; if (part) { g.add(new THREE.Mesh(part.geo, mat)); tris += part.tris; pieces++; }
+    return g;
+  };
+  for (const n of Object.keys(PV)) make(n);
+  const legs = [];
+  for (const n of Object.keys(THORNBUG_TRIPOD)) {
+    const h = PV[n], k = PV['shin' + n.slice(3)], out = new THREE.Vector3(k[0] - h[0], 0, k[2] - h[2]).normalize();
+    legs.push({ hip: J[n], shin: J['shin' + n.slice(3)], phase: THORNBUG_TRIPOD[n], sx: Math.sign(h[0]), lift: new THREE.Vector3().crossVectors(out, new THREE.Vector3(0, 1, 0)).normalize(), seed: legs.length * 1.7 });
+  }
+  root.userData = { J, parts: J, rig, legs, mat, tris, pieces, anim: animThornbug2, act: null, actT: 0, walkT: 0, blend: 0,
+    play: name => { const u = root.userData; if (THORNBUG_ACTS[name]) { u.act = name; u.actT = 0; } },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+// one-shot moves: keyframes over channels (rig slide z/y, body pitch bx, head pitch hx, all-legs lift ll, front-legs bend fl, shake sh)
+const THORNBUG_ACTS = {
+  lunge: { dur: .62, keys: [[0, {}], [.16, { z: -.14, y: .04, bx: -.14, hx: -.2, fl: -.15 }], [.3, { z: .78, y: .02, bx: .2, hx: .38, fl: .35, ll: .1 }], [.4, { z: .72, bx: .17, hx: .3, fl: .3 }], [.62, {}]] },
+  hurt: { dur: .46, keys: [[0, {}], [.07, { z: -.3, y: .1, bx: -.3, hx: -.28, ll: .3, sh: 1 }], [.22, { z: -.2, y: .03, bx: -.15, hx: -.12, ll: .12, sh: .5 }], [.46, {}]] }
+};
+const _tbQ = new THREE.Quaternion(), _tbQ2 = new THREE.Quaternion(), _tbUp = new THREE.Vector3(0, 1, 0);
+function animThornbug2(m, t, moving, dt) {
+  const u = m.userData, J = u.J, P = u.pose;          // u.pose = test hook { walk, blend, act, at }
+  u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, dt * 6));
+  u.walkT += dt * Math.PI * 2 * 2.2 * u.blend;         // gait phase only runs while walking, so feet don't skate as it stops
+  const k = P ? P.blend : u.blend, w = P ? P.walk : u.walkT, idle = (1 - k) * (P && P.rest ? 0 : 1);   // pose.rest = the sculpted pose
+  // one-shot move channels
+  const ch = { z: 0, y: 0, bx: 0, hx: 0, ll: 0, fl: 0, sh: 0 };
+  const actName = P && P.act ? P.act : u.act;
+  if (actName) {
+    const A = THORNBUG_ACTS[actName]; u.actT += dt; const at = P && P.act ? P.at : u.actT;
+    if (!(P && P.act) && at >= A.dur) u.act = null;
+    else {
+      let i = 0; while (i < A.keys.length - 2 && at > A.keys[i + 1][0]) i++;
+      const [t0, p0] = A.keys[i], [t1, p1] = A.keys[i + 1], s = THREE.MathUtils.clamp((at - t0) / (t1 - t0), 0, 1), e = s * s * (3 - 2 * s);
+      for (const c in ch) ch[c] = (p0[c] || 0) + ((p1[c] || 0) - (p0[c] || 0)) * e;
+    }
+  }
+  const gait = k * (1 - Math.min(1, Math.abs(ch.z) * 1.5));      // a lunge or recoil overrides the walk
+  for (const L of u.legs) {
+    const ph = w + L.phase, swing = -L.sx * Math.sin(ph) * .32 * gait;
+    const lift = Math.max(0, Math.cos(ph)) * .42 * gait + Math.sin(t * 1.9 + L.seed) * .02 * idle + ch.ll + (L.hip.userData.rest.z > .2 ? ch.fl : 0);
+    _tbQ.setFromAxisAngle(_tbUp, swing); _tbQ2.setFromAxisAngle(L.lift, lift); L.hip.quaternion.copy(_tbQ).multiply(_tbQ2);
+    L.shin.quaternion.setFromAxisAngle(L.lift, -lift * .7);        // keep the shin near vertical as the leg lifts
+  }
+  const br = Math.sin(t * 2.1);
+  J.body.position.y = J.body.userData.rest.y + Math.abs(Math.sin(w)) * .03 * gait + br * .012 * idle;
+  J.body.rotation.set(ch.bx + Math.sin(w * 2) * .015 * gait, 0, Math.sin(w) * .03 * gait + Math.sin(t * 55) * .07 * ch.sh);
+  J.head.rotation.set(ch.hx + Math.sin(t * (k > .5 ? 4.4 : 2.3)) * .05 * (k + idle), Math.sin(t * .8) * .1 * idle * (1 - ch.sh), 0);
+  u.rig.position.set(0, ch.y, ch.z);
+}
+
+/* ======================= PUFFCAP: ranged spore lobber ======================= */
+/* A 1.76M-triangle sculpt fitted to the puffcap turnaround (sheet a), painted from the art, baked onto this
+   1,280-triangle game mesh and one atlas. Six rigid parts: cap, body, two arms, two feet.
+   Needs: THREE, TEX / window.__TEX (keys puffcapatlas, puffcapmesh, puffcaprig), tex(key). */
+let PUFFCAP_ATLAS = null, PUFFCAP_PARTS = null, PUFFCAP_RIG = null, PUFFCAP_SPORE_MAT = null, PUFFCAP_PUFF_GEO = null, PUFFCAP_SPORE_GEO = null;
+function makePuffcapBakeMat() {
+  const m = new THREE.MeshLambertMaterial({ map: PUFFCAP_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\noutgoingLight = mix(outgoingLight, vec3(1., .42, .3), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'puffcapBake';
+  return m;
+}
+function readPuffcapMesh() {
+  const T = window.__TEX, s = atob(T.puffcapmesh.slice(T.puffcapmesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+function puffcapInit() {
+  if (PUFFCAP_PARTS) return;
+  PUFFCAP_ATLAS = tex('puffcapatlas', 1); PUFFCAP_ATLAS.wrapS = PUFFCAP_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  PUFFCAP_RIG = JSON.parse(window.__TEX.puffcaprig); PUFFCAP_PARTS = readPuffcapMesh();
+  // the spore: a small faceted yellow ball like the ones floating over the cap in the art (its own mesh, not baked)
+  PUFFCAP_SPORE_GEO = new THREE.IcosahedronGeometry(.09, 0);
+  PUFFCAP_PUFF_GEO = new THREE.IcosahedronGeometry(.07, 0);
+  PUFFCAP_SPORE_MAT = new THREE.MeshLambertMaterial({ color: 0xf6c830, emissive: 0x5a3a00, flatShading: true });
+}
+const PUFFCAP_ACTS = { lob: { dur: .95, launch: .36 }, hurt: { dur: .5 } };
+function makePuffcap() {
+  puffcapInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const PV = PUFFCAP_RIG.pivots, mat = makePuffcapBakeMat(), parts = {}; let tris = 0, pieces = 0;
+  const grp = (name, parent, par) => {
+    const g = new THREE.Group(), p = PV[name], q = par ? PV[par] : [0, 0, 0]; g.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); parent.add(g); parts[name] = g; g.userData.rest = g.position.clone();
+    const part = PUFFCAP_PARTS[name]; g.add(new THREE.Mesh(part.geo, mat)); tris += part.tris; pieces++;
+    return g;
+  };
+  grp('body', rig); grp('cap', parts.body, 'body'); grp('armL', parts.body, 'body'); grp('armR', parts.body, 'body');
+  grp('footL', rig); grp('footR', rig);
+  // spore projectile + a ring of puff bits at the cap top (hidden until a lob)
+  const spore = new THREE.Mesh(PUFFCAP_SPORE_GEO, PUFFCAP_SPORE_MAT); spore.visible = false; root.add(spore);
+  const puffs = []; for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(PUFFCAP_PUFF_GEO, PUFFCAP_SPORE_MAT); p.visible = false; root.add(p); puffs.push(p); }
+  parts.spore = spore; parts.puffs = puffs;
+  root.userData = {
+    parts, rig, mat, tris, pieces, anim: animPuffcap, act: null, actT: 0, flash: 0, onLaunch: null,
+    setFlash(v) { mat.userData.u.uFlash.value = v; },
+    play(name) { if (PUFFCAP_ACTS[name]) { this.act = name; this.actT = 0; this.launched = false; } }
+  };
+  return root;
+}
+/* anim(root, t, moving, dt): idle bob, waddle walk, plus the one-shots root.userData.play('lob' | 'hurt') */
+function animPuffcap(m, t, moving, dt) {
+  const u = m.userData, P = u.parts, sm = x => x * x * (3 - 2 * x), cl = x => Math.min(1, Math.max(0, x));
+  const k = u.blend = THREE.MathUtils.lerp(u.blend || 0, moving ? 1 : 0, Math.min(1, dt * 7));
+  const w = t * 9, s = Math.sin(w), br = Math.sin(t * 2.4);
+  // base loop: idle breathing + a side-to-side waddle when walking (body rolls over the stepping foot)
+  let sy = 1 + .025 * br * (1 - k) - .03 * Math.abs(s) * k, sxz = 1 / Math.sqrt(sy), roll = s * .13 * k, pitch = .06 * k, yaw = s * .08 * k, lift = Math.abs(Math.cos(w)) * .05 * k;
+  let capS = 1, capRx = -.03 * br * (1 - k) - .05 * k, capRz = -s * .07 * k, capY = 0;
+  let armL = -.05 + s * .5 * k, armR = -.05 - s * .5 * k, armLz = .08 + .04 * br * (1 - k), armRz = -.08 - .04 * br * (1 - k);
+  const fL = Math.max(0, s), fR = Math.max(0, -s);
+  P.footL.position.set(P.footL.userData.rest.x, P.footL.userData.rest.y + fL * .1 * k, P.footL.userData.rest.z + Math.cos(w) * .09 * k); P.footL.rotation.x = -Math.cos(w) * .35 * k;
+  P.footR.position.set(P.footR.userData.rest.x, P.footR.userData.rest.y + fR * .1 * k, P.footR.userData.rest.z - Math.cos(w) * .09 * k); P.footR.rotation.x = Math.cos(w) * .35 * k;
+  let sporeOn = false;
+  if (u.act) {
+    if (!u.freeze) u.actT += dt; const at = u.actT;
+    if (u.act === 'lob') {
+      // squash down (0-.26), spring up and puff the cap (.26-.4, spore leaves at .36), settle (.4-.95)
+      const down = sm(cl(at / .26)) * (1 - sm(cl((at - .26) / .12))), up = sm(cl((at - .26) / .1)) * (1 - sm(cl((at - .45) / .5)));
+      sy *= 1 - .18 * down + .12 * up; sxz = 1 / Math.sqrt(sy);
+      capS = 1 - .05 * down + .2 * up * (1 - sm(cl((at - .4) / .3)) * .6); capY = -.04 * down + .06 * up;
+      capRx += .1 * down - .14 * up; pitch += .1 * down - .12 * up;
+      armL = -.4 * down - 1.1 * up; armR = armL; armLz = .5 * down + .3; armRz = -armLz;
+      if (!u.launched && at >= PUFFCAP_ACTS.lob.launch) { u.launched = true; u.sporeT = 0; if (u.onLaunch) u.onLaunch(m); }
+    } else if (u.act === 'hurt') {
+      const h = Math.sin(Math.PI * cl(at / .5)), j = Math.sin(at * 40) * (1 - cl(at / .5));
+      pitch -= .22 * h; sy *= 1 - .12 * h; sxz = 1 / Math.sqrt(sy); capRx -= .12 * h + .08 * j; capRz += .12 * j; armL = armR = -1.0 * h; armLz = .6 * h; armRz = -.6 * h;
+      u.setFlash(Math.max(0, 1 - at / .18));
+    }
+    if (at >= PUFFCAP_ACTS[u.act].dur) { u.act = null; u.setFlash(0); }
+  }
+  if (u.bindPose) { sy = sxz = 1; roll = pitch = yaw = lift = 0; capS = 1; capRx = capRz = capY = 0; armL = armR = armLz = armRz = 0; }
+  P.body.scale.set(sxz, sy, sxz); P.body.rotation.set(pitch, yaw, roll); P.body.position.set(0, P.body.userData.rest.y + lift, 0);
+  P.cap.scale.setScalar(capS); P.cap.rotation.set(capRx, 0, capRz); P.cap.position.y = P.cap.userData.rest.y + capY;
+  P.armL.rotation.set(armL, 0, armLz); P.armR.rotation.set(armR, 0, armRz);
+  // spore flight (root-local: forward +z and up, then falls) and the puff bits that burst from the cap
+  if (u.sporeT !== undefined) {
+    u.sporeT += u.freeze ? 0 : dt; const st = u.sporeT, sp = P.spore;
+    sp.visible = st < 1.1; sp.position.set(0, 1.55 + 4.2 * st - 4.9 * st * st, .1 + 3.4 * st); sp.rotation.set(st * 9, st * 6, 0);
+    for (let i = 0; i < P.puffs.length; i++) {
+      const a = i / P.puffs.length * Math.PI * 2, r = .2 + st * 1.1, p = P.puffs[i];
+      p.visible = st < .5; p.position.set(Math.cos(a) * r, 1.5 + st * .9 + Math.sin(a * 3) * .05, Math.sin(a) * r * .8 + .05); p.scale.setScalar(Math.max(.01, 1.3 - st * 2.4));
+    }
+    if (st > 1.2) u.sporeT = undefined;
+  } else if (P.spore.visible || P.puffs[0].visible) { P.spore.visible = false; for (const p of P.puffs) p.visible = false; }
+}
+
+/* ======================= GLIMMERWING: a 1.8-million-triangle sculpt fitted to the glimmerwing sheet (B), painted from the art,
+   baked onto this ~1,250-triangle game model and one atlas (nearest filtering). Paste after the Thornbug code in app.js.
+   Needs: THREE, TEX (window.__TEX with glimmerwing_atlas, glimmerwing_mesh, glimmerwing_rig), tex(key). Root origin at ground level, faces +z.
+   Pieces: body (fur, collar ruff, fur shards, feet), antL / antR (stalk + leaflet fan), and four rigid wings wUL wUR (upper) wLL wLR (lower).
+   L/R = the creature's own left (+x) / right. Wings are stored spread (as in the sheet's bottom view); the rig also holds the fitted folded pose.
+   Moves: idle = hover (feet ~.3 above the ground, body bob + wing beats), moving = flee (fast hard flutter, leaning forward),
+   play('flash') = wings snap open and the eye-spots glow, play('hurt'); setFlash(0..1) = hit tint. ======================= */
+let GLIMMERWING_ATLAS = null, GLIMMERWING_PARTS = null, GLIMMERWING_RIG = null;
+function glimmerwingInit() {
+  if (GLIMMERWING_PARTS) return;
+  GLIMMERWING_ATLAS = tex('glimmerwing_atlas', 1); GLIMMERWING_ATLAS.wrapS = GLIMMERWING_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  GLIMMERWING_RIG = JSON.parse(TEX.glimmerwing_rig); GLIMMERWING_PARTS = glimmerwingReadMesh();
+}
+function glimmerwingReadMesh() {
+  const s = atob(TEX.glimmerwing_mesh.slice(TEX.glimmerwing_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) + hit-flash tint + eye-spot glow.
+// The atlas alpha holds the eye-spot mask (255 = none, 55 = full core); uGlow lights those texels up.
+function makeGlimmerwingMat() {
+  const m = new THREE.MeshLambertMaterial({ map: GLIMMERWING_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 }, uGlow: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - diffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.3 + vec3(.55, .45, .1)) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'glimmerwingBake';
+  return m;
+}
+function makeGlimmerwing() {
+  glimmerwingInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const mat = makeGlimmerwingMat(), RG = GLIMMERWING_RIG, PV = RG.pivots, PAR = RG.parent, J = {};
+  let tris = 0, pieces = 0;
+  const make = name => {
+    if (J[name]) return J[name];
+    const par = PAR[name] ? make(PAR[name]) : rig, pp = PAR[name] ? PV[PAR[name]] : [0, 0, 0], p = PV[name];
+    const g = new THREE.Group(); g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]); g.userData.rest = g.position.clone(); par.add(g); J[name] = g;
+    const part = GLIMMERWING_PARTS[name]; if (part) { g.add(new THREE.Mesh(part.geo, mat)); tris += part.tris; pieces++; }
+    return g;
+  };
+  for (const n of Object.keys(PV)) make(n);
+  // each wing: spread transform (identity at its hinge) and the fitted folded transform, both relative to the body pivot
+  const bp = new THREE.Vector3(...PV.body), wings = [];
+  for (const n of ['wUL', 'wUR', 'wLL', 'wLR']) {
+    const F = RG.fold[n];
+    wings.push({ g: J[n], up: n[1] === 'U', sx: n[2] === 'L' ? 1 : -1, sp: J[n].position.clone(),
+      fp: new THREE.Vector3(...F.p).sub(bp), fq: new THREE.Quaternion(F.q[0], F.q[1], F.q[2], F.q[3]), fs: F.s });
+  }
+  root.userData = { J, parts: J, rig, wings, mat, tris, pieces, anim: animGlimmerwing, act: null, actT: 0, flapT: 0, blend: 0, open: .9,
+    play: name => { const u = root.userData; if (GLIMMERWING_ACTS[name]) { u.act = name; u.actT = 0; } },
+    alert: () => root.userData.play('flash'),
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+// one-shot moves: keyframes over channels (open = wing spread 0..1 override weight ow, glow, rig slide z/y, body pitch bx, shake sh, flap freeze fz)
+const GLIMMERWING_ACTS = {
+  flash: { dur: .95, keys: [[0, {}], [.08, { ow: 1, open: 1, fz: 1, glow: 1, y: .08, bx: -.12 }], [.5, { ow: 1, open: 1, fz: .8, glow: .85, y: .06, bx: -.08 }], [.95, {}]] },
+  hurt: { dur: .5, keys: [[0, {}], [.07, { ow: 1, open: .25, z: -.32, y: -.1, bx: -.35, sh: 1, fz: 1 }], [.25, { ow: .6, open: .4, z: -.22, y: -.05, bx: -.18, sh: .4, fz: .5 }], [.5, {}]] }
+};
+const _gwQ = new THREE.Quaternion(), _gwQ2 = new THREE.Quaternion(), _gwI = new THREE.Quaternion(), _gwZ = new THREE.Vector3(0, 0, 1), _gwY = new THREE.Vector3(0, 1, 0);
+function animGlimmerwing(m, t, moving, dt) {
+  const u = m.userData, J = u.J, P = u.pose;          // u.pose = test hook { t, blend, act, at, rest (folded on the ground), spread (wings as drawn) }
+  u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, dt * 5));
+  const k = P ? (P.blend || 0) : u.blend;              // 0 = hover, 1 = flee
+  const hz = 3.2 + 4.2 * k; u.flapT += dt * Math.PI * 2 * hz;
+  const ph = P && P.t !== undefined ? P.t * Math.PI * 2 * hz : u.flapT, tt = P && P.t !== undefined ? P.t : t;
+  const ch = { ow: 0, open: 0, glow: 0, z: 0, y: 0, bx: 0, sh: 0, fz: 0 };
+  const actName = P && P.act ? P.act : u.act;
+  if (actName) {
+    const A = GLIMMERWING_ACTS[actName]; u.actT += dt; const at = P && P.act ? P.at : u.actT;
+    if (!(P && P.act) && at >= A.dur) u.act = null;
+    else {
+      let i = 0; while (i < A.keys.length - 2 && at > A.keys[i + 1][0]) i++;
+      const [t0, p0] = A.keys[i], [t1, p1] = A.keys[i + 1], s = THREE.MathUtils.clamp((at - t0) / (t1 - t0), 0, 1), e = s * s * (3 - 2 * s);
+      for (const c in ch) ch[c] = (p0[c] || 0) + ((p1[c] || 0) - (p0[c] || 0)) * e;
+    }
+  }
+  const still = P && (P.rest || P.spread);
+  // wings: open amount (folded 0 .. spread 1), beat angle about each hinge's forward axis
+  const open0 = still ? (P.spread ? 1 : 0) : .82 + .1 * k, open = THREE.MathUtils.lerp(open0, ch.open, ch.ow);
+  const amp = still ? 0 : (.55 + .3 * k) * (1 - ch.fz), beat = Math.sin(ph);
+  for (const W of u.wings) {
+    const a = (W.up ? beat : Math.sin(ph - .55) * 1.15) * amp + (still ? 0 : .08 + ch.fz * .12);
+    W.g.position.lerpVectors(W.fp, W.sp, open);
+    W.g.quaternion.slerpQuaternions(W.fq, _gwI, open); _gwQ.setFromAxisAngle(_gwZ, a * W.sx * open);
+    _gwQ2.setFromAxisAngle(_gwY, -W.sx * (W.up ? .12 : .2) * beat * amp * open);   // a little sweep with each beat
+    W.g.quaternion.multiply(_gwQ2).multiply(_gwQ); W.g.scale.setScalar(THREE.MathUtils.lerp(W.fs, 1, open));
+  }
+  // body: hover height and bob (up on the down-stroke), lean forward when fleeing, shake when hurt
+  const hover = still ? 0 : .3, bob = still ? 0 : -Math.cos(ph) * (.035 + .015 * k) + Math.sin(tt * 1.3) * .02;
+  u.rig.position.set(0, hover + bob + ch.y, ch.z + Math.sin(tt * .9) * .03 * (still ? 0 : 1 - k));
+  J.body.rotation.set((still ? 0 : .28 * k + Math.sin(tt * 1.7) * .03) + ch.bx, Math.sin(tt * 55) * .08 * ch.sh, Math.sin(tt * .7) * .04 * (still ? 0 : 1) + Math.sin(tt * 61) * .06 * ch.sh);
+  // antennae: sway in the hover, swept back in the flee, perked forward in the flash
+  for (const [n, s] of [['antL', 1], ['antR', -1]]) {
+    const g = J[n]; if (!g) continue;
+    g.rotation.set(still ? 0 : -.35 * k + Math.sin(tt * 2.3 + s) * .06 + Math.cos(ph) * .03 + ch.glow * .2, 0, still ? 0 : s * (Math.sin(tt * 1.9 + s * .7) * .05 - .1 * k));
+  }
+  u.mat.userData.u.uGlow.value = still && !(P && P.act) ? 0 : ch.glow;
+}
+
+/* ======================= BRAMBLEHOG: a 2.4-million-triangle sculpt fitted to the bramblehog turnaround (sheet A), painted from the art,
+   baked onto this ~1,500-triangle game model and one atlas (nearest filtering). Paste after the Thornbug code in app.js.
+   Needs: THREE, TEX (window.__TEX with bramblehog_atlas, bramblehog_mesh, bramblehog_rig), tex(key). Feet at y=0, faces +z, ~1.5 units tall.
+   Pieces: body (vine coat with face and belly, snout, thorns, leaves), fistL / fistR, footL / footR (leg + foot block), and the
+   separate curled ball (its own thorns and leaves). L/R = the creature's own left (+x) / right.
+   Moves: idle, trot (moving = true), play('telegraph') (crouch, shiver, paw the ground), play('curl') (tucks into the ball over 0.35 s),
+   play('roll') (curls if needed, then the ball spins forward at userData.rollSpeed units/s; the scene moves the root),
+   play('uncurl') (back to standing over 0.35 s), play('hurt'); setFlash(0..1). userData.state: 'stand' | 'curl' | 'ball' | 'uncurl'.
+   ======================= */
+let BRAMBLEHOG_ATLAS = null, BRAMBLEHOG_PARTS = null, BRAMBLEHOG_RIG = null;
+function bramblehogInit() {
+  if (BRAMBLEHOG_PARTS) return;
+  BRAMBLEHOG_ATLAS = tex('bramblehog_atlas', 1); BRAMBLEHOG_ATLAS.wrapS = BRAMBLEHOG_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  BRAMBLEHOG_RIG = JSON.parse(TEX.bramblehog_rig); BRAMBLEHOG_PARTS = bramblehogReadMesh();
+}
+function bramblehogReadMesh() {
+  const s = atob(TEX.bramblehog_mesh.slice(TEX.bramblehog_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) plus a hit-flash tint. Two per creature: the standing body and
+// the ball fade separately (dither) while it curls and uncurls.
+function makeBramblehogMat() {
+  const m = new THREE.MeshLambertMaterial({ map: BRAMBLEHOG_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\noutgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'bramblehogBake';
+  return m;
+}
+function makeBramblehog() {
+  bramblehogInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const matB = makeBramblehogMat(), matL = makeBramblehogMat(), PV = BRAMBLEHOG_RIG.pivots, J = {};
+  // fists hang off the body; the feet stand on the ground (children of the rig, not of the bobbing body)
+  const PAR = { fistL: 'body', fistR: 'body' };
+  let tris = 0, pieces = 0;
+  const make = name => {
+    if (J[name]) return J[name];
+    const par = PAR[name] ? make(PAR[name]) : rig, pp = PAR[name] ? PV[PAR[name]] : [0, 0, 0], p = PV[name];
+    const g = new THREE.Group(); g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]); g.userData.rest = g.position.clone(); par.add(g); J[name] = g;
+    const part = BRAMBLEHOG_PARTS[name]; if (part) { g.add(new THREE.Mesh(part.geo, name === 'ball' ? matL : matB)); tris += part.tris; pieces++; }
+    return g;
+  };
+  for (const n of Object.keys(PV)) make(n);
+  J.ball.visible = false; matL.userData.u.uFade.value = 0;
+  root.userData = { J, parts: J, rig, matB, matL, tris, pieces, anim: animBramblehog, state: 'stand', c: 0, rolling: false, rollSpeed: 7,
+    act: null, actT: 0, walkT: 0, blend: 0, spin: 0,
+    play: name => { const u = root.userData;
+      if (name === 'curl' || name === 'roll') { if (u.state === 'stand' || u.state === 'uncurl') u.state = 'curl'; if (name === 'roll') u.rolling = true; }
+      else if (name === 'uncurl') { if (u.state !== 'stand') u.state = 'uncurl'; u.rolling = false; }
+      else if (BRAMBLEHOG_ACTS[name]) { u.act = name; u.actT = 0; } },
+    setFlash: v => { const f = Math.max(0, Math.min(1, v)); matB.userData.u.uFlash.value = f; matL.userData.u.uFlash.value = f; } };
+  return root;
+}
+// one-shot moves: keyframes over channels (body slide z / drop y, body pitch bx, roll bz, shake sh, fists up fu, paw pw, body squash sy, ball squash sq)
+const BRAMBLEHOG_ACTS = {
+  telegraph: { dur: .7, keys: [[0, {}], [.12, { y: -.1, bx: .3, fu: .6, sy: .1 }], [.25, { y: -.11, bx: .34, fu: .65, pw: 1, sh: .6, sy: .12 }], [.42, { y: -.11, bx: .34, fu: .65, pw: -1, sh: .8, sy: .12 }], [.58, { y: -.12, bx: .36, fu: .7, pw: 1, sh: 1, sy: .14 }], [.7, {}]] },
+  hurt: { dur: .46, keys: [[0, {}], [.07, { z: -.22, y: .06, bx: -.32, fu: .9, sh: 1, sq: 1 }], [.22, { z: -.14, y: .02, bx: -.14, fu: .4, sh: .5, sq: .4 }], [.46, {}]] }
+};
+const _bhE = s => s * s * (3 - 2 * s);
+function animBramblehog(m, t, moving, dt) {
+  const u = m.userData, J = u.J, P = u.pose;          // u.pose = test hook { walk, blend, c, spin, act, at, rest }
+  // curl state machine: c runs 0 -> 1 over 0.35 s (curl) and back (uncurl)
+  if (u.state === 'curl') { u.c = Math.min(1, u.c + dt / .35); if (u.c >= 1) u.state = 'ball'; }
+  else if (u.state === 'uncurl') { u.c = Math.max(0, u.c - dt / .35); if (u.c <= 0) u.state = 'stand'; }
+  const c = P && P.c !== undefined ? P.c : u.c, e = _bhE(c);
+  if (u.state === 'ball' && u.rolling) u.spin += dt * u.rollSpeed / BRAMBLEHOG_RIG.ballR;
+  u.blend = THREE.MathUtils.lerp(u.blend, moving && c < .01 ? 1 : 0, Math.min(1, dt * 7));
+  u.walkT += dt * Math.PI * 2 * 2.6 * u.blend;
+  const k = P ? (P.blend || 0) : u.blend, w = P ? (P.walk || 0) : u.walkT, idle = (1 - k) * (1 - e) * (P && P.rest ? 0 : 1);
+  const ch = { z: 0, y: 0, bx: 0, bz: 0, sh: 0, fu: 0, pw: 0, sy: 0, sq: 0 };
+  const actName = P && P.act ? P.act : u.act;
+  if (actName) {
+    const A = BRAMBLEHOG_ACTS[actName]; u.actT += dt; const at = P && P.act ? P.at : u.actT;
+    if (!(P && P.act) && at >= A.dur) u.act = null;
+    else {
+      let i = 0; while (i < A.keys.length - 2 && at > A.keys[i + 1][0]) i++;
+      const [t0, p0] = A.keys[i], [t1, p1] = A.keys[i + 1], s = _bhE(THREE.MathUtils.clamp((at - t0) / (t1 - t0), 0, 1));
+      for (const q in ch) ch[q] = (p0[q] || 0) + ((p1[q] || 0) - (p0[q] || 0)) * s;
+    }
+  }
+  const shake = Math.sin(t * 60) * .05 * ch.sh;
+  // ---- standing body: trot bob and waddle, breathing; while curling it pitches forward, squashes and drops into the ball
+  const s1 = Math.sin(w), bob = Math.abs(Math.cos(w)) * .045 * k;
+  J.body.position.set(0, J.body.userData.rest.y + bob + Math.sin(t * 2.2) * .008 * idle + ch.y - .14 * e, ch.z);
+  J.body.rotation.set(.07 * k + ch.bx + .95 * e, 0, s1 * .06 * k + shake + ch.bz);
+  const sc = 1 - .2 * e; J.body.scale.set(sc * (1 + Math.sin(t * 2.2) * .006 * idle + ch.sy * .5), sc * (1 - .08 * e - ch.sy), sc * (1 + ch.sy * .5));
+  // fists pump with the trot, rise in a hurt or telegraph, and pull in to the belly as it curls
+  for (const [n, sx] of [['fistL', 1], ['fistR', -1]]) {
+    const f = J[n], r = f.userData.rest;
+    f.position.set(r.x * (1 - .45 * e), r.y - .06 * e, r.z - .12 * e);
+    f.rotation.set(-sx * s1 * .55 * k - ch.fu * .6 + Math.sin(t * 2.2 + sx) * .04 * idle - .8 * e, 0, sx * ch.fu * .25);
+    f.scale.setScalar(1 - .55 * e);
+  }
+  // feet: alternate steps (swing about the hip, lift on the forward swing); paw the ground in a telegraph; tuck up as it curls
+  for (const [n, sx, ph] of [['footL', 1, 0], ['footR', -1, Math.PI]]) {
+    const f = J[n], r = f.userData.rest, a = w + ph;
+    const paw = sx > 0 ? Math.max(0, ch.pw) : Math.max(0, -ch.pw);
+    f.position.set(r.x * (1 - .35 * e), r.y + Math.max(0, Math.sin(a)) * .07 * k + paw * .05 + .18 * e, r.z + ch.z * .3 - .05 * e);
+    f.rotation.set(Math.cos(a) * .55 * k - paw * .35 + .9 * e, 0, 0);
+    f.scale.setScalar(1 - .6 * e);
+  }
+  // ---- the ball: fades in while the body fades out (dithered), spins forward when rolling
+  const fadeB = 1 - THREE.MathUtils.clamp((c - .55) / .4, 0, 1), fadeL = THREE.MathUtils.clamp((c - .4) / .4, 0, 1);
+  u.matB.userData.u.uFade.value = fadeB; u.matL.userData.u.uFade.value = fadeL;
+  for (const n of ['body', 'fistL', 'fistR', 'footL', 'footR']) J[n].visible = fadeB > .01;
+  J.ball.visible = fadeL > .01;
+  const bs = .82 + .18 * _bhE(THREE.MathUtils.clamp((c - .4) / .6, 0, 1)), sq = ch.sq * .12;
+  J.ball.scale.set(bs * (1 + sq), bs * (1 - sq), bs * (1 + sq));
+  J.ball.position.y = J.ball.userData.rest.y - sq * BRAMBLEHOG_RIG.ballR;
+  J.ball.rotation.set((P && P.spin !== undefined ? P.spin : u.spin) + (1 - e) * -.9, 0, shake * 2);
+  u.rig.position.set(0, 0, 0);
+}
+
+/* ======================= ROOTBACK: mini-boss. A ~1.5-million-triangle sculpt fitted to the two-view rootback sheet (3/4 front + side),
+   painted from the art, baked onto this ~4,850-triangle game model and one atlas (nearest filtering). Paste after the Thornbug code in app.js.
+   Needs: THREE, TEX (window.__TEX with rootback_atlas, rootback_mesh, rootback_rig), tex(key). Feet at y=0, faces +z,
+   ~4.2 units to the shell top, ~8 to the tree top, ~7 long (shell). Pieces: body (shell, plastron, tail, boulders, mushrooms, sprigs),
+   head (head + neck), tree (trunk, branches, leaf canopy, acorns), legFL / legFR / legBL / legBR (pillar + toenails).
+   L/R = the creature's own left (+x) / right.
+   Moves: idle, slow heavy walk (moving = true; diagonal pairs FL+BR / FR+BL), play('stomp') (rears its front up, slams down with a small
+   body shake; at the slam it calls root.userData.onStomp(root) if set, so the scene can shake the screen), play('retreat') (head pulls
+   into the shell and stays), play('emerge') (head comes back out), play('hurt') (head flinches, tree canopy sways); setFlash(0..1).
+   root.userData.headIn: 0 = out, 1 = in.
+   ======================= */
+let ROOTBACK_ATLAS = null, ROOTBACK_PARTS = null, ROOTBACK_RIG = null;
+function rootbackInit() {
+  if (ROOTBACK_PARTS) return;
+  ROOTBACK_ATLAS = tex('rootback_atlas', 1); ROOTBACK_ATLAS.wrapS = ROOTBACK_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  ROOTBACK_RIG = JSON.parse(TEX.rootback_rig); ROOTBACK_PARTS = rootbackReadMesh();
+}
+function rootbackReadMesh() {
+  const s = atob(TEX.rootback_mesh.slice(TEX.rootback_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 4096;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) plus a hit-flash tint
+function makeRootbackMat() {
+  const m = new THREE.MeshLambertMaterial({ map: ROOTBACK_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\noutgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'rootbackBake';
+  return m;
+}
+function makeRootback() {
+  rootbackInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const mat = makeRootbackMat(), PV = ROOTBACK_RIG.pivots, J = {};
+  const PAR = { head: 'body', tree: 'body' };          // legs stand on the ground (children of the rig, not of the bobbing body)
+  let tris = 0, pieces = 0;
+  const make = name => {
+    if (J[name]) return J[name];
+    const par = PAR[name] ? make(PAR[name]) : rig, pp = PAR[name] ? PV[PAR[name]] : [0, 0, 0], p = PV[name];
+    const g = new THREE.Group(); g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]); g.userData.rest = g.position.clone(); par.add(g); J[name] = g;
+    const part = ROOTBACK_PARTS[name]; if (part) { g.add(new THREE.Mesh(part.geo, mat)); tris += part.tris; pieces++; }
+    return g;
+  };
+  for (const n of Object.keys(PV)) make(n);
+  root.userData = { J, parts: J, rig, mat, tris, pieces, anim: animRootback, act: null, actT: 0, walkT: 0, blend: 0, headIn: 0, headWant: 0, onStomp: null,
+    play: name => { const u = root.userData;
+      if (name === 'retreat') u.headWant = 1; else if (name === 'emerge') u.headWant = 0;
+      else if (ROOTBACK_ACTS[name]) { u.act = name; u.actT = 0; u.slammed = false; } },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+// one-shot moves: keyframes over channels (rear = front lifted (rad), fl = front feet lifted, sh = body shake, sq = slam squash,
+// hz = head pulled back, hp = head pitch, ts = tree sway (rad), tw = tree sway sideways)
+const ROOTBACK_ACTS = {
+  stomp: { dur: 1.25, slam: .7, keys: [[0, {}], [.42, { rear: .15, fl: 1, hp: -.12, ts: -.04 }], [.6, { rear: .17, fl: 1.05, hp: -.15, ts: -.05 }], [.7, { rear: -.012, fl: 0, sq: 1, sh: 1, ts: .07, hp: .08 }],
+    [.82, { sq: .3, sh: .6, ts: -.05, tw: .03 }], [.98, { sh: .2, ts: .025, tw: -.015 }], [1.25, {}]] },
+  hurt: { dur: .95, keys: [[0, {}], [.08, { hz: -.45, hp: -.3, sh: .7, ts: .09, tw: .05 }], [.25, { hz: -.3, hp: -.18, sh: .3, ts: -.07, tw: -.04 }], [.45, { hz: -.1, ts: .045, tw: .02 }], [.68, { ts: -.02 }], [.95, {}]] }
+};
+const _rbE = s => s * s * (3 - 2 * s);
+function animRootback(m, t, moving, dt) {
+  const u = m.userData, J = u.J, P = u.pose;        // u.pose = test hook { walk, blend, act, at, headIn, rest }
+  u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, dt * 3));
+  u.walkT += dt * Math.PI * 2 * .55 * u.blend;      // a slow plod: one full cycle (two heavy steps) every 1.8 s
+  u.headIn += THREE.MathUtils.clamp(u.headWant - u.headIn, -dt / .45, dt / .45);
+  const k = P ? (P.blend || 0) : u.blend, w = P ? (P.walk || 0) : u.walkT, idle = (1 - k) * (P && P.rest ? 0 : 1);
+  const hin = _rbE(P && P.headIn !== undefined ? P.headIn : u.headIn);
+  const ch = { rear: 0, fl: 0, sh: 0, sq: 0, hz: 0, hp: 0, ts: 0, tw: 0 };
+  const actName = P && P.act ? P.act : u.act;
+  if (actName) {
+    const A = ROOTBACK_ACTS[actName]; u.actT += dt; const at = P && P.act ? P.at : u.actT;
+    if (A.slam && !u.slammed && at >= A.slam && !(P && P.act)) { u.slammed = true; if (u.onStomp) u.onStomp(m); }
+    if (!(P && P.act) && at >= A.dur) u.act = null;
+    else {
+      let i = 0; while (i < A.keys.length - 2 && at > A.keys[i + 1][0]) i++;
+      const [t0, p0] = A.keys[i], [t1, p1] = A.keys[i + 1], s = _rbE(THREE.MathUtils.clamp((at - t0) / (t1 - t0), 0, 1));
+      for (const q in ch) ch[q] = (p0[q] || 0) + ((p1[q] || 0) - (p0[q] || 0)) * s;
+    }
+  }
+  const shake = Math.sin(t * 55) * .035 * ch.sh, shake2 = Math.cos(t * 47) * .025 * ch.sh;
+  // ---- body: a heavy two-beat bob and roll from the diagonal pairs; breathing; rearing pivots about the hind feet (2.2 units back)
+  const step = Math.cos(w * 2), roll = Math.sin(w) * .022 * k;
+  const PVb = ROOTBACK_RIG.pivots.body, back = 2.2;
+  J.body.position.set(shake2, PVb[1] - (step * .5 + .5) * .06 * k + Math.sin(t * 1.3) * .012 * idle + back * Math.sin(ch.rear) - ch.sq * .07, back * (1 - Math.cos(ch.rear)) * 0);
+  J.body.rotation.set(-ch.rear + Math.sin(w * 2) * .008 * k, Math.sin(w) * .02 * k, roll + shake);
+  J.body.scale.set(1 + ch.sq * .025, 1 - ch.sq * .04 + Math.sin(t * 1.3) * .004 * idle, 1 + ch.sq * .025);
+  // ---- legs: diagonal pairs swing about the hip and lift; in a stomp the front pair rises with the shell and slams down
+  const front = 2 * back * Math.sin(ch.rear);
+  for (const [n, ph, isF] of [['legFL', 0, true], ['legBR', 0, false], ['legFR', Math.PI, true], ['legBL', Math.PI, false]]) {
+    const f = J[n], r = f.userData.rest, a = w + ph;
+    const lift = Math.max(0, Math.sin(a)) * .3 * k + (isF ? front * .75 + ch.fl * .1 : 0);
+    f.position.set(r.x, r.y + lift, r.z + (isF ? Math.sin(ch.rear) * .3 : 0));
+    f.rotation.set(-Math.cos(a) * .2 * k - (isF ? ch.rear * .8 : 0), 0, 0);
+  }
+  // ---- head: idle nod, walk sway, flinch; retreat slides it back into the shell (and a little down)
+  const H = J.head, hr = H.userData.rest;
+  H.position.set(hr.x, hr.y - .25 * hin + Math.sin(t * 1.3 + .6) * .02 * idle, hr.z - 1.75 * hin + ch.hz + Math.cos(w * 2) * .04 * k);
+  H.rotation.set(ch.hp + Math.sin(t * .9) * .03 * idle + .06 * hin, Math.sin(w) * .06 * k + Math.sin(t * .5) * .05 * idle * (1 - hin), shake * 1.5);
+  H.scale.setScalar(1 - .08 * hin);
+  // ---- tree: gentle idle sway, a lag behind the walk, swings in a hurt or after a slam (rotates about the trunk's foot)
+  J.tree.rotation.set(ch.ts + Math.sin(t * .8) * .012 * idle - Math.sin(w * 2 - .6) * .012 * k, 0, ch.tw + Math.sin(t * .63 + 1) * .01 * idle + Math.sin(w - .8) * .02 * k);
+  u.rig.position.set(0, 0, 0);
+}
+
+/* ======================= BRAMBLE: friendly badger shopkeeper (NPC) ======================= */
+/* A 2.1-million-triangle sculpt fitted to the bramble turnaround (refs/batch5, sheet A), painted from the art, baked onto this
+   ~4,900-triangle game model and ONE atlas (nearest filtering). Rigid parts: body (torso, apron, pockets, book, pen, pouch, tail),
+   head (with ears and spectacles), armL / armR, legL / legR, the backpack (pots, scrolls, jar, herbs, buckles), and the lantern
+   hanging from it (its glass is a separate piece that glows). L/R = Bramble's own left (+x) / right.
+   Needs: THREE, TEX / window.__TEX (keys bramble_atlas, bramble_mesh, bramble_rig), tex(key). Feet at y=0, faces +z, ~2.9 units
+   to the top of the head, ~3.6 to the pot knob.
+   Moves: idle (breathing, small sway, an occasional look-around), walk (anim moving=true: a waddle, the pack bounces), and
+   root.userData.play(name): 'wave' (right paw raised in greeting), 'talk' (head nods + a small paw gesture, loops until
+   play('idle') / play('stop')), 'nod'. setFlash(0..1) tints it for the hit flash. */
+let BRAMBLE_ATLAS = null, BRAMBLE_PARTS = null, BRAMBLE_RIG = null;
+function brambleInit() {
+  if (BRAMBLE_PARTS) return;
+  BRAMBLE_ATLAS = tex('bramble_atlas', 1); BRAMBLE_ATLAS.wrapS = BRAMBLE_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  BRAMBLE_RIG = JSON.parse(window.__TEX.bramble_rig); BRAMBLE_PARTS = brambleReadMesh();
+}
+function brambleReadMesh() {
+  const T = window.__TEX, s = atob(T.bramble_mesh.slice(T.bramble_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) plus the hit-flash tint; glow = the lantern glass (unlit, a soft flicker)
+function makeBrambleBakeMat(glow) {
+  const m = new THREE.MeshLambertMaterial({ map: BRAMBLE_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: glow ? 0 : .3 }, uFlash: { value: 0 }, uGlow: { value: glow ? 1.25 : 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit) * uGlow;\noutgoingLight = mix(outgoingLight, vec3(1., .42, .3), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => glow ? 'brambleGlow' : 'brambleBake';
+  if (glow) m.fog = false;
+  return m;
+}
+function makeBramble() {
+  brambleInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const PV = BRAMBLE_RIG.pivots, PAR = BRAMBLE_RIG.parent, mat = makeBrambleBakeMat(false), glow = makeBrambleBakeMat(true), J = {};
+  let tris = 0, pieces = 0;
+  const make = name => {
+    if (J[name]) return J[name];
+    const par = PAR[name] ? make(PAR[name]) : rig, pp = PAR[name] ? PV[PAR[name]] : [0, 0, 0], p = PV[name];
+    const g = new THREE.Group(); g.position.set(p[0] - pp[0], p[1] - pp[1], p[2] - pp[2]); g.userData.rest = g.position.clone(); par.add(g); J[name] = g;
+    const part = BRAMBLE_PARTS[name]; if (part) { g.add(new THREE.Mesh(part.geo, name === 'lglass' ? glow : mat)); tris += part.tris; pieces++; }
+    return g;
+  };
+  for (const n of Object.keys(PV)) make(n);
+  root.userData = {
+    J, parts: J, rig, mat, glow, tris, pieces, anim: animBramble, act: null, actT: 0, loop: 'idle', blend: 0, walkT: 0,
+    lookT: 3, look: 0, lookTo: 0, swing: 0, swingV: 0,
+    setFlash(v) { const f = Math.max(0, Math.min(1, v)); mat.userData.u.uFlash.value = f; glow.userData.u.uFlash.value = f; },
+    play(name) {
+      const u = root.userData;
+      if (name === 'talk') u.loop = 'talk';
+      else if (name === 'idle' || name === 'stop') { u.loop = 'idle'; if (u.act) u.act = null; }
+      else if (BRAMBLE_ACTS[name]) { u.act = name; u.actT = 0; }
+    }
+  };
+  return root;
+}
+// one-shot moves (keyframes over named channels; any channel left out is 0): wave = right paw up and waving, nod = two head nods
+const BRAMBLE_ACTS = {
+  wave: { dur: 2.2, keys: [[0, {}], [.35, { rz: -2.45, rx: -.5, hz: .08, bz: .04 }], [.6, { rz: -1.95, rx: -.5, hz: .11, bz: .05 }], [.85, { rz: -2.5, rx: -.5, hz: .07, bz: .04 }],
+    [1.1, { rz: -1.95, rx: -.5, hz: .11, bz: .05 }], [1.35, { rz: -2.5, rx: -.5, hz: .07, bz: .04 }], [1.6, { rz: -2.0, rx: -.5, hz: .1, bz: .05 }], [1.85, { rz: -2.3, rx: -.45, hz: .06, bz: .03 }], [2.2, {}]] },
+  nod: { dur: .95, keys: [[0, {}], [.18, { hx: .32 }], [.36, { hx: -.04 }], [.56, { hx: .26 }], [.75, { hx: -.02 }], [.95, {}]] }
+};
+const _brambleE = s => s * s * (3 - 2 * s);
+/* anim(root, t, moving, dt): idle, waddle walk, the one-shots above, the talk loop. userData.bindPose = true freezes the sculpted pose. */
+function animBramble(m, t, moving, dt) {
+  const u = m.userData, J = u.J, cl = x => Math.min(1, Math.max(0, x));
+  const k = u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, dt * 6)), id = 1 - k;
+  u.walkT += dt * 6.2 * k;                                  // a slow, heavy waddle: about one step every 0.5 s
+  const w = u.walkT, s = Math.sin(w), c = Math.cos(w), br = Math.sin(t * 1.9);
+  // occasional look-around while idle: every few seconds pick a new glance (left, right or ahead)
+  u.lookT -= dt; if (u.lookT < 0) { u.lookT = 2.5 + Math.random() * 3.5; u.lookTo = [0, .5, -.5, 0, .3][Math.floor(Math.random() * 5)]; }
+  u.look += (u.lookTo * id * (u.loop === 'talk' ? .3 : 1) - u.look) * Math.min(1, dt * 3);
+  const ch = { rz: 0, rx: 0, hx: 0, hz: 0, bz: 0 };
+  if (u.act) {
+    const A = BRAMBLE_ACTS[u.act]; if (!u.freeze) u.actT += dt; const at = u.actT;
+    if (at >= A.dur) u.act = null;
+    else {
+      let i = 0; while (i < A.keys.length - 2 && at > A.keys[i + 1][0]) i++;
+      const [t0, p0] = A.keys[i], [t1, p1] = A.keys[i + 1], e = _brambleE(cl((at - t0) / (t1 - t0)));
+      for (const q in ch) ch[q] = (p0[q] || 0) + ((p1[q] || 0) - (p0[q] || 0)) * e;
+    }
+  }
+  // talk loop: small irregular nods and a left-paw gesture (palm forward, a little up-and-down)
+  const tk = u.talk = THREE.MathUtils.lerp(u.talk || 0, u.loop === 'talk' ? 1 : 0, Math.min(1, dt * 5));
+  const tn = Math.sin(t * 7.3) * .5 + Math.sin(t * 4.1 + 1) * .5;
+  let bodyRx = .03 * k, bodyRz = s * .085 * k + Math.sin(t * 1.1) * .018 * id + ch.bz, bodyY = Math.abs(c) * .05 * k + br * .006 * id, bodyS = 1 + br * .012 * id;
+  let headRx = .03 * br * id + ch.hx + tk * (.07 * tn + .03), headRy = u.look + tk * .1 * Math.sin(t * 1.3), headRz = -s * .05 * k + ch.hz + Math.sin(t * .9) * .02 * id;
+  let armL = [-s * .35 * k + br * .03 * id - tk * (1.05 + .22 * Math.sin(t * 5.1)), 0, .06 * k + tk * (.3 + .1 * Math.sin(t * 3.3))];
+  let armR = [s * .35 * k + br * .03 * id + ch.rx, 0, -.06 * k + ch.rz];
+  let legL = [s * .42 * k, 0, 0], legR = [-s * .42 * k, 0, 0];
+  // the pack rides the back with a little lag: it bounces on every step, the lantern swings on its peg
+  let packY = -Math.abs(Math.sin(w - .5)) * .045 * k + br * .004 * id, packRx = Math.cos(2 * w - .6) * .05 * k, packRz = Math.sin(w - .4) * .03 * k;
+  const drive = -bodyRz * 2.2 - packRz * 2 + Math.sin(t * 1.7) * .015;
+  u.swingV += ((drive - u.swing) * 28 - u.swingV * 3.2) * dt; u.swing += u.swingV * dt;
+  let lanRz = u.swing, lanRx = Math.sin(2 * w) * .12 * k + Math.sin(t * 1.3) * .02;
+  if (u.bindPose) { bodyRx = bodyRz = bodyY = headRx = headRy = headRz = packY = packRx = packRz = lanRz = lanRx = 0; bodyS = 1; armL = [0, 0, 0]; armR = [0, 0, 0]; legL = [0, 0, 0]; legR = [0, 0, 0]; }
+  J.body.position.set(0, J.body.userData.rest.y + bodyY, 0); J.body.rotation.set(bodyRx, 0, bodyRz); J.body.scale.set(1 + (bodyS - 1) * .5, bodyS, 1 + (bodyS - 1) * .5);
+  J.head.rotation.set(headRx, headRy, headRz);
+  J.armL.rotation.set(...armL); J.armR.rotation.set(...armR);
+  J.legL.rotation.set(...legL); J.legR.rotation.set(...legR);
+  // feet stay planted: the lifted leg is the one swinging forward
+  J.legL.position.y = J.legL.userData.rest.y + Math.max(0, s) * .05 * k; J.legR.position.y = J.legR.userData.rest.y + Math.max(0, -s) * .05 * k;
+  const pr = J.pack.userData.rest; J.pack.position.set(pr.x, pr.y + packY, pr.z); J.pack.rotation.set(packRx, 0, packRz);
+  J.lantern.rotation.set(lanRx, 0, lanRz);
+  u.glow.userData.u.uGlow.value = 1.22 + .05 * Math.sin(t * 9.1) * Math.sin(t * 3.7);
+}
+
+/* ======================= MOSSLUG: slow tank ======================= */
+/* A 1.64M-triangle sculpt fitted to the mosslug turnaround (refs/batch4), painted from the art (flowers placed once on the shell),
+   baked onto this 1,900-triangle game model and one atlas (nearest filtering). Four rigid parts: shell, body, two eyestalks.
+   The body's own material does the crawl ripple, the stretch and the head pulling in (a small vertex-shader bend, no extra parts).
+   Needs: THREE, TEX / window.__TEX (keys mosslug_atlas, mosslug_mesh, mosslug_rig), tex(key). Foot at y=0, faces +z.
+   Moves: idle, crawl (anim moving=true), play('guard') (holds until play('unguard')), play('unguard'), play('hurt'); setFlash(0..1). */
+let MOSSLUG_ATLAS = null, MOSSLUG_PARTS = null, MOSSLUG_RIG = null;
+// the body bend, shared by the shader and by JS (so the eyestalk roots ride on the head): ripple k, stretch s, guard g, time t
+const MOSSLUG_BEND_GLSL = `
+uniform float uT, uCrawl, uStretch, uGuard;
+vec3 mosslugBend(vec3 p) {
+  float foot = 1. - smoothstep(.0, .34, p.y);
+  float ph = p.z * 7. - uT * 6.;
+  p.y += uCrawl * foot * .05 * max(0., sin(ph));
+  p.z += uCrawl * foot * .04 * cos(ph);
+  p.z *= 1. + uStretch; p.y *= 1. - uStretch * .45;
+  float h = smoothstep(.5, .95, p.z) * smoothstep(.45, 1., p.y);
+  p.z -= uGuard * h * .5; p.y -= uGuard * h * .3; p.x *= 1. - uGuard * h * .18;
+  return p;
+}`;
+function mosslugBend(p, u) {
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const q = p.clone(), foot = 1 - sm(0, .34, q.y), ph = q.z * 7 - u.uT.value * 6;
+  q.y += u.uCrawl.value * foot * .05 * Math.max(0, Math.sin(ph)); q.z += u.uCrawl.value * foot * .04 * Math.cos(ph);
+  q.z *= 1 + u.uStretch.value; q.y *= 1 - u.uStretch.value * .45;
+  const h = sm(.5, .95, q.z) * sm(.45, 1, q.y);
+  q.z -= u.uGuard.value * h * .5; q.y -= u.uGuard.value * h * .3; q.x *= 1 - u.uGuard.value * h * .18;
+  return q;
+}
+// same look as Pip's baked material (art shading kept, 30% scene light, dithered fade), plus the hit-flash tint and, for the body, the bend
+function makeMosslugBakeMat(bend) {
+  const m = new THREE.MeshLambertMaterial({ map: MOSSLUG_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 }, uT: { value: 0 }, uCrawl: { value: 0 }, uStretch: { value: 0 }, uGuard: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (bend) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\n' + MOSSLUG_BEND_GLSL)
+      .replace('#include <begin_vertex>', 'vec3 transformed = mosslugBend(vec3(position));');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);\noutgoingLight = mix(outgoingLight, vec3(1., .42, .3), uFlash * .6);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => bend ? 'mosslugBend' : 'mosslugBake';
+  return m;
+}
+function readMosslugMesh() {
+  const T = window.__TEX, s = atob(T.mosslug_mesh.slice(T.mosslug_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    if (name === 'body') g.boundingSphere.radius += .3;                                               // the bend moves it a little
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+function mosslugInit() {
+  if (MOSSLUG_PARTS) return;
+  MOSSLUG_ATLAS = tex('mosslug_atlas', 1); MOSSLUG_ATLAS.wrapS = MOSSLUG_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  MOSSLUG_RIG = JSON.parse(window.__TEX.mosslug_rig); MOSSLUG_PARTS = readMosslugMesh();
+}
+const MOSSLUG_ACTS = { hurt: { dur: .6 } };
+function makeMosslug() {
+  mosslugInit();
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const PV = MOSSLUG_RIG.pivots, mat = makeMosslugBakeMat(false), bodyMat = makeMosslugBakeMat(true), parts = {}; let tris = 0, pieces = 0;
+  const grp = (name, m) => {
+    const g = new THREE.Group(), p = PV[name]; g.position.set(p[0], p[1], p[2]); rig.add(g); parts[name] = g; g.userData.rest = g.position.clone();
+    const part = MOSSLUG_PARTS[name]; g.add(new THREE.Mesh(part.geo, m)); tris += part.tris; pieces++;
+    return g;
+  };
+  grp('body', bodyMat); grp('shell', mat); grp('eyeR', mat); grp('eyeL', mat);
+  root.userData = {
+    parts, rig, mat, bodyMat, tris, pieces, anim: animMosslug, act: null, actT: 0, guardOn: false, guard: 0,
+    setFlash(v) { mat.userData.u.uFlash.value = v; bodyMat.userData.u.uFlash.value = v; },
+    play(name) {
+      if (name === 'guard') this.guardOn = true;
+      else if (name === 'unguard') this.guardOn = false;
+      else if (MOSSLUG_ACTS[name]) { this.act = name; this.actT = 0; }
+    }
+  };
+  return root;
+}
+/* anim(root, t, moving, dt): idle sway, slow crawl (foot ripple + stretch/contract + swaying eyestalks), guard / unguard, hurt */
+function animMosslug(m, t, moving, dt) {
+  const u = m.userData, P = u.parts, U = u.bodyMat.userData.u, sm = x => x * x * (3 - 2 * x), cl = x => Math.min(1, Math.max(0, x));
+  const k = u.blend = THREE.MathUtils.lerp(u.blend || 0, moving ? 1 : 0, Math.min(1, dt * 4));
+  // guard: eyestalks and head pull in over ~.45 s, the shell settles down on the body; unguard pushes them back out
+  u.guard += (u.guardOn ? 1 : -1) * dt / .45; u.guard = cl(u.guard); const g = sm(u.guard), go = 1 - g;
+  const w = t * 3.6, s = Math.sin(w);                                       // one stretch / contract every 1.75 s
+  let stretch = (.085 * s * k + .012 * Math.sin(t * 1.7) * (1 - k)) * go, crawl = k * go;
+  let shellY = -.13 * g + .025 * Math.max(0, -s) * k * go, shellRx = .05 * g, shellRz = 0, shellZ = 0;
+  let sway = (.1 * k + .06 * (1 - k)) * go, stalkRx = -1.15 * g, stalkS = 1 - .72 * g, recoil = 0;
+  if (u.act) {
+    if (!u.freeze) u.actT += dt; const at = u.actT;
+    if (u.act === 'hurt') {
+      const h = Math.sin(Math.PI * cl(at / .6)), j = Math.sin(at * 38) * (1 - cl(at / .6));
+      stretch -= .07 * h; shellRz += .06 * j; shellRx -= .05 * h; shellY -= .04 * h; recoil = .55 * h * go; shellZ -= .04 * h;
+      u.setFlash(Math.max(0, 1 - at / .18));
+    }
+    if (at >= MOSSLUG_ACTS[u.act].dur) { u.act = null; u.setFlash(0); }
+  }
+  if (u.bindPose) { stretch = crawl = shellY = shellRx = shellRz = shellZ = sway = stalkRx = recoil = 0; stalkS = 1; U.uGuard.value = 0; }
+  U.uT.value = t; U.uCrawl.value = crawl; U.uStretch.value = stretch; if (!u.bindPose) U.uGuard.value = g;
+  // the shell rides the middle of the back: it moves with the stretch at its own pivot
+  const sr = P.shell.userData.rest; P.shell.position.set(sr.x, sr.y * (1 - stretch * .45) + shellY, sr.z * (1 + stretch) + shellZ); P.shell.rotation.set(shellRx, 0, shellRz);
+  for (const [name, side] of [['eyeL', 1], ['eyeR', -1]]) {
+    const e = P[name], q = mosslugBend(e.userData.rest, U); e.position.copy(q);
+    e.rotation.set(stalkRx - recoil + Math.sin(t * 1.9 + side) * sway * .6, 0, Math.sin(t * 1.3 + side * 1.7) * sway);
+    e.scale.setScalar(stalkS);
+  }
+}
+
+/* ======================= GEAR: Clover Blade (Pip's sword) + Star Compass (findable item) ======================= */
+/* Both sculpted dense (sword 1.74 M triangles, compass 1.69 M), painted straight from the user's sheets (refs/batch1/blade_a_clover_guard.png,
+   refs/batch4/star_compass_a.png), then baked onto these small game meshes with ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (the blade's green edge, the compass needle); uGlow lights those texels.
+   Needs: THREE, window.__TEX (keys gear_atlas, gear_mesh, gear_rig), tex(key).
+   makeCloverBlade(): origin = centre of the grip, blade along +y, flat facing +z, 0.925 long - a drop-in for makeSword():
+     const sword = makeCloverBlade(); sword.rotation.set(1.0, 0, 0); sword.scale.setScalar(1.3); J.handL.add(sword);
+     The green edge glows with a soft pulse on its own (no anim call needed); play('glint') = a quick bright flash along the edge (e.g. on a hit).
+   makeStarCompass({ open = true }): origin = centre of the case, standing upright, face toward +z, ~0.6 across.
+     Three rigid parts: case, lid (hinged at the top), needle. play('open') / play('close') swing the lid; while open the
+     needle glows and slowly turns (with a little settle wobble). The scene adds the pickup spin and bob. */
+let GEAR_ATLAS = null, GEAR_PARTS = null, GEAR_RIG = null;
+const GEAR_LID_OPEN = 2.51;            // lid angle when open (radians, 0 = shut), fitted to the open drawing
+function gearRig() { if (!GEAR_RIG) GEAR_RIG = JSON.parse(window.__TEX.gear_rig); return GEAR_RIG; }
+function gearInit() {
+  if (GEAR_PARTS) return;
+  GEAR_ATLAS = tex('gear_atlas', 1); GEAR_ATLAS.wrapS = GEAR_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  gearRig(); GEAR_PARTS = gearReadMesh();
+}
+function gearReadMesh() {
+  const T = window.__TEX, s = atob(T.gear_mesh.slice(T.gear_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) + hit-flash tint + glow from the atlas alpha mask.
+function makeGearBakeMat(key) {
+  const m = new THREE.MeshLambertMaterial({ map: GEAR_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 }, uGlow: { value: 0 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - diffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * .9 + vec3(.12, .1, .02)) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .42, .3), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'gearBake';
+  return m;
+}
+function makeCloverBlade() {
+  gearInit();
+  const root = new THREE.Group(), mat = makeGearBakeMat(), part = GEAR_PARTS.sword, mesh = new THREE.Mesh(part.geo, mat);
+  root.add(mesh);
+  // the edge glow runs by itself (so the sword glows in Pip's hand without any extra call): a soft pulse, plus the glint after play('glint')
+  let glintAt = -1e9;
+  mesh.onBeforeRender = () => { const t = performance.now() / 1000, g = Math.max(0, 1 - (t - glintAt) * 2.6);
+    mat.userData.u.uGlow.value = .42 + .1 * Math.sin(t * 2.3) + g * 1.2; };
+  mat.userData.u.uGlow.value = .42;
+  root.userData = {
+    tris: part.tris, pieces: 1, mat,
+    anim() {},                                   // nothing to move: the glow pulse is driven in onBeforeRender
+    play(name) { if (name === 'glint') glintAt = performance.now() / 1000; },
+    setFlash(v) { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); }
+  };
+  return root;
+}
+function makeStarCompass({ open = true } = {}) {
+  gearInit();
+  const root = new THREE.Group(), mat = makeGearBakeMat(), PV = gearRig().pivots, J = {};
+  let tris = 0;
+  for (const n of ['case', 'lid', 'needle']) {
+    const g = new THREE.Group(), p = PV[n]; g.position.set(p[0], p[1], p[2]); root.add(g); J[n] = g;
+    g.add(new THREE.Mesh(GEAR_PARTS[n].geo, mat)); tris += GEAR_PARTS[n].tris;
+  }
+  root.userData = {
+    J, parts: J, mat, tris, pieces: 3, open: open ? 1 : 0, want: open ? 1 : 0, lidV: 0, spin: 0, spinV: 0, needle: 0,
+    anim: animStarCompass,
+    play(name) { const u = root.userData; if (name === 'open') { u.want = 1; u.spinV += 2.2; } else if (name === 'close') u.want = 0; },
+    setFlash(v) { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); }
+  };
+  animStarCompass(root, 0, false, 0);
+  return root;
+}
+/* anim(root, t, moving, dt): the lid swings toward its target on a damped spring (a small bounce at the end of the swing), the needle
+   glows and drifts round while open, and settles with a little wobble. userData.freeze = true holds the current pose (test hook);
+   userData.lidOverride / needleOverride set them directly. */
+function animStarCompass(m, t, moving, dt) {
+  const u = m.userData, J = u.J; dt = Math.min(dt || 0, .05);
+  if (!u.freeze) {
+    u.lidV += ((u.want - u.open) * 95 - u.lidV * 13) * dt; u.open += u.lidV * dt;
+    if (u.want === 0 && u.open < 0) { u.open = 0; u.lidV = Math.abs(u.lidV) * .25; }       // the lid knocks shut
+    u.open = Math.min(1.06, u.open);
+    const o = THREE.MathUtils.clamp(u.open, 0, 1);
+    // needle: a slow steady turn while open, plus a sprung wobble that every open kicks off
+    u.spinV += (-u.spin * 30 - u.spinV * 3.5) * dt; u.spin += u.spinV * dt;
+    u.needle += dt * .45 * o;
+  }
+  const o = THREE.MathUtils.clamp(u.open, 0, 1);
+  J.lid.rotation.x = -(u.lidOverride ?? Math.max(0, u.open) * GEAR_LID_OPEN);
+  J.needle.rotation.z = u.needleOverride ?? (u.needle + u.spin * .35);
+  const tw = Math.sin(t * 3.1) * .5 + Math.sin(t * 7.7 + 1) * .25;
+  u.mat.userData.u.uGlow.value = u.glowOverride ?? (o * o * (.6 + .12 * tw));
+}
+const GEAR_LIST = [
+  { key: 'cloverBlade', label: 'Clover Blade', make: makeCloverBlade, get tris() { return gearRig().sword; } },
+  { key: 'starCompass', label: 'Star Compass', make: makeStarCompass, get tris() { return gearRig().compass; } }
+];
+
+/* ======================= CHARMS: Ember Acorn + Gale Feather (magic items for Pip). Each is a faceted game shape fitted to its sheet (B),
+   sculpted dense (1.16 million triangles for the pair), painted from the art and baked back onto these game shapes and ONE shared atlas
+   (nearest filtering). The atlas alpha is a glow mask (the acorn's cracks, the feather's soft glow); a swatch strip under the atlas holds
+   the fire-trail and wind-ribbon colours read from the art. Paste after the other model code in app.js.
+   Needs: THREE, TEX (window.__TEX with charms_atlas, charms_mesh, charms_rig), tex(key). Both face +z.
+   makeEmberAcorn(): origin at the centre of the acorn body, 0.5 units tall (stem tip +.31, point -.20). anim = cracks pulse and flicker;
+     play('throw') = tumble forward + a short trail of flame flecks streaming behind it (along userData.trailDir, default -z = behind
+     a throw toward +z; the flecks live in the acorn's own space, so when the game moves the acorn forward they are left behind).
+   makeGaleFeather(): origin at the middle of the quill, 0.9 units tall. anim = soft glow shimmer + a little flutter; the wind ribbons
+     (an optional part: userData.ribbons, hide it with userData.showRibbons(false)) orbit the feather; play('gust') flares them out and
+     streams them along userData.gustDir (default +x, as in the gust drawing), with a glow flash.
+   setFlash(0..1) = hit tint (same as the creatures). Pickup spin and bob are left to the scene. ======================= */
+let CHARMS_ATLAS = null, CHARMS_PARTS = null, CHARMS_RIG = null;
+function charmsInit() {
+  if (CHARMS_PARTS) return;
+  CHARMS_ATLAS = tex('charms_atlas', 1); CHARMS_ATLAS.wrapS = CHARMS_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  CHARMS_RIG = JSON.parse(TEX.charms_rig); CHARMS_PARTS = charmsReadMesh();
+}
+function charmsReadMesh() {
+  const s = atob(TEX.charms_mesh.slice(TEX.charms_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+const charmsTris = key => { const T = JSON.parse(TEX.charms_rig).tris; return key === 'acorn' ? T.acorn : T.feather + T.rib0 + T.rib1 + T.rib2 + T.shards; };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha
+// (255 = no glow, 55 = full). uGlow scales the glow, uTint is the glow's colour (warm ember / cool wind); opt.double = both sides, opt.clear = see-through (wind ribbons), opt.lit = scene light share.
+function makeCharmsMat(opt = {}) {
+  const m = new THREE.MeshLambertMaterial({ map: CHARMS_ATLAS, flatShading: true, side: opt.double ? THREE.DoubleSide : THREE.FrontSide,
+    transparent: !!opt.clear, opacity: opt.clear ? opt.clear : 1, depthWrite: !opt.clear });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .32, .06])) } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = opacity;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.2 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'charmsBake' + (opt.double ? 'D' : '') + (opt.clear ? 'C' : '');
+  return m;
+}
+const _charmsV = new THREE.Vector3(), _charmsQ = new THREE.Quaternion(), _charmsE = new THREE.Euler();
+/* ---------------- Ember Acorn ---------------- */
+const CHARMS_FLECKS = 36;
+function makeEmberAcorn() {
+  charmsInit();
+  const root = new THREE.Group(), body = new THREE.Group(); body.rotation.order = 'ZXY'; root.add(body);
+  const mat = makeCharmsMat({ glow: .7 }), P = CHARMS_PARTS.acorn; body.add(new THREE.Mesh(P.geo, mat));
+  // flame flecks: one merged mesh of small faceted diamonds, positions rewritten each frame; colour = trail swatch by age (hot -> cool)
+  const N = CHARMS_FLECKS, pos = new Float32Array(N * 24 * 3), uv = new Float32Array(N * 24 * 2), nrm = new Float32Array(N * 24 * 3).fill(.577);
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  fg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); fg.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(N * 24 * 3).fill(255), 3, true));
+  fg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4);
+  const fmat = makeCharmsMat({ glow: .3, lit: .1 }), trail = new THREE.Mesh(fg, fmat); trail.frustumCulled = false; root.add(trail);
+  const flecks = []; for (let i = 0; i < N; i++) flecks.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), age: 0, life: 1, s: 0, q: new THREE.Quaternion() });
+  root.userData = { body, mat, fmat, trail, flecks, emit: 0, act: null, actT: 0, spin: 0, trailDir: new THREE.Vector3(0, 0, -1), trailSpeed: 2.4,
+    tris: P.tris, fxTris: N * 8, pieces: 2,       // fxTris: the flame-fleck trail, drawn only while it is alight
+    anim: (m, t, moving, dt) => charmsAnimAcorn(root, t, dt),
+    play: name => { if (name === 'throw') { const u = root.userData; u.act = 'throw'; u.actT = 0; u.emit = 0; } },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+const _charmsX = new THREE.Vector3(1, 0, 0), _charmsD = new THREE.Vector3(), _charmsR = new THREE.Quaternion();
+function charmsAlign(q, dir, roll) { _charmsD.copy(dir).normalize(); q.setFromUnitVectors(_charmsX, _charmsD); q.multiply(_charmsR.setFromAxisAngle(_charmsX, roll)); }
+const CHARMS_OCTA = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const CHARMS_OCTA_FACES = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]];
+function charmsAnimAcorn(root, t, dt) {
+  const u = root.userData, P = u.pose, R = CHARMS_RIG;     // u.pose = test hook { t, act, at, still, tumble:[rx,ry,rz] }
+  const tt = P && P.t !== undefined ? P.t : t;
+  // cracks: a slow pulse with a quick flicker on top
+  u.mat.userData.u.uGlow.value = P && P.still ? .55 : .55 + .28 * Math.sin(tt * 2.6) + .1 * Math.sin(tt * 9.3 + 1.7) * Math.sin(tt * 3.1);
+  // throw: tip forward (cap leading, as in the throw drawing) and spin fast about its own axis while the flame trail streams out
+  let k = 0, at = 0; const act = P && P.act ? P.act : u.act;
+  if (act === 'throw') {
+    if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > 1.15) u.act = null; }
+    k = Math.min(1, at / .12) * Math.min(1, Math.max(0, (1.15 - at) / .25));
+  }
+  if (P && P.tumble) u.body.rotation.set(P.tumble[0], P.tumble[1], P.tumble[2]);
+  else {
+    if (!P) u.spin += dt * (1.2 + 13 * k);
+    u.body.rotation.set(.6 * k, P ? (P.spin || 0) : u.spin * (k > 0 ? 1 : 0) % (Math.PI * 2), 0);
+    if (k === 0 && !P) { u.spin = 0; u.body.rotation.y = 0; }
+  }
+  // flecks: spawn while throwing, drift along trailDir, rise a little, shrink and cool from yellow-white to deep orange
+  const F = u.flecks;
+  if (P && P.act === 'throw') {            // frozen frame for the proof pictures: lay out a trail as it would be at time at
+    const rng = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    for (let i = 0; i < F.length; i++) {
+      const f = F[i], born = i * .024, age = at - born; f.life = .38 + .22 * rng(i);
+      f.on = age > 0 && age < f.life; if (!f.on) continue; f.age = age;
+      const sp = 1 - Math.exp(-2.2 * age);    // the same drag as the live trail
+      f.p.set((rng(i + 7) - .5) * .13, (rng(i + 3) - .5) * .13 + age * age * .2 + sp * .12, (rng(i + 5) - .5) * .13).addScaledVector(u.trailDir, sp / 2.2 * u.trailSpeed * (.75 + .5 * rng(i + 9)));
+      f.s = .026 + .03 * rng(i + 11); charmsAlign(f.q, u.trailDir, rng(i) * 6);
+    }
+  } else {
+    if (k > .2) { u.emit += dt * 45; while (u.emit >= 1) { u.emit -= 1; const f = F.find(x => !x.on); if (!f) break;
+      f.on = true; f.age = 0; f.life = .38 + Math.random() * .25; f.s = .026 + Math.random() * .03;
+      f.p.set((Math.random() - .5) * .14, (Math.random() - .5) * .14, (Math.random() - .5) * .14);
+      f.v.copy(u.trailDir).multiplyScalar(u.trailSpeed * (.75 + .5 * Math.random())).add(_charmsV.set((Math.random() - .5) * .5, .25 + Math.random() * .3, (Math.random() - .5) * .5));
+      charmsAlign(f.q, f.v, Math.random() * 6); } }
+    for (const f of F) if (f.on) { f.age += dt; if (f.age >= f.life) { f.on = false; continue; } f.p.addScaledVector(f.v, dt); f.v.multiplyScalar(Math.max(0, 1 - 2.2 * dt)); f.v.y += .4 * dt; }
+  }
+  const pos = u.trail.geometry.attributes.position.array, uv = u.trail.geometry.attributes.uv.array, TU = R.trailUV;
+  for (let i = 0; i < F.length; i++) {
+    const f = F[i], a = f.on ? f.age / f.life : 1, s = f.on ? f.s * Math.pow(1 - a, .6) : 0, c = TU[Math.min(TU.length - 1, Math.floor(a * TU.length))];
+    for (let j = 0; j < 8; j++) for (let e = 0; e < 3; e++) {
+      const o = (i * 24 + j * 3 + e), q = CHARMS_OCTA[CHARMS_OCTA_FACES[j][e]];
+      _charmsV.set(q[0] * s * 2.2, q[1] * s, q[2] * s * .7).applyQuaternion(f.q).add(f.p);     // stretched along the trail
+      pos[o * 3] = _charmsV.x; pos[o * 3 + 1] = _charmsV.y; pos[o * 3 + 2] = _charmsV.z; uv[o * 2] = c[0]; uv[o * 2 + 1] = c[1];
+    }
+  }
+  u.trail.geometry.attributes.position.needsUpdate = true; u.trail.geometry.attributes.uv.needsUpdate = true; u.trail.visible = F.some(f => f.on);
+}
+/* ---------------- Gale Feather ---------------- */
+function makeGaleFeather() {
+  charmsInit();
+  const root = new THREE.Group(), body = new THREE.Group(), ribbons = new THREE.Group(); root.add(body); root.add(ribbons);
+  const COOL = [.16, .3, .45], mat = makeCharmsMat({ double: true, glow: .3, tint: COOL }), rmat = makeCharmsMat({ double: true, clear: .8, glow: .4, lit: .2, tint: COOL });
+  body.add(new THREE.Mesh(CHARMS_PARTS.feather.geo, mat));
+  const ribs = [];
+  for (const n of ['rib0', 'rib1', 'rib2', 'shards']) { const g = new THREE.Group(), me = new THREE.Mesh(CHARMS_PARTS[n].geo, rmat); me.renderOrder = 2; g.add(me); ribbons.add(g); ribs.push(g); }
+  root.userData = { body, ribbons, ribs, mat, rmat, act: null, actT: 0, orbit: 0, gustDir: new THREE.Vector3(1, 0, 0),
+    tris: charmsTris('feather'), pieces: 5,
+    anim: (m, t, moving, dt) => charmsAnimFeather(root, t, dt),
+    play: name => { if (name === 'gust') { const u = root.userData; u.act = 'gust'; u.actT = 0; } },
+    showRibbons: on => { ribbons.visible = on; },
+    setFlash: v => { mat.userData.u.uFlash.value = rmat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+function charmsAnimFeather(root, t, dt) {
+  const u = root.userData, P = u.pose;                     // u.pose = test hook { t, act, at, still }
+  const tt = P && P.t !== undefined ? P.t : t, still = P && P.still;
+  let k = 0; const act = P && P.act ? P.act : u.act;
+  if (act === 'gust') {
+    let at; if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > 1.0) u.act = null; }
+    k = Math.min(1, at / .1) * Math.min(1, Math.max(0, (1.0 - at) / .45));
+  }
+  // feather: soft shimmer and a little flutter (it leans into the gust)
+  u.mat.userData.u.uGlow.value = still ? .3 : .28 + .07 * Math.sin(tt * 2.1) + .5 * k;
+  u.body.rotation.set(still ? 0 : Math.sin(tt * 1.7) * .04, still ? 0 : Math.sin(tt * 1.1) * .06, still ? 0 : Math.sin(tt * 2.3) * .035 - .1 * k);
+  // ribbons: orbit the feather, each at its own pace and bob; the gust spins them up, flares them out and streams them along gustDir
+  if (!P) u.orbit += dt * (1.1 + 5 * k);
+  const orb = P ? (P.orbit || 0) : u.orbit;
+  u.ribbons.rotation.y = still ? 0 : orb;
+  u.ribs.forEach((g, i) => {
+    const lag = Math.max(0, k - i * .08), fl = still ? 0 : lag;
+    g.rotation.y = still ? 0 : Math.sin(tt * (.7 + i * .23) + i) * .25 + orb * (i % 2 ? .35 : -.2);
+    g.position.set(0, still ? 0 : Math.sin(tt * (1.3 + i * .4) + i * 2) * .025, 0);
+    g.scale.set(1 + .55 * fl, 1 + .2 * fl, 1 + .55 * fl); g.rotation.z = (i % 2 ? .35 : -.3) * fl;
+  });
+  // stream: offset in the feather's own frame along gustDir (undo the orbit so the stream keeps its direction)
+  _charmsV.copy(u.gustDir).multiplyScalar(.12 * k).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -u.ribbons.rotation.y);
+  u.ribs.forEach((g, i) => g.position.addScaledVector(_charmsV, 1 + i * .25));
+  u.rmat.userData.u.uGlow.value = .4 + .6 * k; u.rmat.opacity = .8 + .15 * k;
+}
+const CHARMS_LIST = [
+  { key: 'emberAcorn', label: 'Ember Acorn', make: makeEmberAcorn, get tris() { return charmsTris('acorn'); }, acts: ['throw'] },
+  { key: 'galeFeather', label: 'Gale Feather', make: makeGaleFeather, get tris() { return charmsTris('feather'); }, acts: ['gust'] }
+];
+
+/* ======================= RELICS: Glowcap Lantern + Thistle Shield (items for Pip). Each is a faceted game shape fitted to its sheet,
+   sculpted dense (1.0 million triangles for the pair), painted from the art and baked back onto these game shapes and ONE shared atlas
+   (nearest filtering). The atlas alpha is a glow mask (the lantern's mushroom, stem, glass and moss); a swatch strip under the atlas holds
+   the teal glow-circle colours read from the lantern sheet's third drawing. Paste after the other model code in app.js.
+   Needs: THREE, TEX (window.__TEX with relics_atlas, relics_mesh, relics_rig), tex(key). Both face +z.
+   makeGlowcapLantern(): origin at the top of the handle loop (hang it from a paw there); it hangs down to y = -0.70 (feet).
+     anim = the mushroom and glass glow with a gentle pulse, a slight hanging sway. play('reveal') = the glow flares bright and settles
+     (about 1.6 s). Optional ground ring: userData.showRing(true / false), userData.ring is the mesh (it sits at the feet, y = -0.70;
+     set userData.ring.position.y to put it on the ground below a carried lantern; it does not sway with the lantern).
+   makeThistleShield(): origin at the centre of the arm loop on the back, front (thistle) toward +z; 0.75 units across thorn tip to tip.
+     play('block') = a quick shudder back along -z with a gold-white flash (about 0.4 s). No idle motion of its own.
+   setFlash(0..1) = hit tint (same as the creatures). Pickup spin and bob are left to the scene. ======================= */
+let RELICS_ATLAS = null, RELICS_PARTS = null, RELICS_RIG = null;
+function relicsInit() {
+  if (RELICS_PARTS) return;
+  RELICS_ATLAS = tex('relics_atlas', 1); RELICS_ATLAS.wrapS = RELICS_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  RELICS_RIG = JSON.parse(TEX.relics_rig); RELICS_PARTS = relicsReadMesh();
+}
+function relicsReadMesh() {
+  const s = atob(TEX.relics_mesh.slice(TEX.relics_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (name === 'lring') { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // ring brightness per vertex
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+const relicsTris = key => { const T = JSON.parse(TEX.relics_rig).tris; return key === 'lantern' ? T.lbody + T.lleaf + T.lglow + T.lglass : T.sbody; };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha (255 = none, 55 = full).
+// uGlow scales the glow, uTint is its colour; uSpark adds a gold-white flash (the shield's block). opt.double = both sides,
+// opt.clear = see-through (the lantern glass, opacity = opt.clear; its far panels, seen from inside, opt.backOp times as solid), opt.lit = scene light share.
+function makeRelicsMat(opt = {}) {
+  const m = new THREE.MeshLambertMaterial({ map: RELICS_ATLAS, flatShading: true, side: opt.double ? THREE.DoubleSide : THREE.FrontSide,
+    transparent: !!opt.clear, opacity: opt.clear ? opt.clear : 1, depthWrite: !opt.clear });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uSpark: { value: 0 }, uBackOp: { value: opt.backOp ?? 1 },
+    uTint: { value: new THREE.Color(...(opt.tint || [.05, .45, .38])) } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow, uSpark, uBackOp; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = gl_FrontFacing ? opacity : opacity * uBackOp;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight += vec3(1., .86, .5) * uSpark * .22;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'relicsBake' + (opt.double ? 'D' : '') + (opt.clear ? 'C' : '');
+  return m;
+}
+// the ground ring: additive, colour = the glow circle's colours from the art (swatches), brightness fades to 0 at the rim
+function makeRelicsRingMat() {
+  const m = new THREE.MeshBasicMaterial({ map: RELICS_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uRing: { value: .6 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uRing;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uRing * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'relicsRing';
+  return m;
+}
+/* ---------------- Glowcap Lantern ---------------- */
+function makeGlowcapLantern() {
+  relicsInit();
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const P = RELICS_PARTS, mat = makeRelicsMat(), leafMat = makeRelicsMat({ double: true }),
+    glowMat = makeRelicsMat({ glow: 1, lit: .15 }), glassMat = makeRelicsMat({ double: true, clear: .34, backOp: 2.4, glow: .45, lit: .25 }), ringMat = makeRelicsRingMat();
+  body.add(new THREE.Mesh(P.lbody.geo, mat)); body.add(new THREE.Mesh(P.lleaf.geo, leafMat)); body.add(new THREE.Mesh(P.lglow.geo, glowMat));
+  const glass = new THREE.Mesh(P.lglass.geo, glassMat); glass.renderOrder = 2; body.add(glass);
+  const ring = new THREE.Mesh(P.lring.geo, ringMat); ring.renderOrder = 3; ring.visible = false; root.add(ring);
+  const mats = [mat, leafMat, glowMat, glassMat];
+  root.userData = { body, ring, mats, glowMat, glassMat, ringMat, act: null, actT: 0,
+    tris: relicsTris('lantern'), ringTris: P.lring.tris, pieces: 4,      // ringTris: the optional ground ring, drawn only while shown
+    anim: (m, t, moving, dt) => relicsAnimLantern(root, t, dt),
+    play: name => { if (name === 'reveal') { const u = root.userData; u.act = 'reveal'; u.actT = 0; } },
+    showRing: on => { ring.visible = !!on; },
+    setFade: v => { for (const x of [...mats, ringMat]) x.userData.u.uFade.value = v; },
+    setFlash: v => { for (const x of mats) x.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+function relicsAnimLantern(root, t, dt) {
+  const u = root.userData, P = u.pose;                    // u.pose = test hook { t, act, at, still }
+  const tt = P && P.t !== undefined ? P.t : t, still = P && P.still;
+  // reveal: quick rise, short hold, slow settle
+  let k = 0; const act = P && P.act ? P.act : u.act;
+  if (act === 'reveal') {
+    let at; if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > 1.6) u.act = null; }
+    k = Math.min(1, at / .15) * (at < .45 ? 1 : Math.max(0, 1 - (at - .45) / 1.15) ** 1.5);
+  }
+  const pulse = still ? 0 : Math.sin(tt * 2.2) * .5 + Math.sin(tt * 5.3 + 1.3) * .12;
+  u.glowMat.userData.u.uGlow.value = .85 + .22 * pulse + 1.5 * k;
+  u.glassMat.userData.u.uGlow.value = .45 + .12 * pulse + 3.2 * k;           // the glass fills with teal light
+  u.glassMat.userData.u.uTint.value.setRGB(.05 - .05 * k, .45 + .3 * k, .38 + .2 * k);
+  if (!u.glassMat.userData.keep) u.glassMat.opacity = .34 + .4 * k;
+  u.ringMat.userData.u.uRing.value = .55 + .08 * pulse + .75 * k;
+  const s = 1 + .3 * k; u.ring.scale.set(s, 1, s);
+  // a slight hanging sway about the handle top
+  u.body.rotation.set(still ? 0 : Math.sin(tt * 1.1 + .4) * .025, 0, still ? 0 : Math.sin(tt * 1.3) * .035);
+}
+/* ---------------- Thistle Shield ---------------- */
+function makeThistleShield() {
+  relicsInit();
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const mat = makeRelicsMat(); body.add(new THREE.Mesh(RELICS_PARTS.sbody.geo, mat));
+  root.userData = { body, mat, act: null, actT: 0,
+    tris: relicsTris('shield'), pieces: 1,
+    anim: (m, t, moving, dt) => relicsAnimShield(root, t, dt),
+    play: name => { if (name === 'block') { const u = root.userData; u.act = 'block'; u.actT = 0; } },
+    setFade: v => { mat.userData.u.uFade.value = v; },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+function relicsAnimShield(root, t, dt) {
+  const u = root.userData, P = u.pose;                    // u.pose = test hook { act, at }
+  let at = -1; const act = P && P.act ? P.act : u.act;
+  if (act === 'block') { if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > .42) u.act = null; } }
+  if (at < 0) { u.body.position.set(0, 0, 0); u.body.rotation.set(0, 0, 0); u.mat.userData.u.uSpark.value = 0; return; }
+  // knocked back fast, then shudders out: a decaying shake about x and y, flash peaking on impact
+  const push = at < .05 ? at / .05 : Math.exp(-(at - .05) * 9), shake = Math.exp(-at * 7) * Math.sin(at * 70);
+  u.body.position.set(shake * .008, 0, -.05 * push);
+  u.body.rotation.set(-.12 * push + .05 * shake, .06 * Math.exp(-at * 7) * Math.sin(at * 55 + 1), .03 * shake);
+  u.mat.userData.u.uSpark.value = Math.max(0, at < .04 ? at / .04 : Math.exp(-(at - .04) * 14));
+}
+const RELICS_LIST = [
+  { key: 'glowcapLantern', label: 'Glowcap Lantern', make: makeGlowcapLantern, get tris() { return relicsTris('lantern'); }, acts: ['reveal'] },
+  { key: 'thistleShield', label: 'Thistle Shield', make: makeThistleShield, get tris() { return relicsTris('shield'); }, acts: ['block'] }
+];
+
+/* ======================= FINDS: Treasure Chest, Mossy Pedestal, Sparkle Ring, Cracked Boulder (findable things for Pip's world).
+   Fitted to the user's findables sheet (A, the clearer one), sculpted dense (2.0 million triangles for the group), painted from the art
+   and baked back onto these faceted game shapes and ONE shared atlas (nearest filtering). The atlas alpha is a glow mask (the pedestal's
+   disc, the boulder's crack window); a swatch strip under the atlas holds the light colours read from the art (chest burst, sparkle
+   ring and stars, pedestal light, the boulder's hidden light), used by the additive effect meshes. Paste after the other model code in app.js.
+   Needs: THREE, TEX (window.__TEX with finds_atlas, finds_mesh, finds_rig), tex(key). Everything faces +z, base at y = 0.
+   makeTreasureChest(): 0.9 units wide. The lid is its own rigid part hinged at the back (userData.lidPivot).
+     play('open') = the lid swings open over 0.6 s and a golden light burst pours out (rays + sparkle bits), then glows softly while open;
+     play('close') = the lid shuts (0.45 s) and the light goes out.
+   makePedestal(): 0.9 units tall. userData.itemAnchor (an Object3D above the glowing disc, where the drawing's acorn floats): parent a
+     Star Compass or Ember Acorn there; anim() bobs and slowly spins whatever is on it, the disc and its light pulse.
+   makeSparkleRing(): the glowing pickup ring, 1.0 units across, base at y = 0.01, with the drawn stars (they always face the camera).
+     anim = slow turn + pulse + twinkle. play('collect') = bursts outward and fades (0.7 s), then stays hidden; play('reset') shows it again.
+   makeCrackedBoulder(): 1.2 units tall, 5 chunks. anim = the crack's light pulses. play('break') = the chunks fly outward, fall, tumble and
+     fade (1.3 s), leaving the hidden light; userData.secretAnchor marks where the hidden thing sits (parent an item there);
+     play('reset') puts the boulder back together.
+   setFlash(0..1) = hit tint (same as the creatures), setFade(0..1) = dithered fade. ======================= */
+let FINDS_ATLAS = null, FINDS_PARTS = null, FINDS_RIG = null;
+const FINDS_FX = ['cburst', 'cspark', 'rring', 'rstar', 'rsq', 'bglow', 'bstar'];
+function findsInit() {
+  if (FINDS_PARTS) return;
+  FINDS_ATLAS = tex('finds_atlas', 1); FINDS_ATLAS.wrapS = FINDS_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  FINDS_RIG = JSON.parse(TEX.finds_rig); FINDS_PARTS = findsReadMesh();
+}
+function findsReadMesh() {
+  const s = atob(TEX.finds_mesh.slice(TEX.finds_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 8192;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255), bright = new Float32Array(nv).fill(1);
+    if (FINDS_FX.includes(name)) { for (let i = 0; i < nv; i++) { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; bright[i] = a[o + i] / 255; } o += nv; }   // effect brightness per vertex
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // effect brightness; also lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos, uv, idx, bright };
+  }
+  return out;
+}
+const findsTris = names => names.reduce((s, n) => s + FINDS_PARTS[n].tris, 0);
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha (255 = none, 55 = full).
+// uGlow scales the glow, uTint is its colour.
+function makeFindsMat(opt = {}) {
+  const m = new THREE.MeshLambertMaterial({ map: FINDS_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'findsBake';
+  return m;
+}
+// additive light (rays, ring, stars, glows): colour = the swatch read from the art, times the per-vertex brightness, times uAmt
+function makeFindsFxMat(amt = 1) {
+  const m = new THREE.MeshBasicMaterial({ map: FINDS_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'findsFx';
+  return m;
+}
+// camera-facing sprites (stars, sparkle squares) merged into one mesh: the vertices are rebuilt each frame from the last camera seen
+const _findsQ = new THREE.Quaternion(), _findsQ2 = new THREE.Quaternion(), _findsV = new THREE.Vector3(), _findsX = new THREE.Vector3(), _findsY = new THREE.Vector3();
+function makeFindsSprites(list, mat) {
+  // list: [{ tmpl, p: Vector3, sx, sy, k }]  (k = brightness scale)
+  let nv = 0, nt = 0; for (const s of list) { const T = FINDS_PARTS[s.tmpl]; nv += T.pos.length / 3; nt += T.tris; }
+  const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 3), idx = new Uint16Array(nt * 3);
+  let ov = 0, ot = 0;
+  for (const s of list) { const T = FINDS_PARTS[s.tmpl], n = T.pos.length / 3; s.o = ov; s.n = n; s.T = T;
+    uv.set(T.uv, ov * 2); for (let i = 0; i < n; i++) col[(ov + i) * 3] = col[(ov + i) * 3 + 1] = col[(ov + i) * 3 + 2] = Math.round(T.bright[i] * 255 * Math.min(1, s.k ?? 1));
+    for (let i = 0; i < T.idx.length; i++) idx[ot + i] = T.idx[i] + ov; ov += n; ot += T.idx.length; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
+  const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 4;
+  mesh.userData = { list, camQ: new THREE.Quaternion(), tris: nt };
+  mesh.onBeforeRender = (r, sc, cam) => { mesh.userData.camQ.copy(cam.quaternion); };
+  return mesh;
+}
+function findsUpdateSprites(mesh, scaleFn) {
+  const u = mesh.userData, pa = mesh.geometry.attributes.position.array;
+  mesh.parent.getWorldQuaternion(_findsQ); _findsQ2.copy(_findsQ).invert().multiply(u.camQ);   // camera orientation in the sprites' frame
+  _findsX.set(1, 0, 0).applyQuaternion(_findsQ2); _findsY.set(0, 1, 0).applyQuaternion(_findsQ2);
+  u.list.forEach((s, j) => { const T = s.T.pos, k = scaleFn ? scaleFn(s, j) : 1;
+    for (let i = 0; i < s.n; i++) { const x = T[i * 3] * s.sx * k, y = T[i * 3 + 1] * s.sy * k, o = (s.o + i) * 3;
+      pa[o] = s.p.x + _findsX.x * x + _findsY.x * y; pa[o + 1] = s.p.y + _findsX.y * x + _findsY.y * y; pa[o + 2] = s.p.z + _findsX.z * x + _findsY.z * y; } });
+  mesh.geometry.attributes.position.needsUpdate = true;
+}
+const findsEaseBack = x => 1 - Math.pow(1 - x, 2.6) + .07 * Math.sin(Math.PI * Math.max(0, Math.min(1, (x - .55) / .45)));   // eases out, a small swing past and back
+/* ---------------- Treasure Chest ---------------- */
+function makeTreasureChest() {
+  findsInit();
+  const R = FINDS_RIG, P = FINDS_PARTS, root = new THREE.Group(), mat = makeFindsMat();
+  root.add(new THREE.Mesh(P.cbody.geo, mat));
+  const lidPivot = new THREE.Group(); lidPivot.position.set(...R.hinge); root.add(lidPivot); lidPivot.add(new THREE.Mesh(P.clid.geo, mat));
+  const burst = new THREE.Group(), rayMat = makeFindsFxMat(0), sparkMat = makeFindsFxMat(0); root.add(burst);
+  const rays = new THREE.Mesh(P.cburst.geo, rayMat); rays.renderOrder = 3; burst.add(rays);
+  const sparks = new THREE.Mesh(P.cspark.geo, sparkMat); sparks.renderOrder = 3; burst.add(sparks);
+  burst.visible = false;
+  root.userData = { lidPivot, burst, rays, sparks, mat, rayMat, sparkMat, ang: 0, light: 0, act: null, actT: 0, from: 0,
+    tris: findsTris(['cbody', 'clid']), fxTris: findsTris(['cburst', 'cspark']), pieces: 2,   // fxTris: the light burst, drawn only while open
+    anim: (m, t, moving, dt) => findsAnimChest(root, t, dt),
+    play: name => { const u = root.userData; if (name === 'open' || name === 'close') { u.act = name; u.actT = 0; u.from = u.ang; u.fromL = u.light; } },
+    setFade: v => { mat.userData.u.uFade.value = v; rayMat.userData.u.uFade.value = sparkMat.userData.u.uFade.value = v; },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+function findsChestState(act, a, from, fromL, OPEN) {
+  if (act === 'open') {
+    const x = Math.min(1, a / .6), ang = from + (OPEN - from) * findsEaseBack(x);
+    // light: pours out as the lid clears the rim, peaks as it lands, settles to a soft glow
+    const light = a < .15 ? fromL * (1 - a / .15) : a < .6 ? (a - .15) / .45 * 1.4 : .75 + .65 * Math.exp(-(a - .6) * 3.2);
+    return [ang, light, a > 2.5];
+  }
+  const x = Math.min(1, a / .45); return [from * (1 - x * x), fromL * Math.max(0, 1 - a / .22), x >= 1];
+}
+function findsAnimChest(root, t, dt) {
+  const u = root.userData, R = FINDS_RIG, P = u.pose, OPEN = R.openAng;   // u.pose = test hook { ang, light, t } or { act, at, t }
+  if (P && P.act) [u.ang, u.light] = findsChestState(P.act, P.at, P.act === 'open' ? 0 : OPEN, P.act === 'open' ? 0 : .75, OPEN);
+  else if (P) { u.ang = P.ang ?? 0; u.light = P.light ?? 0; }
+  else if (u.act) { u.actT += dt; let done; [u.ang, u.light, done] = findsChestState(u.act, u.actT, u.from, u.fromL, OPEN); if (done) u.act = null; }
+  else if (u.ang > .01) u.light = .75;
+  const tt = P && P.t !== undefined ? P.t : t;
+  u.lidPivot.rotation.x = -u.ang;
+  const L = u.light; u.burst.visible = L > .01;
+  if (u.burst.visible) {
+    const sh = 1 + .1 * Math.sin(tt * 5.1) + .06 * Math.sin(tt * 11.7 + 1);
+    u.rayMat.userData.u.uAmt.value = L * .32 * sh; u.sparkMat.userData.u.uAmt.value = Math.min(1.2, L) * (.7 + .3 * Math.sin(tt * 7));
+    const grow = Math.min(1, .35 + .65 * Math.min(1, L)); u.rays.scale.set(grow, grow, grow);
+    u.rays.position.set(0, R.burstSrc[1] * (1 - grow), R.burstSrc[2] * (1 - grow));
+    u.burst.rotation.y = .05 * Math.sin(tt * .9);
+    u.sparks.position.y = ((tt * .12) % .2) - .1;     // the sparkle bits drift up and around
+  }
+}
+/* ---------------- Mossy Pedestal ---------------- */
+function makePedestal() {
+  findsInit();
+  const R = FINDS_RIG, P = FINDS_PARTS, root = new THREE.Group(), mat = makeFindsMat({ glow: .9, tint: [.5, .36, .1] });
+  root.add(new THREE.Mesh(P.pstone.geo, mat));
+  const itemAnchor = new THREE.Object3D(); itemAnchor.name = 'itemAnchor'; itemAnchor.position.set(0, R.anchorY, 0); root.add(itemAnchor);
+  root.userData = { mat, itemAnchor, spin: 0,
+    tris: P.pstone.tris, pieces: 1,
+    anim: (m, t, moving, dt) => findsAnimPedestal(root, t, dt),
+    play: () => {},
+    setFade: v => { mat.userData.u.uFade.value = v; },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+function findsAnimPedestal(root, t, dt) {
+  const u = root.userData, P = u.pose, tt = P && P.t !== undefined ? P.t : t, R = FINDS_RIG;
+  const s = Math.sin(tt * 2.1);
+  u.itemAnchor.position.y = R.anchorY + .045 * s;
+  if (!P) u.spin += dt * .8; u.itemAnchor.rotation.y = P ? (P.spin || 0) : u.spin;
+  u.mat.userData.u.uGlow.value = .75 + .25 * s;
+}
+/* ---------------- Sparkle Ring ---------------- */
+function makeSparkleRing() {
+  findsInit();
+  const R = FINDS_RIG, P = FINDS_PARTS, root = new THREE.Group(), spin = new THREE.Group(); spin.position.y = .01; root.add(spin);
+  const rmat = makeFindsFxMat(1), ring = new THREE.Mesh(P.rring.geo, rmat); ring.renderOrder = 3; spin.add(ring);
+  const smat = makeFindsFxMat(1), list = [];
+  for (const [x, y, z, w, h] of R.stars) list.push({ tmpl: 'rstar', p: new THREE.Vector3(x, y, z), p0: new THREE.Vector3(x, y, z), sx: w, sy: h });
+  for (const [x, y, z] of R.squares) list.push({ tmpl: 'rsq', p: new THREE.Vector3(x, y, z), p0: new THREE.Vector3(x, y, z), sx: .035, sy: .035, k: .9 });
+  const stars = makeFindsSprites(list, smat); root.add(stars);
+  root.userData = { spin, ring, stars, rmat, smat, act: null, actT: 0, collected: false,
+    tris: P.rring.tris + stars.userData.tris, pieces: 2,
+    anim: (m, t, moving, dt) => findsAnimRing(root, t, dt),
+    play: name => { const u = root.userData; if (name === 'collect' && !u.collected) { u.act = 'collect'; u.actT = 0; } if (name === 'reset') { u.act = null; u.collected = false; root.visible = true; } },
+    setFade: v => { rmat.userData.u.uFade.value = smat.userData.u.uFade.value = v; },
+    setFlash: () => {} };
+  return root;
+}
+function findsAnimRing(root, t, dt) {
+  const u = root.userData, P = u.pose, tt = P && P.t !== undefined ? P.t : t;   // u.pose = test hook { t, act, at, still }
+  let k = 0; const act = P && P.act ? P.act : u.act;
+  if (act === 'collect') {
+    let at; if (P && P.act) at = P.at; else { u.actT += dt; at = u.actT; if (at > .7) { u.act = null; u.collected = true; } }
+    k = Math.min(1, at / .7);
+  }
+  if (u.collected && !(P && P.act)) { root.visible = false; return; }
+  const still = P && P.still, pulse = still ? 0 : Math.sin(tt * 3.1);
+  u.spin.rotation.y = still ? 0 : tt * .6;
+  const out = 1 - Math.pow(1 - k, 3), fade = Math.pow(1 - k, 1.6);
+  u.spin.scale.setScalar(1 + 1.3 * out);
+  u.rmat.userData.u.uAmt.value = (.9 + .12 * pulse) * fade * (1 + .8 * Math.sin(Math.PI * Math.min(1, k * 2.5)));
+  u.smat.userData.u.uAmt.value = (.95 + .05 * pulse) * fade;
+  for (const s of u.stars.userData.list) s.p.set(s.p0.x * (1 + 1.6 * out), s.p0.y + .5 * out, s.p0.z * (1 + 1.6 * out));
+  findsUpdateSprites(u.stars, (s, j) => still ? 1 : (.82 + .18 * Math.sin(tt * 4.3 + j * 1.9)) * (1 + .4 * out));
+}
+/* ---------------- Cracked Boulder ---------------- */
+function makeCrackedBoulder() {
+  findsInit();
+  const R = FINDS_RIG, P = FINDS_PARTS, root = new THREE.Group(), mat = makeFindsMat({ glow: .8, tint: [.55, .3, .04] }), chunks = [];
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(P['b' + i].geo, mat); m.position.set(...R.chunks[i]); m.userData.home = m.position.clone(); root.add(m); chunks.push(m); }
+  const core = new THREE.Group(); core.position.set(...R.core); root.add(core);
+  const gmat = makeFindsFxMat(.8), glow = new THREE.Mesh(P.bglow.geo, gmat); glow.renderOrder = 3; core.add(glow);
+  const smat = makeFindsFxMat(1), star = makeFindsSprites([{ tmpl: 'bstar', p: new THREE.Vector3(...R.starPos), sx: .2, sy: .23 }], smat); core.add(star);
+  const secretAnchor = new THREE.Object3D(); secretAnchor.name = 'secretAnchor'; core.add(secretAnchor);
+  root.userData = { chunks, core, glow, star, mat, gmat, smat, secretAnchor, act: null, actT: 0, broken: false,
+    tris: findsTris(['b0', 'b1', 'b2', 'b3', 'b4']) + P.bglow.tris + P.bstar.tris, pieces: 7,
+    anim: (m, t, moving, dt) => findsAnimBoulder(root, t, dt),
+    play: name => { const u = root.userData; if (name === 'break' && !u.broken) { u.act = 'break'; u.actT = 0; } if (name === 'reset') { u.act = null; u.broken = false; findsBoulderPose(root, 0); } },
+    setFade: v => { mat.userData.u.uFade.value = v; gmat.userData.u.uFade.value = smat.userData.u.uFade.value = v; },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  return root;
+}
+// the break at time a (0 = whole): each chunk flies out from the hidden light, falls under gravity, bounces once, tumbles and fades
+const _findsAx = new THREE.Vector3();
+function findsBoulderPose(root, a) {
+  const u = root.userData, c = u.core.position;
+  u.chunks.forEach((m, i) => {
+    const h = m.userData.home; m.visible = a < 1.3;
+    if (a <= 0) { m.position.copy(h); m.rotation.set(0, 0, 0); return; }
+    _findsV.set(h.x - c.x, 0, h.z - c.z); if (_findsV.lengthSq() < 1e-4) _findsV.set(Math.sin(i * 2.4), 0, Math.cos(i * 2.4)); _findsV.normalize();
+    const sp = 1.5 + .25 * Math.sin(i * 3.7), vy = 1.3 + .5 * (h.y - c.y) + .2 * Math.cos(i * 1.3), g = 7;
+    let y = h.y + vy * a - .5 * g * a * a; const yMin = .12;
+    if (y < yMin) { y = yMin + Math.abs(y - yMin) * .15; }
+    m.position.set(h.x + _findsV.x * sp * a, y, h.z + _findsV.z * sp * a);
+    _findsAx.set(_findsV.z, .3 * Math.sin(i), -_findsV.x).normalize(); m.quaternion.setFromAxisAngle(_findsAx, a * (3.2 + i * .4));
+  });
+  u.mat.userData.u.uFade.value = a <= .45 ? 1 : Math.max(0, 1 - (a - .45) / .8);
+}
+function findsAnimBoulder(root, t, dt) {
+  const u = root.userData, P = u.pose, tt = P && P.t !== undefined ? P.t : t;   // u.pose = test hook { t, act, at, still }
+  let a = 0; const act = P && P.act ? P.act : u.act;
+  if (act === 'break') { if (P && P.act) a = P.at; else { u.actT += dt; a = u.actT; if (a > 1.35) { u.act = null; u.broken = true; } } }
+  else if (u.broken) a = 1.35;
+  if (act === 'break' || u.broken || (P && P.act)) findsBoulderPose(root, a);
+  const pulse = P && P.still ? 0 : Math.sin(tt * 2.4) * .5 + Math.sin(tt * 6.1 + 1) * .15, flare = a > 0 ? Math.min(1, a / .15) * (1 + Math.exp(-a * 2.5)) : 0;
+  u.mat.userData.u.uGlow.value = .75 + .25 * pulse;
+  u.gmat.userData.u.uAmt.value = .7 + .2 * pulse + .9 * flare; u.smat.userData.u.uAmt.value = 1;
+  u.glow.scale.setScalar(1 + .8 * flare);
+  findsUpdateSprites(u.star, () => (P && P.still ? 1 : .9 + .12 * Math.sin(tt * 4.4)) * (1 + .9 * flare));
+}
+const FINDS_LIST = [
+  { key: 'treasureChest', label: 'Treasure Chest', make: makeTreasureChest, get tris() { findsInit(); return findsTris(['cbody', 'clid']); }, acts: ['open', 'close'] },
+  { key: 'pedestal', label: 'Mossy Pedestal', make: makePedestal, get tris() { findsInit(); return FINDS_PARTS.pstone.tris; }, acts: [] },
+  { key: 'sparkleRing', label: 'Sparkle Ring', make: makeSparkleRing, get tris() { findsInit(); return FINDS_PARTS.rring.tris + 4 * FINDS_PARTS.rstar.tris + 3 * FINDS_PARTS.rsq.tris; }, acts: ['collect', 'reset'] },
+  { key: 'crackedBoulder', label: 'Cracked Boulder', make: makeCrackedBoulder, get tris() { findsInit(); return findsTris(['b0', 'b1', 'b2', 'b3', 'b4', 'bglow', 'bstar']); }, acts: ['break', 'reset'] }
+];
+
+/* ======================= FLORA: Oak, Birch, Pine, Mossy Boulder, Small Rock, Flower Bush (world props for Clover Hill) =======================
+   Each fitted to its one three-quarter drawing on refs/batch6/environment_kit_b.png, sculpted dense (1.61 million triangles for the six),
+   painted straight from the drawing, then baked onto these small game meshes and ONE shared atlas (nearest filtering).
+   Every prop is ONE mesh (trunk and canopy together) sharing one cached geometry, so they instance cheaply. Feet / base at y = 0, front +z.
+   Needs: THREE, window.__TEX (keys flora_atlas, flora_mesh, flora_rig), tex(key). Paste after the other model code in app.js.
+   makeFloraOak(), makeFloraBirch(), makeFloraPine()  (trees, 4.5 / 4.5 / 5 units tall)
+   makeFloraMossyBoulder(), makeFloraSmallRock()       (1.6 / 0.7 units tall, no motion)
+   makeFloraFlowerBush()                                 (1.2 units tall)
+   They replace the old hand-made makeOak / makePine (named with the flora prefix so both can live in app.js until the old ones go).
+   root.userData:
+     tris, pieces (1), mat (the prop's material: uFade for the camera dither fade), setFade(v), setFlash(v),
+     anim(root, t, moving, dt): very gentle sway of the canopy / bush (a sway weight per vertex: trunk and rocks never move),
+       per-prop phase from its world position, so a forest does not sway in step. Calling it once per frame for any one prop that
+       uses a shared material is enough (see opts.mat).
+     play(name): no one-shots for these.
+     canopy = { y, r }: canopy centre height and radius (trees + bush), for the camera-fade test (scale both by the prop's scale).
+     trunkR: trunk radius at the ground (trees), for collision.  foot = { x, z, r }: footprint circle (rocks + bush), for collision.
+   opts: { mat } shares one material between many props (one shader uniform set; they then fade together), { sway } scales the sway.
+   ======================= */
+let FLORA_ATLAS = null, FLORA_PARTS = null, FLORA_RIG = null;
+function floraRig() { if (!FLORA_RIG) FLORA_RIG = JSON.parse(window.__TEX.flora_rig); return FLORA_RIG; }
+function floraInit() {
+  if (FLORA_PARTS) return;
+  FLORA_ATLAS = tex('flora_atlas', 1); FLORA_ATLAS.wrapS = FLORA_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  floraRig(); FLORA_PARTS = floraReadMesh();
+}
+function floraReadMesh() {
+  const T = window.__TEX, s = atob(T.flora_mesh.slice(T.flora_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3), sw = new Float32Array(nv);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / 4096;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    for (let i = 0; i < nv; i++, o++) sw[i] = a[o] / 255;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('sway', new THREE.BufferAttribute(sw, 1));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(nv * 3).fill(255), 3, true));   // lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt };
+  }
+  return out;
+}
+// Pip's baked look (art shading kept, 30% scene light, dithered fade) + hit-flash tint + the canopy sway (vertex shader, weight per vertex).
+function makeFloraMat() {
+  floraInit();
+  const m = new THREE.MeshLambertMaterial({ map: FLORA_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: .3 }, uFlash: { value: 0 }, uTime: { value: 0 }, uSway: { value: 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = vec4(0., 0., 0., 1.);
+#ifdef USE_INSTANCING
+  wo = instanceMatrix * wo;
+#endif
+  wo = modelMatrix * wo; float ph = wo.x * .37 + wo.z * .53, k = sway * uSway;
+  transformed.x += k * (.055 * sin(uTime * 1.15 + ph) + .018 * sin(uTime * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .035 * sin(uTime * .93 + ph * .8 + 2.);
+  transformed.y -= k * .008 * (1. + sin(uTime * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight = mix(outgoingLight, vec3(1., .42, .3), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'floraBake';
+  return m;
+}
+// sway size per prop (units at the canopy top): trees ~6 cm, the bush ~2.5 cm, rocks none
+const FLORA_SWAY = { oak: 1, birch: 1.15, pine: .8, bush: .45, boulder: 0, rock: 0 };
+function floraMake(key, opts = {}) {
+  floraInit();
+  const P = FLORA_PARTS[key], F = floraRig().objs[key], mat = opts.mat || makeFloraMat(), own = !opts.mat;
+  const root = new THREE.Group(), mesh = new THREE.Mesh(P.geo, mat); root.add(mesh);
+  const sw = FLORA_SWAY[key] * (opts.sway ?? 1); if (own) mat.userData.u.uSway.value = sw;
+  root.userData = { tris: P.tris, pieces: 1, mesh, mat, height: F.height,
+    anim: (r, t) => { const p = root.userData.pose; mat.userData.u.uTime.value = p && p.t !== undefined ? p.t : t; },
+    play: () => {},
+    setFade: v => { mat.userData.u.uFade.value = v; },
+    setFlash: v => { mat.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } };
+  if (F.canopy) root.userData.canopy = { y: F.canopy.y, r: F.canopy.r };
+  if (F.trunkR) root.userData.trunkR = F.trunkR;
+  if (F.foot) root.userData.foot = { x: F.foot.x, z: F.foot.z, r: F.foot.r };
+  if (!sw) root.userData.anim = () => {};
+  return root;
+}
+function makeFloraOak(opts) { return floraMake('oak', opts); }
+function makeFloraBirch(opts) { return floraMake('birch', opts); }
+function makeFloraPine(opts) { return floraMake('pine', opts); }
+function makeFloraMossyBoulder(opts) { return floraMake('boulder', opts); }
+function makeFloraSmallRock(opts) { return floraMake('rock', opts); }
+function makeFloraFlowerBush(opts) { return floraMake('bush', opts); }
+const floraTris = key => floraRig().tris[key];
+const FLORA_LIST = [
+  { key: 'oak', label: 'Oak', make: makeFloraOak, get tris() { return floraTris('oak'); } },
+  { key: 'birch', label: 'Birch', make: makeFloraBirch, get tris() { return floraTris('birch'); } },
+  { key: 'pine', label: 'Pine', make: makeFloraPine, get tris() { return floraTris('pine'); } },
+  { key: 'boulder', label: 'Mossy Boulder', make: makeFloraMossyBoulder, get tris() { return floraTris('boulder'); } },
+  { key: 'rock', label: 'Small Rock', make: makeFloraSmallRock, get tris() { return floraTris('rock'); } },
+  { key: 'bush', label: 'Flower Bush', make: makeFloraFlowerBush, get tris() { return floraTris('bush'); } }
+];
+// When the old hand-made trees are removed from app.js, these two lines make the new ones drop in by their old names:
+//   const makeOak = () => makeFloraOak(), makePine = () => makeFloraPine();
+
+/* ======================= BUILDS: Fence, Signpost, Bounce Mushroom, Torch, Windmill (built things for Pip's world).
+   Fitted to the user's environment kit sheet (B; one three-quarter drawing each, the camera worked out from each object's own edges),
+   sculpted dense (1.9 million triangles for the group), painted from the art and baked back onto these faceted game shapes and ONE
+   shared atlas (nearest filtering). The atlas alpha is a glow mask (the torch's fire bed, the windmill's lit window glass); a swatch
+   strip under the atlas holds the flame colours read from the drawn fire, used by the torch's additive flame tongues.
+   Paste after the other model code in app.js. Needs: THREE, TEX (window.__TEX with builds_atlas, builds_mesh, builds_rig), tex(key).
+   Everything faces +z, base at y = 0.
+   makeFence({ span = 1.6, open = false }): 1.18 tall; posts centred on the section's ends (x = -span/2 and +span/2), so sections placed
+     every `span` along x share their end posts (identical, so the overlap never shows). open: true leaves out the +x post, for chains
+     where the next section brings its own post (then finish the row with one closed section). userData.setSpan(s) re-spaces the posts
+     and stretches the rails. About 2.0 wide over the post caps at the default span.
+   makeSignpost(): 1.65 tall, the arrow points to +x. Static.
+   makeBounceMushroom(): 1.06 tall. The cap is its own part on a pivot at the stem top (userData.capPivot).
+     play('bounce') = the cap squashes down and springs back with a wobble (0.5 s); userData.bouncing is true while it plays.
+   makeTorch(): 2.0 tall to the flame tips. anim = the flames flicker and sway (additive), the fire bed's glow flickers with them.
+   makeWindmill(): 5.57 tall to the finial, 6.0 to the top of the sails. The hub and sails are one rigid part (userData.sails) that turns
+     slowly in anim(); userData.sailSpeed (radians per second, default 0.35; 0 stops it). The lit windows glow softly.
+   setFlash(0..1) = hit tint (same as the creatures), setFade(0..1) = dithered fade. ======================= */
+let BUILDS_ATLAS = null, BUILDS_PARTS = null, BUILDS_RIG = null;
+const BUILDS_FX = ['tflame'];
+function buildsInit() {
+  if (BUILDS_PARTS) return;
+  BUILDS_ATLAS = tex('builds_atlas', 1); BUILDS_ATLAS.wrapS = BUILDS_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  BUILDS_RIG = JSON.parse(TEX.builds_rig); BUILDS_PARTS = buildsReadMesh();
+}
+function buildsReadMesh() {
+  const s = atob(TEX.builds_mesh.slice(TEX.builds_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}, Q = BUILDS_RIG.posq; let o = 8;
+  for (let k = 0; k < n; k++) {
+    let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (BUILDS_FX.includes(name)) { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // flame brightness per vertex
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // flame brightness; also lets "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos };
+  }
+  return out;
+}
+const buildsTris = names => names.reduce((s, n) => s + BUILDS_PARTS[n].tris, 0);
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha (255 = none, 55 = full).
+function makeBuildsMat(opt = {}) {
+  const m = new THREE.MeshLambertMaterial({ map: BUILDS_ATLAS, flatShading: true });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'buildsBake';
+  return m;
+}
+// additive light (the torch's flames): colour = the swatch read from the drawn fire, times the per-vertex brightness, times uAmt
+function makeBuildsFxMat(amt = 1) {
+  const m = new THREE.MeshBasicMaterial({ map: BUILDS_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'buildsFx';
+  return m;
+}
+function buildsCommon(root, mats, fx = []) {
+  Object.assign(root.userData, {
+    setFade: v => { for (const m of mats.concat(fx)) m.userData.u.uFade.value = v; },
+    setFlash: v => { for (const m of mats) m.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } });
+}
+/* ---------------- Fence ---------------- */
+function makeFence(opt = {}) {
+  buildsInit();
+  const R = BUILDS_RIG, P = BUILDS_PARTS, root = new THREE.Group(), mat = makeBuildsMat();
+  const postL = new THREE.Mesh(P.fpostL.geo, mat), postR = new THREE.Mesh(P.fpostR.geo, mat), rails = new THREE.Mesh(P.frails.geo, mat);
+  root.add(postL, rails); if (!opt.open) root.add(postR);
+  const setSpan = s => { postL.position.x = -s / 2; postR.position.x = s / 2; rails.scale.x = s / R.fence.drawnSpan; root.userData.span = s; };
+  root.userData = { postL, postR, rails, mat, tris: P.fpostL.tris + P.frails.tris + (opt.open ? 0 : P.fpostR.tris), pieces: opt.open ? 2 : 3,
+    setSpan, anim: () => {}, play: () => {} };
+  buildsCommon(root, [mat]); setSpan(opt.span ?? R.fence.span);
+  return root;
+}
+/* ---------------- Signpost ---------------- */
+function makeSignpost() {
+  buildsInit();
+  const P = BUILDS_PARTS, root = new THREE.Group(), mat = makeBuildsMat();
+  root.add(new THREE.Mesh(P.sign.geo, mat));
+  root.userData = { mat, tris: P.sign.tris, pieces: 1, anim: () => {}, play: () => {} };
+  buildsCommon(root, [mat]); return root;
+}
+/* ---------------- Bounce Mushroom ---------------- */
+// cap squash at time a (s) after the bounce: a quick squash (80 ms), then a damped spring back with a wobble, done by 0.5 s
+function buildsBounce(a) {
+  if (a < 0 || a >= .5) return 1;
+  if (a < .08) { const x = a / .08; return 1 - .36 * Math.sin(x * Math.PI / 2); }
+  const t = a - .08; return 1 - .36 * Math.exp(-7.5 * t) * Math.cos(2 * Math.PI * 3.1 * t) * Math.max(0, 1 - Math.max(0, (a - .42) / .08));
+}
+function makeBounceMushroom() {
+  buildsInit();
+  const R = BUILDS_RIG, P = BUILDS_PARTS, root = new THREE.Group(), mat = makeBuildsMat();
+  root.add(new THREE.Mesh(P.mstem.geo, mat));
+  const capPivot = new THREE.Group(); capPivot.position.y = R.capY; root.add(capPivot); capPivot.add(new THREE.Mesh(P.mcap.geo, mat));
+  root.userData = { capPivot, mat, actT: -1, bouncing: false, tris: P.mstem.tris + P.mcap.tris, pieces: 2,
+    anim: (m, t, moving, dt) => {
+      const u = root.userData, Q = u.pose; let a;
+      if (Q && Q.act === 'bounce') a = Q.at; else if (u.actT >= 0) { u.actT += dt; a = u.actT; if (a >= .5) { u.actT = -1; u.bouncing = false; } } else a = -1;
+      const sy = buildsBounce(a), sx = 1 / Math.sqrt(sy); capPivot.scale.set(sx, sy, sx);
+    },
+    play: name => { if (name === 'bounce') { root.userData.actT = 0; root.userData.bouncing = true; } } };
+  buildsCommon(root, [mat]); return root;
+}
+/* ---------------- Torch ---------------- */
+function makeTorch() {
+  buildsInit();
+  const R = BUILDS_RIG, P = BUILDS_PARTS, root = new THREE.Group(), mat = makeBuildsMat({ glow: 1, tint: [.6, .3, .02] });
+  root.add(new THREE.Mesh(P.torch.geo, mat));
+  const fmat = makeBuildsFxMat(1), g = P.tflame.geo.clone(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.7, 0), .8);
+  const flame = new THREE.Mesh(g, fmat); flame.renderOrder = 3; root.add(flame);
+  root.userData = { mat, fmat, flame, base: P.tflame.pos.slice(), tris: P.torch.tris + P.tflame.tris, pieces: 2,
+    anim: (m, t, moving, dt) => buildsAnimTorch(root, t), play: () => {} };
+  buildsCommon(root, [mat], [fmat]); buildsAnimTorch(root, 0); return root;
+}
+function buildsAnimTorch(root, t) {
+  const u = root.userData, Q = u.pose, tt = Q && Q.t !== undefined ? Q.t : t, still = Q && Q.still, F = BUILDS_RIG.flames;
+  const pa = u.flame.geometry.attributes.position.array, B = u.base;
+  F.forEach((f, i) => {   // each tongue: the base ring stays, the waist and tip stretch and sway on their own rhythm
+    const ph = i * 1.7, h = still ? 1 : 1 + .13 * Math.sin(tt * 9.1 + ph) + .07 * Math.sin(tt * 17.3 + ph * 2.3),
+      sx = still ? 0 : .045 * Math.sin(tt * 5.3 + ph) + .02 * Math.sin(tt * 13.1 + ph), sz = still ? 0 : .035 * Math.cos(tt * 4.7 + ph * 1.3);
+    for (let k = 4; k < 9; k++) { const o = (f.o + k) * 3, w = k === 8 ? 1 : .5;
+      pa[o] = f.base[0] + (B[o] - f.base[0]) * (k === 8 ? 1 : 1) + sx * w; pa[o + 1] = f.base[1] + (B[o + 1] - f.base[1]) * h; pa[o + 2] = B[o + 2] + sz * w; }
+  });
+  u.flame.geometry.attributes.position.needsUpdate = true;
+  const fl = still ? 1 : .88 + .08 * Math.sin(tt * 11.3) + .05 * Math.sin(tt * 23.7 + 1);
+  u.fmat.userData.u.uAmt.value = .8 * fl; u.mat.userData.u.uGlow.value = .7 + .5 * (fl - .8);
+}
+/* ---------------- Windmill ---------------- */
+function makeWindmill() {
+  buildsInit();
+  const R = BUILDS_RIG, P = BUILDS_PARTS, root = new THREE.Group(), mat = makeBuildsMat({ glow: .55, tint: [.45, .25, .02] });
+  root.add(new THREE.Mesh(P.mill.geo, mat));
+  const sails = new THREE.Group(); sails.position.set(...R.hub); root.add(sails); sails.add(new THREE.Mesh(P.msail.geo, mat));
+  root.userData = { sails, mat, sailSpeed: .35, sailAng: 0, tris: P.mill.tris + P.msail.tris, pieces: 2,
+    anim: (m, t, moving, dt) => {
+      const u = root.userData, Q = u.pose, tt = Q && Q.t !== undefined ? Q.t : t;
+      if (Q && Q.sail !== undefined) u.sailAng = Q.sail; else u.sailAng += (dt || 0) * u.sailSpeed;
+      sails.rotation.z = u.sailAng;   // turns anticlockwise as seen from the front
+      u.mat.userData.u.uGlow.value = Q && Q.still ? .55 : .5 + .06 * Math.sin(tt * 1.3) + .03 * Math.sin(tt * 4.1 + 2);   // a soft, slow lamp flicker
+    },
+    play: () => {} };
+  buildsCommon(root, [mat]); return root;
+}
+const BUILDS_LIST = [
+  { key: 'fence', label: 'Fence', make: makeFence, get tris() { buildsInit(); return buildsTris(['fpostL', 'fpostR', 'frails']); }, acts: [],
+    note: 'Fitted to your fence drawing, sculpted dense, painted from the art and baked onto this game model. Posts sit on the section ends, so sections placed every 1.6 units share their posts.' },
+  { key: 'signpost', label: 'Signpost', make: makeSignpost, get tris() { buildsInit(); return BUILDS_PARTS.sign.tris; }, acts: [],
+    note: 'Fitted to your signpost drawing, painted from the art and baked onto this game model. The board\'s back is its front mirrored.' },
+  { key: 'bounceMushroom', label: 'Bounce Mushroom', make: makeBounceMushroom, get tris() { buildsInit(); return buildsTris(['mstem', 'mcap']); }, acts: ['bounce'],
+    note: 'Fitted to your stemmed mushroom (sheet B), painted from the art; each cream spot is its own raised patch, placed once. Bounce squashes the cap and springs it back.' },
+  { key: 'torch', label: 'Torch', make: makeTorch, get tris() { buildsInit(); return buildsTris(['torch', 'tflame']); }, acts: [],
+    note: 'Fitted to your torch drawing, painted from the art. The flames are their own glowing tongues in the drawn fire colours, flickering.' },
+  { key: 'windmill', label: 'Windmill', make: makeWindmill, get tris() { buildsInit(); return buildsTris(['mill', 'msail']); }, acts: [],
+    note: 'Fitted to your windmill drawing, sculpted dense, painted from the art and baked onto this game model. The sails turn slowly; the lit windows glow.' }
+];
+
 /* ======================= TREES + PROPS ======================= */
 function makeOak(seed = 4) {
   const b = new B(seed), r = rng(seed);
@@ -461,10 +2333,17 @@ disc.material.forEach(m => m.color.set(GROUND_TINT));
 
 const MODELS = {
   pip: { label: 'Pip', make: makePip, target: 1.35, dist: 6.9, budget: 5000, note: 'Sculpted to the outlines of your turnarounds (2.2 million triangles), painted straight from your art, then baked onto this game model and one texture. The resting face is the turnaround\'s own; the other expressions come from your expression sheet.' },
-  blade: { label: 'Clover Blade', make: () => { pipInit(); return makeSword(); }, target: .2, dist: 2.3, budget: 400, note: 'Leaf blade with a green edge, clover-heart guard, wrapped grip and emerald pommel.' },
-  bug: { label: 'Thornbug', make: makeThornbug, target: .45, dist: 6.5, budget: 1000, note: 'One shell piece, a head and six legs that walk in a tripod gait.' },
-  oak: { label: 'Oak', make: () => makeOak(4), target: 2, dist: 10.5, budget: 1000, note: 'Six jittered icosphere blobs make the canopy. Upward faces get lit leaf colours.' },
-  pine: { label: 'Pine', make: () => makePine(9), target: 1.9, dist: 10, budget: 300, note: 'Four stacked cones. Cheap enough to plant hundreds of them.' },
+  thornbug: { label: 'Thornbug', make: makeThornbug2, target: 0.85, dist: 7.2, budget: 1800, walk: true, acts: ["lunge", "hurt"], note: 'Sculpted to your Thornbug turnaround (2.1 million triangles), painted from the art, baked onto this game model. Walk uses a tripod gait.' },
+  puffcap: { label: 'Puffcap', make: makePuffcap, target: 0.8, dist: 5.6, budget: 1500, walk: true, acts: ["lob", "hurt"], note: 'Sculpted to your Puffcap turnaround (1.76 million triangles), painted from the art, baked onto this game model. Lob throws a spore.' },
+  glimmerwing: { label: 'Glimmerwing', make: makeGlimmerwing, target: 0.95, dist: 7.8, budget: 1800, walk: true, acts: ["flash", "hurt"], note: 'Sculpted to your Glimmerwing sheet (1.84 million triangles), painted from the art, baked onto this game model. Walk switches to the fast flee flutter; Flash lights the wing eye-spots.' },
+  bramblehog: { label: 'Bramblehog', make: makeBramblehog, target: 0.75, dist: 7.2, budget: 1800, walk: true, acts: ["telegraph", "curl", "roll", "uncurl", "hurt"], note: 'Sculpted to your Bramblehog turnaround (2.4 million triangles), painted from the art, baked onto this game model (standing body plus the rolling ball). Walk is its trot.' },
+  rootback: { label: 'Old Rootback', make: makeRootback, target: 3.6, dist: 24, budget: 5000, walk: true, acts: ["stomp", "retreat", "emerge", "hurt"], note: 'Mini-boss. Sculpted to your two-view Old Rootback sheet (2 million triangles), painted from the art, baked onto this game model. Walk is its heavy plod; Stomp shakes the ground.' },
+  bramble: { label: 'Bramble', make: makeBramble, target: 1.75, dist: 12.5, budget: 5000, walk: true, acts: ["wave", "talk", "stop", "nod"], note: 'Shopkeeper NPC. Sculpted to your Bramble turnaround (2.24 million triangles), painted from the art, baked onto this game model. Walk is his waddle; the lantern glows and swings.' },
+  mosslug: { label: 'Mosslug', make: makeMosslug, target: 1.1, dist: 8.5, budget: 2200, walk: true, acts: ["guard", "unguard", "hurt"], note: 'Sculpted to your Mosslug turnaround (1.64 million triangles), painted from the art, baked onto this game model. Walk is its slow crawl; Guard pulls it into its shell.' },
+  group0: { label: 'Items', group: [].concat(GEAR_LIST, CHARMS_LIST, RELICS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  group1: { label: 'Findables', group: [].concat(FINDS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  group2: { label: 'Trees & rocks', group: [].concat(FLORA_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  group3: { label: 'Props', group: [].concat(BUILDS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
   scene: { label: 'Clover Hill', note: 'Tap the ground to walk, then Attack or Roll. Three sword hits knock the Thornbug out. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades.' }
 };
 let mode = 'pip', current = null, walking = false, wire = false;
@@ -473,7 +2352,7 @@ const orbit = { yaw: .5, pitch: .22, dist: 6, target: new V3() };
 // ---- scene mode content ----
 let world = null;
 function buildWorld() {
-  const g = new THREE.Group(), occluders = [], solids = [];
+  const g = new THREE.Group(), occluders = [], solids = [], flora = [];
   const gr = tex('grass', 14);
   const gg = new THREE.PlaneGeometry(64, 64, 16, 16); gg.rotateX(-Math.PI / 2);
   const pa = gg.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getZ(i); const h = hashv(x, 0, z, 3); if (Math.hypot(x, z) > 6) pa.setY(i, h[1] * .5 + Math.max(0, Math.hypot(x, z) - 22) * .25); }
@@ -482,17 +2361,38 @@ function buildWorld() {
   const spots = [];
   const place = (mk, n, minR, maxR, isOcc) => { for (let i = 0; i < n; i++) { let x, z, ok, tries = 0; do { const a = r() * Math.PI * 2, d = minR + r() * (maxR - minR); x = Math.cos(a) * d; z = Math.sin(a) * d; ok = spots.every(s => Math.hypot(s[0] - x, s[1] - z) > 2.6); } while (!ok && ++tries < 30); spots.push([x, z]);
       const mat = makeMat({ grain: 9 }); const m = mk(i, mat); m.position.set(x, 0, z); m.rotation.y = r() * 6.28; const s = .85 + r() * .35; m.scale.setScalar(s); g.add(m);
-      if (isOcc) { occluders.push({ m, mat, x, z, cy: m.userData.canopy.y * s, cr: m.userData.canopy.r * s, fade: 1 }); solids.push([x, z, .45 * s]); } } };
+      if (m.userData.anim) flora.push(m);
+      if (m.userData.foot) { const f = m.userData.foot, c = Math.cos(m.rotation.y), sn = Math.sin(m.rotation.y); solids.push([x + (c * f.x + sn * f.z) * s, z + (-sn * f.x + c * f.z) * s, f.r * .8 * s]); }
+      if (isOcc) { occluders.push({ m, mat: m.userData.mat || mat, x, z, cy: m.userData.canopy.y * s, cr: m.userData.canopy.r * s, fade: 1 }); solids.push([x, z, (m.userData.trunkR ?? .45) * s]); } } };
   // hand-placed trees right in the camera's sightline, so the fade shows straight away
   const fixed = [[.4, 5, 'oak'], [-3.5, 6.5, 'pine'], [4.5, 7.5, 'pine']];
-  for (const [x, z, k] of fixed) { const mat = makeMat({ grain: 9 }); const m = k === 'oak' ? makeOak(77 + x) : makePine(55 + z, mat); if (k === 'oak') m.material = mat; m.position.set(x, 0, z); g.add(m); spots.push([x, z]); occluders.push({ m, mat, x, z, cy: m.userData.canopy.y, cr: m.userData.canopy.r, fade: 1 }); solids.push([x, z, .45]); }
-  place((i, mat) => { const m = makeOak(100 + i); m.material = mat; return m; }, 9, 5, 24, true);
-  place((i, mat) => makePine(200 + i, mat), 16, 6, 28, true);
-  place((i, mat) => makeBush(300 + i, mat), 12, 3, 22, false);
-  place((i, mat) => makeRock(400 + i, mat), 8, 3, 22, false);
+  for (const [x, z, k] of fixed) { const m = k === 'oak' ? makeFloraOak() : makeFloraPine(); m.position.set(x, 0, z); m.scale.setScalar(.8); g.add(m); flora.push(m); spots.push([x, z]); occluders.push({ m, mat: m.userData.mat, x, z, cy: m.userData.canopy.y * .8, cr: m.userData.canopy.r * .8, fade: 1 }); solids.push([x, z, m.userData.trunkR * .8]); }
+  place(() => makeFloraOak(), 7, 5, 24, true);
+  place(() => makeFloraBirch(), 6, 5, 24, true);
+  place(() => makeFloraPine(), 14, 6, 28, true);
+  place(() => makeFloraFlowerBush(), 10, 3, 22, false);
+  place(() => makeFloraMossyBoulder(), 4, 4, 22, false);
+  place(() => makeFloraSmallRock(), 8, 3, 22, false);
   const pip = makePip(); g.add(pip);
-  const bug = makeThornbug(); bug.position.set(-4, 0, -3); bug.scale.setScalar(1.15); g.add(bug);
-  world = { g, occluders, solids, pip, bug, target: null, bugGoal: new V3(-4, 0, -3), bugWait: 0, camPos: new V3(0, 0, 0) };
+  const bug = makeThornbug2(); bug.position.set(-4, 0, -3); g.add(bug);
+  const puffs = [[5, 6], [-7, 4]].map(([x, z]) => { const p = makePuffcap(); p.position.set(x, 0, z); p.rotation.y = Math.random() * 6; g.add(p); return p; });
+  const glim = makeGlimmerwing(); glim.position.set(7, 0, -5); g.add(glim);
+  const hog = makeBramblehog(); hog.position.set(5, 0, -4); g.add(hog);
+  const slug = makeMosslug(); slug.position.set(-8, 0, 9); g.add(slug);
+  const rb = makeRootback(); rb.position.set(10, 0, -10); g.add(rb);
+  const npc = makeBramble(); npc.position.set(-3.2, 0, -1.2); npc.rotation.y = .5; g.add(npc); solids.push([-3.2, -1.2, .85]);
+  const finds = [];
+  { const ch = makeTreasureChest(); ch.position.set(3, 0, -7); ch.rotation.y = .4; g.add(ch); finds.push({ o: ch, kind: 'chest', done: false }); solids.push([3, -7, .5]); }
+  { const pd = makePedestal(); pd.position.set(-6, 0, -9); g.add(pd); const ac = makeEmberAcorn(); pd.userData.itemAnchor.add(ac); finds.push({ o: pd, kind: 'pedestal', item: ac, done: false }); solids.push([-6, -9, .5]); }
+  { const bd = makeCrackedBoulder(); bd.position.set(9, 0, 4); g.add(bd); const sc = makeStarCompass({ open: false }); sc.visible = false; sc.position.y = .45; bd.add(sc); finds.push({ o: bd, kind: 'boulder', item: sc, done: false }); solids.push([9, 4, .7]); }
+  { const rg = makeSparkleRing(); rg.position.set(-1, 0, 8); g.add(rg); finds.push({ o: rg, kind: 'ring', done: false }); }
+  const builds = [];
+  { const wm = makeWindmill(); wm.position.set(-15, 0, -15); wm.rotation.y = .7; g.add(wm); builds.push(wm); solids.push([-15, -15, 2.2]); }
+  for (let i = 0; i < 6; i++) { const fc = makeFence(); fc.position.set(-11 + i * 1.6, 0, -9.5); g.add(fc); builds.push(fc); }
+  { const sp = makeSignpost(); sp.position.set(1.5, 0, 2.5); sp.rotation.y = -.5; g.add(sp); builds.push(sp); solids.push([1.5, 2.5, .25]); }
+  for (const [x, z] of [[-4.6, -2.4], [4, -8.4]]) { const tc = makeTorch(); tc.position.set(x, 0, z); g.add(tc); builds.push(tc); solids.push([x, z, .25]); }
+  const shroom = makeBounceMushroom(); shroom.position.set(5.5, 0, 1.5); g.add(shroom); builds.push(shroom);
+  world = { g, occluders, solids, pip, bug, builds, shroom, shroomCD: 0, finds, flora, npc, npcNear: false, rb, rbHome: new V3(10, 0, -10), rbGoal: new V3(10, 0, -10), rbT: 0, rbCD: 2, shake: 0, slug, slugGuard: false, hog, hogHome: new V3(5, 0, -4), hogAI: 'wander', hogT: 0, hogCD: 0, hogGoal: new V3(5, 0, -4), glim, glimHome: new V3(7, 0, -5), glimFlee: 0, puffs, target: null, bugGoal: new V3(-4, 0, -3), bugWait: 0, camPos: new V3(0, 0, 0) };
 }
 
 function setMode(m) {
@@ -506,11 +2406,26 @@ function setMode(m) {
     camera.fov = 40;
   } else {
     scene.fog = new THREE.Fog(FOG, 18, 70); camera.fov = 36;
-    current = info.make(); stage.add(bigGround); stage.add(disc); stage.add(current);
+    if (info.group) { info.pick = info.pick || 0; const it = info.group[info.pick]; const obj = it.make();
+      current = new THREE.Group(); current.add(obj); current.userData = { tris: obj.userData.tris, pieces: obj.userData.pieces, play: n => obj.userData.play && obj.userData.play(n),
+        anim: (r, t, mv, dt) => obj.userData.anim && obj.userData.anim(obj, t, mv, dt) };
+      { const b0 = new THREE.Box3().setFromObject(obj); obj.position.y = .06 - b0.min.y; }
+      const bb = new THREE.Box3().setFromObject(current), sz = bb.getSize(new V3()), c = bb.getCenter(new V3()), h = Math.max(sz.x, sz.y, sz.z);
+      info.target = c.y; info.dist = Math.max(1.6, h * 2.6); info.budget = h > 3 ? 1000 : 900;
+      info.note = it.note || (it.label + ': sculpted from your sheet, painted from the art and baked onto this game model.');
+      const mk = it.key.toLowerCase().replace(/[^a-z]/g, ''); const mv = it.acts || window.__ITEM_MOVES[mk] || [];
+      info.acts = mv.length ? mv : null; }
+    else current = info.make(); stage.add(bigGround); stage.add(disc); stage.add(current);
     orbit.dist = info.dist; orbit.target.set(0, info.target, 0);
   }
   camera.updateProjectionMatrix();
-  document.getElementById('walkBtn').hidden = m !== 'bug';
+  document.getElementById('walkBtn').hidden = !(MODELS[m] && MODELS[m].walk);
+  { let pk = document.getElementById('pickRow'); if (!pk) { pk = document.createElement('div'); pk.className = 'row'; pk.id = 'pickRow'; document.getElementById('tabs').after(pk);
+      pk.onclick = e => { const b = e.target.closest('button'); if (!b) return; MODELS[mode].pick = +b.dataset.i; setMode(mode); }; }
+    pk.hidden = !(MODELS[m] && MODELS[m].group);
+    pk.innerHTML = MODELS[m] && MODELS[m].group ? MODELS[m].group.map((it, i) => `<button data-i="${i}" aria-pressed="${i === MODELS[m].pick}">${it.label}</button>`).join('') : ''; }
+  const ar = document.getElementById('actRow'); ar.hidden = !(MODELS[m] && MODELS[m].acts);
+  ar.innerHTML = (MODELS[m] && MODELS[m].acts || []).map(a => `<button data-act="${a}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('');
   document.getElementById('animRow').hidden = m !== 'pip';
   document.getElementById('pad').hidden = m !== 'scene';
   document.getElementById('ref').hidden = m !== 'pip';
@@ -525,12 +2440,12 @@ function applyWire() {
 }
 function updateStats() {
   const t = document.getElementById('tri'), bar = document.getElementById('bar'), lab = document.getElementById('budgetLab'), name = document.getElementById('name');
-  name.textContent = MODELS[mode].label;
+  name.textContent = MODELS[mode].group ? MODELS[mode].group[MODELS[mode].pick || 0].label : MODELS[mode].label;
   if (mode === 'scene') { lab.textContent = 'Drawn this frame, against the 1,000,000 room ceiling'; return; }
-  const d = current.userData.tris ?? current.userData.tris;
+  let d = current.userData.tris; if (d === undefined) { d = 0; current.traverse(o => { if (o.isMesh && o.geometry) d += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); d = Math.round(d); }
   t.textContent = d.toLocaleString() + ' triangles';
   const b = MODELS[mode].budget; bar.style.width = Math.min(100, d / b * 100) + '%';
-  lab.textContent = `Budget ${b.toLocaleString()} · ${current.userData.pieces} piece${current.userData.pieces > 1 ? 's' : ''}`;
+  lab.textContent = `Budget ${b.toLocaleString()} · ${current.userData.pieces || 1} piece${(current.userData.pieces || 1) > 1 ? 's' : ''}`;
 }
 
 /* ======================= INPUT ======================= */
@@ -617,25 +2532,91 @@ function runScene(dt, t) {
   for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
   pip.position.x = THREE.MathUtils.clamp(pip.position.x, -24, 24); pip.position.z = THREE.MathUtils.clamp(pip.position.z, -24, 24);
   pip.userData.anim(pip, t, moving, dt);
+  for (const f of W.flora) f.userData.anim(f, t, false, dt);
   // Thornbug: wander, turn to face Pip when close (placeholder for utility AI)
   const toPip = new V3().subVectors(pip.position, bug.position).setY(0), dp = toPip.length();
   let bm = false, face = null;
-  if (!bug.visible || W.bugVel) { /* stunned */ } else if (dp < 6) { face = toPip; if (dp > 2.4) { bug.position.addScaledVector(toPip.clone().normalize(), 1.4 * dt); bm = true; } }
+  if (!bug.visible || W.bugVel) { /* stunned */ } else if (dp < 6) { face = toPip; if (dp > 2.4) { bug.position.addScaledVector(toPip.clone().normalize(), 1.4 * dt); bm = true; } else if (!bug.userData.act && (W.lungeCD = (W.lungeCD || 0) - dt) < 0) { bug.userData.play('lunge'); W.lungeCD = 1.6; } }
   else { W.bugWait -= dt; const g = new V3().subVectors(W.bugGoal, bug.position).setY(0); if (g.length() < .3) { if (W.bugWait <= 0) { const r = Math.random() * Math.PI * 2; W.bugGoal.set(-4 + Math.cos(r) * 6, 0, -3 + Math.sin(r) * 6); W.bugWait = 1.5 + Math.random() * 2; } } else { bug.position.addScaledVector(g.normalize(), 1.1 * dt); face = g; bm = true; } }
   if (face) { const want = Math.atan2(face.x, face.z); bug.rotation.y += Math.atan2(Math.sin(want - bug.rotation.y), Math.cos(want - bug.rotation.y)) * Math.min(1, dt * 5); }
   // sword hits: knockback, flash, three hits and it poofs
   if (W.hitAt !== undefined) { W.hitAt -= dt; if (W.hitAt <= 0) { W.hitAt = undefined;
     const d = new V3().subVectors(bug.position, pip.position).setY(0), f = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
-    if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) { W.bugVel = d.normalize().multiplyScalar(7); W.flash = .18; W.hits = (W.hits || 0) + 1;
+    { const dh = new V3().subVectors(W.hog.position, pip.position).setY(0); if (dh.length() < 2.9 && dh.clone().normalize().dot(f) > .2) { W.hog.userData.play('hurt'); W.hogFlash = .18; } }
+        { const ds = new V3().subVectors(W.slug.position, pip.position).setY(0); if (ds.length() < 3.4 && ds.clone().normalize().dot(f) > .2) W.slug.userData.play('hurt'); }
+    { const dr = new V3().subVectors(W.rb.position, pip.position).setY(0); if (dr.length() < 5.2 && dr.clone().normalize().dot(f) > .2) { W.rb.userData.play('hurt'); W.rbFlash = .18; } }
+        for (const fd of W.finds) { const dv = new V3().subVectors(fd.o.position, pip.position).setY(0); if (fd.done || dv.length() > 2.6 || dv.clone().normalize().dot(f) < .2) continue;
+      if (fd.kind === 'chest') { fd.o.userData.play('open'); fd.done = true; } if (fd.kind === 'boulder') { fd.o.userData.play('break'); fd.item.visible = true; fd.item.userData.play('open'); fd.done = true; W.solids = W.solids.filter(q => q[0] !== 9 || q[1] !== 4); } }
+    if (bug.visible && d.length() < 2.9 && d.clone().normalize().dot(f) > .2) { W.bugVel = d.normalize().multiplyScalar(7); W.flash = .18; bug.userData.play('hurt'); W.hits = (W.hits || 0) + 1;
       if (W.hits >= 3) { W.hits = 0; W.poof = .35; } } } }
   if (W.bugVel) { bug.position.addScaledVector(W.bugVel, dt); W.bugVel.multiplyScalar(Math.max(0, 1 - dt * 6)); if (W.bugVel.length() < .05) W.bugVel = null; }
-  W.flash = Math.max(0, (W.flash || 0) - dt); MAT.bug.emissive.setRGB(W.flash > 0 ? .9 : 0, W.flash > 0 ? .25 : 0, W.flash > 0 ? .1 : 0);
-  if (W.poof !== undefined) { W.poof -= dt; bug.scale.setScalar(Math.max(.01, 1.15 * W.poof / .35)); if (W.poof <= 0) { W.poof = undefined; bug.visible = false; W.respawn = 4; pipPlay(pip, 'victory'); } }
-  if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; const r = Math.random() * 6.28; bug.position.set(pip.position.x + Math.cos(r) * 9, 0, pip.position.z + Math.sin(r) * 9); bug.scale.setScalar(1.15); bug.visible = true; W.bugGoal.copy(bug.position); } }
+  W.hogFlash = Math.max(0, (W.hogFlash || 0) - dt); W.hog.userData.setFlash(W.hogFlash > 0 ? 1 : 0); W.rbFlash = Math.max(0, (W.rbFlash || 0) - dt); W.rb.userData.setFlash(W.rbFlash > 0 ? 1 : 0); W.flash = Math.max(0, (W.flash || 0) - dt); bug.userData.setFlash(W.flash > 0 ? 1 : 0); MAT.bug.emissive.setRGB(W.flash > 0 ? .9 : 0, W.flash > 0 ? .25 : 0, W.flash > 0 ? .1 : 0);
+  if (W.poof !== undefined) { W.poof -= dt; bug.scale.setScalar(Math.max(.01, W.poof / .35)); if (W.poof <= 0) { W.poof = undefined; bug.visible = false; W.respawn = 4; pipPlay(pip, 'victory'); } }
+  if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; const r = Math.random() * 6.28; bug.position.set(pip.position.x + Math.cos(r) * 9, 0, pip.position.z + Math.sin(r) * 9); bug.scale.setScalar(1); bug.visible = true; W.bugGoal.copy(bug.position); } }
+  for (const p of W.puffs) { const d = new V3().subVectors(pip.position, p.position).setY(0);
+    p.rotation.y += Math.atan2(Math.sin(Math.atan2(d.x, d.z) - p.rotation.y), Math.cos(Math.atan2(d.x, d.z) - p.rotation.y)) * Math.min(1, dt * 3);
+    if (d.length() < 8 && !p.userData.act && (p.userData.cd = (p.userData.cd || 2 + Math.random() * 2) - dt) < 0) { p.userData.play('lob'); p.userData.cd = 3 + Math.random() * 2; }
+    p.userData.anim(p, t, false, dt); }
+  { const gw = W.glim, d = new V3().subVectors(gw.position, pip.position).setY(0), dist = d.length(); let mv = false;
+    if (W.glimFlee > 0) { W.glimFlee -= dt; if (dist > .01) { gw.position.addScaledVector(d.normalize(), 3.2 * dt); gw.rotation.y = Math.atan2(d.x, d.z); } mv = true; }
+    else if (dist < 4.5) { gw.userData.play('flash'); W.glimFlee = 2.6; }
+    else { const h = new V3().subVectors(W.glimHome, gw.position).setY(0); if (h.length() > .3) { gw.position.addScaledVector(h.normalize(), .9 * dt); } gw.rotation.y += Math.atan2(Math.sin(Math.atan2(-d.x, -d.z) - gw.rotation.y), Math.cos(Math.atan2(-d.x, -d.z) - gw.rotation.y)) * Math.min(1, dt * 2); }
+    gw.position.x = THREE.MathUtils.clamp(gw.position.x, -22, 22); gw.position.z = THREE.MathUtils.clamp(gw.position.z, -22, 22);
+    gw.userData.anim(gw, t, mv, dt); }
+  { const sl = W.slug, d = new V3().subVectors(pip.position, sl.position).setY(0), dist = d.length(); let mv = false;
+    if (dist < 3.2 && !W.slugGuard) { sl.userData.play('guard'); W.slugGuard = true; }
+    else if (dist > 5.5 && W.slugGuard) { sl.userData.play('unguard'); W.slugGuard = false; }
+    if (!W.slugGuard && dist < 14 && dist > 3.4) { sl.position.addScaledVector(d.normalize(), .45 * dt); mv = true;
+      sl.rotation.y += Math.atan2(Math.sin(Math.atan2(d.x, d.z) - sl.rotation.y), Math.cos(Math.atan2(d.x, d.z) - sl.rotation.y)) * Math.min(1, dt * 1.5); }
+    sl.userData.anim(sl, t, mv, dt); }
+  for (const f of W.finds) { const ud = f.o.userData; ud.anim && ud.anim(f.o, t, false, dt); if (f.item && f.item.userData.anim) f.item.userData.anim(f.item, t, false, dt);
+    const dd = new V3().subVectors(f.o.position, pip.position).setY(0).length();
+    if (!f.done && f.kind === 'ring' && dd < 1.1) { ud.play('collect'); f.done = true; }
+    if (!f.done && f.kind === 'pedestal' && dd < 1.6 && f.item) { f.item.visible = false; f.done = true; pipPlay(pip, 'victory'); } }
+  for (const bo of W.builds) bo.userData.anim && bo.userData.anim(bo, t, false, dt);
+  W.shroomCD = Math.max(0, W.shroomCD - dt);
+  if (W.shroomCD <= 0 && new V3().subVectors(W.shroom.position, pip.position).setY(0).length() < .8) { W.shroom.userData.play('bounce'); if (!pip.userData.act) pipPlay(pip, 'jump'); W.shroomCD = 1.1; }
   bug.userData.anim(bug, t, bm, dt);
+      { // Bramble (shopkeeper NPC): faces Pip when near, waves once as Pip arrives, then talks while Pip stays close
+        const n = W.npc, nu = n.userData, to = new V3().subVectors(pip.position, n.position).setY(0), dn = to.length(), near = dn < 4.2;
+        if (near && !W.npcNear) { nu.play('wave'); W.npcTalkIn = 2.3; }
+        if (!near && W.npcNear) nu.play('stop');
+        W.npcNear = near;
+        if (W.npcTalkIn !== undefined) { W.npcTalkIn -= dt; if (W.npcTalkIn <= 0) { W.npcTalkIn = undefined; if (W.npcNear) nu.play('talk'); } }
+        const want = near ? Math.atan2(to.x, to.z) : .5; n.rotation.y += Math.atan2(Math.sin(want - n.rotation.y), Math.cos(want - n.rotation.y)) * Math.min(1, dt * 3);
+        nu.anim(n, t, false, dt);
+      }
+      { // Rootback (mini-boss): plod about its spot; when Pip is near, turn, close in slowly, stomp every few seconds
+        const R = W.rb, ru = R.userData; if (!ru.onStomp) ru.onStomp = () => { W.shake = .45; };
+        const to = new V3().subVectors(pip.position, R.position).setY(0), dr = to.length(); let rm = false, rf = null;
+        W.rbT -= dt; W.rbCD = Math.max(0, W.rbCD - dt);
+        if (!ru.act) {
+          if (dr < 10) { rf = to; if (dr > 6.5) { R.position.addScaledVector(to.clone().normalize(), .9 * dt); rm = true; } else if (W.rbCD <= 0) { ru.play('stomp'); W.rbCD = 3.2; } }
+          else { const gg = new V3().subVectors(W.rbGoal, R.position).setY(0); if (gg.length() < .4) { if (W.rbT <= 0) { const r = Math.random() * 6.28; W.rbGoal.set(W.rbHome.x + Math.cos(r) * 4, 0, W.rbHome.z + Math.sin(r) * 4); W.rbT = 2 + Math.random() * 2; } } else { R.position.addScaledVector(gg.normalize(), .9 * dt); rf = gg; rm = true; } }
+        }
+        if (rf) { const want = Math.atan2(rf.x, rf.z); R.rotation.y += Math.atan2(Math.sin(want - R.rotation.y), Math.cos(want - R.rotation.y)) * Math.min(1, dt * 1.5); }
+        ru.anim(R, t, rm, dt);
+        const dp2 = new V3().subVectors(pip.position, R.position).setY(0), L2 = dp2.length(); if (L2 < 3.6 && L2 > 0) pip.position.copy(R.position).addScaledVector(dp2.multiplyScalar(1 / L2), 3.6);
+      }
+      { // Bramblehog (charger): wander; when Pip is near, telegraph, curl, roll at where Pip stood, uncurl, rest
+        const h = W.hog, hu = h.userData, to = new V3().subVectors(pip.position, h.position).setY(0), dh = to.length(); let hm = false, hf = null;
+        W.hogT -= dt; W.hogCD = Math.max(0, W.hogCD - dt);
+        if (W.hogAI === 'wander') {
+          if (dh < 7 && W.hogCD <= 0) { W.hogAI = 'tele'; W.hogT = .7; hu.play('telegraph'); }
+          else { const gg = new V3().subVectors(W.hogGoal, h.position).setY(0); if (gg.length() < .3) { if (W.hogT <= 0) { const r = Math.random() * 6.28; W.hogGoal.set(W.hogHome.x + Math.cos(r) * 4, 0, W.hogHome.z + Math.sin(r) * 4); W.hogT = 1 + Math.random() * 2; } } else { h.position.addScaledVector(gg.normalize(), 1.3 * dt); hf = gg; hm = true; } }
+        } else if (W.hogAI === 'tele') { hf = to; if (W.hogT <= 0) { W.hogAI = 'curl'; W.hogT = .35; W.hogDir = to.clone().normalize(); hu.play('roll'); } }
+        else if (W.hogAI === 'curl') { if (W.hogT <= 0) { W.hogAI = 'roll'; W.hogT = Math.min(1.6, (dh + 2) / hu.rollSpeed); } }
+        else if (W.hogAI === 'roll') { h.position.addScaledVector(W.hogDir, hu.rollSpeed * dt); for (const [x, z, r] of W.solids) if (Math.hypot(h.position.x - x, h.position.z - z) < r + .7) W.hogT = 0;
+          if (W.hogT <= 0) { W.hogAI = 'uncurl'; W.hogT = .45; hu.play('uncurl'); } }
+        else if (W.hogAI === 'uncurl') { if (W.hogT <= 0) { W.hogAI = 'wander'; W.hogCD = 2.2; W.hogT = 1; W.hogGoal.copy(h.position); } }
+        h.position.x = THREE.MathUtils.clamp(h.position.x, -23, 23); h.position.z = THREE.MathUtils.clamp(h.position.z, -23, 23);
+        if (hf) { const want = Math.atan2(hf.x, hf.z); h.rotation.y += Math.atan2(Math.sin(want - h.rotation.y), Math.cos(want - h.rotation.y)) * Math.min(1, dt * 6); }
+        hu.anim(h, t, hm, dt);
+      }
   // fixed-angle follow camera
   W.camPos.lerp(pip.position, Math.min(1, dt * 4));
   camera.position.copy(W.camPos).add(CAM_OFF); camera.lookAt(W.camPos.x, W.camPos.y + 1, W.camPos.z);
+  if (W.shake > 0) { W.shake = Math.max(0, W.shake - dt); const a = W.shake * .5; camera.position.x += (Math.random() - .5) * a; camera.position.y += (Math.random() - .5) * a; }
   // occluder fade: test sightlines to Pip and (when engaged) the Thornbug
   segB.copy(pip.position).setY(1.1); segA.copy(camera.position);
   const engaged = dp < 7, bugP = bug.position.clone().setY(.6);
@@ -649,5 +2630,8 @@ function runScene(dt, t) {
   if (marker && marker.parent) { marker.userData.t += dt; marker.scale.setScalar(1 + marker.userData.t * 1.5); if (marker.userData.t > .5) marker.removeFromParent(); }
 }
 
+{ const r = document.createElement('div'); r.className = 'row'; r.id = 'actRow'; r.hidden = true;
+  document.getElementById('animRow').after(r);
+  r.onclick = e => { const b = e.target.closest('button'); if (!b || !current || !current.userData.play) return; current.userData.play(b.dataset.act); }; }
 setMode('pip'); resize(); tick();
 }

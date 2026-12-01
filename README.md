@@ -11,10 +11,18 @@ The **model viewer** (`viewer/index.html`) is the first piece. It shows the game
 | Tab | What it is | Triangles |
 |---|---|---|
 | Pip | The main character. Sculpted at 2.16 million triangles to fit the turnarounds, painted from the reference art, and baked onto the game model. 8 expressions cut from the expression sheet, 7 moves (idle, run, attack, roll, jump, hurt, victory), holding the Clover Blade. Outline overlap with the turnaround is 0.82–0.92 across five angles. | 4,874 (incl. sword) |
-| Clover Blade | Pip's sword | 400 |
-| Thornbug | The first enemy, a spiked shell beetle with six walking legs | 680 |
-| Oak / Pine | Trees | 676 / 84 |
-| Clover Hill | A test room. Tap to walk, then use Attack or Roll. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades. Three hits knock it out. | about 8,000 on screen |
+| Thornbug | Melee enemy. Sculpted at 2.1M triangles from its turnaround, painted from the art and baked. Walk (tripod gait), lunge, hurt, hit flash. | 1,394 |
+| Puffcap | Ranged spore lobber. Sculpted at 1.76M triangles, painted and baked. Waddle, lob a spore, hurt. | 1,280 |
+| Glimmerwing | Alerter. Sculpted at 1.84M triangles, painted and baked. Hover, flee, eye-spot flash, hurt; in Clover Hill it flashes and flees when Pip gets close. | 1,254 |
+| Bramblehog | Charger. Sculpted at 2.4M triangles, painted and baked (standing body plus a rolling ball). Trot, telegraph, curl, roll, uncurl, hurt; in Clover Hill it charges Pip. | 1,425 |
+| Mosslug | Slow tank. Sculpted at 1.64M triangles, painted and baked; 38 flowers placed once from the art. Crawl, guard (hides in its shell), unguard, hurt; in Clover Hill it crawls toward Pip and hides when he's close. | 1,900 |
+| Old Rootback | Mini-boss, about 3× Pip's height. Sculpted at 2M triangles from the two-view sheet, painted and baked; tree, boulders, mushrooms and acorns are real parts. Heavy walk, stomp (screen shake), retreat, emerge, hurt. | 4,908 |
+| Bramble | Shopkeeper NPC. Sculpted at 2.24M triangles, painted and baked; pots, scrolls, jar, herbs and a glowing, swinging lantern are real parts. Idle, waddle, wave, talk, nod; in Clover Hill he turns to Pip and waves. | 4,950 |
+| Items tab | Clover Blade (592, now in Pip's hand, glint), Star Compass (574, lid opens, needle turns), Ember Acorn (436, glowing cracks, throw with flame trail), Gale Feather (614 with ribbons, gust), Glowcap Lantern (718, glow, reveal), Thistle Shield (713, block). Each sculpted at over 1M triangles per pair, painted from the sheets and baked. | 436–718 each |
+| Findables tab | Treasure Chest (440, lid opens with a light burst), Mossy Pedestal (342, floats an item), Sparkle Ring (182, collect burst), Cracked Boulder (466, breaks into 5 chunks to reveal a secret). In Clover Hill: swing to open the chest or break the boulder (hides the Star Compass); walk to the pedestal to take the Ember Acorn. | 182–466 each |
+| Trees & rocks tab | Oak (892), Birch (772), Pine (176), Mossy Boulder (215), Small Rock (99), Flower Bush (559). Sculpted from the environment kit, painted and baked, one mesh each with a gentle canopy sway. They replace the old hand-made trees in Clover Hill (52 planted). | 99–892 each |
+| Props tab | Fence (204, sections share end posts), Signpost (180), Bounce Mushroom (512, bounce), Torch (556, flickering fire), Windmill (1,780, turning sails, glowing windows). In Clover Hill: a windmill, a fence row, a signpost, two torches and a mushroom Pip bounces on. | 180–1,780 each |
+| Clover Hill | A test room with every creature, item, findable and prop in it (about 25,000 triangles on screen, 2.5% of the room ceiling). Tap to walk, then use Attack or Roll. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades. Three hits knock it out. | about 8,000 on screen |
 
 How it gets its look:
 - It renders at low resolution (360p by default) and scales up with sharp pixels.
@@ -41,6 +49,7 @@ How it gets its look:
 | `viewer/` | The built viewer: one self-contained page (three.js r170 from jsDelivr, textures inlined) |
 | `src/` | The viewer's source: `app.js` (all the models, materials, animation and test room), `shell.html` (the page around it), `tex.json` (the textures as inlined images), `build.py` (puts the three together) |
 | `tools/` | Chrome screenshot scripts Claude uses to check the work against the reference art; `tools/pip-bake/` is the Pip sculpt, paint and bake pipeline (`run_all.sh` reruns it) |
+| `models/` | One folder per creature: its code, texture data, comparison pictures and the scripts that built it. `tools/integrate.py` adds every finished creature and item group to the viewer (`tools/flora_scene.py` plants the new trees in Clover Hill); `tools/BRIEF.md` is the brief each model helper follows. |
 | `docs/` | `image-prompts.md` (every image prompt for the game) and `screens/` (comparison pictures) |
 | `art/reference/` | The Pip concept art and the reference sheets: turnarounds, head turnarounds, expressions, pose sheets, gear, sword and swatches |
 | `art/clover-hill-packs/` | The seven original Clover Hill sprite and texture packs |
