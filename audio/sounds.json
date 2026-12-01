@@ -1,0 +1,545 @@
+{
+ "format": "pip-sounds",
+ "version": 1,
+ "rate": 22050,
+ "note": "keep = PS1 creek set as it is; matched = borrowed from another museum zone and turned to 22 kHz to match; stand-in = made here as a placeholder, replace with a generated sound (prompts in docs/sound-plan.md).",
+ "play": {
+  "wobble": 0.04,
+  "steps_gain": 0.6,
+  "land_min_fall": 5.5
+ },
+ "sounds": [
+  {
+   "group": "Sword",
+   "event": "swing",
+   "label": "Sword swing (3 takes, cycled in a combo)",
+   "files": [
+    "sfx/pip_sword_swing_1.mp3",
+    "sfx/pip_sword_swing_2.mp3",
+    "sfx/pip_sword_swing_3.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "every attack, at the start of the slash",
+   "gain": 1,
+   "secs": 0.26
+  },
+  {
+   "group": "Sword",
+   "event": "sword_hit",
+   "label": "Sword hits a creature",
+   "files": [
+    "sfx/pip_sword_hit.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "the blade connects with a foe (with the hit-flash)",
+   "gain": 1,
+   "secs": 0.39
+  },
+  {
+   "group": "Sword",
+   "event": "clink",
+   "label": "Sword hits rock, wall or shell",
+   "files": [
+    "sfx/pip_sword_clink.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "a slash hits something it cannot hurt: rock, plain wall, a curled bramblehog, a rootback shell",
+   "gain": 0.9,
+   "secs": 0.52
+  },
+  {
+   "group": "Sword",
+   "event": "foe_poof",
+   "label": "Creature beaten",
+   "files": [
+    "sfx/foe_poof.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "a foe runs out of hits and vanishes",
+   "gain": 1,
+   "secs": 0.57
+  },
+  {
+   "group": "Moving",
+   "event": "jump",
+   "label": "Jump",
+   "files": [
+    "sfx/pip_jump.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "Pip leaves the ground",
+   "gain": 1,
+   "secs": 0.94
+  },
+  {
+   "group": "Moving",
+   "event": "land",
+   "label": "Land",
+   "files": [
+    "sfx/pip_land.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "landing from a real fall only; louder the faster he falls",
+   "gain": 1,
+   "secs": 0.65
+  },
+  {
+   "group": "Moving",
+   "event": "squash",
+   "label": "Squash (land on a creature)",
+   "files": [
+    "sfx/pip_squash.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "Pip lands on top of a foe and bounces off it",
+   "gain": 1,
+   "secs": 1.02
+  },
+  {
+   "group": "Moving",
+   "event": "roll",
+   "label": "Roll",
+   "files": [
+    "sfx/pip_roll.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "start of a roll",
+   "gain": 1,
+   "secs": 0.47
+  },
+  {
+   "group": "Moving",
+   "event": "hurt",
+   "label": "Pip gets hurt",
+   "files": [
+    "sfx/pip_hurt.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "Pip loses a heart and is knocked back",
+   "gain": 1,
+   "secs": 1.1
+  },
+  {
+   "group": "Moving",
+   "event": "bounce",
+   "label": "Bounce mushroom",
+   "files": [
+    "sfx/mushroom_bounce.mp3"
+   ],
+   "status": "matched",
+   "from": "museum zone 3 (seaside), turned to 22 kHz",
+   "when": "Pip lands on a bounce mushroom",
+   "gain": 1,
+   "secs": 0.94
+  },
+  {
+   "group": "Moving",
+   "event": "splash",
+   "label": "Splash",
+   "files": [
+    "sfx/splash.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "Pip drops into water, or something lands in it",
+   "gain": 1,
+   "secs": 1.28
+  },
+  {
+   "group": "Steps",
+   "event": "step_grass",
+   "label": "Steps on grass, clover, moss",
+   "files": [
+    "sfx/step_grass_1.mp3",
+    "sfx/step_grass_2.mp3",
+    "sfx/step_grass_3.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "each footfall on g c m tiles",
+   "gain": 1,
+   "secs": 0.42
+  },
+  {
+   "group": "Steps",
+   "event": "step_stone",
+   "label": "Steps on stone, rock, cave floor",
+   "files": [
+    "sfx/step_stone_1.mp3",
+    "sfx/step_stone_2.mp3",
+    "sfx/step_stone_3.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "each footfall on b (stone) tiles, wall tops, cliffs",
+   "gain": 1,
+   "secs": 0.73
+  },
+  {
+   "group": "Steps",
+   "event": "step_wood",
+   "label": "Steps on wood (bridges, docks, decks)",
+   "files": [
+    "sfx/step_wood_1.mp3",
+    "sfx/step_wood_2.mp3",
+    "sfx/step_wood_3.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "each footfall on planks",
+   "gain": 1,
+   "secs": 0.78
+  },
+  {
+   "group": "Steps",
+   "event": "step_sand",
+   "label": "Steps on sand and dirt paths",
+   "files": [
+    "sfx/step_sand_1.mp3",
+    "sfx/step_sand_2.mp3",
+    "sfx/step_sand_3.mp3"
+   ],
+   "status": "matched",
+   "from": "museum zone 3 (seaside), turned to 22 kHz",
+   "when": "each footfall on d (dirt) p (path) and beach sand",
+   "gain": 1,
+   "secs": 0.5
+  },
+  {
+   "group": "Steps",
+   "event": "step_wade",
+   "label": "Wading in shallow water",
+   "files": [
+    "sfx/step_wade_1.mp3",
+    "sfx/step_wade_2.mp3",
+    "sfx/step_wade_3.mp3"
+   ],
+   "status": "matched",
+   "from": "museum zone 3 (seaside), turned to 22 kHz",
+   "when": "each footfall in shallow water",
+   "gain": 1,
+   "secs": 0.57
+  },
+  {
+   "group": "Treasure",
+   "event": "coin",
+   "label": "Coin",
+   "files": [
+    "sfx/coin.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "a coin is picked up (cut the last one short in a quick run)",
+   "gain": 1,
+   "secs": 1.23
+  },
+  {
+   "group": "Treasure",
+   "event": "find_small",
+   "label": "Findable picked up",
+   "files": [
+    "sfx/find_small.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "one of the small finds",
+   "gain": 1,
+   "secs": 1.07
+  },
+  {
+   "group": "Treasure",
+   "event": "find_big",
+   "label": "Key item / big find",
+   "files": [
+    "sfx/find_big.mp3"
+   ],
+   "status": "keep",
+   "from": "museum (star collect)",
+   "when": "a key item from section I1 of the image prompts; the music ducks under it",
+   "gain": 1,
+   "secs": 3.5
+  },
+  {
+   "group": "Treasure",
+   "event": "heart",
+   "label": "Heart picked up",
+   "files": [
+    "sfx/heart_get.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "a heart refill",
+   "gain": 1,
+   "secs": 0.76
+  },
+  {
+   "group": "Treasure",
+   "event": "chest_open",
+   "label": "Chest opens",
+   "files": [
+    "sfx/chest_open.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "a chest is struck open",
+   "gain": 1,
+   "secs": 1.36
+  },
+  {
+   "group": "Treasure",
+   "event": "wall_break",
+   "label": "Cracked wall breaks",
+   "files": [
+    "sfx/wall_break.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "a cracked wall or rock is broken",
+   "gain": 1.2,
+   "secs": 1.18
+  },
+  {
+   "group": "Treasure",
+   "event": "spikes",
+   "label": "Spikes spring up",
+   "files": [
+    "sfx/spikes_up.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "a spike trap rises (only when Pip is within about 8 m)",
+   "gain": 0.8,
+   "secs": 0.37
+  },
+  {
+   "group": "Creatures",
+   "event": "foe_alert",
+   "label": "A creature spots Pip",
+   "files": [
+    "sfx/foe_alert.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "a foe switches from patrol to chase",
+   "gain": 0.8,
+   "secs": 0.31
+  },
+  {
+   "group": "Creatures",
+   "event": "thornbug",
+   "label": "Thornbug chitter (loop)",
+   "files": [
+    "amb/spot_thornbug.mp3"
+   ],
+   "status": "matched",
+   "from": "museum spot sound, turned to 22 kHz",
+   "when": "looped on the nearest two live thornbugs within 8 m",
+   "gain": 1,
+   "secs": 6.06
+  },
+  {
+   "group": "Map",
+   "event": "sign",
+   "label": "Sign talks",
+   "files": [
+    "sfx/sign_talk.mp3"
+   ],
+   "status": "keep",
+   "from": "museum tip bubble",
+   "when": "a sign's words pop up",
+   "gain": 1,
+   "secs": 0.55
+  },
+  {
+   "group": "Map",
+   "event": "map_open",
+   "label": "Map unfolds",
+   "files": [
+    "sfx/map_unfold.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "the map table or Pip's map opens",
+   "gain": 1.4,
+   "secs": 0.76
+  },
+  {
+   "group": "Map",
+   "event": "map_draw",
+   "label": "Pencil on the map (loop)",
+   "files": [
+    "sfx/map_scribble.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "while the fog map fills in, or while painting in the builder",
+   "gain": 0.8,
+   "secs": 1.25
+  },
+  {
+   "group": "Map",
+   "event": "map_pin",
+   "label": "Survey pin placed",
+   "files": [
+    "sfx/map_pin.mp3"
+   ],
+   "status": "stand-in",
+   "from": "made here (tools/sound-standins.py)",
+   "when": "a survey pin goes in (the epic-levels hook)",
+   "gain": 1,
+   "secs": 0.31
+  },
+  {
+   "group": "Map",
+   "event": "room_done",
+   "label": "Room finished",
+   "files": [
+    "sfx/room_done.mp3"
+   ],
+   "status": "keep",
+   "from": "museum (level clear)",
+   "when": "every find in a room collected",
+   "gain": 1,
+   "secs": 4.83
+  },
+  {
+   "group": "Places",
+   "event": "amb_seaside",
+   "label": "Seaside (loop): Conch Cove",
+   "files": [
+    "amb/amb_seaside.mp3"
+   ],
+   "status": "matched",
+   "from": "museum zone 3 (seaside), turned to 22 kHz",
+   "when": "background bed for sea rooms",
+   "gain": 1,
+   "secs": 30.07
+  },
+  {
+   "group": "Places",
+   "event": "amb_creek",
+   "label": "Creek (loop): Mirrormere, creek rooms",
+   "files": [
+    "amb/amb_creek.mp3"
+   ],
+   "status": "keep",
+   "from": "museum zone 2 (PS1 creek)",
+   "when": "background bed for creek rooms",
+   "gain": 1,
+   "secs": 30.07
+  },
+  {
+   "group": "Places",
+   "event": "amb_meadow",
+   "label": "Meadow (loop): clover meadow rooms",
+   "files": [
+    "amb/amb_meadow.mp3"
+   ],
+   "status": "matched",
+   "from": "museum zone 1, turned to 22 kHz",
+   "when": "background bed for meadow rooms",
+   "gain": 1,
+   "secs": 24.06
+  },
+  {
+   "group": "Places",
+   "event": "amb_hilltop",
+   "label": "Hilltop wind (loop): Windmill Rise, Galecrest",
+   "files": [
+    "amb/amb_hilltop.mp3"
+   ],
+   "status": "matched",
+   "from": "museum zone 4, turned to 22 kHz",
+   "when": "background bed for high rooms",
+   "gain": 1,
+   "secs": 40.07
+  },
+  {
+   "group": "Places",
+   "event": "spot_foghorn",
+   "label": "Lighthouse foghorn",
+   "files": [
+    "amb/spot_foghorn.mp3"
+   ],
+   "status": "matched",
+   "from": "museum spot sound, turned to 22 kHz",
+   "when": "now and then, from the lighthouse, quieter with distance",
+   "gain": 1,
+   "secs": 5.3
+  },
+  {
+   "group": "Places",
+   "event": "spot_waterfall",
+   "label": "Waterfall (loop)",
+   "files": [
+    "amb/spot_waterfall.mp3"
+   ],
+   "status": "keep",
+   "from": "museum spot sound (PS1 version)",
+   "when": "placed at each waterfall",
+   "gain": 1,
+   "secs": 10.06
+  },
+  {
+   "group": "Places",
+   "event": "spot_torch",
+   "label": "Torch (loop)",
+   "files": [
+    "amb/spot_torch.mp3"
+   ],
+   "status": "keep",
+   "from": "museum spot sound",
+   "when": "placed at each torch, within 10 m",
+   "gain": 1,
+   "secs": 8.07
+  },
+  {
+   "group": "Places",
+   "event": "spot_windmill",
+   "label": "Windmill sails (loop)",
+   "files": [
+    "amb/spot_windmill.mp3"
+   ],
+   "status": "matched",
+   "from": "museum spot sound, turned to 22 kHz",
+   "when": "placed at each windmill",
+   "gain": 1,
+   "secs": 8.07
+  },
+  {
+   "group": "Places",
+   "event": "spot_chimney",
+   "label": "Hut chimney (loop)",
+   "files": [
+    "amb/spot_chimney.mp3"
+   ],
+   "status": "matched",
+   "from": "museum spot sound, turned to 22 kHz",
+   "when": "placed at a homestead chimney",
+   "gain": 1,
+   "secs": 8.07
+  },
+  {
+   "group": "Places",
+   "event": "music",
+   "label": "Exploring music (loop)",
+   "files": [
+    "music/music_explore.mp3"
+   ],
+   "status": "keep",
+   "from": "museum music",
+   "when": "quiet under everything; a volume button cycles 1-6 and off",
+   "gain": 0.5,
+   "secs": 133.25
+  }
+ ]
+}

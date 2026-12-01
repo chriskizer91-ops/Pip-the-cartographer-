@@ -94,6 +94,7 @@ Christopher doesn't like its animation style, and its zone 3 cartoon shading isn
 - **Sculpted land (zone 4, `land4()`):** a height grid with the path and streams carved in through distance maps. Everything Pip stands on reads the same grid the picture is made from. That's "Day 2. Sculpted land".
 - **Bulk scenery (zone 4):** instanced plants, rocks and trees with simpler versions at a distance and picture-impostors far away, and batches switched off when out of view (`CULL`, `seesBox`). Its 1.5 million triangles is too many for a Pip room, so use the method with a smaller budget. That's "Day 6. Green things".
 - **Safe return (zone 4, `SAFE`):** step into deep water and Pip is put back on the last dry spot he stood on.
+- **Sound (all zones):** Pip's sound set is ready in `audio/`. `audio/sounds.json` says which sound plays at which moment, and `docs/sound-plan.md` says how to play them. That plan copies the museum's sound player into a new `shared/sound.js` and adds **squashing** (landing on a foe) next to the sword. Fit sound in with the plan: start the player and the sea bed on Day 5 (water), the conch notes on Day 9, and the sword, squash and creature sounds on Day 12 (life). Conch Cove's sea bed is `amb/amb_seaside.mp3` and its lighthouse is `amb/spot_foghorn.mp3`. If `audio/` isn't on your branch yet, run `git merge origin/level-builder`; it only adds new files.
 
 ## 5. How to work, so Christopher can watch
 

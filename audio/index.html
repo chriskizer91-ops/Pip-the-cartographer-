@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pip's Sound Legend</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Pip's own map table, warm and plain; a working tool first.
+   IDEA: the legend panel in the corner of a hand-drawn map: each sound is a symbol with its key.
+   PICTURE: the "try it" panel: four little scenes you tap, with the sound's shape drawn live as ink.
+   COLOUR and TYPE: parchment and brown ink, fox orange for play, sea teal for the scenes; IM Fell for titles, Fredoka for words.
+   LAYOUT: scenes on top, then the legend in groups, then your notes to copy back. One column on a phone. */
+:root{color-scheme:light dark;--bg:light-dark(#efe2c2,#1d1812);--card:light-dark(#f7edd5,#28211a);--ink:light-dark(#3b2a1a,#ecdcb8);--soft:light-dark(#7a644a,#b39f80);--line:light-dark(#cdb68c,#4a3d2e);--fox:#d9662b;--sea:light-dark(#1f6f72,#5fb3b0);--ok:light-dark(#3f7a3a,#8cc285);--bad:light-dark(#a8432a,#e88a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,14px);max-width:1000px;margin:0 auto}
+h1{font:400 clamp(32px,7vw,48px)/1.05 'IM Fell English SC',Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font:400 26px/1.1 'IM Fell English SC',Georgia,serif;margin:28px 0 8px;border-bottom:1.5px solid var(--line);padding-bottom:6px}
+p{margin:0 0 10px;max-width:62ch}.soft{color:var(--soft)}
+.scenes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 10px}
+.scene{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:12px 12px 10px;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:84px}
+.scene b{display:block;font-weight:600;font-size:17px}.scene span{font-size:13px;color:var(--soft)}
+.scene:focus-visible,.pl:focus-visible,.vote button:focus-visible,.big:focus-visible{outline:3px solid var(--fox);outline-offset:2px}
+.scene.on{border-color:var(--sea);box-shadow:0 0 0 2px var(--sea) inset}
+.scope{position:relative;height:110px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.scope canvas{position:absolute;inset:0;width:100%;height:100%}
+.scope i{position:absolute;left:12px;top:8px;font-style:normal;font-size:13px;color:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;margin:10px 0 0}
+.tag{display:inline-block;font-size:12px;font-weight:500;padding:1px 8px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
+.t-keep{color:var(--ok)}.t-matched{color:var(--sea)}.t-stand-in{color:var(--bad)}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}
+.pl{width:52px;height:52px;border-radius:50%;border:0;background:var(--fox);color:#fff;font-size:20px;cursor:pointer;grid-row:span 2}
+.pl.go{background:var(--sea)}
+.nm{font-weight:600;font-size:16px}.wh{font-size:13px;color:var(--soft);grid-column:2}
+.mini{grid-column:2/4;height:26px;width:100%;display:block}
+.side{text-align:right;font-size:13px;color:var(--soft);white-space:nowrap}
+.vote{grid-column:2/4;display:flex;gap:8px;flex-wrap:wrap}
+.vote button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+.vote button[aria-pressed=true].g{background:var(--ok);border-color:var(--ok);color:#fff}
+.vote button[aria-pressed=true].c{background:var(--bad);border-color:var(--bad);color:#fff}
+.vote input{display:none;flex:1 1 180px;}.vote.open input{display:block;}.vote input{flex:1 1 180px;font:inherit;font-size:16px;min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:inherit;padding:0 10px}
+.big{font:inherit;font-weight:600;font-size:17px;min-height:48px;padding:0 20px;border-radius:12px;border:0;background:var(--fox);color:#fff;cursor:pointer}
+pre{white-space:pre-wrap;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:14px;min-height:60px}
+.loading{font-size:14px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){.scene{transition:none}}
+</style></head><body>
+<div class="band">
+<h1>Pip's Sound Legend</h1>
+<p>Every sound the game will use, sorted by what Pip does. Tap a scene to hear sounds together, or tap ▶ on any row. Mark each one <b>Good</b> or <b>Change</b>, then copy your notes at the bottom.</p>
+<p class="loading" id="ld">Loading sounds…</p>
+<div class="scenes" id="sc"></div>
+<div class="scope"><canvas id="cv"></canvas><i id="now">Nothing playing</i></div>
+<div class="key"><span><span class="tag t-keep">keep</span> PS1 creek sound, as it is</span><span><span class="tag t-matched">matched</span> borrowed, turned to the PS1 sound</span><span><span class="tag t-stand-in">stand-in</span> made here, to replace later</span></div>
+<div id="list"></div>
+<h2>Your notes</h2>
+<p class="soft">Paste these back to Claude. Your marks stay in this browser.</p>
+<button class="big" id="cp">Copy my notes</button> <span id="cpd" class="soft"></span>
+<pre id="notes"></pre>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=[],ctx=null,an=null,BUF={},V={};
+try{V=JSON.parse(localStorage.getItem('pipSoundVotes')||'{}')}catch(e){V={}}
+const keepV=()=>{try{localStorage.setItem('pipSoundVotes',JSON.stringify(V))}catch(e){}};
+const SCENES=[
+ {n:'Sword combo',d:'three slashes, two hits, beaten',q:[[0,'swing',0],[.3,'swing',1],[.36,'sword_hit'],[.62,'swing',2],[.68,'sword_hit'],[.95,'foe_poof']]},
+ {n:'Squash a bug',d:'jump, land on it, bounce off',q:[[0,'jump'],[.5,'squash'],[1.35,'land']]},
+ {n:'Walk the beach',d:'sand, then into the shallows',q:[0,1,2,3,4,5].map(i=>[i*.3,'step_sand',i%3]).concat([[1.85,'splash'],[2.4,'step_wade',0],[2.75,'step_wade',1],[3.1,'step_wade',2]])},
+ {n:'Open a chest',d:'slash it open, take the find',q:[[0,'swing',0],[.12,'chest_open'],[1.4,'find_small']]},
+ {n:'Break a wall',d:'clink, then it gives way',q:[[0,'swing',1],[.06,'clink'],[.6,'swing',2],[.66,'wall_break']]},
+ {n:'Mushroom hop',d:'bounce, bounce, land',q:[[0,'bounce'],[.9,'bounce'],[1.9,'land']]},
+ {n:'Map table',d:'unfold, draw, pin',q:[[0,'map_open'],[.6,'map_draw'],[1.9,'map_pin']]},
+ {n:'Conch Cove',d:'the sea bed and a foghorn',q:[[0,'amb_seaside',0,6],[1.5,'spot_foghorn']]}];
+function audio(){if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();an=ctx.createAnalyser();an.fftSize=1024;an.connect(ctx.destination);draw()}if(ctx.state!=='running')ctx.resume().catch(()=>{});return ctx}
+const byE=e=>S.find(s=>s.event===e);
+function play(e,take,at=0,len=0){const s=byE(e);if(!s)return;const f=s.files[(take??Math.floor(Math.random()*s.files.length))%s.files.length],b=BUF[f];if(!b)return;
+  const c=audio(),src=c.createBufferSource(),g=c.createGain();src.buffer=b;src.playbackRate.value=1+(Math.random()*2-1)*.04;g.gain.value=s.gain*(s.group==='Steps'?1.6:1);
+  src.connect(g);g.connect(an);const t=c.currentTime+.03+at;src.start(t);const stopAt=len||(s.secs>8?8:0);if(stopAt){g.gain.setValueAtTime(g.gain.value,t+stopAt-.6);g.gain.linearRampToValueAtTime(0,t+stopAt);src.stop(t+stopAt+.05)}
+  setTimeout(()=>{$('#now').textContent=s.label},at*1000)}
+function scene(i,btn){document.querySelectorAll('.scene').forEach(b=>b.classList.toggle('on',b===btn));for(const [at,e,k,l] of SCENES[i].q)play(e,k,at,l)}
+function mini(cv,b){const W=cv.clientWidth||300,H=26;cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio;const g=cv.getContext('2d');g.scale(devicePixelRatio,devicePixelRatio);
+  const d=b.getChannelData(0),n=Math.min(d.length,b.sampleRate*4),step=Math.max(1,Math.floor(n/W));g.fillStyle=getComputedStyle(document.body).color;g.globalAlpha=.55;let pk=1e-4;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));
+  for(let x=0;x<W;x++){let m=0;for(let i=x*step;i<(x+1)*step&&i<n;i++)m=Math.max(m,Math.abs(d[i]));const h=Math.max(1,m/pk*H);g.fillRect(x,(H-h)/2,1,h)}}
+function draw(){const cv=$('#cv'),W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==W*devicePixelRatio){cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio}
+  const g=cv.getContext('2d');g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);g.clearRect(0,0,W,H);const a=new Uint8Array(an.fftSize);an.getByteTimeDomainData(a);
+  g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--fox')||'#d9662b';g.lineWidth=2;g.beginPath();
+  for(let x=0;x<W;x++){const v=(a[Math.floor(x/W*a.length)]-128)/128;const y=H/2+v*H*.42;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();requestAnimationFrame(draw)}
+function notes(){const L=S.map(s=>{const v=V[s.event]||{};if(!v.m&&!v.t)return null;return `${s.label} [${s.event}]: ${v.m==='g'?'GOOD':v.m==='c'?'CHANGE':'—'}${v.t?' — '+v.t:''}`}).filter(Boolean);
+  $('#notes').textContent=L.length?'Pip sound notes\n'+L.join('\n'):'No marks yet.'}
+function render(){let h='',grp='';S.forEach((s,i)=>{if(s.group!==grp){grp=s.group;h+=`<h2>${esc(grp)}</h2>`}const v=V[s.event]||{};
+  h+=`<div class="row"><button class="pl" data-i="${i}" aria-label="Play ${esc(s.label)}">▶</button><div class="nm">${esc(s.label)}</div>
+  <div class="side"><span class="tag t-${esc(s.status)}">${esc(s.status)}</span><br>${s.secs.toFixed(1)} s${s.files.length>1?' · '+s.files.length+' takes':''}</div>
+  <div class="wh">${esc(s.when)}</div><canvas class="mini" data-f="${esc(s.files[0])}"></canvas>
+  <div class="vote${v.m==='c'||v.t?' open':''}" data-e="${esc(s.event)}"><button class="g" aria-pressed="${v.m==='g'}">Good</button><button class="c" aria-pressed="${v.m==='c'}">Change</button><input placeholder="what should it sound like?" value="${esc(v.t||'')}"></div></div>`});
+  $('#list').innerHTML=h;
+  $('#sc').innerHTML=SCENES.map((s,i)=>`<button class="scene" data-s="${i}"><b>${esc(s.n)}</b><span>${esc(s.d)}</span></button>`).join('')}
+document.addEventListener('click',ev=>{const p=ev.target.closest('.pl');if(p){play(S[+p.dataset.i].event);return}
+  const sc=ev.target.closest('.scene');if(sc){scene(+sc.dataset.s,sc);return}
+  const vb=ev.target.closest('.vote button');if(vb){const e=vb.parentNode.dataset.e,m=vb.classList.contains('g')?'g':'c';V[e]=V[e]||{};V[e].m=V[e].m===m?null:m;
+    vb.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains(V[e].m||'x'))));vb.parentNode.classList.toggle('open',V[e].m==='c'||!!V[e].t);if(V[e].m==='c')vb.parentNode.querySelector('input').focus();keepV();notes()}});
+document.addEventListener('input',ev=>{const w=ev.target.closest('.vote');if(!w)return;const e=w.dataset.e;V[e]=V[e]||{};V[e].t=ev.target.value;keepV();notes()});
+$('#cp').addEventListener('click',()=>{navigator.clipboard.writeText($('#notes').textContent).then(()=>$('#cpd').textContent='Copied.',()=>$('#cpd').textContent='Select the box below and copy it.')});
+(async()=>{try{const r=await fetch('sounds.json');const j=await r.json();S=j.sounds;render();notes();
+  const AC=window.AudioContext||window.webkitAudioContext,dc=new AC();const files=[...new Set(S.flatMap(s=>s.files))];let n=0;
+  await Promise.all(files.map(async f=>{try{const a=await (await fetch(f)).arrayBuffer();BUF[f]=await new Promise((ok,no)=>dc.decodeAudioData(a,ok,no));
+    document.querySelectorAll(`canvas[data-f="${CSS.escape(f)}"]`).forEach(c=>mini(c,BUF[f]))}catch(e){console.log('miss',f)}
+    $('#ld').textContent=`Loading sounds… ${++n} of ${files.length}`}));
+  const ok=Object.keys(BUF).length;$('#ld').textContent=`${ok} of ${files.length} sounds ready. Turn your volume up.`;window.__snd={S,BUF,ok,total:files.length}}
+ catch(e){$('#ld').textContent='Could not load the sound list.'}})();
+}
+</script></body></html>
