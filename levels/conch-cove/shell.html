@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#24301f">
+<title>Conch Cove · grey-box</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Pip's game, nothing on screen but the cove and the few buttons a thumb needs
+   IDEA: a grey-box survey of the cove, shown with the game's own camera
+   PICTURE: the 3D view, edge to edge, low resolution with sharp pixels
+   COLOUR and TYPE: moss-dark chips over the view, fox orange for Attack; Fredoka, IM Fell for the name
+   LAYOUT: hearts top left, counters top right, Roll / Jump / Attack bottom right */
+:root{--or:#e9741f;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--chip:#1b2417d9;--cream:#f5e7d3}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#7fc4ef;color:var(--cream);font:16px/1.35 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;font-weight:500;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #8ee0c8;outline-offset:2px}
+#view{position:fixed;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;display:block}
+#hud{position:fixed;left:10px;top:calc(10px + var(--st));background:var(--chip);border-radius:999px;padding:6px 14px;display:flex;gap:10px;align-items:center;font-size:17px;font-weight:600}
+#hearts{display:flex;gap:2px}#hearts svg{width:22px;height:22px;fill:#ffffff30}#hearts svg.on{fill:#ff6a5a}
+#coins::before{content:'';display:inline-block;width:14px;height:14px;border-radius:50%;background:#e0aa22;box-shadow:inset 0 0 0 3px #b8861a;margin-right:5px;vertical-align:-1px}
+#stats{position:fixed;right:10px;top:calc(10px + var(--st));background:var(--chip);border-radius:16px;padding:7px 12px 8px;font-size:13px;line-height:1.4;text-align:right}
+#stats .name{font:400 17px 'IM Fell English SC',Georgia,serif;display:block;color:var(--cream)}
+#stats b{color:#8ee0c8;font-weight:600}
+#pad{position:fixed;right:12px;bottom:calc(14px + var(--sb));display:flex;gap:10px;align-items:flex-end}
+#pad button{min-width:74px;min-height:64px;padding:0 14px;border-radius:999px;background:#fff8ee;color:#3b2016;font-size:18px;box-shadow:0 4px 0 #0004}
+#pad #atkBtn{background:var(--or);color:#fff;min-width:104px;min-height:84px;font-size:20px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(120px + var(--sb));background:#1b2417eb;padding:10px 18px;border-radius:18px;font-size:15px;text-align:center;max-width:min(92vw,520px);pointer-events:none;opacity:0;transition:opacity .25s}
+#toast.on{opacity:1}
+body.still #pad,body.still #hud{display:none}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="view"><canvas id="cv" aria-label="Conch Cove. Tap or hold where Pip should walk."></canvas></div>
+<div id="hud"><span id="hearts"></span><span id="coins">0</span></div>
+<div id="stats"><span class="name">Conch Cove</span><b id="nTri">0</b> triangles · <b id="nCall">0</b> draws · <b id="nFps">0</b> fps</div>
+<div id="pad"><button id="rollBtn">Roll</button><button id="jumpBtn">Jump</button><button id="atkBtn">Attack</button></div>
+<div id="toast" role="status"></div>
+<script>window.__TEX = __TEXJSON__; window.__ROOMART = __ROOMART__;</script>
+<script type="importmap">{"imports":{"three":"__THREEURL__"}}</script>
+<script type="module">
+__APPJS__
+</script>
+</body>
+</html>

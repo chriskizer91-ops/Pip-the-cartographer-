@@ -1,0 +1,47 @@
+/* ======================= levels/conch-cove/page.js =======================
+   The playable page: drops Pip on Lookout Bluff with the game's own camera, and shows the live
+   triangle count, draw calls and frame rate. #postcard shows the grey-box from the concept
+   picture's viewpoint (a preview of Day 3's camera zone); #top shows the whole cove from above. */
+{
+  const $ = id => document.getElementById(id), ART = window.__ROOMART;
+  let tris = 0, calls = 0, fps = 0, frames = 0, fpsT = 0;
+  const game = PLAY.create({ canvas: $('cv'), wrap: $('view'),
+    onTris: (n, c) => { tris = n; calls = c; },
+    onHud: h => { $('hearts').innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < h.hearts ? 'on' : ''}"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8 3.2 4.5 6.8 4.5c2.1 0 3.6 1.1 5.2 3 1.6-1.9 3.1-3 5.2-3 3.6 0 5.8 3.5 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>`).join(''); $('coins').textContent = h.coins; },
+    onMsg: m => toast(m) });
+  let toastT = 0;
+  function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+  game.load(COVE.room(), ART); game.start();
+  /* the painted backdrop bands sit 70-90 m from the camera, and the far canyon is farther than that, so the
+     bands were drawn over the land. Drawn first and never in front, they stay behind everything.
+     (shared/play.js: the bands are `transparent`, which sends them to the last pass. Noted in PROGRESS.md.) */
+  game.scene.traverse(o => { if (o.isMesh && o.material.side === THREE.BackSide && o.material.fog === false) { o.material.transparent = false; o.material.depthTest = false; o.material.needsUpdate = true; } });
+
+  /* special views, for screenshots and for looking around: they only move the camera */
+  const VIEWS = {
+    postcard: { pos: [6, 27, 140], look: [50, 13, 20], fov: 40 },
+    top: { pos: [48, 230, 66], look: [48, 0, 64], fov: 40, up: [0, 0, -1] }
+  };
+  let view = null;
+  const pickView = () => { view = VIEWS[location.hash.slice(1)] || null; document.body.classList.toggle('still', !!view); };
+  addEventListener('hashchange', pickView); pickView();
+  const render = game.renderer.render.bind(game.renderer);
+  game.renderer.render = (s, c) => {
+    if (window.__noRender) return;
+    if (view) { const f = c.fov; c.fov = view.fov; c.far = 400; c.position.set(...view.pos); c.up.set(...(view.up || [0, 1, 0])); c.lookAt(...view.look); c.updateProjectionMatrix();
+      const fn = s.fog.near, ff = s.fog.far; s.fog.near = 400; s.fog.far = 900; render(s, c); s.fog.near = fn; s.fog.far = ff; c.fov = f; c.far = 200; c.up.set(0, 1, 0); c.updateProjectionMatrix(); }
+    else render(s, c);
+  };
+  /* the level's own moving parts (the lift), and the counters */
+  let last = 0;
+  function loop(now) {
+    const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+    COVE.update(dt, game.world);
+    frames++; fpsT += dt; if (fpsT >= 1) { fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
+    $('nTri').textContent = tris.toLocaleString(); $('nCall').textContent = calls; $('nFps').textContent = fps;
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  $('atkBtn').onclick = () => game.attack(); $('jumpBtn').onclick = () => game.jump(); $('rollBtn').onclick = () => game.roll();
+  window.COVE_TEST = { game, COVE, get stats() { return { tris, calls, fps }; } };
+}
