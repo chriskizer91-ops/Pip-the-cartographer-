@@ -7,8 +7,8 @@
   "surface"
  ],
  "note": "Shellback the ferry turtle: Pip rides the round plank deck; swim = slow flipper strokes, dive sinks the deck just under the water and comes back.",
- "dense": 2427056,
- "doc": "makeShellback(): ferry turtle, 3.5 m nose to tail, deck top 1.29 m above the belly; parts body (shell, deck, rail, mast, crate, blanket, straps), head, ffll, fflr, rfll, rflr, lamp (swings, glass glows), pennant (flutters); floor { y 1.29, r 0.82, part body }; waterline 0.87; one-shots dive, surface",
+ "dense": 2425550,
+ "doc": "makeShellback(): ferry turtle, 3.5 m nose to tail, deck top 1.29 m above the belly; parts body (shell, deck, rail, mast, crate, blanket, straps), head, ffll, fflr, rfll, rflr, lamp (swings, glass glows), pennant (flutters); floor { y 1.29, r 0.82, part body }; waterline 0.91; one-shots dive, surface",
  "rig": {
   "pivots": {
    "body": [
@@ -57,8 +57,7 @@
    "r": 0.819,
    "part": "body"
   },
-  "waterline": 0.871,
+  "waterline": 0.907,
   "deckTop": 1.2933
- },
- "walk": true
+ }
 }

@@ -33,7 +33,7 @@ def params():
     p = dict(S0)
     if os.path.exists(D + 'out/shape.json'): p.update(json.load(open(D + 'out/shape.json')))
     return derive(p)
-FIXED = dict(yr=.56, th=.08, by=.40, bh=.42, mt=2.08, az1=.97, lw=.15)     # measured (see the notes in fitcam.py), not fitted
+FIXED = dict(yr=.56, th=.08, by=.40, bh=.42, mt=2.08, az1=.97, lw=.15, dH=.07)     # dH: a thin plank platform, as drawn     # measured (see the notes in fitcam.py), not fitted
 def derive(p):
     p.update(FIXED); p['yt'] = p['dT'] - p['dH'] + .03       # the dome's crown sits just into the deck's underside
     return p

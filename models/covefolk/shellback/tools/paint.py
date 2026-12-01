@@ -94,7 +94,25 @@ def finish(G, q):
     if bad.any() and (~bad).any():
         tv = g['v'][top]; tr = cKDTree(tv[~bad][:, [0, 2]] * .95); _, j = tr.query(tv[bad][:, [0, 2]]); ct[bad] = ct[~bad][j]
     g['col'][top] = ct
-    g['col'][~top] = np.clip(soft(wood * .85, g['n'][~top], .8), 0, 255).astype(np.uint8)
+    plank = np.median(ct.astype(F32), 0)        # the edge in the same plank brown as the drawn planks
+    g['col'][~top] = np.clip(soft(plank, g['n'][~top], .8, .25), 0, 255).astype(np.uint8)
+    # shell: clean plates. The drawn teal (dome) and the lighter green rim band, each its median drawn colour, a small per-plate tone
+    # step (plates = rings x sectors, like the drawn scutes) and soft facet light; no streaks from views that disagree
+    g = G['shell']; v = g['v']; k = classes(g['col'][g['painted']].astype(F32)); pc = g['col'][g['painted']].astype(F32)
+    def lit_med(m, pct):
+        c = pc[m]; L = c.sum(1); return np.median(c[L >= np.percentile(L, pct)], 0)
+    teal = lit_med(k['teal'], 40); green = lit_med(k['green'] & ~k['teal'] & (k['H'] < 110), 70)      # the rim band: the drawn light lime green
+    import shape as SH
+    band = v[:, 1] < SH.shell_rim(q, v[:, 2]) + .2
+    rho = SH.shell_rho(q, v[:, 0], v[:, 2]); ang = np.arctan2(v[:, 0], v[:, 2] - q['zc'])
+    ring = np.digitize(rho, [.5, .78, .93]); sec = np.floor((ang / (2 * np.pi) + .5) * np.array([6, 9, 12, 16])[ring] + ring * .5).astype(int)
+    tone = 1 + .08 * np.sin(sec * 12.9898 + ring * 78.233)
+    fs = (ang / (2 * np.pi) + .5) * np.array([6, 9, 12, 16])[ring] + ring * .5; fs = np.abs(fs - np.round(fs))
+    fr = np.min(np.abs(rho[:, None] - np.array([.5, .78, .93])[None]), 1)
+    seam = ((fs < .035) | (fr < .012)) & ~band                     # thin darker lines between the plates, as drawn
+    tone = tone * np.where(seam, .86, 1.)
+    base = np.where(band[:, None], green[None], teal[None]) * tone[:, None]
+    g['col'] = np.clip(base * (.72 + .45 * np.clip(g['n'] @ LIGHT, 0, 1))[:, None], 0, 255).astype(np.uint8)
     # crate: the drawn lid (top-down crop) on top, the drawn side with its X brace on every side
     g = G['crate']; v = g['v']; nr = g['n']; x0, z0, cs, ch, dT = q['cx'] - q['cs'] / 2, q['cz'] - q['cs'] / 2, q['cs'], q['ch'], q['dT']
     a = np.clip((v[:, 0] - x0) / cs, 0, 1); b = np.clip((z0 + cs - v[:, 2]) / cs, 0, 1); hgt = np.clip((dT + ch - v[:, 1]) / ch, 0, 1)
