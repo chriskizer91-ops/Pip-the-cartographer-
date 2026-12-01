@@ -129,21 +129,6 @@ const LEVEL = (() => {
   const penWall = (cx, cz) => inR(cx, cz, { x0: PEN.x0 - .1, x1: PEN.x1 + .1, z0: PEN.z0 - .1, z1: PEN.z1 + .1 }) && !inR(cx, cz, { x0: PEN.x0 + 1, x1: PEN.x1 - 1, z0: PEN.z0 + 1, z1: PEN.z1 - 1 });
   const penGap = (cx, cz) => cz > PEN.z1 - 1 && cx > PEN.x0 + 3 && cx < PEN.x0 + 5;          // the cracked bit of wall (a gap for now)
   LAND.block(L, (cx, cz) => penWall(cx, cz) && !penGap(cx, cz));
-  // trees, scattered over the open meadow (not on paths, ramps, water or terraces); their trunks are solid
-  const TREES = [];
-  const lines = [ROUTE.filter(p => p !== 'lift'), ...PATHS, ...RAMPS.map(r => [r[0], r[1]])];
-  for (let gz = 34; gz < 212; gz += 8) for (let gx = 10; gx < 160; gx += 8) {
-    const x = Math.floor(gx + h1(gx, gz) * 6), z = Math.floor(gz + h1(gz, gx) * 6), i = I(x, z), cx = x + .5, cz = z + .5;
-    if (!FLOOR[i] || WET[i] || KD[i] === KIND.sand || KD[i] === KIND.rock || L.DECK[i] || WALK[i] >= LAND.BLOCK || tierAt(cx, cz) || h1(gx * 3, gz * 7) < .42) continue;
-    if (cx > YARD.x0 - 2 && cx < YARD.x1 + 2 && cz > YARD.z0 - 2) continue;
-    if (lines.some(ln => lineDist(cx, cz, ln) < 4.5) || lineDist(cx, cz, CREEK) < 5 || Math.hypot(cx - POND.x, cz - POND.z) < 17) continue;
-    let kind = h1(gz, gx * 5) > .8 ? 'birch' : 'oak';
-    if (cx > 122 && cz > 84 && cz < 142) kind = 'apple';
-    if (cx > 146 && cz >= 140) kind = 'palm';
-    if (G[i] >= 17) kind = 'birch';
-    TREES.push([kind, cx, cz, .85 + h1(x, z) * .35]);
-    WALK[i] = LAND.BLOCK;
-  }
   const lift = LAND.lift(L, LIFT);
   LAND.traps(L, { start: START });
 
@@ -163,7 +148,6 @@ const LEVEL = (() => {
     K.well(P, C, WELL.x, gAt(WELL.x, WELL.z), WELL.z);
     for (let x = PEN.x0; x < PEN.x1; x++) for (let z = PEN.z0; z < PEN.z1; z++) { const cx = x + .5, cz = z + .5; if (penWall(cx, cz)) K.wall(P, C, x, gAt(cx, cz), z, x + 1, z + 1, 1.3, penGap(cx, cz)); }
     K.mushroom(P, C, 90, gAt(90, 122), 122);
-    for (const [kind, x, z, s] of TREES) K.tree(P, C, kind, x, gAt(x, z), z, s);
     K.marker(P, C, 95, walkAt(95, 104.5), 104.5, 0xb08850, 0xf0e6d0);              // Aunt Vellum, by the windmill door
     K.marker(P, C, 140, walkAt(140, 149), 149, 0x5a5048, 0xf0f0f0);                // Bramble the badger, on the east road
     K.chest(P, C, 85, MILL.y + 12, 97);                                             // the balcony chest (the first map fragment)
@@ -172,20 +156,49 @@ const LEVEL = (() => {
     sailMesh = K.sails(HUB);
     return K.mesh(P, C);
   }
+  /* ---------------- plants (detail): grown by rules over the land, merged per area, swaying ----------------
+     f is what the square is: f.k its kind, f.h height, f.path / f.water / f.cliff metres to a path, water, or the
+     foot of a face. Meadow and shelf/ridge tops get oaks and birches; terraces get flowers and grass; the second
+     terrace its long grass; the turnip patch turnips; flower bushes line the paths; ferns by the creek. */
+  const soft = f => f.k === KIND.grass || f.k === KIND.ledge, low = f => f.h < 11, high = f => f.h >= 17 && f.k === KIND.ledge;
+  const PLANT_RULES = [
+    { shape: 'oak', every: 10, size: [.85, 1.35], solid: .45, p: f => soft(f) && f.path > 4 && (low(f) || high(f)) ? .35 : 0 },
+    { shape: 'apple', every: 7, size: [.85, 1.2], solid: .35, p: f => soft(f) && low(f) && f.path > 3 ? .55 : 0 },   // kept only in the orchard (tweak)
+    { shape: 'birch', every: 14, size: [.85, 1.25], solid: .3, p: f => soft(f) && f.path > 3 && (low(f) || high(f)) ? .15 : 0 },
+    { shape: 'bush', every: 6, size: [.8, 1.2], solid: .5, p: f => !soft(f) ? 0 : f.path > 1.5 && f.path < 4 ? .3 : f.cliff < 2 ? .12 : 0 },
+    { shape: 'flowers', every: 2.2, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.h >= 12 && f.h < 21 ? .35 : .25 },
+    { shape: 'tuft', every: 1.7, size: [.8, 1.4], p: f => soft(f) ? .4 : f.k === KIND.yard ? .06 : 0 },
+    { shape: 'tallgrass', every: 1.2, size: [.8, 1.3], p: f => f.k === KIND.ledge && f.h === 16 ? .75 : soft(f) && f.water < 4 ? .3 : 0 },
+    { shape: 'turnip', every: 1.4, size: [.8, 1.2], p: f => f.k === KIND.yard && f.h === 12 ? .55 : 0 },
+    { shape: 'fern', every: 3, size: [.7, 1.2], p: f => !soft(f) ? 0 : f.water < 3 ? .3 : f.cliff < 1.5 ? .15 : 0 },
+    { shape: 'boulder', every: 12, size: [.7, 1.3], solid: .8, p: f => f.rim ? 0 : f.cliff < 2 ? .2 : .01 },
+    { shape: 'rock', every: 6, size: [.7, 1.4], p: f => f.rim ? .02 : f.cliff < 3 ? .12 : .02 }
+  ];
+  const inYard = sp => sp.x > YARD.x0 - 1 && sp.x < YARD.x1 + 1 && sp.z > YARD.z0 - 1 && sp.z < YARD.z1 + 1;
+  const tweak = sp => {
+    if (inYard(sp) && sp.solid) return null;                                                         // keep the garden open
+    const orchard = sp.x > 122 && sp.z > 84 && sp.z < 142;
+    if (sp.shape === 'apple' && !orchard) return null;                                               // apples only in the orchard
+    if (sp.shape === 'oak' && orchard) return null;
+    return sp;
+  };
+  const PALMS = [[156, 139, 'palm'], [161, 153, 'palmYoung']].map(([x, z, shape]) => ({ shape, x, y: G[I(x, z)], z, rot: x, s: 1, solid: .45 }));   // the first two palms, by the east road
+  const built = {};
   const TYPE = { name: 'Windmill Rise', fog: 0xbfe2ee, sky: 0x9fd8f5, tint: 0xffffff, base: 'g' };
   function build(room) {
-    const pm = pieces();
-    return LAND.room(L, { id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
+    const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: PALMS }); built.plants = pl;
+    return LAND.room(L, { solids: pl.solids, id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
       exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6 }, { side: 'n', at: 81, w: 6 }],
-      add: [pm, sailMesh], grounds: [pm] });
+      add: [pm, sailMesh, ...pl.meshes], grounds: [pm] });
   }
   LAND.register('windmill-rise', build);
   return {
-    id: 'windmill-rise', name: 'Windmill Rise', subtitle: 'Level 2 · grey-box',
+    id: 'windmill-rise', name: 'Windmill Rise', subtitle: 'Level 2 · detail',
     room: () => ({ level: 'windmill-rise', format: 'pip-room', version: 1, id: 'windmill-rise', name: 'Windmill Rise', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { LAND.update(L, dt, Wd); if (sailMesh) sailMesh.rotation.z -= dt * .35; },
+    update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); if (sailMesh) sailMesh.rotation.z -= dt * .35; },
+    get plants() { return built.plants; },
     VIEWS: { postcard: { pos: [34, 30, 236], look: [92, 26, 92], fov: 42, hazeNear: 150, hazeFar: 800 }, top: { pos: [84, 400, 110], look: [84, 0, 110], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
-    L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, PINS, MILL, LIFT, lift, TREES,
+    L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, PINS, MILL, LIFT, lift,
     surfCell: (x, z) => LAND.surf(L, x, z), isWater: (x, z) => LAND.isWater(L, x, z), trapAt: (x, z) => LAND.trapAt(L, x, z), trapPatches: () => LAND.trapPatches(L)
   };
 })();

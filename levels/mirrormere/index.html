@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#24301f">
-<title>Mirrormere · Level 3 · grey-box</title>
+<title>Mirrormere · Level 3 · detail</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
 <style>
 /* VOICE: Pip's game, nothing on screen but the cove and the few buttons a thumb needs
@@ -2347,7 +2347,7 @@ function makeRock(seed, mat) {
 }
 
 
-return { makeMat, B, MAT, P, rng, hashv, makePip, pipPlay, makeThornbug, makeOak, makePine, makeBush, makeRock, tex };
+return { makeMat, B, MAT, P, rng, hashv, makePip, pipPlay, makeThornbug, makeOak, makePine, makeBush, makeRock, tex, makeFloraMat, makeFloraMossyBoulder, makeFloraSmallRock, makeFloraFlowerBush };
 })();
 
 /* ======================= shared/pieces.js =======================
@@ -3494,12 +3494,13 @@ const LAND = (() => {
     return ATLAS;
   }
   // flat facets, pixel grain, the see-through tube to Pip (the same dither as the trees and walls), and the texture sheet
-  function mat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14, tex = false } = {}) {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent, opacity, side: transparent ? THREE.DoubleSide : THREE.FrontSide });
+  const TIME = { value: 0 };                                    // the breeze clock, for anything that sways
+  function mat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14, tex = false, sway = false, side } = {}) {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent, opacity, side: side ?? (transparent ? THREE.DoubleSide : THREE.FrontSide) });
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, ROOM.CUT, { uGrain: { value: grain }, uAmt: { value: amt } }, tex ? { uAtlas: { value: atlas() } } : {});
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (tex ? '\nattribute vec3 tinfo; varying vec3 vT;' : ''))
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (tex ? '\nvT = tinfo;' : ''));
+      Object.assign(sh.uniforms, ROOM.CUT, { uGrain: { value: grain }, uAmt: { value: amt } }, tex ? { uAtlas: { value: atlas() } } : {}, sway ? { uTime: TIME } : {});
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (tex ? '\nattribute vec3 tinfo; varying vec3 vT;' : '') + (sway ? '\nattribute float sway; uniform float uTime;' : ''))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>' + (sway ? '\n{ float ph = position.x * .37 + position.z * .53; transformed.x += sway * (.09 * sin(uTime * 1.15 + ph) + .03 * sin(uTime * 2.3 + ph * 1.7 + 1.)); transformed.z += sway * .06 * sin(uTime * .93 + ph * .8 + 2.); transformed.y -= sway * .015 * (1. + sin(uTime * 1.15 + ph)); }' : '') + '\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (tex ? '\nvT = tinfo;' : ''));
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR, uGrain, uAmt;
 ${tex ? 'varying vec3 vT; uniform sampler2D uAtlas;' : ''}
@@ -3514,7 +3515,7 @@ ${tex ? `if (vT.x > -.5) { float t = floor(vT.x + .5); vec2 c = vec2(mod(t, 4.),
 { float n = h3(floor(vWP * uGrain + .001)); diffuseColor.rgb *= 1. + uAmt * (n - .5); }
 ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }' : ''}`);
     };
-    m.customProgramCacheKey = () => 'land' + (cut ? 'c' : '') + (transparent ? 't' : '') + (tex ? 'x' : '') + grain;
+    m.customProgramCacheKey = () => 'land' + (cut ? 'c' : '') + (transparent ? 't' : '') + (tex ? 'x' : '') + (sway ? 's' : '') + grain;
     return m;
   }
   // geometry helpers: flat colour triangles into plain arrays (for the land, and for a level's grey boxes)
@@ -3651,7 +3652,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     grounds.push(...(o.grounds || []));
     const st = o.start, pip = MODELS.makePip();
     pip.position.set(st.x, surf(L, st.x, st.z), st.z); pip.rotation.y = (180 - st.face) * Math.PI / 180; g.add(pip);
-    return { group: g, grounds, occluders: [], solids: [], foes: [], pip, items: [], chests: [], traps: [], cracks: [], exits: o.exits || [],
+    return { group: g, grounds, occluders: [], solids: o.solids || [], foes: [], pip, items: [], chests: [], traps: [], cracks: [], exits: o.exits || [],
       bounces: [], signs: [], spinners: [], flames: [], water: new THREE.Texture(),
       surfAt: (x, z) => surf(L, x, z), isWater: (x, z) => isWater(L, x, z), trapAt: (x, z) => trapAt(L, x, z), levelAt: () => 0,
       id: o.id, name: o.name, walls: Array.from({ length: L.D }, () => Array(L.W).fill('.')), size: [L.W, L.D], type: o.type, start: st,
@@ -3659,6 +3660,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
   }
   /* every frame: the lifts */
   function update(L, dt, Wd) {
+    TIME.value += dt;
     if (!Wd) return;
     const p = Wd.pip.position;
     for (const lf of L.lifts) {
@@ -3676,8 +3678,184 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     LEVELS[id] = build;
     if (!ROOM.build.__land) { const plain = ROOM.build; ROOM.build = (r, ART) => LEVELS[r.level] ? LEVELS[r.level](r, ART) : plain(r, ART); ROOM.build.__land = true; }
   }
-  return { quadT, boxT, KIND, TILE, LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
+  return { TIME, quadT, boxT, KIND, TILE, LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
     surf, isWater, trapAt, traps, trapPatches, mat, quadTo, boxTo, geo, room, update, register };
+})();
+
+/* ======================= shared/plants.js =======================
+   Green things and ground clutter, drawn in bulk: plant shapes made in code (faceted, flat-shaded, in the
+   colours of Christopher's kit pictures), scattered over a level's land by rules, merged into one mesh per
+   area so a whole forest costs a handful of draws, and swaying in the breeze. Real models in src/ (the mossy
+   boulder, small rock, flower bush) are drawn as instanced batches. When the model builder's real palms
+   arrive, they replace the code shapes here; the scattering stays.
+
+   PLANTS.SHAPES  name -> { geo, tris, solid }   the plant shapes (see the makers below)
+   PLANTS.scatter(L, rules, opts)                 -> list of { shape, x, y, z, rot, s, lean } spots
+   PLANTS.build(L, spots, opts)                   -> { meshes, solids, tris, counts }
+   Each vertex carries `sway` (0 at the root, 1 at a leaf tip); LAND.mat({ sway: true }) moves it with LAND.TIME. */
+const PLANTS = (() => {
+  const { h1, clamp } = LAND, V = THREE.Vector3, col = new THREE.Color();
+
+  /* ---------------- a little mesh builder: triangles with a colour and a sway amount per corner ---------------- */
+  class G {
+    constructor() { this.P = []; this.C = []; this.S = []; }
+    tri(a, b, c, hex, k = 1, sa = 0, sb = sa, sc = sb) { col.set(hex).multiplyScalar(k); for (const [p, s] of [[a, sa], [b, sb], [c, sc]]) { this.P.push(p[0], p[1], p[2]); this.C.push(col.r, col.g, col.b); this.S.push(s); } }
+    quad(a, b, c, d, hex, k, sa, sb, sc, sd) { this.tri(a, b, c, hex, k, sa, sb, sc); this.tri(a, c, d, hex, k, sa, sc, sd); }
+    // a tapered six-sided tube along a list of points, radius r0 -> r1, rings coloured alternately (palm trunk bands)
+    tube(pts, r0, r1, c0, c1, s0 = 0, s1 = 0, sides = 6) {
+      const rings = pts.map((p, i) => { const t = i / (pts.length - 1), r = r0 + (r1 - r0) * t; return Array.from({ length: sides }, (_, j) => { const a = j / sides * Math.PI * 2 + i * .3; return [p[0] + Math.cos(a) * r, p[1], p[2] + Math.sin(a) * r]; }); });
+      for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) { const j2 = (j + 1) % sides, t0 = i / (pts.length - 1), t1 = (i + 1) / (pts.length - 1);
+        this.quad(rings[i][j], rings[i][j2], rings[i + 1][j2], rings[i + 1][j], i % 2 ? c1 : c0, .85 + .3 * h1(i, j), s0 + (s1 - s0) * t0, s0 + (s1 - s0) * t0, s0 + (s1 - s0) * t1, s0 + (s1 - s0) * t1); }
+    }
+    // a leaf: a spine from `base` out along `yaw`, rising then drooping, folded into a shallow V, tapered at both ends
+    leaf(base, yaw, len, width, rise, droop, segs, cUp, cDown, s0 = .4, s1 = 1, pitch = 0) {
+      const d = [Math.cos(yaw), 0, Math.sin(yaw)], sd = [-Math.sin(yaw), 0, Math.cos(yaw)], spine = [], L = [], R = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs, r = len * t * Math.cos(pitch), y = base[1] + rise * t + len * t * Math.sin(pitch) - droop * t * t, w = width * Math.sin(Math.PI * Math.min(1, t * 1.15 + .02)) * (1 - .25 * t);
+        const p = [base[0] + d[0] * r, y, base[2] + d[2] * r]; spine.push(p);
+        L.push([p[0] + sd[0] * w, p[1] - w * .35, p[2] + sd[2] * w]); R.push([p[0] - sd[0] * w, p[1] - w * .35, p[2] - sd[2] * w]);
+      }
+      for (let i = 0; i < segs; i++) { const sa = s0 + (s1 - s0) * i / segs, sb = s0 + (s1 - s0) * (i + 1) / segs, k = .9 + .2 * h1(i, yaw);
+        this.quad(spine[i], spine[i + 1], L[i + 1], L[i], cUp, k, sa, sb, sb, sa); this.quad(spine[i], R[i], R[i + 1], spine[i + 1], cDown, k, sa, sa, sb, sb); }
+    }
+    // a faceted lump (rock, coconut, bush body)
+    lump(c, r, hex, k = 1, s = 0, detail = 0, squash = 1) {
+      const g = new THREE.IcosahedronGeometry(r, detail).toNonIndexed(), p = g.attributes.position;
+      for (let i = 0; i < p.count; i += 3) { const v = [0, 1, 2].map(j => [p.getX(i + j) + c[0], p.getY(i + j) * squash + c[1], p.getZ(i + j) + c[2]]); this.tri(v[0], v[1], v[2], hex, k * (.88 + .24 * h1(i, r)), s, s, s); }
+    }
+    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3)); g.setAttribute('sway', new THREE.Float32BufferAttribute(this.S, 1)); return g; }
+  }
+
+  /* ---------------- the shapes, in the kit's colours (art/reference/epic/K1_tropical_plant_kit.png) ---------------- */
+  const FROND = 0xbcd448, FROND_D = 0x5f9a2c, TRUNK = 0xc08040, TRUNK_D = 0x8e5a2a, NUT = 0x9a5a26, LEAF = 0x4f9a3a, PINK = 0xf27aa4, STAMEN = 0xffc030;
+  const SHAPES = {};
+  function palm(h, lean, fronds, nuts, seed) {
+    const g = new G(), pts = [], n = 7;
+    for (let i = 0; i <= n; i++) { const t = i / n; pts.push([lean * h * t * t, h * t, 0]); }
+    g.tube(pts, .42, .24, TRUNK, TRUNK_D, 0, .25);
+    const top = pts[n];
+    for (let j = 0; j < fronds; j++) { const yaw = j / fronds * Math.PI * 2 + h1(seed, j) * .4, len = h * .42 + h1(j, seed) * 1.2;
+      g.leaf([top[0], top[1] + .1, top[2]], yaw, len, .85, .6, len * .55, 4, FROND, FROND_D, .5, 1); }
+    for (let j = 0; j < nuts; j++) { const a = j / nuts * Math.PI * 2; g.lump([top[0] + Math.cos(a) * .32, top[1] - .35, top[2] + Math.sin(a) * .32], .24, NUT, 1, .4); }
+    return g;
+  }
+  function make() {
+    if (SHAPES.palm) return SHAPES;
+    SHAPES.palm = { g: palm(8.5, .18, 8, 3, 1), solid: .45 };
+    SHAPES.palmLean = { g: palm(7.5, .75, 8, 3, 2), solid: .45 };
+    SHAPES.palmYoung = { g: palm(3.4, .08, 6, 0, 3), solid: .35 };
+    { const g = new G(); g.tube([[0, 0, 0], [0, .9, 0]], .2, .14, 0x9a8a3a, 0x7a6a2a, 0, .1, 5);
+      for (let j = 0; j < 5; j++) g.leaf([0, .8, 0], j / 5 * Math.PI * 2 + .3, 2.1, .62, 1.1, 1.3, 3, FROND, FROND_D, .3, 1, .5);
+      SHAPES.banana = { g, solid: .3 }; }
+    { const g = new G(); for (let j = 0; j < 6; j++) g.leaf([0, .05, 0], j / 6 * Math.PI * 2 + h1(j, 9) * .5, 1.25, .28, .7, .85, 2, 0xa8cc44, 0x6a9a30, .2, 1, .6);
+      SHAPES.fern = { g }; }
+    { const g = new G(); g.lump([0, .55, 0], .7, LEAF, 1, .15, 0, .85); g.lump([.45, .45, .2], .5, 0x5aa840, 1, .2, 0, .85); g.lump([-.4, .45, -.25], .5, 0x468a36, 1, .2, 0, .85);
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + .4, r = .6, c = [Math.cos(a) * r, .7 + .2 * h1(j, 4), Math.sin(a) * r], o = [Math.cos(a), .4, Math.sin(a)];
+        for (let p = 0; p < 5; p++) { const b = p / 5 * Math.PI * 2, b2 = (p + 1) / 5 * Math.PI * 2, s = .26;
+          const u = [-o[2], 0, o[0]], w = [0, 1, 0], pt = q => [c[0] + o[0] * .08 + (u[0] * Math.cos(q) + w[0] * Math.sin(q)) * s, c[1] + (u[1] * Math.cos(q) + w[1] * Math.sin(q)) * s, c[2] + o[2] * .08 + (u[2] * Math.cos(q) + w[2] * Math.sin(q)) * s];
+          g.tri([c[0] + o[0] * .02, c[1], c[2] + o[2] * .02], pt(b), pt(b2), PINK, .95 + .1 * p / 5, .3, .4, .4); }
+        g.tri([c[0], c[1], c[2]], [c[0] + o[0] * .3, c[1] + .12, c[2] + o[2] * .3], [c[0] + o[0] * .25, c[1] + .18, c[2] + o[2] * .25], STAMEN, 1, .3, .4, .4); }
+      SHAPES.hibiscus = { g, solid: .45 }; }
+    { const g = new G(); for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2 + h1(j, 5) * .6, r = .12, h = .55 + .35 * h1(j, 6), lean = .25;
+        const b0 = [Math.cos(a) * r - Math.sin(a) * .06, 0, Math.sin(a) * r + Math.cos(a) * .06], b1 = [Math.cos(a) * r + Math.sin(a) * .06, 0, Math.sin(a) * r - Math.cos(a) * .06];
+        g.tri(b0, b1, [Math.cos(a) * (r + lean), h, Math.sin(a) * (r + lean)], j % 2 ? 0xa8c83c : 0x86b030, 1, 0, 0, 1); }
+      SHAPES.tuft = { g }; }
+    { const g = new G(); g.lump([0, .2, 0], .24, NUT, 1, 0); g.lump([.34, .2, .12], .24, NUT, .9, 0); g.lump([.15, .45, .05], .24, NUT, 1.05, 0); SHAPES.coconuts = { g }; }
+    { const g = new G(); const fan = (cx, cz, r, a, hex) => { for (let j = 0; j < 4; j++) { const b0 = a - .9 + j * .45, b1 = b0 + .45; g.tri([cx, .03, cz], [cx + Math.cos(b0) * r, .06 + .03 * (j % 2), cz + Math.sin(b0) * r], [cx + Math.cos(b1) * r, .06, cz + Math.sin(b1) * r], hex, 1); } };
+      fan(0, 0, .22, 0, 0xf4b8a8); fan(.3, .15, .14, 2, 0xf8d8c8); g.lump([-.25, .08, .1], .1, 0xf0dcc8, 1, 0, 0, .8); SHAPES.shells = { g }; }
+    { const g = new G(); g.tube([[-1.2, .18, 0], [0, .22, .1], [1.3, .16, -.1]].map(p => p), .22, .16, 0xc8b090, 0xb09a7a, 0, 0, 5); g.tube([[.2, .22, .1], [.9, .4, .7]], .1, .06, 0xc8b090, 0xb09a7a, 0, 0, 4); SHAPES.driftwood = { g }; }
+    for (const k in SHAPES) { SHAPES[k].geo = SHAPES[k].g.geo(); SHAPES[k].tris = SHAPES[k].g.P.length / 9; delete SHAPES[k].g; }
+    return SHAPES;
+  }
+
+  /* ---------------- where things grow ---------------- */
+  // distance (in squares) from every square to the nearest square where test(i) is true
+  function distTo(L, test) {
+    const { W, D } = L, d = new Float32Array(W * D).fill(1e9), q = [];
+    for (let i = 0; i < W * D; i++) if (test(i)) { d[i] = 0; q.push(i); }
+    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % W, z = (i - x) / W;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue; const n = nz * W + nx; if (d[n] > d[i] + 1) { d[n] = d[i] + 1; q.push(n); } } }
+    return d;
+  }
+  /* rules: [{ shape, every: metres between tries, p: chance (or p(f) from the square's facts), size: [min, max], lean: 'water' }]
+     The facts about a square f: { k (kind), h (height), water (m to water), path (m to the sandy path), cliff (m to the foot of a face
+     2 m+ higher), edge (m to a drop of 2 m+), rim: true on canyon rock tops }. Nothing grows on water, paths, decks, buildings,
+     slopes, or within `keep` metres of the route. */
+  function scatter(L, rules, { route = [], keep = 2.5 } = {}) {
+    const { W, D, G: GH, KD, WET, WALK, DECK } = L, K = LAND.KIND, I = (x, z) => z * W + x, BLOCK = LAND.BLOCK;
+    const water = distTo(L, i => WET[i] && !DECK[i]), path = distTo(L, i => KD[i] === K.sand && !WET[i]);
+    const cliff = distTo(L, i => { const x = i % W, z = (i - x) / W; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx >= 0 && nz >= 0 && nx < W && nz < D && GH[I(nx, nz)] > GH[i] + 2 && !WET[I(nx, nz)]) return !WET[i]; } return false; });
+    const edge = distTo(L, i => { const x = i % W, z = (i - x) / W; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx >= 0 && nz >= 0 && nx < W && nz < D && GH[I(nx, nz)] < GH[i] - 2) return !WET[i]; } return false; });
+    const nearRoute = (x, z) => { for (let j = 0; j < route.length - 1; j++) { const a = route[j], b = route[j + 1]; if (typeof a === 'string' || typeof b === 'string') continue; if (LAND.segT(x, z, a, b)[1] < keep) return true; } return false; };
+    // room to stand: the squares round it are not a deck, a building, or higher ground (water or a drop beside it is fine: palms love a riverbank)
+    const flat = (x, z, r) => { const h = GH[I(x, z)]; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D) return false; const j = I(nx, nz); if (DECK[j] || WALK[j] >= BLOCK || (!WET[j] && GH[j] > h + .05)) return false; } return true; };
+    const spots = [];
+    rules.forEach((r, ri) => {
+      for (let gz = 0; gz < D; gz += r.every) for (let gx = 0; gx < W; gx += r.every) {
+        const x = gx + h1(gx * 1.3 + ri, gz) * r.every, z = gz + h1(gz * 1.7 + ri, gx + 5) * r.every, ix = Math.floor(x), iz = Math.floor(z);
+        if (ix < 1 || iz < 1 || ix >= W - 1 || iz >= D - 1) continue;
+        const i = I(ix, iz), k = KD[i];
+        if (WET[i] || DECK[i] || WALK[i] >= BLOCK || (k === K.sand && !r.onSand) || L.SKIP[i]) continue;
+        const f = { k, h: GH[i], water: water[i], path: path[i], cliff: cliff[i], edge: edge[i], rim: k === K.rock };
+        const p = typeof r.p === 'function' ? r.p(f) : r.p;
+        if (!(p > 0) || h1(x * 3.1 + ri * 7, z * 2.3) > p) continue;
+        if (!flat(ix, iz, r.solid ? 1 : 0) || (r.solid && path[i] < 2) || nearRoute(x, z)) continue;
+        const s = r.size[0] + (r.size[1] - r.size[0]) * h1(x, z * 1.9 + ri);
+        let rot = h1(z, x + ri) * Math.PI * 2;
+        if (r.lean === 'water' && water[i] < 14) { let bx = 0, bz = 0, best = 1e9; for (let dz = -14; dz <= 14; dz += 2) for (let dx = -14; dx <= 14; dx += 2) { const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D || !WET[I(nx, nz)]) continue; const dd = dx * dx + dz * dz; if (dd < best) { best = dd; bx = dx; bz = dz; } } if (best < 1e9) rot = -Math.atan2(bz, bx); }
+        spots.push({ shape: r.shape, x, y: GH[i], z, rot, s, solid: r.solid });
+      }
+    });
+    return spots;
+  }
+
+  /* ---------------- drawing them: merged per area (one draw each), real models instanced ---------------- */
+  const AREA = 96;
+  function build(L, spots, { area = AREA } = {}) {
+    make(); useReal();
+    const groups = new Map(), solids = [], counts = {}; let tris = 0;
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e = new THREE.Euler(), v = new V(), sc = new V();
+    for (const sp of spots) {
+      counts[sp.shape] = (counts[sp.shape] || 0) + 1;
+      if (sp.solid) solids.push([sp.x, sp.z, sp.solid * sp.s]);
+      if (REAL[sp.shape]) { (groups.get('real:' + sp.shape) || groups.set('real:' + sp.shape, []).get('real:' + sp.shape)).push(sp); continue; }
+      const key = Math.floor(sp.x / area) + ',' + Math.floor(sp.z / area); (groups.get(key) || groups.set(key, []).get(key)).push(sp);
+    }
+    const meshes = [], m = LAND.mat({ sway: true, side: THREE.DoubleSide, grain: 4, amt: .12 });
+    for (const [key, list] of groups) {
+      if (key.startsWith('real:')) {
+        const R = REAL[key.slice(5)], inst = new THREE.InstancedMesh(R.geo, R.mat, list.length);
+        list.forEach((sp, j) => { inst.setMatrixAt(j, m4.compose(v.set(sp.x, sp.y, sp.z), q4.setFromEuler(e.set(0, sp.rot, 0)), sc.setScalar(sp.s))); });
+        inst.computeBoundingSphere(); meshes.push(inst); tris += R.tris * list.length; continue;
+      }
+      let n = 0; for (const sp of list) n += SHAPES[sp.shape].geo.attributes.position.count;
+      const P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n); let o = 0;
+      for (const sp of list) {
+        const gsh = SHAPES[sp.shape].geo, p = gsh.attributes.position, c = gsh.attributes.color, s = gsh.attributes.sway, cr = Math.cos(sp.rot), sr = Math.sin(sp.rot), tint = .9 + .2 * h1(sp.x, sp.z);
+        for (let j = 0; j < p.count; j++, o++) {
+          const x = p.getX(j) * sp.s, y = p.getY(j) * sp.s, z = p.getZ(j) * sp.s;
+          P[o * 3] = sp.x + x * cr - z * sr; P[o * 3 + 1] = sp.y + y; P[o * 3 + 2] = sp.z + x * sr + z * cr;
+          C[o * 3] = c.getX(j) * tint; C[o * 3 + 1] = c.getY(j) * tint; C[o * 3 + 2] = c.getZ(j) * tint; S[o] = s.getX(j) * Math.min(1.5, sp.s);
+        }
+        tris += SHAPES[sp.shape].tris;
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('sway', new THREE.BufferAttribute(S, 1)); g.computeBoundingSphere();
+      meshes.push(new THREE.Mesh(g, m));
+    }
+    return { meshes, solids, tris, counts };
+  }
+  // the real models from src/, drawn instanced with their own baked materials (filled in on first use)
+  const REAL = {};
+  function useReal() {
+    if (REAL.boulder || typeof MODELS === 'undefined' || !MODELS.makeFloraMossyBoulder) return;
+    const mat = MODELS.makeFloraMat();
+    for (const [k, mk] of [['boulder', MODELS.makeFloraMossyBoulder], ['rock', MODELS.makeFloraSmallRock], ['bush', MODELS.makeFloraFlowerBush]]) {
+      const r = mk({ mat }), mesh = r.userData.mesh; REAL[k] = { geo: mesh.geometry, mat, tris: r.userData.tris };
+    }
+    REAL.mat = mat;
+  }
+  function update(t) { LAND.TIME.value = t; if (REAL.mat) REAL.mat.userData.u.uTime.value = t; }
+  return { SHAPES, make, scatter, build, useReal, update, distTo };
 })();
 
 /* ======================= levels/cove-kit.js =======================
@@ -3769,7 +3947,27 @@ const COVEKIT = (() => {
     const m = b.mesh(MODELS.makeMat({ grain: 9 })); m.position.set(Wh.x, Wh.y, Wh.z + .6); return m;
   }
   const piecesMesh = s => new THREE.Mesh(geo(s.P, s.C, s.T), mat({ grain: 3, tex: true }));
-  return { sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
+  /* what grows in the cove, and where (shared/plants.js). Each rule: a shape, how far apart to try, and the chance
+     given the facts about the square (f.k kind, f.water / f.path / f.cliff / f.edge metres to water, the sandy path,
+     the foot of a cliff, a drop; f.rim = a canyon ledge). Big plants are solid, and none grow on paths or the route. */
+  const K = KIND, soft = f => f.k !== K.yard;
+  const PLANT_RULES = [
+    { shape: 'palm', every: 7, size: [.85, 1.3], solid: .45, p: f => !soft(f) || f.rim ? 0 : f.k === K.beach ? .55 : f.water < 10 ? .55 : f.edge < 3 ? .3 : .1 },
+    { shape: 'palmLean', every: 8, size: [.9, 1.25], solid: .45, lean: 'water', p: f => soft(f) && !f.rim && f.water < 5 ? .6 : 0 },
+    { shape: 'palmYoung', every: 8, size: [.8, 1.3], solid: .35, p: f => !soft(f) ? 0 : f.rim ? .1 : f.water < 12 ? .2 : .07 },
+    { shape: 'banana', every: 6, size: [.8, 1.3], solid: .3, p: f => !soft(f) ? 0 : f.rim ? .12 : f.cliff < 2.5 ? .45 : .02 },
+    { shape: 'fern', every: 2.6, size: [.7, 1.4], p: f => !soft(f) ? 0 : f.cliff < 2 ? .55 : f.rim ? .2 : f.edge < 1.5 ? .3 : .05 },
+    { shape: 'hibiscus', every: 5, size: [.8, 1.3], solid: .45, p: f => !soft(f) || f.rim ? 0 : f.path > 1.5 && f.path < 5 ? .4 : .04 },
+    { shape: 'tuft', every: 1.7, size: [.7, 1.4], p: f => !soft(f) ? .05 : f.k === K.beach ? .08 : f.rim ? .1 : .42 },
+    { shape: 'shells', every: 3.5, size: [.8, 1.3], p: f => f.k === K.beach && f.water < 8 ? .25 : 0 },
+    { shape: 'coconuts', every: 9, size: [.8, 1.2], p: f => soft(f) && !f.rim && f.water < 10 ? .15 : 0 },
+    { shape: 'driftwood', every: 12, size: [.8, 1.3], p: f => f.k === K.beach && f.water < 5 ? .4 : 0 },
+    { shape: 'boulder', every: 10, size: [.7, 1.4], solid: .8, p: f => f.rim ? 0 : f.cliff < 2 ? .25 : f.k === K.beach ? .1 : .01 },
+    { shape: 'rock', every: 5, size: [.7, 1.5], p: f => f.rim ? .03 : f.cliff < 3 ? .15 : .03 }
+  ];
+  // grow the cove's plants on a level's land, keeping clear of its route: returns { meshes, solids, tris, counts }
+  const plants = (L, route) => PLANTS.build(L, PLANTS.scatter(L, PLANT_RULES, { route }));
+  return { plants, PLANT_RULES, sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
 })();
 
 /* ======================= levels/meadow-kit.js =======================
@@ -3779,9 +3977,22 @@ const COVEKIT = (() => {
    Plain blocks at the right size until the model builder's models arrive. Like COVEKIT, each draws into
    plain arrays with LAND.quadTo / LAND.boxTo so a level merges them into one mesh. */
 const MEADOWKIT = (() => {
-  const { quadTo, boxTo, geo, mat } = LAND;
+  const { geo, mat, TILE } = LAND;
   const STONE = 0xb3ab9c, STONE_D = 0x8f887b, WOOD = 0x8a5a2e, WOOD_L = 0xb07a44, PLASTER = 0xeee2c6, ROOF = 0xc2503a, THATCH = 0xc9a45a;
   const LEAF = 0x3f8a36, LEAF_L = 0x5ea83e, LEAF_D = 0x2f6e2c, BARK_W = 0xe8e2d4, RED = 0xd8443a, CLOTH = [0xf4f0e6, 0x7fb7e0, 0xe8b04a];
+  /* detail: the grey-box colours become Christopher's tiles (wood: the tan dirt tile darkened, since the plank
+     tile is orange-red and a tint can only darken; the lake's stonework stays plain grey). Each colour family maps to [tile, metres per tile,
+     tint]; anything not listed stays plain colour. Used by this kit and wetland-kit.js. */
+  const TEX = new Map([
+    [WOOD, [TILE.dirt, 2, 0x7c7672]], [WOOD_L, [TILE.dirt, 2, 0xa49e98]], [0xa06c3a, [TILE.dirt, 2, 0x948e88]], [0x9a6a3a, [TILE.dirt, 2, 0x8a8480]], [0xa87a46, [TILE.dirt, 2, 0x9c9690]],
+    [STONE, [TILE.cobble, 2.5, 0xf4f0e8]], [STONE_D, [TILE.cobble, 2.5, 0xc8c2b8]],
+    [0xa9a295, [TILE.block, 2, 0xd8d2c8]], [0x8a8070, [TILE.block, 3, 0x9a9080]], [0xa8a090, [TILE.block, 2, 0xd0c8b8]],
+    [PLASTER, [TILE.plaster, 4, 0xffffff]], [ROOF, [TILE.roof, 3, 0xffffff]], [0x6a7a8c, [TILE.roof, 3, 0x8898b8]], [THATCH, [TILE.sand, 2, 0xe8c070]]
+  ]);
+  const T = P => P.T || (P.T = []);
+  function quadTo(P, C, a, b, c, d, hex, k = 1) { const t = TEX.get(hex); LAND.quadT(P, C, T(P), a, b, c, d, t ? t[2] : hex, k, t && [t[0], t[1]]); }
+  function boxTo(P, C, x0, y0, z0, x1, y1, z1, hex) { const t = TEX.get(hex); LAND.boxT(P, C, T(P), x0, y0, z0, x1, y1, z1, t ? t[2] : hex, t && [t[0], t[1]]); }
+  const mesh = (P, C, o = {}) => new THREE.Mesh(geo(P, C, P.T), mat({ grain: 3, tex: !!P.T, ...o }));
   // a pyramid roof: a square base at y0 (half-size s round cx, cz) up to an apex at y1
   function pyramid(P, C, cx, cz, s, y0, y1, hex) {
     const a = [cx - s, y0, cz - s], b = [cx + s, y0, cz - s], c = [cx + s, y0, cz + s], d = [cx - s, y0, cz + s], t = [cx, y1, cz];
@@ -3813,9 +4024,9 @@ const MEADOWKIT = (() => {
       boxTo(A, B, -.2, r - .5, -.4, 2.6, r, .4, WOOD_L);                                     // the board at the tip Pip stands on
       const c = Math.cos(k * Math.PI / 2), s = Math.sin(k * Math.PI / 2);
       for (let i = 0; i < A.length; i += 3) { const px = A[i], py = A[i + 1]; P.push(px * c - py * s, px * s + py * c, A[i + 2]); }
-      C.push(...B);
+      C.push(...B); T(P).push(...T(A));
     }
-    const m = new THREE.Mesh(geo(P, C), mat({ grain: 3 })); m.position.set(hub.x, hub.y, hub.z); return m;
+    const m = mesh(P, C); m.position.set(hub.x, hub.y, hub.z); return m;
   }
   /* Pip's map cottage (7 m round in the art; a 7 m box here), thatched pyramid roof, chimney, door, window */
   function cottage(P, C, x, y, z) {
@@ -3889,8 +4100,83 @@ const MEADOWKIT = (() => {
   }
   // a survey pin: a brass spike on a stone foot (the same size as Conch Cove's)
   function pin(P, C, x, y, z) { boxTo(P, C, x - .45, y, z - .45, x + .45, y + .25, z + .45, 0xa9a295); boxTo(P, C, x - .12, y + .25, z - .12, x + .12, y + 1.6, z + .12, 0xe0aa3a); }
-  const mesh = (P, C) => new THREE.Mesh(geo(P, C), mat({ grain: 3 }));
-  return { pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
+
+  /* ---------------- plants for meadows and wetlands ----------------
+     Added to the shared PLANTS.SHAPES (shared/plants.js grows, merges and sways them; it has the cove's palms).
+     Built the same way: faceted triangles with a colour and a sway amount per corner (0 at the root, 1 at a tip).
+     (The little builder below copies the one inside shared/plants.js, which isn't exported: see Asks.) */
+  const col = new THREE.Color(), h1 = LAND.h1;
+  class PG {
+    constructor() { this.P = []; this.C = []; this.S = []; }
+    tri(a, b, c, hex, k = 1, sa = 0, sb = sa, sc = sb) { col.set(hex).multiplyScalar(k); for (const [p, w] of [[a, sa], [b, sb], [c, sc]]) { this.P.push(p[0], p[1], p[2]); this.C.push(col.r, col.g, col.b); this.S.push(w); } }
+    quad(a, b, c, d, hex, k, sa, sb, sc, sd) { this.tri(a, b, c, hex, k, sa, sb, sc); this.tri(a, c, d, hex, k, sa, sc, sd); }
+    tube(pts, r0, r1, c0, c1, s0 = 0, s1 = 0, sides = 6) {
+      const rings = pts.map((p, i) => { const t = i / (pts.length - 1), r = r0 + (r1 - r0) * t; return Array.from({ length: sides }, (_, j) => { const a = j / sides * Math.PI * 2 + i * .3; return [p[0] + Math.cos(a) * r, p[1], p[2] + Math.sin(a) * r]; }); });
+      for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) { const j2 = (j + 1) % sides, t0 = i / (pts.length - 1), t1 = (i + 1) / (pts.length - 1);
+        this.quad(rings[i][j], rings[i][j2], rings[i + 1][j2], rings[i + 1][j], i % 2 ? c1 : c0, .85 + .3 * h1(i, j), s0 + (s1 - s0) * t0, s0 + (s1 - s0) * t0, s0 + (s1 - s0) * t1, s0 + (s1 - s0) * t1); }
+    }
+    lump(c, r, hex, k = 1, w = 0, squash = 1) {
+      const g0 = new THREE.IcosahedronGeometry(r, 0), g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position;
+      for (let i = 0; i < p.count; i += 3) { const v = [0, 1, 2].map(j => [p.getX(i + j) + c[0], p.getY(i + j) * squash + c[1], p.getZ(i + j) + c[2]]); this.tri(v[0], v[1], v[2], hex, k * (.88 + .24 * h1(i, r)), w, w, w); }
+    }
+    // a blade: a thin triangle from the ground, leaning out along angle a
+    blade(x, z, a, h, lean, w, hex, k = 1) { const ca = Math.cos(a), sa = Math.sin(a); this.tri([x - sa * w, 0, z + ca * w], [x + sa * w, 0, z - ca * w], [x + ca * lean, h, z + sa * lean], hex, k, 0, 0, 1); }
+    // a hanging strand (willow): out from `base` along angle a, then falling
+    strand(base, a, len, drop, w, c0, c1) {
+      const d = [Math.cos(a), Math.sin(a)], sd = [-d[1], d[0]], pts = [];
+      for (let i = 0; i <= 4; i++) { const t = i / 4; pts.push([base[0] + d[0] * len * Math.sqrt(t), base[1] + .3 * t - drop * t * t, base[2] + d[1] * len * Math.sqrt(t)]); }
+      for (let i = 0; i < 4; i++) { const a0 = pts[i], a1 = pts[i + 1], w0 = w * (1 - .15 * i), w1 = w * (1 - .15 * (i + 1)), s0 = .3 + .7 * i / 4, s1 = .3 + .7 * (i + 1) / 4;
+        this.quad([a0[0] - sd[0] * w0, a0[1], a0[2] - sd[1] * w0], [a0[0] + sd[0] * w0, a0[1], a0[2] + sd[1] * w0], [a1[0] + sd[0] * w1, a1[1], a1[2] + sd[1] * w1], [a1[0] - sd[0] * w1, a1[1], a1[2] - sd[1] * w1], i % 2 ? c1 : c0, 1, s0, s0, s1, s1); }
+    }
+    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3)); g.setAttribute('sway', new THREE.Float32BufferAttribute(this.S, 1)); return g; }
+  }
+  function oakShape(scale, crown, fruit) {
+    const g = new PG(), s = scale;
+    g.tube([[0, 0, 0], [.05 * s, 1.6 * s, 0], [.12 * s, 3.2 * s, 0]], .42 * s, .26 * s, 0x7a5232, 0x664428, 0, .08);
+    for (const [x, y, z, r, c] of [[0, 4.5, 0, 2.2, crown[0]], [1.4, 3.9, .5, 1.6, crown[1]], [-1.3, 4, -.6, 1.7, crown[2]], [.3, 3.8, -1.4, 1.5, crown[1]], [-.4, 5.7, .4, 1.4, crown[0]], [-.6, 3.7, 1.3, 1.4, crown[2]]])
+      g.lump([x * s, y * s, z * s], r * s, c, 1, .14, .9);
+    if (fruit) for (let j = 0; j < 9; j++) { const a = j * 2.4, r = 1.9 * s, y = (3.6 + (j % 3) * .7) * s; g.lump([Math.cos(a) * r, y, Math.sin(a) * r], .17 * s, fruit, 1, .15); }
+    return g;
+  }
+  function shapes() {
+    PLANTS.make(); const S = PLANTS.SHAPES;
+    if (S.oak) return S;
+    const add = (k, g, solid) => { S[k] = { geo: g.geo(), tris: g.P.length / 9, solid }; };
+    add('oak', oakShape(1, [0x4f8f36, 0x5fa040, 0x3f7a2e]), .45);
+    add('apple', oakShape(.72, [0x5a9a3a, 0x6aac44, 0x4a8a34], 0xd8443a), .35);
+    { const g = new PG(); const pts = []; for (let i = 0; i <= 5; i++) pts.push([.06 * i, i * 1.05, 0]);
+      g.tube(pts, .22, .12, 0xeae6da, 0x55524a, 0, .15, 5);
+      for (const [x, y, z, r, c] of [[.3, 5.2, 0, 1.25, 0x8cc050], [.9, 4.3, .4, .95, 0x9ad060], [-.4, 4.5, -.4, .95, 0x7ab448], [.2, 6.1, .1, .8, 0x9ad060]]) g.lump([x, y, z], r, c, 1, .2, .95);
+      add('birch', g, .3); }
+    { const g = new PG(); g.tube([[0, 0, 0], [.2, 2.4, 0], [.35, 4.6, 0]], .75, .45, 0x6a4a30, 0x5a3c26, 0, .05);
+      g.lump([.3, 5.6, 0], 3.1, 0x7aa848, 1, .12, .5); g.lump([1.2, 6.4, .6], 1.8, 0x86b450, 1, .15, .6);
+      for (let j = 0; j < 16; j++) { const a = j / 16 * Math.PI * 2 + h1(j, 2) * .3, r = 2.2 + h1(j, 3) * .6;
+        g.strand([.3 + Math.cos(a) * r, 5.4 + h1(j, 4) * .6, Math.sin(a) * r], a, 1.6, 4.2 + h1(j, 5) * 1.2, .42, j % 2 ? 0x86b450 : 0x6a9a40, j % 3 ? 0x7aa848 : 0x5e8c3a); }
+      add('willow', g, .7); }
+    { const g = new PG(), C = [0xf8d040, 0xf4f0e8, 0xf08ab0, 0x7aa0e8, 0xf8d040];
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + h1(j, 7), r = .1 + .12 * h1(j, 8), x = Math.cos(a) * r, z = Math.sin(a) * r, h = .35 + .25 * h1(j, 9);
+        g.blade(x, z, a, h, .06, .035, 0x6aa038); const t = [x + Math.cos(a) * .06, h, z + Math.sin(a) * .06];
+        for (let p = 0; p < 3; p++) { const b = p / 3 * Math.PI * 2; g.tri(t, [t[0] + Math.cos(b) * .1, t[1] + .02, t[2] + Math.sin(b) * .1], [t[0] + Math.cos(b + 2.1) * .1, t[1] + .02, t[2] + Math.sin(b + 2.1) * .1], C[j], 1, 1, 1, 1); } }
+      add('flowers', g); }
+    { const g = new PG(); for (let j = 0; j < 9; j++) { const a = j / 9 * Math.PI * 2 + h1(j, 11) * .5, r = .15 * h1(j, 12); g.blade(Math.cos(a) * r, Math.sin(a) * r, a, .9 + .5 * h1(j, 13), .35, .06, [0x9cc040, 0x7aa030, 0xc0c060][j % 3]); }
+      add('tallgrass', g); }
+    { const g = new PG(); g.lump([0, .16, 0], .22, 0xeee0f0, 1, 0, .85); g.lump([0, .3, 0], .13, 0xa04a90, 1, 0);
+      for (let j = 0; j < 4; j++) g.blade(0, 0, j / 4 * Math.PI * 2 + .4, .7, .3, .09, 0x5aa040);
+      add('turnip', g); }
+    { const g = new PG(); for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + h1(j, 14), r = .25 * h1(j, 15); g.blade(Math.cos(a) * r, Math.sin(a) * r, a, 1.6 + .7 * h1(j, 16), .25, .05, j % 2 ? 0x8aa848 : 0x6a8a38); }
+      for (let j = 0; j < 3; j++) { const a = j * 2.1, x = Math.cos(a) * .2, z = Math.sin(a) * .2, h = 1.9 + .3 * j;
+        g.tube([[x, h - .55, z], [x, h - .05, z]], .07, .07, 0x6a4428, 0x7a5030, .8, .9, 4); g.tri([x - .02, 0, z], [x + .02, 0, z], [x, h - .5, z], 0x7a9a40, 1, 0, 0, .8); }
+      add('reeds', g); }
+    return S;
+  }
+  // grow plants on a level by rules; tweak(spot) may change or drop a spot; extra spots are added as they are
+  function plants(L, rules, route, { tweak, extra = [] } = {}) {
+    shapes();
+    let spots = PLANTS.scatter(L, rules, { route });
+    if (tweak) spots = spots.map(tweak).filter(Boolean);
+    return PLANTS.build(L, spots.concat(extra));
+  }
+  return { plants, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
 })();
 
 /* ======================= levels/wetland-kit.js =======================
@@ -3900,10 +4186,10 @@ const MEADOWKIT = (() => {
    Plain blocks at the right size until the model builder's models arrive. Draws into plain arrays like
    MEADOWKIT (and uses its trees, markers, chests and pins). */
 const WETKIT = (() => {
-  const { quadTo, boxTo, geo, mat } = LAND, M = MEADOWKIT;
+  const M = MEADOWKIT, { quadTo, boxTo } = M;          // textured through MEADOWKIT's colour-to-tile table
   const STONE = 0xb8b4a8, STONE_D = 0x8c887c, MOSS = 0x7f9a5a, WOOD = 0x8a5a2e, WOOD_L = 0xb07a44, LOG = 0x9a6a3a;
   const WILLOW = 0x7aa848, WILLOW_D = 0x5e8c3a, REED = 0xb8b070, REED_G = 0x7c9a48, PAD = 0x4f9a46, ROOF = 0x6a7a8c;
-  const mesh = (P, C, o) => new THREE.Mesh(geo(P, C), mat({ grain: 3, ...o }));
+  const mesh = M.mesh;
   // planks on deck squares: one board per square at its top, darker every other row
   function planks(P, C, list) { for (const [x, z, top] of list) boxTo(P, C, x, top - .3, z, x + 1, top, z + 1, (x + z) % 2 ? WOOD_L : 0xa06c3a); }
   function posts(P, C, list, depth = 2.4) { for (const [x, z, top] of list) boxTo(P, C, x - .15, top - depth, z - .15, x + .15, top + .2, z + .15, WOOD); }
@@ -3952,7 +4238,7 @@ const WETKIT = (() => {
     boxTo(P, C, -.8, hb - 5, -w - .1, .8, hb - 3, -w, 0x3a3028);
     for (const [x0, x1, h] of [[-w, -w + 1.6, 2.2], [-w + 3, w - 2, 1.2], [w - 1.2, w, 3]]) boxTo(P, C, x0, hb, -w, x1, hb + h, -w + 1, STONE_D);   // the broken top
     for (let k = 0; k < 6; k++) boxTo(P, C, -w - .1 + (k % 3) * 2, (k * 5) % 9, -w - .1, -w + 1.2 + (k % 3) * 2, (k * 5) % 9 + 1.6, -w + .2, MOSS);
-    const m = mesh(P, C); m.position.set(B.x, B.y, B.z); m.rotation.set(-.08, 0, .2); return m;
+    const m = mesh(P, C); m.position.set(B.x, B.y, B.z); m.rotation.set(-.3, 0, .08); return m;   // leaning north (sideways from the jetty)
   }
   function belfryWhole(B) {
     const P = [], C = [], w = B.w / 2, x = B.x, z = B.z, y = B.y, top = y + B.h;
@@ -4011,19 +4297,19 @@ const LEVEL = (() => {
   const SHALLOWS = [[22, 166], [64, 170], [84, 204], [76, 222], [24, 212]];    // the lily shallows (wade)
   const MARSH = [[172, 110], [204, 108], [228, 124], [230, 170], [204, 182], [176, 172], [170, 140]];
   const ISLE = { x: 92, z: 84, rx: 18, rz: 14 };                               // Willow Isle
-  const BELFRY = { x: 70, z: 132, y: SHORE, w: 7, h: 24, islet: { x0: 64, x1: 76, z0: 126, z1: 138 } };
+  const BELFRY = { x: 71, z: 133, y: SHORE, w: 10, h: 34, islet: { x0: 62, x1: 80, z0: 124, z1: 142 } };   // Christopher: bigger (Dec 1)
   const SPIT = { x0: 6, x1: 30, z0: 98, z1: 110 };                              // Heron Point
   const LADDER = { x0: 6, x1: 24, z0: 20, z1: 44, n: 8 };                       // the fish ladder: 8 steps of 1.8 m, 3 m deep
   const LANDING = { x0: 6, x1: 26, z0: 4, z1: 20 };                             // top of the ladder (the way north)
   const POOL = { x0: 26, x1: 86, z0: 4, z1: 14 }, CREST = { x0: 26, x1: 86, z0: 14, z1: 17 };   // the upper pool and the weir crest
   const RIM = { x0: 86, x1: 206, z0: 4, z1: 24 };                               // the rim walk above the lake
-  const CAUSEWAY = [[88, 96], [74, 125]];
+  const CAUSEWAY = [[88, 96], [76, 124]];
   const BOARDWALK = [[234, 147], [214, 142], [200, 128], [186, 118], [175, 106]];
   const JETTY = { x0: 150, x1: 174, z0: 100, z1: 105 }, JETTY2 = { x0: 152, x1: 168, z0: 138, z1: 141 }, DECK_Y = 3.4, RAFT_Y = 3.2;
-  const RAFTS = [{ a: [148.5, 102.5], b: [111.5, 84.5] }, { a: [72.5, 84.5], b: [31.5, 104.5] }, { a: [150.5, 139.5], b: [77.5, 132.5] }];
+  const RAFTS = [{ a: [148.5, 102.5], b: [111.5, 84.5] }, { a: [72.5, 84.5], b: [31.5, 104.5] }, { a: [150.5, 139.5], b: [81.5, 133.5] }];
   const BUOYS = [[27, 57], [156, 111], [104, 208]];                              // sounding buoys = the survey pins, 2 x 2 floats
-  const STONES = [[61, 142], [58, 146], [56, 150], [54, 154], [52, 158], [50, 162], [48, 166]];   // rise during the flip
-  const FROG = { x: 46, z: 196 }, HERON = { x: 13, z: 101 }, BELL = { x: 75, z: 127 };
+  const STONES = [[60, 146], [57, 150], [55, 154], [53, 158], [51, 162], [49, 166]];   // rise during the flip
+  const FROG = { x: 46, z: 196 }, HERON = { x: 13, z: 101 }, BELL = { x: 77, z: 125 };
   const START = { x: 236, z: 147, face: 270 };
   const RAMPS = [[[200.5, 24], [200.5, 54], HIGH, q(base(200.5, 54))]];       // rim walk down to the north-east meadow
   const PATHS = [[[236, 150], [236, 200], [220, 232], [160, 236], [110, 232], [88, 226]], [[14, 46], [14, 200]], [[20, 106], [14, 112]],
@@ -4078,27 +4364,14 @@ const LEVEL = (() => {
   });
   for (const [bx, bz] of BUOYS) for (let z = bz - 1; z < bz + 1; z++) for (let x = bx - 1; x < bx + 1; x++) { const i = I(x, z); setDeck(i, WATER + .5); SKIP[i] = 1; }
   for (const [sx, sz] of STONES) for (let z = sz - 1; z < sz + 1; z++) for (let x = sx - 1; x < sx + 1; x++) SKIP[I(x, z)] = 1;
-  const towerSq = (cx, cz) => Math.abs(cx - BELFRY.x) < 3.5 && Math.abs(cz - BELFRY.z) < 3.5;
+  const towerSq = (cx, cz) => Math.abs(cx - BELFRY.x) < BELFRY.w / 2 && Math.abs(cz - BELFRY.z) < BELFRY.w / 2;
   LAND.block(L, towerSq);
   LAND.block(L, (cx, cz) => Math.abs(cx - FROG.x) < 1.6 && Math.abs(cz - FROG.z) < 1.6);
   LAND.block(L, (cx, cz) => Math.abs(cx - HERON.x) < 1 && Math.abs(cz - HERON.z) < 1);
   LAND.block(L, (cx, cz) => Math.abs(cx - BELL.x) < 1 && Math.abs(cz - BELL.z) < 1);
-  // trees and reeds (trees are solid; reeds are not)
-  const TREES = [], REEDS = [], lines = [ROUTE.filter(p => p !== 'lift'), ...PATHS, BOARDWALK];
-  const WILLOWS = [[30, 150], [16, 74], [124, 30], [174, 56], [178, 92], [156, 186], [100, 228], [60, 226], [16, 130], [140, 228], [176, 200], [30, 226]];
-  for (const [x, z] of WILLOWS) { const i = I(x, z); if (FLOOR[i] && !WET[i] && !lines.some(ln => lineDist(x + .5, z + .5, ln) < 4)) { TREES.push(['willow', x + .5, z + .5, .8 + h1(x, z) * .3]); WALK[i] = LAND.BLOCK; } }
-  for (let gz = 28; gz < 244; gz += 8) for (let gx = 10; gx < 240; gx += 8) {
-    const x = Math.floor(gx + h1(gx, gz) * 6), z = Math.floor(gz + h1(gz, gx) * 6), i = I(x, z), cx = x + .5, cz = z + .5;
-    if (!FLOOR[i] || WET[i] || DECK[i] || WALK[i] >= LAND.BLOCK || KD[i] === KIND.sand || KD[i] === KIND.rock || G[i] > 12 || isleE(cx, cz) < 1.2 || inR(cx, cz, SPIT)) continue;
-    if (lines.some(ln => lineDist(cx, cz, ln) < 4.5)) continue;
-    const marshy = cx > 160 && cz > 180 || lineDist(cx, cz, ring(MARSH)) < 6;
-    if (marshy) { if (h1(gx * 5, gz) > .25) REEDS.push([cx, cz, Math.floor(h1(gz, gx * 3) * 9)]); continue; }
-    if (h1(gx * 3, gz * 7) < .55) continue;
-    TREES.push([h1(gz, gx * 5) > .75 ? 'birch' : 'oak', cx, cz, .85 + h1(x, z) * .35]); WALK[i] = LAND.BLOCK;
-  }
   // the stair inside the belfry (a lift at its door, working only during the flip) and the top room
-  const stairLow = G[I(69, 127)];
-  const stair = LAND.lift(L, { x0: 69, x1: 71, z0: 127, z1: 129, low: stairLow, high: stairLow + BELFRY.h - 4, speed: 4 });
+  const stairLow = G[I(70, 126)];
+  const stair = LAND.lift(L, { x0: 70, x1: 72, z0: 126, z1: 128, low: stairLow, high: stairLow + BELFRY.h - 4, speed: 6 });
 
   /* ---------------- no dead ends, with the rafts ----------------
      The same check as LAND.traps, plus the raft lanes: the squares beside each end of a lane join the squares
@@ -4152,8 +4425,8 @@ const LEVEL = (() => {
     // the bell: an attack within reach rings it
     if (!flip && Wd.pip.userData.act === 'attack' && Math.hypot(p.x - BELL.x - .5, p.z - BELL.z - .5) < 2.6) { flip = 25; setFlip(true); }
     if (flip) { flip = Math.max(0, flip - dt);
-      if (!flip) { const up = Wd.py > stairLow + 2 && Math.abs(p.x - BELFRY.x) < 4.5 && Math.abs(p.z - BELFRY.z) < 4.5; setFlip(false);
-        if (up) { p.set(72.5, 0, 127.5); Wd.py = surf(72.5, 127.5); p.y = Wd.py; Wd.air = false; Wd.vy = 0; } } }
+      if (!flip) { const up = Wd.py > stairLow + 2 && Math.abs(p.x - BELFRY.x) < BELFRY.w / 2 + 1 && Math.abs(p.z - BELFRY.z) < BELFRY.w / 2 + 1; setFlip(false);
+        if (up) { p.set(74.5, 0, 126.5); Wd.py = surf(74.5, 126.5); p.y = Wd.py; Wd.air = false; Wd.vy = 0; } } }
     if (!flip) stair.t = 0;                                                                    // the stair only works during the flip
     LAND.update(L, dt, Wd);
     if (!flip && (stair.state === 'up' || stair.state === 'top')) stair.state = 'lower';
@@ -4186,9 +4459,6 @@ const LEVEL = (() => {
     K.weir(P, C, CREST.x0, CREST.x1, CREST.z0, CREST.z1, HIGH + .4);
     const steps = []; for (let s = 1; s <= LADDER.n; s++) steps.push([LADDER.x1 - 4, LADDER.z1 - s * 3, LADDER.x1, LADDER.z1 - s * 3 + 3, SHORE + s * (HIGH - SHORE) / LADDER.n]);
     K.ladderPools(P, C, steps);
-    K.willow(P, C, ISLE.x, gAt(ISLE.x, ISLE.z), ISLE.z, 1.5);                                      // the great willow
-    for (const [kind, x, z, s] of TREES) kind === 'willow' ? K.willow(P, C, x, gAt(x, z), z, s) : MK.tree(P, C, kind, x, gAt(x, z), z, s);
-    for (const [x, z, seed] of REEDS) K.reeds(P, C, x, gAt(x, z), z, 7, seed);
     for (let k = 0; k < 40; k++) { const x = 26 + h1(k, 3) * 52, z = 172 + h1(3, k) * 42; if (inPoly(x, z, SHALLOWS) && Math.hypot(x - FROG.x, z - FROG.z) > 5) K.lilyPad(P, C, x, WATER + .02, z, .6 + h1(k, k) * .6); }
     K.frogStone(P, C, FROG.x, WATER, FROG.z);
     K.heron(P, C, HERON.x, gAt(HERON.x, HERON.z), HERON.z);
@@ -4207,19 +4477,41 @@ const LEVEL = (() => {
     const S = [], SC = []; for (const [sx, sz] of STONES) LAND.boxTo(S, SC, sx - 1, WATER - 1, sz - 1, sx + 1, WATER + .6, sz + 1, 0xa8a090); stones = WETKIT.mesh(S, SC); stones.visible = false; out.push(stones);
     return out;
   }
+  /* ---------------- plants (detail): grown by rules over the land, merged per area, swaying ----------------
+     f.water is metres to open water. Weeping willows and cattails line the water; long grass and ferns near it;
+     oaks and birches further back; flower bushes along the paths. The great willow stands on Willow Isle. */
+  const soft = f => f.k === KIND.grass || f.k === KIND.ledge;
+  const PLANT_RULES = [
+    { shape: 'willow', every: 11, size: [.8, 1.2], solid: .7, p: f => soft(f) && f.water < 5 && f.path > 2 ? .45 : 0 },
+    { shape: 'oak', every: 11, size: [.85, 1.3], solid: .45, p: f => soft(f) && f.water > 9 && f.path > 4 && f.h < 12 ? .3 : 0 },
+    { shape: 'birch', every: 14, size: [.8, 1.2], solid: .3, p: f => soft(f) && f.water > 5 && f.path > 3 ? .15 : 0 },
+    { shape: 'reeds', every: 1.5, size: [.8, 1.3], p: f => (soft(f) || f.k === KIND.beach) && f.water < 2.5 ? .5 : 0 },
+    { shape: 'tallgrass', every: 1.4, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.water < 7 ? .35 : .06 },
+    { shape: 'tuft', every: 1.7, size: [.8, 1.4], p: f => soft(f) ? .4 : f.k === KIND.beach ? .1 : 0 },
+    { shape: 'flowers', every: 2.6, size: [.8, 1.2], p: f => soft(f) && f.water > 6 ? .2 : 0 },
+    { shape: 'fern', every: 3, size: [.7, 1.2], p: f => soft(f) && (f.water < 4 || f.cliff < 2) ? .25 : 0 },
+    { shape: 'bush', every: 8, size: [.8, 1.2], solid: .5, p: f => soft(f) && f.path > 1.5 && f.path < 4 ? .2 : 0 },
+    { shape: 'boulder', every: 12, size: [.7, 1.3], solid: .8, p: f => f.rim ? 0 : f.cliff < 2 ? .22 : .01 },
+    { shape: 'rock', every: 6, size: [.7, 1.4], p: f => f.rim ? .02 : f.cliff < 3 ? .12 : f.water < 2 ? .06 : .02 }
+  ];
+  const docks = RAFTS.flatMap(r => [r.a, r.b]).concat([[BELL.x, BELL.z], [70.5, 126.5]]);
+  const tweak = sp => sp.solid && (isleE(sp.x, sp.z) < 1.1 || docks.some(([x, z]) => Math.hypot(sp.x - x, sp.z - z) < 5)) ? null : sp;   // keep the isle and the docks clear
+  const GREAT = { shape: 'willow', x: 94, y: G[I(94, 78)], z: 78, rot: 1, s: 1.6, solid: .7 };       // the great willow
+  const built = {};
   const TYPE = { name: 'Mirrormere', fog: 0xcad8e2, sky: 0xa8d4ee, tint: 0xffffff, base: 'g' };
   function build(room) {
-    const pm = pieces(), mv = movers();
-    const R = LAND.room(L, { id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START,
-      exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }], add: [pm, ...mv], grounds: [pm] });
+    const pm = pieces(), mv = movers(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: [GREAT] }); built.plants = pl;
+    const R = LAND.room(L, { solids: pl.solids, id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START,
+      exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }], add: [pm, ...mv, ...pl.meshes], grounds: [pm] });
     R.surfAt = surf; R.isWater = isWater;                                                           // rafts are ground wherever they are
     return R;
   }
   LAND.register('mirrormere', build);
   return {
-    id: 'mirrormere', name: 'Mirrormere', subtitle: 'Level 3 · grey-box',
+    id: 'mirrormere', name: 'Mirrormere', subtitle: 'Level 3 · detail',
     room: () => ({ level: 'mirrormere', format: 'pip-room', version: 1, id: 'mirrormere', name: 'Mirrormere', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update,
+    update: (dt, Wd) => { update(dt, Wd); PLANTS.update(LAND.TIME.value); },
+    get plants() { return built.plants; },
     VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, BUOYS, RAFTS, lift: ride, stair, ring: () => setFlip(true) || (flip = 25),
     surfCell: (x, z) => surf(x, z), isWater, trapAt: (x, z) => LAND.trapAt(L, x, z), trapPatches: () => LAND.trapPatches(L)

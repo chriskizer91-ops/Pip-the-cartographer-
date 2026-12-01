@@ -5,9 +5,22 @@
    Plain blocks at the right size until the model builder's models arrive. Like COVEKIT, each draws into
    plain arrays with LAND.quadTo / LAND.boxTo so a level merges them into one mesh. */
 const MEADOWKIT = (() => {
-  const { quadTo, boxTo, geo, mat } = LAND;
+  const { geo, mat, TILE } = LAND;
   const STONE = 0xb3ab9c, STONE_D = 0x8f887b, WOOD = 0x8a5a2e, WOOD_L = 0xb07a44, PLASTER = 0xeee2c6, ROOF = 0xc2503a, THATCH = 0xc9a45a;
   const LEAF = 0x3f8a36, LEAF_L = 0x5ea83e, LEAF_D = 0x2f6e2c, BARK_W = 0xe8e2d4, RED = 0xd8443a, CLOTH = [0xf4f0e6, 0x7fb7e0, 0xe8b04a];
+  /* detail: the grey-box colours become Christopher's tiles (wood: the tan dirt tile darkened, since the plank
+     tile is orange-red and a tint can only darken; the lake's stonework stays plain grey). Each colour family maps to [tile, metres per tile,
+     tint]; anything not listed stays plain colour. Used by this kit and wetland-kit.js. */
+  const TEX = new Map([
+    [WOOD, [TILE.dirt, 2, 0x7c7672]], [WOOD_L, [TILE.dirt, 2, 0xa49e98]], [0xa06c3a, [TILE.dirt, 2, 0x948e88]], [0x9a6a3a, [TILE.dirt, 2, 0x8a8480]], [0xa87a46, [TILE.dirt, 2, 0x9c9690]],
+    [STONE, [TILE.cobble, 2.5, 0xf4f0e8]], [STONE_D, [TILE.cobble, 2.5, 0xc8c2b8]],
+    [0xa9a295, [TILE.block, 2, 0xd8d2c8]], [0x8a8070, [TILE.block, 3, 0x9a9080]], [0xa8a090, [TILE.block, 2, 0xd0c8b8]],
+    [PLASTER, [TILE.plaster, 4, 0xffffff]], [ROOF, [TILE.roof, 3, 0xffffff]], [0x6a7a8c, [TILE.roof, 3, 0x8898b8]], [THATCH, [TILE.sand, 2, 0xe8c070]]
+  ]);
+  const T = P => P.T || (P.T = []);
+  function quadTo(P, C, a, b, c, d, hex, k = 1) { const t = TEX.get(hex); LAND.quadT(P, C, T(P), a, b, c, d, t ? t[2] : hex, k, t && [t[0], t[1]]); }
+  function boxTo(P, C, x0, y0, z0, x1, y1, z1, hex) { const t = TEX.get(hex); LAND.boxT(P, C, T(P), x0, y0, z0, x1, y1, z1, t ? t[2] : hex, t && [t[0], t[1]]); }
+  const mesh = (P, C, o = {}) => new THREE.Mesh(geo(P, C, P.T), mat({ grain: 3, tex: !!P.T, ...o }));
   // a pyramid roof: a square base at y0 (half-size s round cx, cz) up to an apex at y1
   function pyramid(P, C, cx, cz, s, y0, y1, hex) {
     const a = [cx - s, y0, cz - s], b = [cx + s, y0, cz - s], c = [cx + s, y0, cz + s], d = [cx - s, y0, cz + s], t = [cx, y1, cz];
@@ -39,9 +52,9 @@ const MEADOWKIT = (() => {
       boxTo(A, B, -.2, r - .5, -.4, 2.6, r, .4, WOOD_L);                                     // the board at the tip Pip stands on
       const c = Math.cos(k * Math.PI / 2), s = Math.sin(k * Math.PI / 2);
       for (let i = 0; i < A.length; i += 3) { const px = A[i], py = A[i + 1]; P.push(px * c - py * s, px * s + py * c, A[i + 2]); }
-      C.push(...B);
+      C.push(...B); T(P).push(...T(A));
     }
-    const m = new THREE.Mesh(geo(P, C), mat({ grain: 3 })); m.position.set(hub.x, hub.y, hub.z); return m;
+    const m = mesh(P, C); m.position.set(hub.x, hub.y, hub.z); return m;
   }
   /* Pip's map cottage (7 m round in the art; a 7 m box here), thatched pyramid roof, chimney, door, window */
   function cottage(P, C, x, y, z) {
@@ -115,6 +128,81 @@ const MEADOWKIT = (() => {
   }
   // a survey pin: a brass spike on a stone foot (the same size as Conch Cove's)
   function pin(P, C, x, y, z) { boxTo(P, C, x - .45, y, z - .45, x + .45, y + .25, z + .45, 0xa9a295); boxTo(P, C, x - .12, y + .25, z - .12, x + .12, y + 1.6, z + .12, 0xe0aa3a); }
-  const mesh = (P, C) => new THREE.Mesh(geo(P, C), mat({ grain: 3 }));
-  return { pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
+
+  /* ---------------- plants for meadows and wetlands ----------------
+     Added to the shared PLANTS.SHAPES (shared/plants.js grows, merges and sways them; it has the cove's palms).
+     Built the same way: faceted triangles with a colour and a sway amount per corner (0 at the root, 1 at a tip).
+     (The little builder below copies the one inside shared/plants.js, which isn't exported: see Asks.) */
+  const col = new THREE.Color(), h1 = LAND.h1;
+  class PG {
+    constructor() { this.P = []; this.C = []; this.S = []; }
+    tri(a, b, c, hex, k = 1, sa = 0, sb = sa, sc = sb) { col.set(hex).multiplyScalar(k); for (const [p, w] of [[a, sa], [b, sb], [c, sc]]) { this.P.push(p[0], p[1], p[2]); this.C.push(col.r, col.g, col.b); this.S.push(w); } }
+    quad(a, b, c, d, hex, k, sa, sb, sc, sd) { this.tri(a, b, c, hex, k, sa, sb, sc); this.tri(a, c, d, hex, k, sa, sc, sd); }
+    tube(pts, r0, r1, c0, c1, s0 = 0, s1 = 0, sides = 6) {
+      const rings = pts.map((p, i) => { const t = i / (pts.length - 1), r = r0 + (r1 - r0) * t; return Array.from({ length: sides }, (_, j) => { const a = j / sides * Math.PI * 2 + i * .3; return [p[0] + Math.cos(a) * r, p[1], p[2] + Math.sin(a) * r]; }); });
+      for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) { const j2 = (j + 1) % sides, t0 = i / (pts.length - 1), t1 = (i + 1) / (pts.length - 1);
+        this.quad(rings[i][j], rings[i][j2], rings[i + 1][j2], rings[i + 1][j], i % 2 ? c1 : c0, .85 + .3 * h1(i, j), s0 + (s1 - s0) * t0, s0 + (s1 - s0) * t0, s0 + (s1 - s0) * t1, s0 + (s1 - s0) * t1); }
+    }
+    lump(c, r, hex, k = 1, w = 0, squash = 1) {
+      const g0 = new THREE.IcosahedronGeometry(r, 0), g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position;
+      for (let i = 0; i < p.count; i += 3) { const v = [0, 1, 2].map(j => [p.getX(i + j) + c[0], p.getY(i + j) * squash + c[1], p.getZ(i + j) + c[2]]); this.tri(v[0], v[1], v[2], hex, k * (.88 + .24 * h1(i, r)), w, w, w); }
+    }
+    // a blade: a thin triangle from the ground, leaning out along angle a
+    blade(x, z, a, h, lean, w, hex, k = 1) { const ca = Math.cos(a), sa = Math.sin(a); this.tri([x - sa * w, 0, z + ca * w], [x + sa * w, 0, z - ca * w], [x + ca * lean, h, z + sa * lean], hex, k, 0, 0, 1); }
+    // a hanging strand (willow): out from `base` along angle a, then falling
+    strand(base, a, len, drop, w, c0, c1) {
+      const d = [Math.cos(a), Math.sin(a)], sd = [-d[1], d[0]], pts = [];
+      for (let i = 0; i <= 4; i++) { const t = i / 4; pts.push([base[0] + d[0] * len * Math.sqrt(t), base[1] + .3 * t - drop * t * t, base[2] + d[1] * len * Math.sqrt(t)]); }
+      for (let i = 0; i < 4; i++) { const a0 = pts[i], a1 = pts[i + 1], w0 = w * (1 - .15 * i), w1 = w * (1 - .15 * (i + 1)), s0 = .3 + .7 * i / 4, s1 = .3 + .7 * (i + 1) / 4;
+        this.quad([a0[0] - sd[0] * w0, a0[1], a0[2] - sd[1] * w0], [a0[0] + sd[0] * w0, a0[1], a0[2] + sd[1] * w0], [a1[0] + sd[0] * w1, a1[1], a1[2] + sd[1] * w1], [a1[0] - sd[0] * w1, a1[1], a1[2] - sd[1] * w1], i % 2 ? c1 : c0, 1, s0, s0, s1, s1); }
+    }
+    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3)); g.setAttribute('sway', new THREE.Float32BufferAttribute(this.S, 1)); return g; }
+  }
+  function oakShape(scale, crown, fruit) {
+    const g = new PG(), s = scale;
+    g.tube([[0, 0, 0], [.05 * s, 1.6 * s, 0], [.12 * s, 3.2 * s, 0]], .42 * s, .26 * s, 0x7a5232, 0x664428, 0, .08);
+    for (const [x, y, z, r, c] of [[0, 4.5, 0, 2.2, crown[0]], [1.4, 3.9, .5, 1.6, crown[1]], [-1.3, 4, -.6, 1.7, crown[2]], [.3, 3.8, -1.4, 1.5, crown[1]], [-.4, 5.7, .4, 1.4, crown[0]], [-.6, 3.7, 1.3, 1.4, crown[2]]])
+      g.lump([x * s, y * s, z * s], r * s, c, 1, .14, .9);
+    if (fruit) for (let j = 0; j < 9; j++) { const a = j * 2.4, r = 1.9 * s, y = (3.6 + (j % 3) * .7) * s; g.lump([Math.cos(a) * r, y, Math.sin(a) * r], .17 * s, fruit, 1, .15); }
+    return g;
+  }
+  function shapes() {
+    PLANTS.make(); const S = PLANTS.SHAPES;
+    if (S.oak) return S;
+    const add = (k, g, solid) => { S[k] = { geo: g.geo(), tris: g.P.length / 9, solid }; };
+    add('oak', oakShape(1, [0x4f8f36, 0x5fa040, 0x3f7a2e]), .45);
+    add('apple', oakShape(.72, [0x5a9a3a, 0x6aac44, 0x4a8a34], 0xd8443a), .35);
+    { const g = new PG(); const pts = []; for (let i = 0; i <= 5; i++) pts.push([.06 * i, i * 1.05, 0]);
+      g.tube(pts, .22, .12, 0xeae6da, 0x55524a, 0, .15, 5);
+      for (const [x, y, z, r, c] of [[.3, 5.2, 0, 1.25, 0x8cc050], [.9, 4.3, .4, .95, 0x9ad060], [-.4, 4.5, -.4, .95, 0x7ab448], [.2, 6.1, .1, .8, 0x9ad060]]) g.lump([x, y, z], r, c, 1, .2, .95);
+      add('birch', g, .3); }
+    { const g = new PG(); g.tube([[0, 0, 0], [.2, 2.4, 0], [.35, 4.6, 0]], .75, .45, 0x6a4a30, 0x5a3c26, 0, .05);
+      g.lump([.3, 5.6, 0], 3.1, 0x7aa848, 1, .12, .5); g.lump([1.2, 6.4, .6], 1.8, 0x86b450, 1, .15, .6);
+      for (let j = 0; j < 16; j++) { const a = j / 16 * Math.PI * 2 + h1(j, 2) * .3, r = 2.2 + h1(j, 3) * .6;
+        g.strand([.3 + Math.cos(a) * r, 5.4 + h1(j, 4) * .6, Math.sin(a) * r], a, 1.6, 4.2 + h1(j, 5) * 1.2, .42, j % 2 ? 0x86b450 : 0x6a9a40, j % 3 ? 0x7aa848 : 0x5e8c3a); }
+      add('willow', g, .7); }
+    { const g = new PG(), C = [0xf8d040, 0xf4f0e8, 0xf08ab0, 0x7aa0e8, 0xf8d040];
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + h1(j, 7), r = .1 + .12 * h1(j, 8), x = Math.cos(a) * r, z = Math.sin(a) * r, h = .35 + .25 * h1(j, 9);
+        g.blade(x, z, a, h, .06, .035, 0x6aa038); const t = [x + Math.cos(a) * .06, h, z + Math.sin(a) * .06];
+        for (let p = 0; p < 3; p++) { const b = p / 3 * Math.PI * 2; g.tri(t, [t[0] + Math.cos(b) * .1, t[1] + .02, t[2] + Math.sin(b) * .1], [t[0] + Math.cos(b + 2.1) * .1, t[1] + .02, t[2] + Math.sin(b + 2.1) * .1], C[j], 1, 1, 1, 1); } }
+      add('flowers', g); }
+    { const g = new PG(); for (let j = 0; j < 9; j++) { const a = j / 9 * Math.PI * 2 + h1(j, 11) * .5, r = .15 * h1(j, 12); g.blade(Math.cos(a) * r, Math.sin(a) * r, a, .9 + .5 * h1(j, 13), .35, .06, [0x9cc040, 0x7aa030, 0xc0c060][j % 3]); }
+      add('tallgrass', g); }
+    { const g = new PG(); g.lump([0, .16, 0], .22, 0xeee0f0, 1, 0, .85); g.lump([0, .3, 0], .13, 0xa04a90, 1, 0);
+      for (let j = 0; j < 4; j++) g.blade(0, 0, j / 4 * Math.PI * 2 + .4, .7, .3, .09, 0x5aa040);
+      add('turnip', g); }
+    { const g = new PG(); for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + h1(j, 14), r = .25 * h1(j, 15); g.blade(Math.cos(a) * r, Math.sin(a) * r, a, 1.6 + .7 * h1(j, 16), .25, .05, j % 2 ? 0x8aa848 : 0x6a8a38); }
+      for (let j = 0; j < 3; j++) { const a = j * 2.1, x = Math.cos(a) * .2, z = Math.sin(a) * .2, h = 1.9 + .3 * j;
+        g.tube([[x, h - .55, z], [x, h - .05, z]], .07, .07, 0x6a4428, 0x7a5030, .8, .9, 4); g.tri([x - .02, 0, z], [x + .02, 0, z], [x, h - .5, z], 0x7a9a40, 1, 0, 0, .8); }
+      add('reeds', g); }
+    return S;
+  }
+  // grow plants on a level by rules; tweak(spot) may change or drop a spot; extra spots are added as they are
+  function plants(L, rules, route, { tweak, extra = [] } = {}) {
+    shapes();
+    let spots = PLANTS.scatter(L, rules, { route });
+    if (tweak) spots = spots.map(tweak).filter(Boolean);
+    return PLANTS.build(L, spots.concat(extra));
+  }
+  return { plants, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
 })();

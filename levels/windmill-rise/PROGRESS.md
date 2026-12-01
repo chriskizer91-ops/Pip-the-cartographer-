@@ -84,3 +84,44 @@ are about 113,000 on the phone; the whole level from the postcard view 223,000. 
 **Next.**
 1. Mirrormere grey-box (done the same day, see `levels/mirrormere/PROGRESS.md`).
 3. Then detail, following `levels/DETAIL.md` (merge `origin/epic-levels` first).
+
+## Detail 1. Plants and textured pieces (Dec 1, 2026)
+
+Christopher: "let's add details to both levels now". Merged `origin/epic-levels` first (shared/plants.js).
+
+**What changed.**
+- **Plants**, grown by rules with the shared `PLANTS` (merged per 96 m area, swaying). New shapes in
+  `levels/meadow-kit.js` (added to `PLANTS.SHAPES`, shared with Mirrormere): oak, apple, birch, weeping
+  willow, wildflowers, long grass, turnip, cattail reeds. Uses the shared tuft, fern, flower bush, boulder,
+  rock and palm too. The grey tree boxes are gone.
+  - Oaks and birches on the meadow, the spring shelf and the ridge (not the terraces); apple trees only in
+    the orchard; flower bushes along the paths; flowers and grass on the terraces; the long grass on the second
+    terrace; turnips in the turnip patch; ferns and long grass by the creek; boulders and rocks at the foot of
+    faces; the first two palms by the east road.
+  - Counts: 41 oaks, 10 apple trees, 10 birches, 21 flower bushes, 1,412 flower clumps, 3,328 grass tufts,
+    506 long grass, 83 turnips, 102 ferns, 7 boulders, 2 palms. About 89,000 plant triangles in all; 91
+    trunks and boulders Pip bumps into.
+- **Textured pieces.** The kit's colour families now map to Christopher's tiles (`MEADOWKIT.TEX`): the
+  windmill and walls in grey cobble, plaster on the cottage and cap house, terracotta roof tiles, straw on
+  the cottage roof. Wood uses the tan dirt tile darkened: the plank tile is orange-red and a tint can only
+  darken, so it never looked like wood.
+
+**Numbers.**
+- Route walk: **87.3 s**, unchanged, no snags. Trap squares unchanged (the far bank, on purpose).
+- Triangles drawn from Pip's camera on the phone: 95,000 to 179,000. Laptop: 250,000. The whole level from
+  the postcard: 308,000. Budget 200,000 to 600,000, ceiling 1,000,000.
+- Draw calls: 27 to 57. Frame rate on the test machine (software graphics): 36 to 60.
+- Pictures: `screens/detail1-postcard.png`, `detail1-phone.png` (garden, first terrace, orchard, windmill
+  yard), `detail1-laptop.png`, `detail1-zoomout.png`.
+
+**Asks for the epic level builder** (added).
+3. Export the little plant builder in `shared/plants.js` (`G`), so kits can add shapes without a copy
+   (meadow-kit.js has one for now).
+4. `shared/plants.js` calls `toNonIndexed()` on an icosahedron, which three.js 0.170 already makes
+   non-indexed: hundreds of console warnings per page.
+5. The plank tile (`TILE.plank`) is strong orange-red (average 191, 82, 30); a browner plank tile would let
+   every level use it for wood.
+
+**Next.** Christopher plays it. Then: real models when the model builder's batch 2 arrives (windmill with
+ridable sails, map cottage, drawbridge), flowing water when it's built, and the game (pins, the sail ride,
+Aunt Vellum).

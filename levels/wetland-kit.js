@@ -5,10 +5,10 @@
    Plain blocks at the right size until the model builder's models arrive. Draws into plain arrays like
    MEADOWKIT (and uses its trees, markers, chests and pins). */
 const WETKIT = (() => {
-  const { quadTo, boxTo, geo, mat } = LAND, M = MEADOWKIT;
+  const M = MEADOWKIT, { quadTo, boxTo } = M;          // textured through MEADOWKIT's colour-to-tile table
   const STONE = 0xb8b4a8, STONE_D = 0x8c887c, MOSS = 0x7f9a5a, WOOD = 0x8a5a2e, WOOD_L = 0xb07a44, LOG = 0x9a6a3a;
   const WILLOW = 0x7aa848, WILLOW_D = 0x5e8c3a, REED = 0xb8b070, REED_G = 0x7c9a48, PAD = 0x4f9a46, ROOF = 0x6a7a8c;
-  const mesh = (P, C, o) => new THREE.Mesh(geo(P, C), mat({ grain: 3, ...o }));
+  const mesh = M.mesh;
   // planks on deck squares: one board per square at its top, darker every other row
   function planks(P, C, list) { for (const [x, z, top] of list) boxTo(P, C, x, top - .3, z, x + 1, top, z + 1, (x + z) % 2 ? WOOD_L : 0xa06c3a); }
   function posts(P, C, list, depth = 2.4) { for (const [x, z, top] of list) boxTo(P, C, x - .15, top - depth, z - .15, x + .15, top + .2, z + .15, WOOD); }
@@ -57,7 +57,7 @@ const WETKIT = (() => {
     boxTo(P, C, -.8, hb - 5, -w - .1, .8, hb - 3, -w, 0x3a3028);
     for (const [x0, x1, h] of [[-w, -w + 1.6, 2.2], [-w + 3, w - 2, 1.2], [w - 1.2, w, 3]]) boxTo(P, C, x0, hb, -w, x1, hb + h, -w + 1, STONE_D);   // the broken top
     for (let k = 0; k < 6; k++) boxTo(P, C, -w - .1 + (k % 3) * 2, (k * 5) % 9, -w - .1, -w + 1.2 + (k % 3) * 2, (k * 5) % 9 + 1.6, -w + .2, MOSS);
-    const m = mesh(P, C); m.position.set(B.x, B.y, B.z); m.rotation.set(-.08, 0, .2); return m;
+    const m = mesh(P, C); m.position.set(B.x, B.y, B.z); m.rotation.set(-.3, 0, .08); return m;   // leaning north (sideways from the jetty)
   }
   function belfryWhole(B) {
     const P = [], C = [], w = B.w / 2, x = B.x, z = B.z, y = B.y, top = y + B.h;

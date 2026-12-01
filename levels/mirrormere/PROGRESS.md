@@ -88,3 +88,32 @@ Isle, weir walk), `day1-laptop.png` (wading by the Frog Choir stone), `day1-zoom
 **Next.**
 1. Christopher plays it.
 2. Then detail on both levels, following `levels/DETAIL.md` (merge `origin/epic-levels` first).
+
+## Detail 1. Plants, textured pieces, a bigger belfry (Dec 1, 2026)
+
+Christopher: yes to a bigger belfry, and "let's add details to both levels now".
+
+**What changed.**
+- **The belfry is bigger**: 10 m wide, 21 m leaning (it leans north, so it shows side-on from the jetty), 34 m
+  whole. Its islet is 18 × 18 m. The causeway, bell, stair, raft dock and stepping stones moved with it. The
+  top room is now 33 m up; the stair climbs faster (6 m/s).
+- **Plants**, grown by rules with the shared `PLANTS` and the shapes in `levels/meadow-kit.js`: 14 weeping
+  willows along the shore (the plan asked for 14), the great willow on Willow Isle (1.6 times size), 335
+  cattail clumps at the water's edge, 1,314 long grass, 36 oaks and 8 birches further back, 572 flower clumps,
+  3,259 grass tufts, 121 ferns, flower bushes on the paths. About 75,000 plant triangles; 65 trunks Pip bumps
+  into. Willow Isle and the raft docks are kept clear of trunks. The grey willow and reed boxes are gone.
+- **Textured pieces**: wood in the darkened dirt tile (see Windmill Rise), the belfry and stonework plain
+  grey with grain (the tiles made it olive or pink).
+
+**Numbers.**
+- Route walk: **94.9 s**, unchanged, no STUCK. Trap squares: **0**. The bell retested with the bigger belfry:
+  stones rise and sink, the stair climbs, Pip is set down by the door.
+- Triangles drawn from Pip's camera on the phone: 109,000 to 118,000. Laptop: 140,000. Whole level: 210,000
+  (postcard) to 320,000 (top view).
+- Draw calls: 35 to 59 in play; 115 for the whole-level top view. Frame rate (test machine): 33 to 60.
+- Pictures: `screens/detail1-postcard.png`, `detail1-phone.png` (east road, jetty, Willow Isle, belfry),
+  `detail1-laptop.png`, `detail1-top.png`, `detail1-zoomout.png`, `detail1-traps-map.png`.
+
+**Next.** Christopher plays it. Then: the model builder's batch 2 (belfry both states, raft, bell buoy,
+willow), reflections (Ask 3), flowing water and mist when built, and the game (buoys and the depth-ring map,
+the Frog Choir, the heron).
