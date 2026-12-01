@@ -204,5 +204,87 @@ const MEADOWKIT = (() => {
     if (tweak) spots = spots.map(tweak).filter(Boolean);
     return PLANTS.build(L, spots.concat(extra));
   }
-  return { plants, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
+
+  /* ---------------- populating a level: coins, items, chests, foes, signs, bounce mushrooms, characters ----------------
+     Everything goes into the room object LAND.room returned (R.items, R.chests, R.foes, R.signs, R.bounces), so
+     shared/play.js runs it exactly as it runs a builder room: coins and finds picked up by walking over them,
+     chests opened with a swing, hidden ones appearing when Pip comes close, Thornbugs patrolling and chasing.
+     spec: { coins: [[x, z, y?]], items: [{ k, x, z, y?, hidden }], chests: [{ x, z, y?, rot, holds, hidden }],
+             foes: [{ k, x, z, patrol: [left, top, width, depth] }], signs: [{ x, z, text }], bounces: [{ x, z }],
+             npcs: [{ name, look, x, z, face, lines: [...] }] }
+     Characters and creatures without a model the level page can reach yet are drawn as stand-ins (see Asks). */
+  const V3 = THREE.Vector3;
+  function standIn(look) {
+    const P = [], C = [], b = (x0, y0, z0, x1, y1, z1, hex) => boxTo(P, C, x0, y0, z0, x1, y1, z1, hex), parts = {};
+    if (look === 'owl') {        // Aunt Vellum, the barn owl mapmaker
+      b(-.55, 0, -.45, .55, 1.4, .45, 0x9a6a44); b(-.4, .2, .45, .4, 1.1, .5, 0xf0e0c0); b(-.62, .3, -.3, -.55, 1.2, .3, 0x7a5232); b(.55, .3, -.3, .62, 1.2, .3, 0x7a5232);
+      b(-.6, 1.4, -.5, .6, 2.3, .5, 0xb08858); b(-.48, 1.5, .5, .48, 2.2, .54, 0xf4ecdc);
+      for (const s of [-1, 1]) { b(s * .22 - .11, 1.78, .54, s * .22 + .11, 2, .58, 0xf0c030); b(s * .22 - .05, 1.83, .58, s * .22 + .05, 1.95, .6, 0x1a1a1a); b(s * .22 - .15, 1.74, .58, s * .22 + .15, 1.77, .62, 0xd0a040); b(s * .42 - .08, 2.3, -.1, s * .42 + .08, 2.6, .1, 0x8a5a34); }
+      b(-.06, 1.6, .54, .06, 1.74, .66, 0xe89030); b(-.45, -.05, .1, -.15, .05, .55, 0xe0a040); b(.15, -.05, .1, .45, .05, .55, 0xe0a040);
+    } else if (look === 'badger') {   // Bramble the badger, with his pack and lantern
+      b(-.6, 0, -.55, .6, 1.3, .55, 0x6a6a70); b(-.45, .15, .55, .45, 1, .6, 0x8a8a90);
+      b(-.5, 1.25, -.4, .5, 2, .45, 0x2a2a2e); b(-.12, 1.3, -.42, .12, 2.02, .62, 0xf2f2f2); b(-.18, 1.3, .45, .18, 1.55, .75, 0xe8e8e8); b(-.06, 1.42, .75, .06, 1.52, .8, 0x1a1a1a);
+      for (const s of [-1, 1]) { b(s * .28 - .07, 1.62, .45, s * .28 + .07, 1.72, .5, 0x101010); b(s * .38 - .1, 2, -.05, s * .38 + .1, 2.15, .1, 0x2a2a2e); }
+      b(-.55, .5, -1.15, .55, 1.7, -.55, 0x8a5a2e); b(-.6, 1.5, -1.2, .6, 1.62, -.5, 0x6a3f1e);
+      b(.68, .6, .1, .74, 1.3, .16, 0x3a3028); b(.6, .35, .02, .82, .62, .24, 0xffd060);
+    } else if (look === 'frog') {     // Fennimore the frog fisher, straw hat and rod
+      b(-.6, 0, -.5, .6, .95, .5, 0x5aa040); b(-.42, .1, .5, .42, .75, .54, 0xd8e8a0);
+      for (const s of [-1, 1]) { b(s * .3 - .16, .9, .1, s * .3 + .16, 1.25, .42, 0xf4f4e8); b(s * .3 - .06, 1.02, .42, s * .3 + .06, 1.14, .46, 0x101010); b(s * .55 - .15, -.05, .2, s * .55 + .15, .08, .7, 0x4a8a34); }
+      b(-.7, 1.22, -.4, .7, 1.3, .6, 0xe8c870); b(-.35, 1.3, -.15, .35, 1.55, .35, 0xe0bc60); b(-.36, 1.3, -.16, .36, 1.38, .36, 0xc04030);
+      b(.62, .4, .3, .7, 2.8, .38, 0x8a6a40);
+    } else if (look === 'mosslug') {  // a Mosslug: a slow green slug under a mossy shell
+      b(-.5, 0, -1, .5, .55, 1.05, 0x8aa868); b(-.4, .05, 1.05, .4, .6, 1.3, 0xb0c888);
+      for (const s of [-1, 1]) { b(s * .2 - .04, .6, 1.15, s * .2 + .04, 1.05, 1.23, 0x8aa868); b(s * .2 - .08, 1, 1.12, s * .2 + .08, 1.14, 1.26, 0x2a2a1a); }
+      b(-.48, .5, -.8, .48, 1.25, .35, 0x8a6a40); b(-.4, 1.2, -.7, .4, 1.45, .25, 0x6a9a3a); b(-.2, 1.42, -.4, .25, 1.6, 0, 0x7aaa44);
+    }
+    const m = new THREE.Mesh(geo(P, C, P.T), mat({ grain: 6, tex: !!P.T })), o = new THREE.Group(); o.add(m);
+    o.userData.anim = (obj, t, moving) => { m.position.y = moving ? Math.abs(Math.sin(t * 5)) * .06 : Math.sin(t * 1.3) * .02; m.scale.z = 1 + (moving ? Math.sin(t * 5) * .05 : 0); };
+    o.userData.body = m;
+    return o;
+  }
+  // a Glimmerwing stand-in: a moth with two pairs of eye-spotted wings that flap
+  function moth() {
+    const o = new THREE.Group(), body = new THREE.Mesh(...(() => { const P = [], C = []; boxTo(P, C, -.07, -.06, -.3, .07, .06, .3, 0x3a3040); boxTo(P, C, -.05, .02, .3, .05, .1, .38, 0x4a4050); return [geo(P, C, P.T), mat({ grain: 6, tex: !!P.T })]; })());
+    o.add(body); o.userData.wings = [];
+    for (const s of [-1, 1]) { const P = [], C = []; boxTo(P, C, 0, -.01, -.1, s * .7, .01, .35, 0xe0b860); boxTo(P, C, 0, -.01, -.35, s * .5, .01, -.1, 0xc89a48); boxTo(P, C, s * .32 - .1, .01, .08, s * .32 + .1, .03, .26, 0x5a8ad8); boxTo(P, C, s * .32 - .04, .03, .13, s * .32 + .04, .04, .21, 0x101010);
+      const w = new THREE.Mesh(geo(P, C, P.T), mat({ grain: 6, tex: !!P.T, side: THREE.DoubleSide })); w.userData.s = s; o.add(w); o.userData.wings.push(w); }
+    return o;
+  }
+  for (const [k, name, scale] of [['mosslug', 'Mosslug', 1.1]]) ROOM.FOES[k] ||= { name, make: () => standIn(k), scale, reach: 1.2 };
+  let toastT = 0;
+  function say(text) { const el = typeof document !== 'undefined' && document.getElementById('toast'); if (!el) return; el.textContent = text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5200); }
+  function populate(R, spec, surf) {
+    const g = R.group, out = { npcs: [], items: [], chests: [] };
+    const y = (o) => o.y ?? surf(o.x, o.z);
+    const item = (k, x, z, yy, hidden) => { const m = PIECES.MAKE[k](); m.position.set(x, yy, z); m.userData.y0 = yy; m.visible = !hidden; g.add(m); const it = { k, m, hidden: !!hidden, got: false }; R.items.push(it); return it; };
+    for (const c of spec.coins || []) item('coin', c[0], c[1], c[2] ?? surf(c[0], c[1]), false);
+    for (const it of spec.items || []) out.items.push(item(it.k, it.x, it.z, y(it), it.hidden));
+    for (const c of spec.chests || []) { const m = PIECES.MAKE.chest(); m.position.set(c.x, y(c), c.z); m.rotation.y = (c.rot || 0) * Math.PI / 180; m.visible = !c.hidden && !c.away; g.add(m);
+      const ch = { m, holds: c.holds || 'coins', hidden: !!c.hidden, open: 0, opened: false }; R.chests.push(ch); out.chests.push(ch); }
+    for (const f of spec.foes || []) {
+      const F = ROOM.FOES[f.k], m = F.make(); let fm;
+      if (f.k === 'thornbug') { fm = MODELS.makeMat({ grain: 14, amt: .2 }); m.traverse(o => { if (o.isMesh) o.material = fm; }); }
+      else { fm = mat({ grain: 6 }); m.userData.body.material = fm; }
+      m.position.set(f.x, surf(f.x, f.z), f.z); m.scale.setScalar(F.scale); g.add(m);
+      R.foes.push({ k: f.k, m, mat: fm, home: new V3(f.x, 0, f.z), patrol: f.patrol, goal: new V3(f.x, 0, f.z), wait: 0, vel: null, hits: 0 });
+    }
+    for (const s of spec.signs || []) R.signs.push({ x: s.x, z: s.z, text: s.text, said: -99 });
+    for (const bo of spec.bounces || []) R.bounces.push({ m: new THREE.Object3D(), x: bo.x, z: bo.z, y: surf(bo.x, bo.z), t: 0 });
+    for (const n of spec.npcs || []) { const m = standIn(n.look); m.position.set(n.x, y(n), n.z); m.rotation.y = (n.face || 0) * Math.PI / 180; g.add(m); R.solids.push([n.x, n.z, .6]);
+      out.npcs.push({ ...n, m, i: 0, said: -99, rot0: m.rotation.y }); }
+    return out;
+  }
+  // every frame: characters turn to face Pip when he is near and say their next line when he walks up
+  function tick(P, W, t) {
+    if (!W || !P) return;
+    const p = W.pip.position;
+    for (const n of P.npcs) {
+      const dx = p.x - n.m.position.x, dz = p.z - n.m.position.z, d = Math.hypot(dx, dz), want = d < 7 ? Math.atan2(dx, dz) : n.rot0;
+      n.m.rotation.y += Math.atan2(Math.sin(want - n.m.rotation.y), Math.cos(want - n.m.rotation.y)) * .08;
+      n.m.userData.anim(n.m, t, false);
+      if (d < 2.6 && t - n.said > 6) { say(n.name + ': ' + n.lines[n.i % n.lines.length]); n.i++; n.said = t; }
+      if (d > 5) n.said = Math.min(n.said, t - 6);
+    }
+  }
+  return { populate, tick, say, moth, standIn, plants, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
 })();

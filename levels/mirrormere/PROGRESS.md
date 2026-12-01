@@ -117,3 +117,31 @@ Christopher: yes to a bigger belfry, and "let's add details to both levels now".
 **Next.** Christopher plays it. Then: the model builder's batch 2 (belfry both states, raft, bell buoy,
 willow), reflections (Ask 3), flowing water and mist when built, and the game (buoys and the depth-ring map,
 the Frog Choir, the heron).
+
+## Populate 1. Coins, chests, foes, signs, characters (Dec 1, 2026)
+
+Same helper as Windmill Rise (`MEADOWKIT.populate` and `MEADOWKIT.tick`). What's placed (`POP` in `level.js`):
+- **76 coins**: along the boardwalk and jetty; four over each raft lane, picked up as Pip rides past; Willow
+  Isle, the belfry islet, one on each sounding buoy, Heron Point, the west shore, on the lily shallows (wade
+  to them), one on each fish ladder step, along the weir walk, the rim walk, the north-east meadow, the south
+  shore, and round the hidden chest.
+- **3 chests**: the weir landing; Willow Isle's, which **exists only during the bell's flip** (the plan's
+  "chest that is not there"); one **hidden** in the south-east reeds.
+- **The Thistle Shield** (the level's key item) floats in the belfry's top room, only during the flip.
+  Ring the bell, ride the stair, walk in: "Found the Thistle Shield!"
+- **The Glimmerwing** (stand-in moth) hovers in the south-east reeds and flutters away whenever Pip comes
+  within 7 m, always toward the hidden chest (the plan's "follow the moth").
+- **Foes**: 5 Thornbugs on dry ground (north-east meadow, south shore, west shore, the rim walk) and 2
+  Mosslugs (stand-ins, slow, under mossy shells) on the north-east shore and in the reeds.
+- **Fennimore** the frog fisher (stand-in, straw hat, rod) on the jetty, 3 lines about the rafts and the
+  bell. Placeholder lines.
+- **Signs**: at the east road, the foot of the fish ladder, the Frog Choir.
+
+**Tested in the game:** Fennimore speaks; the weir chest gives 5 coins; before the bell the isle chest and
+the shield are hidden, after it both show; the stair climbs to 32.5 m and walking in finds the Thistle
+Shield; after 25 s both hide again and Pip is set down by the door; the moth flies off toward the hidden chest.
+Route 94.9 s, unchanged; 0 trap squares. Phone: 79,000 to 130,000 triangles, 30 to 48 draws. Pictures:
+`screens/populate1-phone.png` (Fennimore, a Mosslug, the reeds, the fish ladder), `populate1-laptop.png`.
+
+**Not placed yet:** Pondskaters (no model or art in code yet), the Frog Choir's frogs, the heron's sluice
+chest. **Asks**: the same as Windmill Rise (6 to 9).

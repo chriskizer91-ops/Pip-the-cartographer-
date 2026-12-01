@@ -125,3 +125,46 @@ Christopher: "let's add details to both levels now". Merged `origin/epic-levels`
 **Next.** Christopher plays it. Then: real models when the model builder's batch 2 arrives (windmill with
 ridable sails, map cottage, drawbridge), flowing water when it's built, and the game (pins, the sail ride,
 Aunt Vellum).
+
+## Populate 1. Coins, chests, foes, signs, characters (Dec 1, 2026)
+
+Christopher: "it's time to place items and coins and creatures and NPCs". No shared population code had been
+pushed yet, so `MEADOWKIT.populate` (in `levels/meadow-kit.js`) puts everything into the room object
+`LAND.room` returns, and `shared/play.js` runs it unchanged: coins and finds picked up by walking over them,
+chests opened with a swing, hidden ones appearing when Pip comes close, Thornbugs patrolling and chasing,
+signs read aloud, bounce mushrooms. Characters are new: `MEADOWKIT.tick` turns them to face Pip and shows
+their next line in the message box when he walks up.
+
+**What's placed** (all in `POP` in `level.js`):
+- **59 coins**: the garden path and south bridge, a few on each terrace of the spiral, six on the cap
+  balcony, the orchard rock and one on each boulder step, the high plank bridge, the spring shelf, the
+  ridge, the saddle, the north meadow, the west bridge and the well.
+- **4 chests** (5 coins each for now): the cap balcony (the plan's first map fragment), the spring shelf,
+  the far end of the ridge, and one **hidden** on the first terrace where the three scarecrows' arms cross
+  (the scarecrow riddle; the scarecrows now really point at it, and the sign reads the riddle).
+- **7 Thornbugs**: the turnip patch, asleep in the long grass, two in the orchard, the north meadow by the
+  drawbridge, the spring shelf, by the well.
+- **Characters**: Aunt Vellum (owl, stand-in) at the windmill door, 3 lines; Bramble (badger, stand-in,
+  pack and lantern) on the east road, 2 lines. The lines are placeholders built on the plan's hook
+  (the Great Atlas, the survey pins, the bridge nobody can lower) until the story is written.
+- **Signs**: the scarecrow riddle, and signposts at the west bridge, the east road and the drawbridge.
+- The **bounce mushroom** on the second terrace now bounces.
+
+**Tested in the game:** both characters speak, the balcony chest gives 5 coins, the hidden chest appears
+at the dig square, the mushroom bounces, the signposts read. Route 87.3 s, unchanged; traps unchanged.
+Phone: 143,000 to 189,000 triangles, 38 to 43 draws. Pictures: `screens/populate1-phone.png` (Vellum,
+Bramble, a Thornbug in the turnips, the spiral), `screens/populate1-laptop.png`.
+
+**What the plan has that isn't an item yet:** the Surveyor's Spyglass (the level's key item) and map
+fragments. Chests hold coins until they exist.
+
+**Asks for the epic level builder** (added).
+6. **Export the other creature and character makers** from `src/app.js` in `levels/build.py`
+   (`makeMosslug`, `makeGlimmerwing`, `makeBramble`, `makePuffcap`, `makeBramblehog`, `makeRootback` and
+   their materials), so levels use the real models instead of stand-ins. Bramble here is a stand-in.
+7. **Foes don't hurt Pip yet** (`shared/play.js` only hurts him on spikes). Shared combat AI, when it comes,
+   will make the placed Thornbugs real.
+8. **Talking characters**: `MEADOWKIT.tick` is a small stand-in (face Pip, show a line). A shared speech box
+   would serve every level.
+9. Every coin is its own mesh (one draw each when on screen). Fine at 59, but an instanced coin batch would
+   be better for bigger levels.

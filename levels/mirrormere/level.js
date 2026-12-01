@@ -149,7 +149,8 @@ const LEVEL = (() => {
   function setFlip(on) {
     for (const i of stoneSq) { WALK[i] = on ? WATER + .6 : WATER; DECK[i] = on ? 1 : 0; }
     for (const i of topSq) WALK[i] = on ? stair.high : LAND.BLOCK;
-    if (sunk) { sunk.visible = !on; whole.visible = on; isleChest.visible = on; stones.visible = on; }
+    if (sunk) { sunk.visible = !on; whole.visible = on; stones.visible = on; }
+    if (pop) { pop.chests[1].m.visible = on && !pop.chests[1].opened; const sh = pop.items[0]; if (!sh.got) sh.m.visible = on; }   // the isle's chest and the Thistle Shield exist only in the flip
   }
   let stones = null;
   function update(dt, Wd) {
@@ -197,16 +198,13 @@ const LEVEL = (() => {
     K.heron(P, C, HERON.x, gAt(HERON.x, HERON.z), HERON.z);
     for (const [x, z] of BUOYS) K.buoy(P, C, x, WATER + .5, z);
     K.bell(P, C, BELL.x + .5, gAt(BELL.x, BELL.z), BELL.z + .5);
-    MK.marker(P, C, 158, DECK_Y, 100.8, 0x6aa84a, 0xe8d8a0);                                       // Fennimore the frog fisher, on the jetty
-    for (const [x, z] of [[205, 132], [190, 120]]) { MK.marker(P, C, x, DECK_Y, z, 0x7f9a5a, 0x9ab86a); }   // Mosslugs on the boardwalk
-    MK.chest(P, C, 18, HIGH, 10);                                                                    // the weir's chest (the heron's sluice, later)
+    for (const sg of SIGNS) MK.sign(P, C, sg.x, gAt(sg.x, sg.z), sg.z);
     return K.mesh(P, C);
   }
   function movers() {
     const out = [];
     for (const r of RAFTS) { r.mesh = WETKIT.raft(); const [cx, cz] = raftPos(r); r.mesh.position.set(cx, RAFT_Y, cz); out.push(r.mesh); }
     sunk = WETKIT.belfryLeaning(BELFRY); whole = WETKIT.belfryWhole(BELFRY); whole.visible = false; out.push(sunk, whole);
-    const P = [], C = []; MEADOWKIT.chest(P, C, ISLE.x + 5, G[I(ISLE.x + 5, ISLE.z + 3)], ISLE.z + 3); isleChest = WETKIT.mesh(P, C); isleChest.visible = false; out.push(isleChest);
     const S = [], SC = []; for (const [sx, sz] of STONES) LAND.boxTo(S, SC, sx - 1, WATER - 1, sz - 1, sx + 1, WATER + .6, sz + 1, 0xa8a090); stones = WETKIT.mesh(S, SC); stones.visible = false; out.push(stones);
     return out;
   }
@@ -230,6 +228,54 @@ const LEVEL = (() => {
   const docks = RAFTS.flatMap(r => [r.a, r.b]).concat([[BELL.x, BELL.z], [70.5, 126.5]]);
   const tweak = sp => sp.solid && (isleE(sp.x, sp.z) < 1.1 || docks.some(([x, z]) => Math.hypot(sp.x - x, sp.z - z) < 5)) ? null : sp;   // keep the isle and the docks clear
   const GREAT = { shape: 'willow', x: 94, y: G[I(94, 78)], z: 78, rot: 1, s: 1.6, solid: .7 };       // the great willow
+  /* ---------------- who and what is here (populate) ----------------
+     Coins along the boardwalk and jetty, over the raft lanes (picked up as you ride), on the isles, the buoys, the
+     fish ladder steps, the weir walk and the rim. Chests: the weir landing; Willow Isle's (only during the flip,
+     as the plan's "chest that is not there"); one hidden in the south-east reeds, where the Glimmerwing leads.
+     The Thistle Shield waits in the belfry's top room. Thornbugs on dry ground, Mosslugs (stand-ins) on the
+     north-east shore and in the reeds. Fennimore the frog fisher on the jetty. Lines are placeholders. */
+  const line = (a, b, n, y) => Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n, y]);
+  const around = (x, z, r, n, y) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * 6.283) * r, z + Math.sin(k / n * 6.283) * r, y]);
+  const steps = Array.from({ length: LADDER.n }, (_, k) => [LADDER.x0 + 9, LADDER.z1 - (k + 1) * 3 + 1.5, SHORE + (k + 1) * (HIGH - SHORE) / LADDER.n]);
+  const COINS = [
+    ...BOARDWALK.slice(1).map(([x, z]) => [x, z]), ...line([152, 102.5], [170, 102.5], 3),
+    ...RAFTS.flatMap(r => line([r.a[0] + (r.b[0] - r.a[0]) * .1, r.a[1] + (r.b[1] - r.a[1]) * .1], [r.a[0] + (r.b[0] - r.a[0]) * .9, r.a[1] + (r.b[1] - r.a[1]) * .9], 4, RAFT_Y)),
+    ...around(ISLE.x, ISLE.z, 8, 5), [64, 126], [78, 140], [64, 140], ...BUOYS.map(([x, z]) => [x, z, WATER + .5]),
+    [22, 104], [26, 107], ...line([14, 56], [14, 96], 4), ...line([14, 120], [14, 160], 4), ...around(38, 186, 6, 6, WATER - .35),
+    ...steps, ...line([30, 15.5], [82, 15.5], 4, HIGH + .4), ...line([100, 14], [190, 14], 6), ...line([214, 40], [234, 70], 4), ...line([150, 236], [100, 232], 5),
+    ...around(204, 222, 3, 3)
+  ];
+  const SIGNS = [
+    { x: 232, z: 153, text: 'Mirrormere. The boardwalk leads to the jetty. Mind the Mosslugs.' },
+    { x: 17, z: 48, text: 'Heron\'s Weir. The fish ladder climbs north toward Amberfall.' },
+    { x: 34, z: 210, text: 'The Frog Choir sings in order. Listen first, then hop.' }
+  ];
+  const POP = {
+    coins: COINS,
+    items: [{ k: 'thistle_shield', x: BELFRY.x, z: BELFRY.z, y: stair.high }],
+    chests: [{ x: 18, z: 10, rot: 180 }, { x: ISLE.x + 5, z: ISLE.z + 3, away: true }, { x: 204, z: 222, hidden: true }],
+    foes: [
+      { k: 'thornbug', x: 196, z: 66, patrol: [190, 60, 14, 12] }, { k: 'thornbug', x: 220, z: 89, patrol: [214, 84, 12, 10] },
+      { k: 'thornbug', x: 135, z: 232, patrol: [128, 228, 14, 8] }, { k: 'thornbug', x: 14, z: 67, patrol: [8, 60, 12, 14] },
+      { k: 'thornbug', x: 148, z: 13, patrol: [140, 8, 16, 10] },
+      { k: 'mosslug', x: 181, z: 89, patrol: [176, 84, 10, 10] }, { k: 'mosslug', x: 219, z: 230, patrol: [214, 226, 10, 8] }
+    ],
+    signs: SIGNS,
+    npcs: [{ name: 'Fennimore', look: 'frog', x: 158, z: 100.7, face: 180, lines: [
+      'Ribbit! You must be the little mapmaker. Stand still on a raft and it\'ll carry you across.',
+      'Wait at the far dock and the raft paddles back for you. Clever things, rafts.',
+      'See the old belfry? They say one ring of its bell and the tower stands whole again, like in the water.' ] }]
+  };
+  // the Glimmerwing in the south-east reeds: it flutters away when Pip comes near, always toward the hidden chest
+  const MOTH = { home: [186, 204], lead: [202, 220], at: [186, 204], m: null };
+  function moth(dt, Wd, t) {
+    if (!MOTH.m || !Wd) return; const p = Wd.pip.position, d = Math.hypot(p.x - MOTH.at[0], p.z - MOTH.at[1]);
+    const goal = d < 7 ? MOTH.lead : Math.hypot(p.x - MOTH.home[0], p.z - MOTH.home[1]) > 30 ? MOTH.home : null;
+    if (goal) { const gx = goal[0] - MOTH.at[0], gz = goal[1] - MOTH.at[1], gl = Math.hypot(gx, gz); if (gl > .2) { const v = Math.min(gl, (d < 7 ? 4.5 : 1.5) * dt); MOTH.at[0] += gx / gl * v; MOTH.at[1] += gz / gl * v; MOTH.m.rotation.y = Math.atan2(gx, gz); } }
+    MOTH.m.position.set(MOTH.at[0] + Math.sin(t * 1.7) * .4, surf(MOTH.at[0], MOTH.at[1]) + 1.8 + Math.sin(t * 2.3) * .35, MOTH.at[1] + Math.cos(t * 1.3) * .4);
+    for (const w of MOTH.m.userData.wings) w.rotation.z = w.userData.s * Math.sin(t * 16) * .7;
+  }
+  let pop = null;
   const built = {};
   const TYPE = { name: 'Mirrormere', fog: 0xcad8e2, sky: 0xa8d4ee, tint: 0xffffff, base: 'g' };
   function build(room) {
@@ -237,13 +283,17 @@ const LEVEL = (() => {
     const R = LAND.room(L, { solids: pl.solids, id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START,
       exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }], add: [pm, ...mv, ...pl.meshes], grounds: [pm] });
     R.surfAt = surf; R.isWater = isWater;                                                           // rafts are ground wherever they are
+    pop = MEADOWKIT.populate(R, POP, surf);
+    MOTH.m = MEADOWKIT.moth(); MOTH.m.scale.setScalar(1.5); R.group.add(MOTH.m);
+    setFlip(false);
     return R;
   }
   LAND.register('mirrormere', build);
   return {
     id: 'mirrormere', name: 'Mirrormere', subtitle: 'Level 3 · detail',
     room: () => ({ level: 'mirrormere', format: 'pip-room', version: 1, id: 'mirrormere', name: 'Mirrormere', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { update(dt, Wd); PLANTS.update(LAND.TIME.value); },
+    update: (dt, Wd) => { update(dt, Wd); PLANTS.update(LAND.TIME.value); MEADOWKIT.tick(pop, Wd, LAND.TIME.value); moth(dt, Wd, LAND.TIME.value); },
+    get pop() { return pop; }, POP, MOTH,
     get plants() { return built.plants; },
     VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, BUOYS, RAFTS, lift: ride, stair, ring: () => setFlip(true) || (flip = 25),

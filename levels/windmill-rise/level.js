@@ -46,7 +46,8 @@ const LEVEL = (() => {
   const HIGH = { x0: 116, x1: 139, z0: 108, z1: 111.5, top: 16 };            // orchard rock to the second terrace
   const PEN = { x0: 54, x1: 63, z0: 70, z1: 78 };                            // the old sheep pen, first terrace north-west
   const WELL = { x: 124, z: 172 };
-  const SCARECROWS = [[104, 134, -2.2], [120, 124, 2.9], [112, 130, -1.6]];  // each arm points at the dig square (not marked)
+  const DIG = { x: 116.5, z: 128.5 };                                         // where the three scarecrows' arms cross (not marked)
+  const SCARECROWS = [[104, 134], [122, 118], [106, 125]].map(([x, z]) => [x, z, Math.atan2(DIG.z - z, DIG.x - x)]);
 
   // the hill's terraces, as tiers 0 (meadow) to 4 (the windmill yard); edges wander in whole metres
   const ell = (cx, cz) => Math.hypot((cx - HILL.x) / HILL.rx, (cz - HILL.z) / HILL.rz);
@@ -148,10 +149,7 @@ const LEVEL = (() => {
     K.well(P, C, WELL.x, gAt(WELL.x, WELL.z), WELL.z);
     for (let x = PEN.x0; x < PEN.x1; x++) for (let z = PEN.z0; z < PEN.z1; z++) { const cx = x + .5, cz = z + .5; if (penWall(cx, cz)) K.wall(P, C, x, gAt(cx, cz), z, x + 1, z + 1, 1.3, penGap(cx, cz)); }
     K.mushroom(P, C, 90, gAt(90, 122), 122);
-    K.marker(P, C, 95, walkAt(95, 104.5), 104.5, 0xb08850, 0xf0e6d0);              // Aunt Vellum, by the windmill door
-    K.marker(P, C, 140, walkAt(140, 149), 149, 0x5a5048, 0xf0f0f0);                // Bramble the badger, on the east road
-    K.chest(P, C, 85, MILL.y + 12, 97);                                             // the balcony chest (the first map fragment)
-    K.chest(P, C, 14, SPRING.y + 1, 38);                                            // the spring shelf's chest
+    for (const [x, z] of SIGNS.map(s => [s.x, s.z])) if (x !== 106) K.sign(P, C, x, gAt(x, z), z);
     for (const [x, z] of PINS) K.pin(P, C, x, walkAt(x, z), z);
     sailMesh = K.sails(HUB);
     return K.mesh(P, C);
@@ -183,19 +181,69 @@ const LEVEL = (() => {
     return sp;
   };
   const PALMS = [[156, 139, 'palm'], [161, 153, 'palmYoung']].map(([x, z, shape]) => ({ shape, x, y: G[I(x, z)], z, rot: x, s: 1, solid: .45 }));   // the first two palms, by the east road
+  /* ---------------- who and what is here (populate) ----------------
+     Coins lead up the spiral and reward every high place; chests on the balcony, the spring shelf and the ridge's
+     far end, and one hidden where the scarecrows point. Thornbugs (the home level's only foe, gentle) in the turnip
+     patch, the long grass, the orchard, the north meadow, the shelf and by the well. Aunt Vellum keeps the mill;
+     Bramble passes through on the east road. Lines are placeholders until the story is written. */
+  const line = (a, b, n) => Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n]);
+  const around = (x, z, r, n, y) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * 6.283) * r, z + Math.sin(k / n * 6.283) * r, y]);
+  const COINS = [
+    ...line([40, 196.5], [60, 186], 4), ...line([71, 176], [71, 164], 3),                  // garden path, south bridge
+    ...ring(S1, 110, 160, 16), ...ring(S2, 200, 250, 16), ...ring(S3, 290, 340, 16),      // the spiral, a few on each terrace
+    ...around(MILL.x, MILL.z, 5.6, 6, MILL.y + 12),                                        // the cap balcony
+    ...around(147, 110, 4, 6), ...BOULDERS.map(([x, z, h]) => [x + 1.5, z + 1.5, h]),      // orchard rock and its boulder steps
+    ...line([HIGH.x0 + 2, (HIGH.z0 + HIGH.z1) / 2], [HIGH.x1 - 2, (HIGH.z0 + HIGH.z1) / 2], 4).map(([x, z]) => [x, z, HIGH.top]),   // the high plank bridge
+    ...around(SPRING.x, SPRING.z + 1, 11, 6), ...line([132, 48], [156, 48], 5), ...line([104, 76.5], [124, 76.5], 3),   // spring shelf, ridge, saddle
+    ...line([76, 40], [92, 40], 3), [25, 103], [35, 103], [121, 168], [127, 168]           // north meadow, west bridge, the well
+  ];
+  const SIGNS = [
+    { x: 106, z: 130, text: 'Where all three point, dig with your blade.' },
+    { x: 44, z: 107, text: 'West: Mirrormere, over the creek. Up the hill: the windmill.' },
+    { x: 150, z: 141, text: 'East: Conch Cove, where the grass turns to sand.' },
+    { x: 78, z: 33, text: 'The drawbridge to Bramblewick. Raised until someone sounds the Conch Horn.' }
+  ];
+  const POP = {
+    coins: COINS,
+    chests: [{ x: 85, z: 97, y: MILL.y + 12, rot: 90 }, { x: 14, z: 38 }, { x: 155, z: 44, rot: 180 }, { x: DIG.x, z: DIG.z, hidden: true }],
+    foes: [
+      { k: 'thornbug', x: 128, z: 96, patrol: [125, 91, 6, 10] },           // the turnip patch
+      { k: 'thornbug', x: 90, z: 123, patrol: [86, 121, 8, 4] },            // asleep in the long grass
+      { k: 'thornbug', x: 129, z: 129, patrol: [124, 124, 10, 10] },        // the orchard
+      { k: 'thornbug', x: 145, z: 137, patrol: [140, 134, 10, 6] },
+      { k: 'thornbug', x: 78, z: 36, patrol: [70, 32, 16, 8] },             // the north meadow, by the drawbridge
+      { k: 'thornbug', x: 16, z: 61, patrol: [10, 56, 12, 10] },            // the spring shelf
+      { k: 'thornbug', x: 136, z: 181, patrol: [130, 176, 12, 10] }         // by the well
+    ],
+    signs: SIGNS,
+    bounces: [{ x: 90, z: 122 }],
+    npcs: [
+      { name: 'Aunt Vellum', look: 'owl', x: 95, z: 105, face: 180, lines: [
+        'Hoo! There you are, Pip. Your teacher\'s Great Atlas came back blotted with ink, every sheet but this one.',
+        'A map is only true once you\'ve stood on it. Find the three brass pins and look out from each.',
+        'Step on the worn patch when a sail comes round. It will lift you to the balcony.' ] },
+      { name: 'Bramble', look: 'badger', x: 140, z: 149, face: 270, lines: [
+        'Evening, young fox! Bramble\'s the name, and this pack is my shop.',
+        'I\'d sell you a heart, but my stall\'s in Bramblewick, past the bridge nobody can lower.' ] }
+    ]
+  };
+  let pop = null;
   const built = {};
   const TYPE = { name: 'Windmill Rise', fog: 0xbfe2ee, sky: 0x9fd8f5, tint: 0xffffff, base: 'g' };
   function build(room) {
     const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: PALMS }); built.plants = pl;
-    return LAND.room(L, { solids: pl.solids, id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
+    const R = LAND.room(L, { solids: pl.solids, id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
       exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6 }, { side: 'n', at: 81, w: 6 }],
       add: [pm, sailMesh, ...pl.meshes], grounds: [pm] });
+    pop = MEADOWKIT.populate(R, POP, (x, z) => LAND.surf(L, x, z));
+    return R;
   }
   LAND.register('windmill-rise', build);
   return {
     id: 'windmill-rise', name: 'Windmill Rise', subtitle: 'Level 2 · detail',
     room: () => ({ level: 'windmill-rise', format: 'pip-room', version: 1, id: 'windmill-rise', name: 'Windmill Rise', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); if (sailMesh) sailMesh.rotation.z -= dt * .35; },
+    update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); MEADOWKIT.tick(pop, Wd, LAND.TIME.value); if (sailMesh) sailMesh.rotation.z -= dt * .35; },
+    get pop() { return pop; }, POP,
     get plants() { return built.plants; },
     VIEWS: { postcard: { pos: [34, 30, 236], look: [92, 26, 92], fov: 42, hazeNear: 150, hazeFar: 800 }, top: { pos: [84, 400, 110], look: [84, 0, 110], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, PINS, MILL, LIFT, lift,
