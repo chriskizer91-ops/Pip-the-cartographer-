@@ -33,7 +33,7 @@ For the whole game (the models, the viewer, every conversation and branch), read
 | `play.js` | Pip moving, jumping, rolling and attacking; foes on patrol and chasing; pickups, hidden things, spikes, hearts, cracked walls, chests, bounce mushrooms, signs, and travel between rooms |
 | `world.js` | Rooms on a grid, joined by facing exits |
 | `inkmap.js` | The parchment map drawing |
-| `pieces.js` | Stand-in models for things the model conversation hadn't made when the builder was built |
+| `pieces.js` | The coin, plus stand-in models for things the model conversation hadn't made when the builder was built (chest, findables, spikes and props). **The coin is the real one** (Dec 1): Christopher's painted star coin from the Clover Hill museum on both faces of a 16-sided gold disc 0.76 m across, 64 triangles, glowing. Picture: `docs/screens/coin-before-after.png` |
 | `room-art.json` | The world art shrunk to game size, made by `tools/room-art.py` |
 
 **Sound** (`audio/`, listen at https://claude.ai/artifact/Vdk5PFwu5TehJ4YaqxVEyq):
@@ -80,7 +80,7 @@ All three passed again on Dec 1 with no page errors. A room made in the builder 
    - The Conch Cove page works around it; fix it in `play.js` itself.
 3. **Squash** (landing on a foe from above, with a bounce) isn't in `play.js` yet. The sounds are ready.
 4. **`shared/sound.js`** isn't written yet. The sound plan says how to copy the museum's player.
-5. **Real models in the builder.**
+5. **Real models in the builder and the levels.** (Christopher, Dec 1: the levels 2 and 3 page showed blocky stand-ins and a tiny coin. The coin is fixed in `shared/pieces.js`; the level branches get it by merging `level-builder`.)
    - `level-builder` doesn't have `main`'s latest models merged in, and `shared/pieces.js` still uses stand-ins.
    - `epic-levels` has `main` merged, so the real chest, fence, signpost, mushroom, torch and windmill (and the new flora) can replace the stand-ins once that merge comes back.
    - Add each model function to `builder/build.py`'s export list.
