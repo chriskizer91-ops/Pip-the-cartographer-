@@ -1,0 +1,7 @@
+*/out/*
+!*/out/game.npz
+!*/out/tile.png
+out/
+*/dbg/
+__pycache__/
+*/out/test/

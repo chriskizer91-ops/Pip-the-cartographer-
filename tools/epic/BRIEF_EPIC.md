@@ -85,3 +85,20 @@ honest list of what still doesn't match the art.
   only what your object needs. Expect about 30-40 minutes, not hours.
 - One camera fit, one sculpt, one paint, one bake, one proof round. Fix only clear faults (wrong colours, missing drawn parts,
   floating bits); don't chase the last few points of outline overlap.
+
+## Lessons from Batch 1 (the lead's reviews)
+- **Paint only from the art.** Never draw a pattern yourself (stripes, plaid, planks) where the art shows the surface: project the
+  drawing. When a source is dirty (shadow smears, neighbouring colours, background), reject the bad source pixels and fill the holes
+  from the nearest accepted pixel on the same surface. That fixes mottling without inventing anything.
+- **Keep colours clean.** No background or neighbouring-part colours on faces seen side-on (sleeves, shell sides, wall edges).
+  Each part takes colours only from its own pixels in the drawing, kept a couple of pixels away from the outline.
+- **Model every drawn piece** (ropes, straps, buckles, lanterns, railings, chains) as clean faceted solids. Nothing floats; every
+  stone is whole; match drawn thicknesses (limbs, posts, legs were too thin at first more than once).
+- **Open things are open.** Wheels have real spokes with gaps, not a painted disc; hollow shafts are hollow.
+- **Kit sheets are one view.** Mirror or turn the drawn faces for the hidden back and say so. On these kits the sheet's camera is
+  usually 12-17 degrees down; reuse a finished neighbour's camera when your object has no ground mark.
+- **Finished models on this kit to copy from:** `models/covefolk/{odo,snapclaw,shellback}` (characters, a turtle),
+  `models/coveworks/*` (buildings, structures, moving parts, tiling sections), `models/palms/*` (plants with sway, magenta key),
+  `models/survey/*` (green-screen key, glow masks, held items with `out/piptest.js` for the real Pip).
+- **Proportions beat the card's numbers** when they disagree; report what you kept.
+- `xatlas` packing can crash now and then; retry it once in `run_all.sh`.
