@@ -168,3 +168,46 @@ fragments. Chests hold coins until they exist.
    would serve every level.
 9. Every coin is its own mesh (one draw each when on screen). Fine at 59, but an instanced coin batch would
    be better for bigger levels.
+
+## Real models (Dec 1, 2026)
+
+Christopher: merge `origin/level-builder` (the real coin, his painted star coin, and the approved sounds), export
+the real models in `levels/build.py`, and swap every stand-in for them; keep the owl as a stand-in; use the
+Clover Hill museum's zone 4 method for big distant forests.
+
+**Done.**
+- Merged `origin/level-builder`: `shared/pieces.js` (the painted star coin), `shared/room-art.json`, `audio/`
+  (plus its docs and tools files). Not wired up yet: sound.
+- `levels/build.py` now exports the real models and their materials (at Christopher's request; it is
+  normally the epic level builder's file): Bramble, the treasure chest, sparkle ring, Mosslug, Glimmerwing,
+  Puffcap, Bramblehog, Rootback, Thistle Shield, Star Compass, Ember Acorn, Gale Feather, Glowcap Lantern,
+  signpost, fence, bounce mushroom, torch, windmill, Flora oak, birch and pine.
+- **Swapped in** (all in `MEADOWKIT.populate` / `tick`):
+  - **Chests**: the real treasure chest. play.js still decides when it opens; its own lid swing and light
+    burst play then (`userData.play('open')`).
+  - **Coins**: the painted star coin, drawn as 3 instanced batches (front, back, rim) that copy the empty
+    stand-ins play.js moves, so 61 coins cost 3 draws, not 183.
+  - **Sparkle ring** plays where a coin or find is picked up.
+  - **Finds**: the real Thistle Shield (and the others, ready).
+  - **Bramble**: the real badger; waves when Pip comes near, talks while his line shows.
+  - **Signposts, fences, bounce mushroom, torches**: the real props. Signposts and fences are merged into one
+    mesh; the mushroom squashes when Pip bounces.
+  - **The windmill**: the real windmill at 4 times its prop size (22 m), on the stone base, its body inside
+    the gallery Pip stands on (now 16 m square, at 36 m). Its sails turn on their own. The old block tower,
+    cap, roof and sails are gone.
+  - **Trees**: the Flora oak, birch and pine (instanced, one draw per kind, swaying) instead of my code oak and
+    birch. Pines now grow on the spring shelf and the ridge. Kit trees are built at Pip's scale (oak 4.5 m), so
+    they are drawn 1.5 to 1.8 times bigger here. Apple trees and willows have no Flora model and stay as code
+    shapes.
+  - **Stand-ins left**: Aunt Vellum (owl, as asked) and Fennimore (no model yet).
+- **Big distant forests** (`MEADOWKIT.forest` / `bake`, the museum's zone 4 impostors): about 2,500 trees
+  on the hills round the level. Each Flora tree is photographed from 8 sides into one picture once the tree
+  texture has loaded; every far tree is a card that turns to the camera and shows the photo from the side the
+  camera is on. One draw, 2 triangles a tree. A clearing is kept where the postcard view stands.
+- **Draw calls**: far animated models (foes over 55 m, characters and props over 70 m) skip drawing; play.js's
+  own visible flag is left alone. Whole level from the postcard: 72 draws (was 309 before coins and distance).
+
+**Numbers.** Route **87.7 s** (gallery and lift moved one row), no STUCK; traps unchanged. Phone: 150,000 to
+290,000 triangles, 34 to 68 draws. Pictures (game next to the viewer): `screens/real-cmp-bramble.png`,
+`real-cmp-chest.png` (opening, 4 frames), `real-cmp-coin.png` (next to his star coin picture: the coin is
+not in the viewer), `real-cmp-trees.png`, and `real-postcard.png`.

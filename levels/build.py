@@ -29,7 +29,14 @@ m = re.search(r'const loader = new THREE\.TextureLoader\(\);\nfunction tex\(.*?\
 if not m:
     fail('could not find the texture loader')
 EXPORTS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'makePip', 'pipPlay', 'makeThornbug', 'makeOak', 'makePine', 'makeBush', 'makeRock', 'tex',
-           'makeFloraMat', 'makeFloraMossyBoulder', 'makeFloraSmallRock', 'makeFloraFlowerBush']
+           'makeFloraMat', 'makeFloraMossyBoulder', 'makeFloraSmallRock', 'makeFloraFlowerBush',
+           # the real models, for the hand-made levels (Christopher, Dec 1 2026: swap every stand-in for the real models)
+           'makeBramble', 'makeTreasureChest', 'makeSparkleRing', 'makeMosslug', 'makeGlimmerwing', 'makePuffcap', 'makeBramblehog', 'makeRootback',
+           'makeThistleShield', 'makeStarCompass', 'makeEmberAcorn', 'makeGaleFeather', 'makeGlowcapLantern',
+           'makeSignpost', 'makeFence', 'makeBounceMushroom', 'makeTorch', 'makeWindmill', 'makeFloraOak', 'makeFloraBirch', 'makeFloraPine',
+           # and their materials
+           'makeBrambleBakeMat', 'makeFindsMat', 'makeFindsFxMat', 'makeMosslugBakeMat', 'makeGlimmerwingMat', 'makePuffcapBakeMat', 'makeBramblehogMat',
+           'makeRootbackMat', 'makeRelicsMat', 'makeRelicsRingMat', 'makeCharmsMat', 'makeBuildsMat', 'makeBuildsFxMat']
 for name in EXPORTS:
     if not re.search(r'(function|const|let|class)\s+' + name + r'\b', models + m.group(0)):
         fail('could not find ' + name)

@@ -198,7 +198,6 @@ const LEVEL = (() => {
     K.heron(P, C, HERON.x, gAt(HERON.x, HERON.z), HERON.z);
     for (const [x, z] of BUOYS) K.buoy(P, C, x, WATER + .5, z);
     K.bell(P, C, BELL.x + .5, gAt(BELL.x, BELL.z), BELL.z + .5);
-    for (const sg of SIGNS) MK.sign(P, C, sg.x, gAt(sg.x, sg.z), sg.z);
     return K.mesh(P, C);
   }
   function movers() {
@@ -215,6 +214,7 @@ const LEVEL = (() => {
   const PLANT_RULES = [
     { shape: 'willow', every: 11, size: [.8, 1.2], solid: .7, p: f => soft(f) && f.water < 5 && f.path > 2 ? .45 : 0 },
     { shape: 'oak', every: 11, size: [.85, 1.3], solid: .45, p: f => soft(f) && f.water > 9 && f.path > 4 && f.h < 12 ? .3 : 0 },
+    { shape: 'pine', every: 9, size: [.8, 1.3], solid: .35, p: f => soft(f) && f.h >= 17 && f.path > 3 ? .35 : 0 },   // pines on the rim
     { shape: 'birch', every: 14, size: [.8, 1.2], solid: .3, p: f => soft(f) && f.water > 5 && f.path > 3 ? .15 : 0 },
     { shape: 'reeds', every: 1.5, size: [.8, 1.3], p: f => (soft(f) || f.k === KIND.beach) && f.water < 2.5 ? .5 : 0 },
     { shape: 'tallgrass', every: 1.4, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.water < 7 ? .35 : .06 },
@@ -261,6 +261,7 @@ const LEVEL = (() => {
       { k: 'mosslug', x: 181, z: 89, patrol: [176, 84, 10, 10] }, { k: 'mosslug', x: 219, z: 230, patrol: [214, 226, 10, 8] }
     ],
     signs: SIGNS,
+    torches: [[171, 100.4, DECK_Y], [24.5, 12], [79.5, 125]],
     npcs: [{ name: 'Fennimore', look: 'frog', x: 158, z: 100.7, face: 180, lines: [
       'Ribbit! You must be the little mapmaker. Stand still on a raft and it\'ll carry you across.',
       'Wait at the far dock and the raft paddles back for you. Clever things, rafts.',
@@ -272,8 +273,9 @@ const LEVEL = (() => {
     if (!MOTH.m || !Wd) return; const p = Wd.pip.position, d = Math.hypot(p.x - MOTH.at[0], p.z - MOTH.at[1]);
     const goal = d < 7 ? MOTH.lead : Math.hypot(p.x - MOTH.home[0], p.z - MOTH.home[1]) > 30 ? MOTH.home : null;
     if (goal) { const gx = goal[0] - MOTH.at[0], gz = goal[1] - MOTH.at[1], gl = Math.hypot(gx, gz); if (gl > .2) { const v = Math.min(gl, (d < 7 ? 4.5 : 1.5) * dt); MOTH.at[0] += gx / gl * v; MOTH.at[1] += gz / gl * v; MOTH.m.rotation.y = Math.atan2(gx, gz); } }
-    MOTH.m.position.set(MOTH.at[0] + Math.sin(t * 1.7) * .4, surf(MOTH.at[0], MOTH.at[1]) + 1.8 + Math.sin(t * 2.3) * .35, MOTH.at[1] + Math.cos(t * 1.3) * .4);
-    for (const w of MOTH.m.userData.wings) w.rotation.z = w.userData.s * Math.sin(t * 16) * .7;
+    if (d < 7 && !MOTH.seen) { MOTH.seen = true; MOTH.m.userData.alert(); } if (d > 12) MOTH.seen = false;     // the eye-spot flash when it is found
+    MOTH.m.position.set(MOTH.at[0] + Math.sin(t * 1.7) * .4, surf(MOTH.at[0], MOTH.at[1]) + 1.6 + Math.sin(t * 2.3) * .35, MOTH.at[1] + Math.cos(t * 1.3) * .4);
+    MOTH.m.userData.anim(MOTH.m, t, true, dt);
   }
   let pop = null;
   const built = {};
@@ -284,7 +286,8 @@ const LEVEL = (() => {
       exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }], add: [pm, ...mv, ...pl.meshes], grounds: [pm] });
     R.surfAt = surf; R.isWater = isWater;                                                           // rafts are ground wherever they are
     pop = MEADOWKIT.populate(R, POP, surf);
-    MOTH.m = MEADOWKIT.moth(); MOTH.m.scale.setScalar(1.5); R.group.add(MOTH.m);
+    MOTH.m = MODELS.makeGlimmerwing(); MOTH.m.scale.setScalar(.6); R.group.add(MOTH.m);                // the real Glimmerwing (4 m wingspan at full size)
+    const F = built.forest = MEADOWKIT.forest(L); R.group.add(F.mesh);
     setFlip(false);
     return R;
   }
@@ -292,7 +295,9 @@ const LEVEL = (() => {
   return {
     id: 'mirrormere', name: 'Mirrormere', subtitle: 'Level 3 · detail',
     room: () => ({ level: 'mirrormere', format: 'pip-room', version: 1, id: 'mirrormere', name: 'Mirrormere', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { update(dt, Wd); PLANTS.update(LAND.TIME.value); MEADOWKIT.tick(pop, Wd, LAND.TIME.value); moth(dt, Wd, LAND.TIME.value); },
+    update: (dt, Wd) => { update(dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t); MEADOWKIT.tick(pop, Wd, t, dt); moth(dt, Wd, t);
+      if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
+    get built() { return built; },
     get pop() { return pop; }, POP, MOTH,
     get plants() { return built.plants; },
     VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },

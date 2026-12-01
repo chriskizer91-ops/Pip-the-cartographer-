@@ -26,20 +26,18 @@ const MEADOWKIT = (() => {
     const a = [cx - s, y0, cz - s], b = [cx + s, y0, cz - s], c = [cx + s, y0, cz + s], d = [cx - s, y0, cz + s], t = [cx, y1, cz];
     quadTo(P, C, d, c, t, t, hex, 1); quadTo(P, C, c, b, t, t, hex, .9); quadTo(P, C, b, a, t, t, hex, .8); quadTo(P, C, a, d, t, t, hex, .86);
   }
-  /* the windmill on the hilltop. M: { x, z, y } (y = the yard). A stone plinth 14 x 14 m to y+6, the tower 9 x 9 to
-     y+12, a wooden balcony 14 x 14 at y+12 with rails, the cap house, and a red pyramid roof to y+23. */
+  /* the windmill's stone base and its gallery (the floor Pip stands on and the sail ride brings him to). The real
+     windmill (MODELS.makeWindmill, 4 times its prop size) stands on the base, its body inside the gallery.
+     M: { x, z, y (the yard), r (half-width of base and gallery), base (height of the base), deck (height of the gallery) } */
   function windmill(P, C, M) {
-    const { x, z, y } = M;
-    boxTo(P, C, x - 7, y, z - 7, x + 7, y + 6, z + 7, STONE_D);
-    boxTo(P, C, x - 4.5, y + 6, z - 4.5, x + 4.5, y + 11.6, z + 4.5, STONE);
-    boxTo(P, C, x - 7, y + 11.6, z - 7, x + 7, y + 12, z + 7, WOOD_L);
-    for (const [x0, z0, x1, z1] of [[x - 7, z - 7, x + 7, z - 6.8], [x - 7, z + 6.8, x - .8, z + 7], [x + .8, z + 6.8, x + 7, z + 7], [x - 7, z - 7, x - 6.8, z + 7], [x + 6.8, z - 7, x + 7, z + 7]])
-      boxTo(P, C, x0, y + 12.9, z0, x1, y + 13.1, z1, WOOD);                                // rails, with a gap where the sail lands
-    boxTo(P, C, x - 4, y + 12, z - 4, x + 4, y + 17, z + 4, PLASTER);
-    pyramid(P, C, x, z, 4.8, y + 17, y + 23, ROOF);
-    boxTo(P, C, x - 1.2, y, z + 7, x + 1.2, y + 3.5, z + 7.15, WOOD);                    // the door
-    boxTo(P, C, x - .5, y + 13, z + 4, x + .5, y + 15, z + 4.15, WOOD);                    // the cap door onto the balcony
-    boxTo(P, C, x - .7, y + 14.6, z + 4, x + .7, y + 16, z + 7.1, WOOD);                   // the axle out to the sails
+    const { x, z, y, r, base, deck } = M;
+    boxTo(P, C, x - r, y, z - r, x + r, y + base, z + r, STONE_D);
+    boxTo(P, C, x - r, y + deck - .4, z - r, x + r, y + deck, z + r, WOOD_L);
+    for (const [x0, z0, x1, z1] of [[x - r, z - r, x + r, z - r + .2], [x - r, z + r - .2, x - 1.2, z + r], [x + 1.2, z + r - .2, x + r, z + r], [x - r, z - r, x - r + .2, z + r], [x + r - .2, z - r, x + r, z + r]])
+      boxTo(P, C, x0, y + deck + .9, z0, x1, y + deck + 1.05, z1, WOOD);                     // rails, with a gap where the sail ride lands
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { boxTo(P, C, x + sx * (r - .6) - .2, y + base, z + sz * (r - .6) - .2, x + sx * (r - .6) + .2, y + deck - .4, z + sz * (r - .6) + .2, WOOD);   // posts
+      for (const h of [0, 1]) boxTo(P, C, x + sx * (r - .6) - .2, y + deck + h * .9, z + sz * (r - .6) - .2, x + sx * (r - .6) + .2, y + deck + .9, z + sz * (r - .6) + .2, WOOD); }
+    boxTo(P, C, x - 1.2, y, z + r, x + 1.2, y + 3.5, z + r + .15, WOOD);                    // the door into the base
   }
   /* the sails: their own mesh, turning about the hub. Four arms of length r; the tips sweep down to the yard. */
   function sails(hub, r = 13.5) {
@@ -168,14 +166,9 @@ const MEADOWKIT = (() => {
   }
   function shapes() {
     PLANTS.make(); const S = PLANTS.SHAPES;
-    if (S.oak) return S;
+    if (S.apple) return S;
     const add = (k, g, solid) => { S[k] = { geo: g.geo(), tris: g.P.length / 9, solid }; };
-    add('oak', oakShape(1, [0x4f8f36, 0x5fa040, 0x3f7a2e]), .45);
     add('apple', oakShape(.72, [0x5a9a3a, 0x6aac44, 0x4a8a34], 0xd8443a), .35);
-    { const g = new PG(); const pts = []; for (let i = 0; i <= 5; i++) pts.push([.06 * i, i * 1.05, 0]);
-      g.tube(pts, .22, .12, 0xeae6da, 0x55524a, 0, .15, 5);
-      for (const [x, y, z, r, c] of [[.3, 5.2, 0, 1.25, 0x8cc050], [.9, 4.3, .4, .95, 0x9ad060], [-.4, 4.5, -.4, .95, 0x7ab448], [.2, 6.1, .1, .8, 0x9ad060]]) g.lump([x, y, z], r, c, 1, .2, .95);
-      add('birch', g, .3); }
     { const g = new PG(); g.tube([[0, 0, 0], [.2, 2.4, 0], [.35, 4.6, 0]], .75, .45, 0x6a4a30, 0x5a3c26, 0, .05);
       g.lump([.3, 5.6, 0], 3.1, 0x7aa848, 1, .12, .5); g.lump([1.2, 6.4, .6], 1.8, 0x86b450, 1, .15, .6);
       for (let j = 0; j < 16; j++) { const a = j / 16 * Math.PI * 2 + h1(j, 2) * .3, r = 2.2 + h1(j, 3) * .6;
@@ -202,89 +195,225 @@ const MEADOWKIT = (() => {
     shapes();
     let spots = PLANTS.scatter(L, rules, { route });
     if (tweak) spots = spots.map(tweak).filter(Boolean);
-    return PLANTS.build(L, spots.concat(extra));
+    spots = spots.concat(extra);
+    const trees = floraTrees(spots.filter(sp => FLORA[sp.shape])), pl = PLANTS.build(L, spots.filter(sp => !FLORA[sp.shape]));
+    for (const sp of spots) if (FLORA[sp.shape]) pl.counts[sp.shape] = (pl.counts[sp.shape] || 0) + 1;
+    return { ...pl, meshes: pl.meshes.concat(trees.meshes), solids: pl.solids.concat(trees.solids), tris: pl.tris + trees.tris };
   }
+  // the breeze for the Flora trees (and their impostors have none: they are far away)
+  function sway(t) { for (const m of floraMats) m.userData.u.uTime.value = t; }
 
-  /* ---------------- populating a level: coins, items, chests, foes, signs, bounce mushrooms, characters ----------------
+  /* ---------------- populating a level: coins, items, chests, foes, signs, mushrooms, torches, fences, characters ----------------
      Everything goes into the room object LAND.room returned (R.items, R.chests, R.foes, R.signs, R.bounces), so
      shared/play.js runs it exactly as it runs a builder room: coins and finds picked up by walking over them,
-     chests opened with a swing, hidden ones appearing when Pip comes close, Thornbugs patrolling and chasing.
-     spec: { coins: [[x, z, y?]], items: [{ k, x, z, y?, hidden }], chests: [{ x, z, y?, rot, holds, hidden }],
-             foes: [{ k, x, z, patrol: [left, top, width, depth] }], signs: [{ x, z, text }], bounces: [{ x, z }],
-             npcs: [{ name, look, x, z, face, lines: [...] }] }
-     Characters and creatures without a model the level page can reach yet are drawn as stand-ins (see Asks). */
-  const V3 = THREE.Vector3;
+     chests opened with a swing, hidden ones appearing when Pip comes close, foes patrolling and chasing.
+     The REAL models from src/app.js (exported by levels/build.py) are used wherever one exists: the treasure
+     chest (its lid and light burst play when play.js opens it), the findables, the Mosslug and Glimmerwing,
+     Bramble, the signpost, fence, bounce mushroom and torch; the coin is Christopher's painted star coin
+     (shared/pieces.js). Only characters with no model yet (Aunt Vellum, Fennimore) are block stand-ins.
+     spec: { coins: [[x, z, y?]], items: [{ k, x, z, y? }], chests: [{ x, z, y?, rot, holds, hidden, away }],
+             foes: [{ k, x, z, patrol }], signs: [{ x, z, rot, text }], bounces: [{ x, z, s }], torches: [[x, z, y?]],
+             fences: [[x0, z0, x1, z1]], npcs: [{ name, look, x, z, face, lines }] } */
+  const V3 = THREE.Vector3, M = () => MODELS;
   function standIn(look) {
-    const P = [], C = [], b = (x0, y0, z0, x1, y1, z1, hex) => boxTo(P, C, x0, y0, z0, x1, y1, z1, hex), parts = {};
-    if (look === 'owl') {        // Aunt Vellum, the barn owl mapmaker
+    const P = [], C = [], b = (x0, y0, z0, x1, y1, z1, hex) => boxTo(P, C, x0, y0, z0, x1, y1, z1, hex);
+    if (look === 'owl') {        // Aunt Vellum, the barn owl mapmaker (stand-in until the model conversation builds her)
       b(-.55, 0, -.45, .55, 1.4, .45, 0x9a6a44); b(-.4, .2, .45, .4, 1.1, .5, 0xf0e0c0); b(-.62, .3, -.3, -.55, 1.2, .3, 0x7a5232); b(.55, .3, -.3, .62, 1.2, .3, 0x7a5232);
       b(-.6, 1.4, -.5, .6, 2.3, .5, 0xb08858); b(-.48, 1.5, .5, .48, 2.2, .54, 0xf4ecdc);
       for (const s of [-1, 1]) { b(s * .22 - .11, 1.78, .54, s * .22 + .11, 2, .58, 0xf0c030); b(s * .22 - .05, 1.83, .58, s * .22 + .05, 1.95, .6, 0x1a1a1a); b(s * .22 - .15, 1.74, .58, s * .22 + .15, 1.77, .62, 0xd0a040); b(s * .42 - .08, 2.3, -.1, s * .42 + .08, 2.6, .1, 0x8a5a34); }
       b(-.06, 1.6, .54, .06, 1.74, .66, 0xe89030); b(-.45, -.05, .1, -.15, .05, .55, 0xe0a040); b(.15, -.05, .1, .45, .05, .55, 0xe0a040);
-    } else if (look === 'badger') {   // Bramble the badger, with his pack and lantern
-      b(-.6, 0, -.55, .6, 1.3, .55, 0x6a6a70); b(-.45, .15, .55, .45, 1, .6, 0x8a8a90);
-      b(-.5, 1.25, -.4, .5, 2, .45, 0x2a2a2e); b(-.12, 1.3, -.42, .12, 2.02, .62, 0xf2f2f2); b(-.18, 1.3, .45, .18, 1.55, .75, 0xe8e8e8); b(-.06, 1.42, .75, .06, 1.52, .8, 0x1a1a1a);
-      for (const s of [-1, 1]) { b(s * .28 - .07, 1.62, .45, s * .28 + .07, 1.72, .5, 0x101010); b(s * .38 - .1, 2, -.05, s * .38 + .1, 2.15, .1, 0x2a2a2e); }
-      b(-.55, .5, -1.15, .55, 1.7, -.55, 0x8a5a2e); b(-.6, 1.5, -1.2, .6, 1.62, -.5, 0x6a3f1e);
-      b(.68, .6, .1, .74, 1.3, .16, 0x3a3028); b(.6, .35, .02, .82, .62, .24, 0xffd060);
-    } else if (look === 'frog') {     // Fennimore the frog fisher, straw hat and rod
+    } else if (look === 'frog') {     // Fennimore the frog fisher, straw hat and rod (stand-in: no model yet)
       b(-.6, 0, -.5, .6, .95, .5, 0x5aa040); b(-.42, .1, .5, .42, .75, .54, 0xd8e8a0);
       for (const s of [-1, 1]) { b(s * .3 - .16, .9, .1, s * .3 + .16, 1.25, .42, 0xf4f4e8); b(s * .3 - .06, 1.02, .42, s * .3 + .06, 1.14, .46, 0x101010); b(s * .55 - .15, -.05, .2, s * .55 + .15, .08, .7, 0x4a8a34); }
       b(-.7, 1.22, -.4, .7, 1.3, .6, 0xe8c870); b(-.35, 1.3, -.15, .35, 1.55, .35, 0xe0bc60); b(-.36, 1.3, -.16, .36, 1.38, .36, 0xc04030);
       b(.62, .4, .3, .7, 2.8, .38, 0x8a6a40);
-    } else if (look === 'mosslug') {  // a Mosslug: a slow green slug under a mossy shell
-      b(-.5, 0, -1, .5, .55, 1.05, 0x8aa868); b(-.4, .05, 1.05, .4, .6, 1.3, 0xb0c888);
-      for (const s of [-1, 1]) { b(s * .2 - .04, .6, 1.15, s * .2 + .04, 1.05, 1.23, 0x8aa868); b(s * .2 - .08, 1, 1.12, s * .2 + .08, 1.14, 1.26, 0x2a2a1a); }
-      b(-.48, .5, -.8, .48, 1.25, .35, 0x8a6a40); b(-.4, 1.2, -.7, .4, 1.45, .25, 0x6a9a3a); b(-.2, 1.42, -.4, .25, 1.6, 0, 0x7aaa44);
     }
     const m = new THREE.Mesh(geo(P, C, P.T), mat({ grain: 6, tex: !!P.T })), o = new THREE.Group(); o.add(m);
-    o.userData.anim = (obj, t, moving) => { m.position.y = moving ? Math.abs(Math.sin(t * 5)) * .06 : Math.sin(t * 1.3) * .02; m.scale.z = 1 + (moving ? Math.sin(t * 5) * .05 : 0); };
-    o.userData.body = m;
+    o.userData.anim = (obj, t) => { m.position.y = Math.sin(t * 1.3) * .02; };
     return o;
   }
-  // a Glimmerwing stand-in: a moth with two pairs of eye-spotted wings that flap
-  function moth() {
-    const o = new THREE.Group(), body = new THREE.Mesh(...(() => { const P = [], C = []; boxTo(P, C, -.07, -.06, -.3, .07, .06, .3, 0x3a3040); boxTo(P, C, -.05, .02, .3, .05, .1, .38, 0x4a4050); return [geo(P, C, P.T), mat({ grain: 6, tex: !!P.T })]; })());
-    o.add(body); o.userData.wings = [];
-    for (const s of [-1, 1]) { const P = [], C = []; boxTo(P, C, 0, -.01, -.1, s * .7, .01, .35, 0xe0b860); boxTo(P, C, 0, -.01, -.35, s * .5, .01, -.1, 0xc89a48); boxTo(P, C, s * .32 - .1, .01, .08, s * .32 + .1, .03, .26, 0x5a8ad8); boxTo(P, C, s * .32 - .04, .03, .13, s * .32 + .04, .04, .21, 0x101010);
-      const w = new THREE.Mesh(geo(P, C, P.T), mat({ grain: 6, tex: !!P.T, side: THREE.DoubleSide })); w.userData.s = s; o.add(w); o.userData.wings.push(w); }
-    return o;
+  // the real models in their place: the Mosslug as a foe play.js can run (its hit flash goes through the model's own setFlash)
+  ROOM.FOES.mosslug ||= { name: 'Mosslug', make: () => M().makeMosslug(), scale: 1, reach: 1.4 };
+  const FINDS = { thistle_shield: 'makeThistleShield', star_compass: 'makeStarCompass', ember_acorn: 'makeEmberAcorn', gale_feather: 'makeGaleFeather', glowcap_lantern: 'makeGlowcapLantern' };
+  // static props (signposts, fences) all share one material kind: merge them into a single mesh, one draw
+  function mergeStatic(objs) {
+    const byMat = new Map();
+    for (const o of objs) { o.updateMatrixWorld(true); o.traverse(c => { if (!c.isMesh) return; const k = c.material.customProgramCacheKey?.() + (c.material.map?.uuid || '');
+      (byMat.get(k) || byMat.set(k, { mat: c.material, geos: [] }).get(k)).geos.push(c.geometry.index ? c.geometry.toNonIndexed().applyMatrix4(c.matrixWorld) : c.geometry.clone().applyMatrix4(c.matrixWorld)); }); }
+    const out = [];
+    for (const { mat: mt, geos } of byMat.values()) {
+      const names = Object.keys(geos[0].attributes).filter(n => geos.every(g => g.attributes[n] && g.attributes[n].itemSize === geos[0].attributes[n].itemSize)), g = new THREE.BufferGeometry();
+      for (const n of names) { const size = geos[0].attributes[n].itemSize, arr = new Float32Array(geos.reduce((a, g) => a + g.attributes[n].count * size, 0)); let o = 0; for (const gg of geos) { const src = gg.attributes[n]; for (let i = 0; i < src.count; i++) for (let j = 0; j < size; j++) arr[o++] = src.array[i * size + j]; } g.setAttribute(n, new THREE.BufferAttribute(arr, size)); }
+      g.computeBoundingSphere(); out.push(new THREE.Mesh(g, mt));
+    }
+    return out;
   }
-  for (const [k, name, scale] of [['mosslug', 'Mosslug', 1.1]]) ROOM.FOES[k] ||= { name, make: () => standIn(k), scale, reach: 1.2 };
   let toastT = 0;
   function say(text) { const el = typeof document !== 'undefined' && document.getElementById('toast'); if (!el) return; el.textContent = text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5200); }
   function populate(R, spec, surf) {
-    const g = R.group, out = { npcs: [], items: [], chests: [] };
-    const y = (o) => o.y ?? surf(o.x, o.z);
-    const item = (k, x, z, yy, hidden) => { const m = PIECES.MAKE[k](); m.position.set(x, yy, z); m.userData.y0 = yy; m.visible = !hidden; g.add(m); const it = { k, m, hidden: !!hidden, got: false }; R.items.push(it); return it; };
-    for (const c of spec.coins || []) item('coin', c[0], c[1], c[2] ?? surf(c[0], c[1]), false);
-    for (const it of spec.items || []) out.items.push(item(it.k, it.x, it.z, y(it), it.hidden));
-    for (const c of spec.chests || []) { const m = PIECES.MAKE.chest(); m.position.set(c.x, y(c), c.z); m.rotation.y = (c.rot || 0) * Math.PI / 180; m.visible = !c.hidden && !c.away; g.add(m);
-      const ch = { m, holds: c.holds || 'coins', hidden: !!c.hidden, open: 0, opened: false }; R.chests.push(ch); out.chests.push(ch); }
+    const g = R.group, out = { npcs: [], items: [], chests: [], mushrooms: [], anims: [], sparks: [], allItems: [] };
+    const y = o => o.y ?? surf(o.x, o.z);
+    const item = (k, x, z, yy) => {
+      const real = FINDS[k], m = real ? M()[real]() : PIECES.MAKE[k](), lift = real ? .9 : 0;   // finds float at chest height
+      m.position.set(x, yy + lift, z); m.userData.y0 = yy + lift; g.add(m); const it = { k, m, hidden: false, got: false }; R.items.push(it); out.allItems.push(it);
+      if (m.userData.anim) out.anims.push(m); return it; };
+    /* coins: Christopher's painted star coin is 3 meshes (front, back, rim). Each placed coin is an empty stand-in
+       object that play.js moves, spins, picks up and hides exactly as before; the coins are drawn as 3 instanced
+       batches that copy those stand-ins every frame, so 60 coins cost 3 draws instead of 180. */
+    if ((spec.coins || []).length) {
+      const tpl = PIECES.MAKE.coin(); tpl.updateMatrixWorld(true); const parts = [];
+      tpl.traverse(c => { if (c.isMesh) parts.push({ m: c, local: c.matrixWorld.clone() }); });
+      const n = spec.coins.length, batches = parts.map(pt => { const im = new THREE.InstancedMesh(pt.m.geometry, pt.m.material, n); im.frustumCulled = false; g.add(im); return { im, local: pt.local }; });
+      out.coins = { batches, list: [] };
+      for (const c of spec.coins) { const yy = c[2] ?? surf(c[0], c[1]), m = new THREE.Group(); m.position.set(c[0], yy, c[1]); m.userData.y0 = yy; g.add(m);
+        const it = { k: 'coin', m, hidden: false, got: false }; R.items.push(it); out.allItems.push(it); out.coins.list.push(m); }
+    }
+    for (const it of spec.items || []) out.items.push(item(it.k, it.x, it.z, y(it)));
+    for (const c of spec.chests || []) {
+      const m = M().makeTreasureChest(); m.position.set(c.x, y(c), c.z); m.rotation.y = (c.rot || 0) * Math.PI / 180; m.visible = !c.hidden && !c.away; g.add(m);
+      Object.assign(m.userData, { hinge: new THREE.Object3D(), glow: new THREE.Object3D() });       // what play.js turns on its own chest; the real lid plays instead
+      const ch = { m, holds: c.holds || 'coins', hidden: !!c.hidden, open: 0, opened: false }; R.chests.push(ch); out.chests.push(ch);
+    }
     for (const f of spec.foes || []) {
       const F = ROOM.FOES[f.k], m = F.make(); let fm;
       if (f.k === 'thornbug') { fm = MODELS.makeMat({ grain: 14, amt: .2 }); m.traverse(o => { if (o.isMesh) o.material = fm; }); }
-      else { fm = mat({ grain: 6 }); m.userData.body.material = fm; }
+      else fm = { emissive: { setRGB: r => m.userData.setFlash?.(r > 0 ? .9 : 0) } };                 // play.js flashes foes through mat.emissive
       m.position.set(f.x, surf(f.x, f.z), f.z); m.scale.setScalar(F.scale); g.add(m);
       R.foes.push({ k: f.k, m, mat: fm, home: new V3(f.x, 0, f.z), patrol: f.patrol, goal: new V3(f.x, 0, f.z), wait: 0, vel: null, hits: 0 });
     }
-    for (const s of spec.signs || []) R.signs.push({ x: s.x, z: s.z, text: s.text, said: -99 });
-    for (const bo of spec.bounces || []) R.bounces.push({ m: new THREE.Object3D(), x: bo.x, z: bo.z, y: surf(bo.x, bo.z), t: 0 });
-    for (const n of spec.npcs || []) { const m = standIn(n.look); m.position.set(n.x, y(n), n.z); m.rotation.y = (n.face || 0) * Math.PI / 180; g.add(m); R.solids.push([n.x, n.z, .6]);
-      out.npcs.push({ ...n, m, i: 0, said: -99, rot0: m.rotation.y }); }
+    const statics = [];
+    for (const s of spec.signs || []) { R.signs.push({ x: s.x, z: s.z, text: s.text, said: -99 }); const m = M().makeSignpost(); m.position.set(s.x, surf(s.x, s.z), s.z); m.rotation.y = (s.rot || 0) * Math.PI / 180; statics.push(m); R.solids.push([s.x, s.z, .3]); }
+    for (const [x0, z0, x1, z1] of spec.fences || []) {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.6)), span = len / n, rot = -Math.atan2(z1 - z0, x1 - x0);
+      for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, m = M().makeFence({ span }); m.position.set(x, surf(x, z), z); m.rotation.y = rot; statics.push(m); }
+    }
+    for (const m of mergeStatic(statics)) g.add(m);
+    for (const bo of spec.bounces || []) { const m = M().makeBounceMushroom(), yy = surf(bo.x, bo.z); m.position.set(bo.x, yy, bo.z); m.scale.setScalar(bo.s || 1); g.add(m);
+      const e = { m, x: bo.x, z: bo.z, y: yy + (bo.top ?? 0), t: 0 }; R.bounces.push(e); out.mushrooms.push(e); out.anims.push(m); }
+    for (const [x, z, yy] of spec.torches || []) { const m = M().makeTorch(); m.position.set(x, yy ?? surf(x, z), z); g.add(m); out.anims.push(m); R.solids.push([x, z, .25]); }
+    for (const n of spec.npcs || []) {
+      const m = n.look === 'badger' ? M().makeBramble() : standIn(n.look); m.position.set(n.x, y(n), n.z); m.rotation.y = (n.face || 0) * Math.PI / 180; g.add(m); R.solids.push([n.x, n.z, .7]);
+      out.npcs.push({ ...n, m, i: 0, said: -99, rot0: m.rotation.y, near: false });
+    }
+    for (let k = 0; k < 3; k++) { const r = M().makeSparkleRing(); r.visible = false; r.userData.y0 = 0; g.add(r); out.sparks.push(r); }   // the pick-up sparkle
     return out;
   }
-  // every frame: characters turn to face Pip when he is near and say their next line when he walks up
-  function tick(P, W, t) {
+  // every frame: the real models' own animation, chests opening, mushrooms bouncing, sparkles on pick-up, and the characters
+  const _m = new THREE.Matrix4(), _z = new THREE.Matrix4().makeScale(0, 0, 0);
+  function tick(P, W, t, dt = 1 / 60) {
     if (!W || !P) return;
     const p = W.pip.position;
+    // far away (in the haze anyway): skip drawing animated models, but leave their own visible flag to play.js
+    const far = (o, d) => { const show = Math.hypot(o.position.x - p.x, o.position.z - p.z) < d; if (o.userData._shown !== show) { o.userData._shown = show; o.traverse(c => { if (c.isMesh && c !== o) c.visible = show; }); } };
+    for (const f of W.foes) far(f.m, 55);
+    for (const n of P.npcs) far(n.m, 70); for (const m of P.anims) if (!m.userData.always) far(m, 70);
+    if (P.coins) { const { batches, list } = P.coins;
+      list.forEach((m, i) => { m.updateMatrix(); for (const b of batches) b.im.setMatrixAt(i, m.visible ? _m.multiplyMatrices(m.matrix, b.local) : _z); });
+      for (const b of batches) b.im.instanceMatrix.needsUpdate = true; }
+    for (const m of P.anims) m.userData.anim(m, t, false, dt);
+    for (const c of P.chests) { const u = c.m.userData; if (c.opened && !c.played) { c.played = true; u.play('open'); } u.anim(c.m, t, false, dt); }
+    for (const e of P.mushrooms) { if (e.t > (e.lastT ?? 0) + .05) e.m.userData.play('bounce'); e.lastT = e.t; }
+    for (const it of P.allItems) if (it.got && !it.sparked) { it.sparked = true; const r = P.sparks[P.sparkI = ((P.sparkI ?? -1) + 1) % P.sparks.length];
+      r.position.copy(it.m.position).setY(it.m.userData.y0 - (it.k === 'coin' ? 0 : .9) + .05); r.visible = true; r.userData.play('reset'); r.userData.play('collect'); }
+    for (const r of P.sparks) if (r.visible) r.userData.anim(r, t, false, dt);
     for (const n of P.npcs) {
-      const dx = p.x - n.m.position.x, dz = p.z - n.m.position.z, d = Math.hypot(dx, dz), want = d < 7 ? Math.atan2(dx, dz) : n.rot0;
+      const dx = p.x - n.m.position.x, dz = p.z - n.m.position.z, d = Math.hypot(dx, dz), want = d < 7 ? Math.atan2(dx, dz) : n.rot0, u = n.m.userData;
       n.m.rotation.y += Math.atan2(Math.sin(want - n.m.rotation.y), Math.cos(want - n.m.rotation.y)) * .08;
-      n.m.userData.anim(n.m, t, false);
-      if (d < 2.6 && t - n.said > 6) { say(n.name + ': ' + n.lines[n.i % n.lines.length]); n.i++; n.said = t; }
+      if (d < 7 && !n.near) { n.near = true; u.play?.('wave'); }
+      if (d > 9 && n.near) { n.near = false; u.play?.('idle'); }
+      if (d < 2.8 && t - n.said > 6) { say(n.name + ': ' + n.lines[n.i % n.lines.length]); n.i++; n.said = t; u.play?.('talk'); n.talkT = t; }
+      if (n.talkT !== undefined && t - n.talkT > 4) { n.talkT = undefined; u.play?.('idle'); }
       if (d > 5) n.said = Math.min(n.said, t - 6);
+      u.anim(n.m, t, false, dt);
     }
   }
-  return { populate, tick, say, moth, standIn, plants, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
+
+  /* ---------------- the Flora trees, instanced (one draw per kind for the whole level) ----------------
+     The real oak, birch and pine from the environment kit (src/app.js). In the rules they are shapes like any
+     other; plants() takes their spots out of the shared PLANTS build and draws each kind as one instanced batch.
+     FLORA_SCALE takes the kit trees (built at Pip's scale, an oak 4.5 m) up to these levels' grander size. */
+  const FLORA = { oak: 'makeFloraOak', birch: 'makeFloraBirch', pine: 'makeFloraPine' }, FLORA_SCALE = { oak: 1.6, birch: 1.5, pine: 1.8 };
+  const floraMats = [];
+  function floraTrees(spots) {
+    const meshes = [], solids = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), sc = new V3(); let tris = 0;
+    for (const kind of Object.keys(FLORA)) {
+      const list = spots.filter(sp => sp.shape === kind); if (!list.length) continue;
+      const r = M()[FLORA[kind]](), inst = new THREE.InstancedMesh(r.userData.mesh.geometry, r.userData.mat, list.length);
+      list.forEach((sp, j) => { const s = sp.s * FLORA_SCALE[kind]; inst.setMatrixAt(j, m4.compose(v.set(sp.x, sp.y, sp.z), q.setFromEuler(e.set(0, sp.rot, 0)), sc.setScalar(s))); if (sp.solid) solids.push([sp.x, sp.z, sp.solid * sp.s]); });
+      inst.computeBoundingSphere(); meshes.push(inst); floraMats.push(r.userData.mat); tris += r.userData.tris * list.length;
+    }
+    return { meshes, solids, tris };
+  }
+
+  /* ---------------- big distant forests: impostors (the Clover Hill museum's zone 4 method) ----------------
+     The hills round a level (LAND's skirt) get thousands of trees, drawn as pictures of the real Flora oak, birch
+     and pine: each kind is photographed from 8 sides into one texture (once, when the page has loaded the tree
+     texture), and every far tree is a flat card that turns to face the camera and shows the photo taken from
+     the side the camera is on. The whole forest is one instanced draw of 2 triangles per tree.
+     See reference/clover-hill-museum/README.md (zone 4, impostors4). */
+  const IMP = { kinds: ['oak', 'birch', 'pine'], TW: 128, TH: 160 };
+  // the skirt's height, the same formula shared/land.js uses (skirtGeo), sampled on its 4 m grid and blended
+  function skirtY(L, x, z, margin = 110) {
+    const { W, D, G } = L, S = 4, c = LAND.clamp, at = (x, z) => { const ex = c(x, 0, W), ez = c(z, 0, D), out = Math.hypot(x - ex, z - ez);
+      const edge = G[c(Math.floor(ez - (z > D / 2 ? .5 : -.5)), 0, D - 1) * W + c(Math.floor(ex - (x > W / 2 ? .5 : -.5)), 0, W - 1)];
+      return out < .5 ? edge : edge + Math.max(0, out - 3) * (z > D ? .12 : .32) + h1(Math.round(x / 8), Math.round(z / 8)) * 3; };
+    const gx = Math.floor((x + margin) / S) * S - margin, gz = Math.floor((z + margin) / S) * S - margin, fx = (x - gx) / S, fz = (z - gz) / S;
+    return (at(gx, gz) * (1 - fx) + at(gx + S, gz) * fx) * (1 - fz) + (at(gx, gz + S) * (1 - fx) + at(gx + S, gz + S) * fx) * fz;
+  }
+  function forest(L, { margin = 104, every = 4.5, inner = 5, keep = [] } = {}) {
+    const { W, D } = L, A = [], B = [];
+    for (let z = -margin; z < D + margin; z += every) for (let x = -margin; x < W + margin; x += every) {
+      const px = x + h1(x, z) * every, pz = z + h1(z * 1.3, x) * every, ex = LAND.clamp(px, 0, W), ez = LAND.clamp(pz, 0, D), out = Math.hypot(px - ex, pz - ez);
+      if (out < inner || keep.some(([kx, kz, r]) => Math.hypot(px - kx, pz - kz) < r)) continue;
+      const thick = .5 + .5 * Math.sin(px * .045 + 1.3) * Math.sin(pz * .052 + .4) + .3 * (h1(Math.round(px / 24), Math.round(pz / 24)) - .5);
+      if (h1(px * 2.1, pz * 1.7) > LAND.clamp(thick + .25, .15, .92)) continue;
+      const kind = out > 45 && h1(pz, px * 3) > .35 ? 2 : h1(px * 5, pz) > .8 ? 1 : 0, sc = (.8 + .45 * h1(pz * 2, px)) * FLORA_SCALE[IMP.kinds[kind]];
+      A.push(px, skirtY(L, px, pz) - .25, pz, sc); B.push(h1(px, pz * 2) * 6.283, kind, .82 + .3 * h1(pz, px), 0);
+    }
+    const n = A.length / 4, g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]);
+    g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(B), 4)); g.instanceCount = n;
+    const dim = IMP.kinds.map(() => new THREE.Vector4(1, 1, 1, 0));
+    const m = new THREE.ShaderMaterial({ fog: true, transparent: false,
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tA: { value: null }, uDim: { value: dim } }]),
+      vertexShader: `attribute vec4 iA; attribute vec4 iB; uniform vec4 uDim[3]; varying vec2 vU; varying float vT;
+#include <fog_pars_vertex>
+void main() { vec4 dm = uDim[int(iB.y + .5)]; vec2 tc = cameraPosition.xz - iA.xz; float ph = atan(tc.x, tc.y), fr = mod(floor((ph - iB.x) / .7853982 + .5), 8.);
+  vec3 p = iA.xyz + vec3(cos(ph), 0., -sin(ph)) * (position.x * dm.x * iA.w) + vec3(0., (dm.z + position.y * dm.y) * iA.w, 0.);
+  vU = vec2((fr + position.x * .5 + .5) / 8., (floor(iB.y + .5) + position.y * .5 + .5) / 3.); vT = iB.z;
+  vec4 mvPosition = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+}`,
+      fragmentShader: `uniform sampler2D tA; varying vec2 vU; varying float vT;
+#include <fog_pars_fragment>
+void main() { vec4 a = texture2D(tA, vU); if (a.a < .5) discard; gl_FragColor = vec4(pow(a.rgb, vec3(2.2)) * vT, 1.);
+#include <fog_fragment>
+#include <colorspace_fragment>
+}` });
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false;
+    return { mesh, n, mat: m, dim, baked: false };
+  }
+  // photograph each Flora tree from 8 sides into one picture, with the game's own lights, once its texture has loaded
+  function bake(F) {
+    if (F.baked) return true;
+    const trees = IMP.kinds.map(k => M()[FLORA[k]]()), tx = trees[0].userData.mat.map;
+    if (!tx || !tx.image || (tx.image.complete === false) || !(tx.image.width > 0)) return false;
+    const { TW, TH } = IMP, Wd = TW * 8, Hd = TH * 3, r = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
+    r.setPixelRatio(1); r.setSize(Wd, Hd, false); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0); r.autoClear = false; r.clear();
+    const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);
+    sc.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const sun = new THREE.DirectionalLight(0xfff0d2, 2.4); sun.position.set(3, 6, 4); sc.add(sun);
+    trees.forEach((tr, t) => {
+      const bb = new THREE.Box3().setFromObject(tr), hw = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * .52, hh = (bb.max.y - bb.min.y) * .52, cy = (bb.max.y + bb.min.y) / 2;
+      F.dim[t].set(hw, hh, cy, 0); cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix(); sc.add(tr);
+      for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4; cam.position.set(Math.sin(an) * 60, cy, Math.cos(an) * 60); cam.lookAt(0, cy, 0);
+        r.setViewport(k * TW, t * TH, TW, TH); r.setScissor(k * TW, t * TH, TW, TH); r.setScissorTest(true); r.render(sc, cam); }
+      sc.remove(tr);
+    });
+    const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd; cv.getContext('2d').drawImage(r.domElement, 0, 0);
+    r.dispose(); r.forceContextLoss();
+    const T = new THREE.CanvasTexture(cv); T.magFilter = THREE.NearestFilter; T.minFilter = THREE.NearestFilter; T.generateMipmaps = false;
+    F.mat.uniforms.tA.value = T; F.mesh.visible = true; F.baked = true; F.atlas = cv;
+    return true;
+  }
+  return { forest, bake, skirtY, populate, tick, say, standIn, mergeStatic, plants, sway, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
 })();

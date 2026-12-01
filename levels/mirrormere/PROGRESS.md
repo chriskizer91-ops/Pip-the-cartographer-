@@ -145,3 +145,18 @@ Route 94.9 s, unchanged; 0 trap squares. Phone: 79,000 to 130,000 triangles, 30 
 
 **Not placed yet:** Pondskaters (no model or art in code yet), the Frog Choir's frogs, the heron's sluice
 chest. **Asks**: the same as Windmill Rise (6 to 9).
+
+## Real models (Dec 1, 2026)
+
+Same swap as Windmill Rise (see its PROGRESS): the real treasure chests (the weir's, Willow Isle's during the
+flip, the hidden one in the reeds), the painted star coin (76, in 3 instanced batches), the sparkle ring on
+pick-up, the real Thistle Shield in the belfry's top room, the real **Mosslug** (as a foe; play.js's hit flash
+goes through its own `setFlash`), the real **Glimmerwing** in the reeds (0.6 size, its eye-spots flash when
+Pip finds it, then it flutters off toward the hidden chest), real signposts and torches (jetty, weir landing,
+belfry islet), Flora oaks, birches and pines (pines on the rim walk), and the impostor forest on the hills.
+Fennimore stays a stand-in (no model yet).
+
+Retested: route **94.9 s**, 0 trap squares; Fennimore talks; the weir chest opens (real lid and light);
+bell: isle chest and shield appear, stair to 32.5 m, shield found, both hide again after 25 s; the
+Glimmerwing flees toward the hidden chest. Phone: 177,000 to 218,000 triangles, 48 to 65 draws. Pictures:
+`screens/real-phone.png` (the Mosslug, a wide view with the forest), `real-glimmerwing.png`.

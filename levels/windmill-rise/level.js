@@ -39,9 +39,8 @@ const LEVEL = (() => {
   const SPRING = { x: 24, z: 46, rx: 9, rz: 7, y: 17 }, POND = { x: 118, z: 199, rx: 14, rz: 8, y: .5 };
   const YARD = { x0: 8, x1: 38, z0: 180, z1: 212, gate: [194, 199] };        // Pip's garden, walled, the gate on the east
   const COTTAGE = { x: 22, z: 190 };
-  const MILL = { x: 90, z: 96, y: 24 };                                      // the windmill, on the top terrace
-  const HUB = { x: 90, y: 38, z: 103.3 };
-  const LIFT = { x0: 89, x1: 91, z0: 103, z1: 105, low: 24, high: 36, speed: 2.4 };   // the sail ride, a lift for now
+  const MILL = { x: 90, z: 96, y: 24, r: 8, base: 6, deck: 12 };          // the windmill's stone base and gallery, on the top terrace
+  const LIFT = { x0: 89, x1: 91, z0: 104, z1: 106, low: 24, high: 36, speed: 2.4 };   // the sail ride, a lift for now
   const SBRIDGE = { x0: 69, x1: 73, z0: 162, z1: 178 }, WBRIDGE = { x0: 23, x1: 37, z0: 101, z1: 105 };
   const HIGH = { x0: 116, x1: 139, z0: 108, z1: 111.5, top: 16 };            // orchard rock to the second terrace
   const PEN = { x0: 54, x1: 63, z0: 70, z1: 78 };                            // the old sheep pen, first terrace north-west
@@ -70,7 +69,7 @@ const LEVEL = (() => {
   // the way Pip walks from his garden to the windmill balcony (also the walk-time test)
   const ROUTE = [[31, 203], [36, 197], [40, 196.5], [60, 186], [71, 178], [71, 161], [90.5, 156], [90.5, 134],
     ...ring(S1, 100, 170), [49, 101], [49, 96.5], [63, 96.5], ...ring(S2, 190, 260), [90.5, 67.5], [90.5, 79],
-    ...ring(S3, 280, 350), [111.5, 96.5], [100.5, 96.5], [99.5, 104], [90, 104], 'lift', [90, 101.5]];
+    ...ring(S3, 280, 350), [111.5, 96.5], [100.5, 96.5], [100, 104], [96, 106.5], [90, 105], 'lift', [90, 102.5]];
   const PINS = [[8.5, 180.5], [150, 108], [99, 90]];                         // garden wall, orchard rock, windmill yard
   const START = { x: 31, z: 203, face: 30 };
 
@@ -123,8 +122,8 @@ const LEVEL = (() => {
   LAND.deck(L, WBRIDGE.x0, WBRIDGE.z0, WBRIDGE.x1, WBRIDGE.z1, deckTop);
   LAND.deck(L, HIGH.x0, HIGH.z0, HIGH.x1, HIGH.z1, HIGH.top);
   const dx = cx => Math.abs(cx - MILL.x), dz = cz => Math.abs(cz - MILL.z);
-  LAND.deck(L, MILL.x - 7, MILL.z - 7, MILL.x + 7, MILL.z + 7, MILL.y + 12);       // the cap balcony (from the yard, the plinth is a wall)
-  LAND.block(L, (cx, cz) => dx(cx) < 4.5 && dz(cz) < 4.5);                                  // the tower
+  LAND.deck(L, MILL.x - MILL.r, MILL.z - MILL.r, MILL.x + MILL.r, MILL.z + MILL.r, MILL.y + MILL.deck);   // the gallery (from the yard, the stone base is a wall)
+  LAND.block(L, (cx, cz) => dx(cx) < 6 && dz(cz) < 6);                                      // the windmill's body
   LAND.block(L, (cx, cz) => Math.abs(cx - COTTAGE.x) < 3.5 && Math.abs(cz - COTTAGE.z) < 3.5);
   LAND.block(L, (cx, cz) => Math.abs(cx - WELL.x) < 1 && Math.abs(cz - WELL.z) < 1);
   const penWall = (cx, cz) => inR(cx, cz, { x0: PEN.x0 - .1, x1: PEN.x1 + .1, z0: PEN.z0 - .1, z1: PEN.z1 + .1 }) && !inR(cx, cz, { x0: PEN.x0 + 1, x1: PEN.x1 - 1, z0: PEN.z0 + 1, z1: PEN.z1 - 1 });
@@ -134,7 +133,6 @@ const LEVEL = (() => {
   LAND.traps(L, { start: START });
 
   /* ---------------- the grey boxes ---------------- */
-  let sailMesh = null;
   function pieces() {
     const P = [], C = [], K = MEADOWKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
     K.windmill(P, C, MILL);
@@ -145,13 +143,9 @@ const LEVEL = (() => {
     // the drawbridge: two leaves standing up on their piers, 8 m each, meeting over the middle of the gorge when lowered
     K.drawLeaf(P, C, 81, 87, PIERS.s, MEADOW(84, 30), 8, 1); K.drawLeaf(P, C, 81, 87, PIERS.n, BANK.h, 8, -1);
     for (const [x, z, a] of SCARECROWS) K.scarecrow(P, C, x, gAt(x, z), z, a);
-    K.sign(P, C, 106, gAt(106, 130), 130);
     K.well(P, C, WELL.x, gAt(WELL.x, WELL.z), WELL.z);
     for (let x = PEN.x0; x < PEN.x1; x++) for (let z = PEN.z0; z < PEN.z1; z++) { const cx = x + .5, cz = z + .5; if (penWall(cx, cz)) K.wall(P, C, x, gAt(cx, cz), z, x + 1, z + 1, 1.3, penGap(cx, cz)); }
-    K.mushroom(P, C, 90, gAt(90, 122), 122);
-    for (const [x, z] of SIGNS.map(s => [s.x, s.z])) if (x !== 106) K.sign(P, C, x, gAt(x, z), z);
     for (const [x, z] of PINS) K.pin(P, C, x, walkAt(x, z), z);
-    sailMesh = K.sails(HUB);
     return K.mesh(P, C);
   }
   /* ---------------- plants (detail): grown by rules over the land, merged per area, swaying ----------------
@@ -162,6 +156,7 @@ const LEVEL = (() => {
   const PLANT_RULES = [
     { shape: 'oak', every: 10, size: [.85, 1.35], solid: .45, p: f => soft(f) && f.path > 4 && (low(f) || high(f)) ? .35 : 0 },
     { shape: 'apple', every: 7, size: [.85, 1.2], solid: .35, p: f => soft(f) && low(f) && f.path > 3 ? .55 : 0 },   // kept only in the orchard (tweak)
+    { shape: 'pine', every: 9, size: [.8, 1.3], solid: .35, p: f => high(f) && f.path > 3 ? .3 : 0 },   // pines on the shelf and the ridge
     { shape: 'birch', every: 14, size: [.85, 1.25], solid: .3, p: f => soft(f) && f.path > 3 && (low(f) || high(f)) ? .15 : 0 },
     { shape: 'bush', every: 6, size: [.8, 1.2], solid: .5, p: f => !soft(f) ? 0 : f.path > 1.5 && f.path < 4 ? .3 : f.cliff < 2 ? .12 : 0 },
     { shape: 'flowers', every: 2.2, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.h >= 12 && f.h < 21 ? .35 : .25 },
@@ -191,7 +186,7 @@ const LEVEL = (() => {
   const COINS = [
     ...line([40, 196.5], [60, 186], 4), ...line([71, 176], [71, 164], 3),                  // garden path, south bridge
     ...ring(S1, 110, 160, 16), ...ring(S2, 200, 250, 16), ...ring(S3, 290, 340, 16),      // the spiral, a few on each terrace
-    ...around(MILL.x, MILL.z, 5.6, 6, MILL.y + 12),                                        // the cap balcony
+    ...around(MILL.x, MILL.z, 7.2, 8, MILL.y + MILL.deck),                                  // the gallery
     ...around(147, 110, 4, 6), ...BOULDERS.map(([x, z, h]) => [x + 1.5, z + 1.5, h]),      // orchard rock and its boulder steps
     ...line([HIGH.x0 + 2, (HIGH.z0 + HIGH.z1) / 2], [HIGH.x1 - 2, (HIGH.z0 + HIGH.z1) / 2], 4).map(([x, z]) => [x, z, HIGH.top]),   // the high plank bridge
     ...around(SPRING.x, SPRING.z + 1, 11, 6), ...line([132, 48], [156, 48], 5), ...line([104, 76.5], [124, 76.5], 3),   // spring shelf, ridge, saddle
@@ -205,7 +200,7 @@ const LEVEL = (() => {
   ];
   const POP = {
     coins: COINS,
-    chests: [{ x: 85, z: 97, y: MILL.y + 12, rot: 90 }, { x: 14, z: 38 }, { x: 155, z: 44, rot: 180 }, { x: DIG.x, z: DIG.z, hidden: true }],
+    chests: [{ x: 82.6, z: 96, y: MILL.y + MILL.deck, rot: 90 }, { x: 14, z: 38 }, { x: 155, z: 44, rot: 180 }, { x: DIG.x, z: DIG.z, hidden: true }],
     foes: [
       { k: 'thornbug', x: 128, z: 96, patrol: [125, 91, 6, 10] },           // the turnip patch
       { k: 'thornbug', x: 90, z: 123, patrol: [86, 121, 8, 4] },            // asleep in the long grass
@@ -216,7 +211,9 @@ const LEVEL = (() => {
       { k: 'thornbug', x: 136, z: 181, patrol: [130, 176, 12, 10] }         // by the well
     ],
     signs: SIGNS,
-    bounces: [{ x: 90, z: 122 }],
+    bounces: [{ x: 90, z: 122, s: 1.8 }],
+    torches: [[86.6, 105.3], [24.4, 194.4], [42.5, 101], [140, 143]],
+    fences: [[41, 193.3, 58, 184.6], [43, 199.6, 61, 190.2]],
     npcs: [
       { name: 'Aunt Vellum', look: 'owl', x: 95, z: 105, face: 180, lines: [
         'Hoo! There you are, Pip. Your teacher\'s Great Atlas came back blotted with ink, every sheet but this one.',
@@ -232,9 +229,11 @@ const LEVEL = (() => {
   const TYPE = { name: 'Windmill Rise', fog: 0xbfe2ee, sky: 0x9fd8f5, tint: 0xffffff, base: 'g' };
   function build(room) {
     const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: PALMS }); built.plants = pl;
+    const F = built.forest = MEADOWKIT.forest(L, { keep: [[34, 236, 40]] });     // a clearing where the postcard view stands
+    const wm = built.windmill = MODELS.makeWindmill(); wm.scale.setScalar(4); wm.position.set(MILL.x, MILL.y + MILL.base, MILL.z);   // the real windmill, 4 times its prop size (22 m)
     const R = LAND.room(L, { solids: pl.solids, id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
       exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6 }, { side: 'n', at: 81, w: 6 }],
-      add: [pm, sailMesh, ...pl.meshes], grounds: [pm] });
+      add: [pm, wm, F.mesh, ...pl.meshes], grounds: [pm] });
     pop = MEADOWKIT.populate(R, POP, (x, z) => LAND.surf(L, x, z));
     return R;
   }
@@ -242,7 +241,9 @@ const LEVEL = (() => {
   return {
     id: 'windmill-rise', name: 'Windmill Rise', subtitle: 'Level 2 · detail',
     room: () => ({ level: 'windmill-rise', format: 'pip-room', version: 1, id: 'windmill-rise', name: 'Windmill Rise', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); MEADOWKIT.tick(pop, Wd, LAND.TIME.value); if (sailMesh) sailMesh.rotation.z -= dt * .35; },
+    update: (dt, Wd) => { LAND.update(L, dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t); MEADOWKIT.tick(pop, Wd, t, dt);
+      if (built.windmill) built.windmill.userData.anim(built.windmill, t, false, dt); if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
+    get built() { return built; },
     get pop() { return pop; }, POP,
     get plants() { return built.plants; },
     VIEWS: { postcard: { pos: [34, 30, 236], look: [92, 26, 92], fov: 42, hazeNear: 150, hazeFar: 800 }, top: { pos: [84, 400, 110], look: [84, 0, 110], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
