@@ -45,7 +45,7 @@ Hold every screenshot up against that picture.
    git merge origin/main          # the only clash should be README.md: keep both sides' sections
    ```
    - `main` has the real models: Pip v5, the six creatures, Bramble, the items, the findables, the trees and rocks, and the props.
-   - `level-builder` has the builder, the shared runtime, the level plan and all 66 new pictures.
+   - `level-builder` has the builder, the shared runtime, the level plan, all 66 new pictures, and Pip's sound set in `audio/`.
    - Don't merge into `main` or `level-builder` yourself. Don't edit `src/` or `models/`: those belong to the model builder. Use them read-only.
 2. **Read these first:**
    - `docs/epic-levels.md`: **the plan**.
@@ -64,6 +64,7 @@ Hold every screenshot up against that picture.
    - `art/reference/epic/` and `docs/screens/epic-art-overview.png`: all 66 of Christopher's new pictures. The texture tiles (T1–T18) are already 64×64. The codes are in `docs/epic-image-prompts.md`.
    - `docs/epic-models-brief.md`: which models are coming, their sizes, their moving parts, and the `userData.floor` decks Pip can stand on.
    - `reference/clover-hill-museum/`: Christopher's earlier Pip game, with notes in its `README.md` and screenshots in `docs/screens/museum-zone3.png` and `museum-zone4.png` (see section 4).
+   - `docs/sound-plan.md` (also in this project as `claude/pip-sound-plan.md`): Pip's sounds and how to play them.
 3. **The tools in this workspace:**
    - Get three.js for local tests with `npm pack three@0.170.0`. The game pages load it from jsDelivr.
    - Use headless Chrome (`/usr/bin/google-chrome`, swiftshader) for screenshots: phone size 412 × 915 with touch, laptop size 1280 × 720. Heavy scenes are slow there, so give screenshots a long timeout.
