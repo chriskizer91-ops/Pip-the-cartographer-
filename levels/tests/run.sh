@@ -16,5 +16,8 @@ mkdir -p "$W/srv" "$OUTDIR"
 if [ ! -f "$W/srv/three.module.js" ]; then (cd "$W" && npm pack three@0.170.0 >/dev/null 2>&1 && tar xzf three-0.170.0.tgz && cp package/build/three.module.js srv/); fi
 python3 "$LEVELS/build.py" "$1" ./three.module.js "$W/srv/index.html" >/dev/null
 lvl="$1"; t="$2"; shift 2
-(cd "$W/srv" && python3 -m http.server "$PORT" >/dev/null 2>&1 &) ; sleep 1
+pkill -f "http.server $PORT" 2>/dev/null || true; sleep .5   # an old test server on this port would serve stale pages
+(cd "$W/srv" && setsid python3 -m http.server "$PORT" </dev/null >/dev/null 2>&1 &) ; sleep 1
+trap 'pkill -f "http.server $PORT" 2>/dev/null || true' EXIT   # the server goes when the test is done, so nothing is left holding the output
+set +e
 timeout 900 python3 "$HERE/$t" "$@" 2>&1 | grep -v "GPU stall\|404 (File not found)"

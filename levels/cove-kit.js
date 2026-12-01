@@ -87,5 +87,25 @@ const COVEKIT = (() => {
     const m = b.mesh(MODELS.makeMat({ grain: 9 })); m.position.set(Wh.x, Wh.y, Wh.z + .6); return m;
   }
   const piecesMesh = s => new THREE.Mesh(geo(s.P, s.C, s.T), mat({ grain: 3, tex: true }));
-  return { sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
+  /* what grows in the cove, and where (shared/plants.js). Each rule: a shape, how far apart to try, and the chance
+     given the facts about the square (f.k kind, f.water / f.path / f.cliff / f.edge metres to water, the sandy path,
+     the foot of a cliff, a drop; f.rim = a canyon ledge). Big plants are solid, and none grow on paths or the route. */
+  const K = KIND, soft = f => f.k !== K.yard;
+  const PLANT_RULES = [
+    { shape: 'palm', every: 7, size: [.85, 1.3], solid: .45, p: f => !soft(f) || f.rim ? 0 : f.k === K.beach ? .55 : f.water < 10 ? .55 : f.edge < 3 ? .3 : .1 },
+    { shape: 'palmLean', every: 8, size: [.9, 1.25], solid: .45, lean: 'water', p: f => soft(f) && !f.rim && f.water < 5 ? .6 : 0 },
+    { shape: 'palmYoung', every: 8, size: [.8, 1.3], solid: .35, p: f => !soft(f) ? 0 : f.rim ? .1 : f.water < 12 ? .2 : .07 },
+    { shape: 'banana', every: 6, size: [.8, 1.3], solid: .3, p: f => !soft(f) ? 0 : f.rim ? .12 : f.cliff < 2.5 ? .45 : .02 },
+    { shape: 'fern', every: 2.6, size: [.7, 1.4], p: f => !soft(f) ? 0 : f.cliff < 2 ? .55 : f.rim ? .2 : f.edge < 1.5 ? .3 : .05 },
+    { shape: 'hibiscus', every: 5, size: [.8, 1.3], solid: .45, p: f => !soft(f) || f.rim ? 0 : f.path > 1.5 && f.path < 5 ? .4 : .04 },
+    { shape: 'tuft', every: 1.7, size: [.7, 1.4], p: f => !soft(f) ? .05 : f.k === K.beach ? .08 : f.rim ? .1 : .42 },
+    { shape: 'shells', every: 3.5, size: [.8, 1.3], p: f => f.k === K.beach && f.water < 8 ? .25 : 0 },
+    { shape: 'coconuts', every: 9, size: [.8, 1.2], p: f => soft(f) && !f.rim && f.water < 10 ? .15 : 0 },
+    { shape: 'driftwood', every: 12, size: [.8, 1.3], p: f => f.k === K.beach && f.water < 5 ? .4 : 0 },
+    { shape: 'boulder', every: 10, size: [.7, 1.4], solid: .8, p: f => f.rim ? 0 : f.cliff < 2 ? .25 : f.k === K.beach ? .1 : .01 },
+    { shape: 'rock', every: 5, size: [.7, 1.5], p: f => f.rim ? .03 : f.cliff < 3 ? .15 : .03 }
+  ];
+  // grow the cove's plants on a level's land, keeping clear of its route: returns { meshes, solids, tris, counts }
+  const plants = (L, route) => PLANTS.build(L, PLANTS.scatter(L, PLANT_RULES, { route }));
+  return { plants, PLANT_RULES, sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
 })();

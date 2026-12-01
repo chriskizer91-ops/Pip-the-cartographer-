@@ -5,7 +5,7 @@
     python3 build.py conch-cove-1 https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js conch-cove-1/index.html
 
 Like builder/build.py, it reads the game's own model code straight out of src/app.js (never copies or
-edits src/). Then it adds the shared runtime (shared/pieces.js, room.js, world.js, play.js, land.js),
+edits src/). Then it adds the shared runtime (shared/pieces.js, room.js, world.js, play.js, land.js, plants.js),
 every kit in levels/ (*-kit.js, such as cove-kit.js), the level's own level.js, and the page every level shares (page.js,
 shell.html). The level's title comes from its LEVEL.name.
 """
@@ -28,7 +28,8 @@ models = app[app.index(START):app.index(STOP)]
 m = re.search(r'const loader = new THREE\.TextureLoader\(\);\nfunction tex\(.*?\n}\n', app, re.S)
 if not m:
     fail('could not find the texture loader')
-EXPORTS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'makePip', 'pipPlay', 'makeThornbug', 'makeOak', 'makePine', 'makeBush', 'makeRock', 'tex']
+EXPORTS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'makePip', 'pipPlay', 'makeThornbug', 'makeOak', 'makePine', 'makeBush', 'makeRock', 'tex',
+           'makeFloraMat', 'makeFloraMossyBoulder', 'makeFloraSmallRock', 'makeFloraFlowerBush']
 for name in EXPORTS:
     if not re.search(r'(function|const|let|class)\s+' + name + r'\b', models + m.group(0)):
         fail('could not find ' + name)
@@ -47,7 +48,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", open(lj).read())
 js = '\n'.join(["import * as THREE from 'three';", 'const LANDTILES = ' + json.dumps(landtiles) + ';', block] +
-               [open(os.path.join(ROOT, 'shared', f)).read() for f in ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js')] +
+               [open(os.path.join(ROOT, 'shared', f)).read() for f in ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js')] +
                [open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')] +   # every kit: cove-kit.js, and any a level adds
                [open(lj).read(), open(os.path.join(HERE, 'page.js')).read()])
 s = open(os.path.join(HERE, 'shell.html')).read()

@@ -141,12 +141,13 @@ const LAND = (() => {
     return ATLAS;
   }
   // flat facets, pixel grain, the see-through tube to Pip (the same dither as the trees and walls), and the texture sheet
-  function mat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14, tex = false } = {}) {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent, opacity, side: transparent ? THREE.DoubleSide : THREE.FrontSide });
+  const TIME = { value: 0 };                                    // the breeze clock, for anything that sways
+  function mat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14, tex = false, sway = false, side } = {}) {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent, opacity, side: side ?? (transparent ? THREE.DoubleSide : THREE.FrontSide) });
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, ROOM.CUT, { uGrain: { value: grain }, uAmt: { value: amt } }, tex ? { uAtlas: { value: atlas() } } : {});
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (tex ? '\nattribute vec3 tinfo; varying vec3 vT;' : ''))
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (tex ? '\nvT = tinfo;' : ''));
+      Object.assign(sh.uniforms, ROOM.CUT, { uGrain: { value: grain }, uAmt: { value: amt } }, tex ? { uAtlas: { value: atlas() } } : {}, sway ? { uTime: TIME } : {});
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (tex ? '\nattribute vec3 tinfo; varying vec3 vT;' : '') + (sway ? '\nattribute float sway; uniform float uTime;' : ''))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>' + (sway ? '\n{ float ph = position.x * .37 + position.z * .53; transformed.x += sway * (.09 * sin(uTime * 1.15 + ph) + .03 * sin(uTime * 2.3 + ph * 1.7 + 1.)); transformed.z += sway * .06 * sin(uTime * .93 + ph * .8 + 2.); transformed.y -= sway * .015 * (1. + sin(uTime * 1.15 + ph)); }' : '') + '\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (tex ? '\nvT = tinfo;' : ''));
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR, uGrain, uAmt;
 ${tex ? 'varying vec3 vT; uniform sampler2D uAtlas;' : ''}
@@ -161,7 +162,7 @@ ${tex ? `if (vT.x > -.5) { float t = floor(vT.x + .5); vec2 c = vec2(mod(t, 4.),
 { float n = h3(floor(vWP * uGrain + .001)); diffuseColor.rgb *= 1. + uAmt * (n - .5); }
 ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }' : ''}`);
     };
-    m.customProgramCacheKey = () => 'land' + (cut ? 'c' : '') + (transparent ? 't' : '') + (tex ? 'x' : '') + grain;
+    m.customProgramCacheKey = () => 'land' + (cut ? 'c' : '') + (transparent ? 't' : '') + (tex ? 'x' : '') + (sway ? 's' : '') + grain;
     return m;
   }
   // geometry helpers: flat colour triangles into plain arrays (for the land, and for a level's grey boxes)
@@ -298,7 +299,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     grounds.push(...(o.grounds || []));
     const st = o.start, pip = MODELS.makePip();
     pip.position.set(st.x, surf(L, st.x, st.z), st.z); pip.rotation.y = (180 - st.face) * Math.PI / 180; g.add(pip);
-    return { group: g, grounds, occluders: [], solids: [], foes: [], pip, items: [], chests: [], traps: [], cracks: [], exits: o.exits || [],
+    return { group: g, grounds, occluders: [], solids: o.solids || [], foes: [], pip, items: [], chests: [], traps: [], cracks: [], exits: o.exits || [],
       bounces: [], signs: [], spinners: [], flames: [], water: new THREE.Texture(),
       surfAt: (x, z) => surf(L, x, z), isWater: (x, z) => isWater(L, x, z), trapAt: (x, z) => trapAt(L, x, z), levelAt: () => 0,
       id: o.id, name: o.name, walls: Array.from({ length: L.D }, () => Array(L.W).fill('.')), size: [L.W, L.D], type: o.type, start: st,
@@ -306,6 +307,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
   }
   /* every frame: the lifts */
   function update(L, dt, Wd) {
+    TIME.value += dt;
     if (!Wd) return;
     const p = Wd.pip.position;
     for (const lf of L.lifts) {
@@ -323,6 +325,6 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     LEVELS[id] = build;
     if (!ROOM.build.__land) { const plain = ROOM.build; ROOM.build = (r, ART) => LEVELS[r.level] ? LEVELS[r.level](r, ART) : plain(r, ART); ROOM.build.__land = true; }
   }
-  return { quadT, boxT, KIND, TILE, LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
+  return { TIME, quadT, boxT, KIND, TILE, LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
     surf, isWater, trapAt, traps, trapPatches, mat, quadTo, boxTo, geo, room, update, register };
 })();

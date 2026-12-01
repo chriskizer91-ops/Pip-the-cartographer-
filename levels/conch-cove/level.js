@@ -114,16 +114,18 @@ const LEVEL = (() => {
     return K.piecesMesh(S);
   }
   const TYPE = { name: 'Conch Cove', fog: 0xbfcbe4, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
+  const built = {};
   function build(room) {
-    const pm = pieces();
-    return LAND.room(L, { id: 'conch-cove', name: 'Conch Cove', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 103, w: 6 }],
-      add: [pm, COVEKIT.falls(FALLS, ARCH, REACH[0]), COVEKIT.wheel({ ...WHEEL })], grounds: [pm] });
+    const pm = pieces(), pl = COVEKIT.plants(L, ROUTE); built.plants = pl;
+    return LAND.room(L, { solids: pl.solids, id: 'conch-cove', name: 'Conch Cove', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 103, w: 6 }],
+      add: [pm, ...pl.meshes, COVEKIT.falls(FALLS, ARCH, REACH[0]), COVEKIT.wheel({ ...WHEEL })], grounds: [pm] });
   }
   LAND.register('conch-cove', build);
   return {
-    id: 'conch-cove', name: 'Conch Cove', subtitle: 'Level 0 · grey-box',
+    id: 'conch-cove', name: 'Conch Cove', subtitle: 'Level 0 · detail',
     room: () => ({ level: 'conch-cove', format: 'pip-room', version: 1, id: 'conch-cove', name: 'Conch Cove', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => LAND.update(L, dt, Wd),
+    update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); },
+    get plants() { return built.plants; },
     VIEWS: { postcard: { pos: [10, 30, 140], look: [52, 20, 14], fov: 40 }, top: { pos: [48, 230, 66], look: [48, 0, 64], fov: 40, up: [0, 0, -1] } },
     // for the tests
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift,
