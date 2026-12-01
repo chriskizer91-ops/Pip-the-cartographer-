@@ -1,0 +1,150 @@
+{
+ "key": "snapclaw",
+ "label": "Snapclaw, sandstone hermit crab (foe)",
+ "make": "makeSnapclaw",
+ "acts": [
+  "popout",
+  "pinch",
+  "hurt"
+ ],
+ "note": "A hermit crab under a sandstone block: tucked in it looks like a plain cove stepping block; it pops out, scuttles sideways and pinches.",
+ "dense": 1875196,
+ "doc": "makeSnapclaw(): shell block 1.2 m wide, 1.34 m tall standing; pieces shell, gap, body, eyes, claws + pincer fingers, 8 legs; no floor; one-shots popout, pinch, hurt; walk = sideways scuttle; userData.setTucked(bool)",
+ "rig": {
+  "piv": {
+   "clawl": [
+    0.2112,
+    0.3349,
+    0.216
+   ],
+   "pinchl": [
+    0.2,
+    0.42,
+    0.74
+   ],
+   "eyel": [
+    0.152,
+    0.4995,
+    0.52
+   ],
+   "legl0": [
+    0.306,
+    0.4013,
+    0.3067
+   ],
+   "footl0": [
+    0.5442,
+    0.0,
+    0.5161
+   ],
+   "legl1": [
+    0.306,
+    0.4013,
+    0.1483
+   ],
+   "footl1": [
+    0.8037,
+    0.0,
+    0.1566
+   ],
+   "legl2": [
+    0.306,
+    0.4013,
+    -0.0297
+   ],
+   "footl2": [
+    0.7896,
+    0.0,
+    -0.415
+   ],
+   "legl3": [
+    0.306,
+    0.4013,
+    -0.2228
+   ],
+   "footl3": [
+    0.8439,
+    0.0,
+    -0.4354
+   ],
+   "clawr": [
+    -0.2112,
+    0.3349,
+    0.216
+   ],
+   "pinchr": [
+    -0.2,
+    0.42,
+    0.74
+   ],
+   "eyer": [
+    -0.152,
+    0.4995,
+    0.52
+   ],
+   "legr0": [
+    -0.306,
+    0.4013,
+    0.3067
+   ],
+   "footr0": [
+    -0.5442,
+    0.0,
+    0.5161
+   ],
+   "legr1": [
+    -0.306,
+    0.4013,
+    0.1483
+   ],
+   "footr1": [
+    -0.8037,
+    0.0,
+    0.1566
+   ],
+   "legr2": [
+    -0.306,
+    0.4013,
+    -0.0297
+   ],
+   "footr2": [
+    -0.7896,
+    0.0,
+    -0.415
+   ],
+   "legr3": [
+    -0.306,
+    0.4013,
+    -0.2228
+   ],
+   "footr3": [
+    -0.8439,
+    0.0,
+    -0.4354
+   ],
+   "body": [
+    0.0,
+    0.3813,
+    0.0385
+   ]
+  },
+  "tuck": {
+   "rx": 0.1389,
+   "dy": -0.4978
+  },
+  "top": 1.349,
+  "core": [
+   0,
+   0.8,
+   0
+  ],
+  "eye": [
+   0.16,
+   0.74,
+   0.635
+  ],
+  "w": 1.2,
+  "h": 1.35
+ },
+ "walk": true
+}

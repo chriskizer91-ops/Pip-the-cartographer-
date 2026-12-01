@@ -88,10 +88,17 @@ for m in ready:
     js = open(GD + m + '/' + m + '.js').read()
     body.append(f'/* ---------------- {metas[m]["label"]} ---------------- */\n' + js.strip() + '\n')
 lst = []
+def budget_of(m):   # the task card's ceiling (or its aim when it has no ceiling)
+    try:
+        line = [l for l in open(GD + m + '/TASK.md') if l.startswith('- Triangle aim')][0]
+        nums = [int(x.replace(',', '')) for x in re.findall(r'\d[\d,]*', line)]
+        return max(nums)
+    except Exception: return 1000
 for m in ready:
     me = metas[m]
-    lst.append("  { key: %s, label: %s, make: %s, get tris() { return %sTris(%sNames(%s)); }, acts: %s,\n    note: %s }" % (
-        json.dumps(me['key']), json.dumps(me['label']), me['make'], G, G, json.dumps(me['key']), json.dumps(me.get('acts', [])), json.dumps(me.get('note', ''))))
+    lst.append("  { key: %s, label: %s, make: %s, get tris() { return %sTris(%sNames(%s)); }, acts: %s,%s\n    note: %s }" % (
+        json.dumps(me['key']), json.dumps(me['label']), me['make'], G, G, json.dumps(me['key']), json.dumps(me.get('acts', [])),
+        (' walk: true,' if me.get('walk') else '') + ' budget: %d,' % budget_of(m), json.dumps(me.get('note', ''))))
 body.append('const %s_LIST = [\n%s\n];\n' % (G.upper(), ',\n'.join(lst)))
 open(OUTD + G + '.js', 'w').write('\n'.join(body))
 # clash check against the game's own code
