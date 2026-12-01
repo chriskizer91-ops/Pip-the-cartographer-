@@ -66,6 +66,8 @@ For local testing, use a downloaded copy of `three.module.js` in place of the UR
 
 ## Notes for future Claude sessions
 
+- **New coordinator? Start with `docs/COORDINATOR_HANDOFF.md`.** It covers every conversation, branch, page, plan, open decision (including the camera no longer being fixed) and the road to a finished game.
+
 - **3D models follow Christopher's rule:** sculpt a highly detailed model (a million triangles or more), bake it onto a simpler game model, and paint it from images that already exist.
 - **Prior art:** his other Clover Hill build (repo `Clover-hill-Historical-center-`) has an earlier faceted Pip, a sculpted and baked Pip, and the scripts that made them (`tools/pip/p4`).
 - **Explaining the work:** use plain words, and prove every step with screenshots and simple numbers. Keep phone screens uncluttered.
