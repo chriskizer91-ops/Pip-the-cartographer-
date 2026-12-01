@@ -1,16 +1,19 @@
-"""Builds levels/conch-cove/index.html: one self-contained playable page of Conch Cove.
+"""Builds one hand-made level into a single self-contained playable page.
 
-Like builder/build.py, it reads the game's own model code straight out of src/app.js (never copies
-or edits src/), then adds the shared runtime (shared/*.js) and this level's code.
+    cd levels
+    python3 build.py conch-cove   https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js conch-cove/index.html
+    python3 build.py conch-cove-1 https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js conch-cove-1/index.html
 
-    cd levels/conch-cove
-    python3 build.py https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js index.html
+Like builder/build.py, it reads the game's own model code straight out of src/app.js (never copies or
+edits src/). Then it adds the shared runtime (shared/pieces.js, room.js, world.js, play.js, land.js),
+the kits in levels/ (cove-kit.js), the level's own level.js, and the page every level shares (page.js,
+shell.html). The level's title comes from its LEVEL.name.
 """
 import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-url, out = sys.argv[1], sys.argv[2]
+ROOT = os.path.dirname(HERE)
+level, url, out = sys.argv[1], sys.argv[2], sys.argv[3]
 
 
 def fail(msg):
@@ -36,10 +39,13 @@ block = ('/* ======================= the game\'s own models, read from src/app.j
 art = json.load(open(os.path.join(ROOT, 'shared', 'room-art.json')))
 art['types'] = {'clover_meadow': art['types']['clover_meadow']}   # sky_clover_hill and the blue mountains, as the plan says
 
+lj = os.path.join(HERE, level, 'level.js')
+title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", open(lj).read())
 js = '\n'.join(["import * as THREE from 'three';", block] +
-               [open(os.path.join(ROOT, 'shared', f)).read() for f in ('pieces.js', 'room.js', 'world.js', 'play.js')] +
-               [open(os.path.join(HERE, f)).read() for f in ('cove.js', 'page.js')])
+               [open(os.path.join(ROOT, 'shared', f)).read() for f in ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js')] +
+               [open(os.path.join(HERE, 'cove-kit.js')).read(), open(lj).read(), open(os.path.join(HERE, 'page.js')).read()])
 s = open(os.path.join(HERE, 'shell.html')).read()
+s = s.replace('__TITLE__', (title.group(1) + ' · ' + title.group(2)) if title else level)
 s = s.replace('__TEXJSON__', open(os.path.join(ROOT, 'src', 'tex.json')).read())
 s = s.replace('__ROOMART__', json.dumps(art))
 s = s.replace('__THREEURL__', url)
