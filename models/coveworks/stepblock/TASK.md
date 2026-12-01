@@ -10,3 +10,4 @@
 - Atlas tile: 128 x 128
 - Moves and parts: flat top floor (userData.floor). Snapclaw hides among these, so its colours are the reference for the hiding crab: keep them faithful to the drawing.
 - Closest finished examples: models/builds
+- Note from Snapclaw (models/covefolk/snapclaw, read-only): the hiding crab's block top was painted from THIS drawing's top; paint yours from the same drawing so a tucked Snapclaw and a real block look alike side by side.

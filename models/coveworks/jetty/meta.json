@@ -1,0 +1,41 @@
+{
+ "key": "jetty",
+ "label": "Wooden jetty",
+ "make": "makeJetty",
+ "acts": [],
+ "note": "Six thick planks on four rope-lashed posts standing on blue-grey stones; Pip can walk on the flat plank deck.",
+ "dense": 1927002,
+ "doc": "makeJetty(): 6.0 m long (z) wooden jetty, deck 2.59 m wide, top 1.72 m up; four rope-lashed posts on stones; one still piece (jetty); floor { y 1.72, w 2.59, d 5.67 } on the origin; no one-shots",
+ "rig": {
+  "floor": {
+   "y": 1.7157,
+   "w": 2.5865,
+   "d": 5.6705
+  },
+  "posts": {
+   "FL": [
+    -1.6148,
+    2.1699
+   ],
+   "FR": [
+    1.3031,
+    2.1298
+   ],
+   "BL": [
+    -1.1923,
+    -2.8257
+   ],
+   "BR": [
+    1.3044,
+    -2.6819
+   ]
+  },
+  "postTops": {
+   "FL": 2.1358,
+   "FR": 1.9844,
+   "BL": 2.2462,
+   "BR": 2.3325
+  },
+  "postHalf": 0.29
+ }
+}

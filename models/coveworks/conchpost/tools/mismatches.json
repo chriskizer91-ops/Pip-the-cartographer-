@@ -1,0 +1,10 @@
+[
+ "The drawing is not a true projection: it shows the arm level while also showing its right end face and looking down on it. The fitted camera (yaw about 24 deg, pitch 18 deg) is a compromise; to keep the arm level in that view the game arm rises gently (about 14 cm over its 1.2 m, about 7 deg) and the foot of the post is turned about 18 deg against the arm. From the drawn angle the arm's underside on the right still sits a little lower than drawn.",
+ "The knee of the bent post comes to a sharper point on its outer corner than the chunky drawn knee block.",
+ "Chain: the three links are faceted diamond / triangle loops (to stay inside 300 triangles), not the round links drawn; they read as a chain but are more angular, and a little wider than drawn.",
+ "Conch: a five-sided faceted spindle with its lip column pushed out and five spikes placed at the drawn spike tips. The drawn opening is painted on (not cut in), the lip is thinner than drawn, and the small sixth spike on the left shoulder is not modelled. Its back and the hidden half are filled from the drawn shell without the opening.",
+ "Stones: five box stones placed from the drawn block tops and nudged to the outline; the layout and colours are close but the blocks are paler and less sharply shaded than the drawing, and the front-left one stands a little taller than drawn.",
+ "Grass: the right tuft is two blades (triangle budget) where the drawing shows a small clump; the left tuft is four blades.",
+ "Texture detail is coarser than the art (the 256 tile gives about 45 texels per metre against the drawing's ~100 px per metre), so wood grain and rope strands are softer; the arm rope is painted one flat teal tone per facet.",
+ "Hidden sides (back of the post, undersides, back of the stones) are filled from mirrored / turned copies of the drawn faces, since only one view exists."
+]
