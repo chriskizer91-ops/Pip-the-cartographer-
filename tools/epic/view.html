@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Small test stage for the epic models: same lights, colour space, pixel-sharp upscale and flat look as the game's viewer
+     (src/app.js), without the rest of the viewer. Driven by tools/epic/shoot.py through window.V. Served from /home/claude/work. -->
+<html><head><meta charset="utf-8"><title>epic model test</title>
+<style>html,body{margin:0;background:#e3b88c}canvas{display:block;image-rendering:pixelated}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script></head>
+<body><canvas id="view"></canvas>
+<script type="module">
+import * as THREE from 'three';
+window.__TEX = {};
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe3b88c);
+const camera = new THREE.PerspectiveCamera(36, 1, .05, 2000);
+scene.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0));
+const sun = new THREE.DirectionalLight(0xfff0d2, 2.4); sun.position.set(3, 6, 4); scene.add(sun);
+const loader = new THREE.TextureLoader();
+function tex(key, rep = 1, alpha = false) {
+  const t = loader.load(window.__TEX[key]); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = alpha ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.repeat.set(rep, rep); return t;
+}
+const stage = new THREE.Group(); scene.add(stage);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x9bb26a }));
+ground.position.y = -.002; ground.visible = false; scene.add(ground);
+let look = null, root = null, cssW = 640, cssH = 480, rows = 0, clock = 0;
+const V = window.V = {
+  THREE, scene, camera, renderer, stage, ground, tex,
+  async load(js = [], texs = []) {
+    for (const u of texs) Object.assign(window.__TEX, await (await fetch(u + '?' + Date.now())).json());
+    let code = ''; for (const u of js) code += '\n' + await (await fetch(u + '?' + Date.now())).text();
+    look = new Function('THREE', 'tex', 'TEX', code + '\n;return n => eval(n);')(THREE, tex, window.__TEX);
+    return true;
+  },
+  get: n => look(n),
+  show(make, ...args) {
+    stage.clear(); root = look(make)(...args); stage.add(root); clock = 0;
+    let tris = 0; root.traverse(o => { if (o.isMesh && o.visible) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+    V.root = root; const b = new THREE.Box3().setFromObject(root);
+    return { tris, userTris: root.userData.tris, pieces: root.userData.pieces, box: [b.min.toArray(), b.max.toArray()],
+      parts: Object.keys(root.userData.parts || {}), floor: root.userData.floor || null };
+  },
+  pose(p) { if (root) root.userData.pose = p; },
+  tick(t, dt = 1 / 30) { if (root && root.userData.anim) root.userData.anim(root, t, !!(root.userData.pose && root.userData.pose.moving), dt); },
+  play(n) { if (root && root.userData.play) root.userData.play(n); },
+  run(seconds, moving = false, fps = 30) { for (let i = 0; i < seconds * fps; i++) { clock += 1 / fps; if (root) root.userData.anim(root, clock, moving, 1 / fps); } },
+  cam({ yaw = .5, pitch = .22, dist = 6, target = [0, 1, 0], fov = 36 } = {}) {
+    camera.fov = fov; const T = new THREE.Vector3(...target);
+    camera.position.set(T.x + Math.sin(yaw) * Math.cos(pitch) * dist, T.y + Math.sin(pitch) * dist, T.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+    camera.lookAt(T); camera.updateProjectionMatrix();
+  },
+  bg(hex) { scene.background = new THREE.Color(hex); },
+  showGround(on, r = 4) { ground.visible = on; ground.scale.setScalar(r); },
+  hideFx(on) { stage.traverse(o => { if (o.isMesh && o.material && o.material.blending === THREE.AdditiveBlending) o.visible = !on; }); },
+  size(w, h, r = 0) { cssW = w; cssH = h; rows = r; const ih = r || h, iw = Math.round(ih * w / h);
+    renderer.setSize(iw, ih, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); },
+  render() { renderer.render(scene, camera); return true; }
+};
+V.size(640, 480, 0); window.__ready = true;
+</script></body></html>

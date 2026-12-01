@@ -1,0 +1,5 @@
+# per-model work files stay local; the packer's inputs are kept
+*/out/*
+!*/out/game.npz
+!*/out/tile.png
+out/
