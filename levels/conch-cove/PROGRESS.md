@@ -87,5 +87,57 @@ Worth doing in `play.js` itself.
   I built it locally: no errors, and its Play shows the joystick.
 - The backdrop-band note above still stands.
 
+## Day 1c. No getting stuck, and real movement (Dec 1, 2026)
+
+**Christopher's ask:** he fell off the first stairs and got stuck. Everything should be walkable or lead
+back: cliffs force a set path, falling in water puts you back on land, a pit you can't leave pops you
+back onto the path. And get the walking mechanics right before building more map: jump while walking and
+running, a faster run, moves that chain (run up to a creature and run away), maybe a double jump.
+
+**Land (cove.js, me).**
+- The level now works out, square by square, whether Pip could walk back to the start from there.
+  Going down any drop is fine; going up he can manage 1 m (one jump). The lift counts both ways.
+- Squares that can't get back are traps, given to the game as `W.trapAt`.
+- The pocket under the first stairs is now level with the terrace beside it. Both beaches have a ramp up.
+- Trap squares went from 2,124 to 14 (wall ledges and two sand specks at the river mouth).
+  Proof: `screens/day1c-traps-map.png`.
+- The stepping blocks are left out of the traps on purpose (a jumping puzzle).
+
+**Movement (shared/play.js, a Fable 5.2 helper at high effort; I checked it on the cove).**
+- Run 8.2 m/s with a 0.15 s ease in and out; walk 3.6.
+- Real jump from standing, walking or running, keeping speed. Apex 1.35 m; running jump 5.6 m long.
+  Double jump total 2.35 m; running double jump up to 10.25 m.
+- Coyote time 0.1 s, jump buffer 0.12 s.
+- **Climb:** one jump 1.45 m at most, two jumps 2.45 m at most. 4 m and 3 m faces are never climbable
+  (300,000 random frames). Levels can read `PLAY.CLIMB`.
+- **Chains:** roll out of a run keeps 8.2 m/s; jump out of a roll from 0.36 s; attack while running is a
+  lunge; after the sword hits (0.3 s), roll, jump or walking away cancels the swing. No roll in the air.
+- **Safe return:** landing in water, on a trap square, or falling 30 m blinks 0.4 s and puts Pip on
+  `W.lastSafe`. No heart lost. A one-time message per kind, then just the blink.
+  Water is still a wall on foot; it can be jumped over in the air.
+- **Extras:** a round shadow under Pip; a flip on the second jump; jumping clear of spikes doesn't hurt.
+- The level page's Roll / Jump / Attack buttons now fire on touch-down, not lift.
+
+**Checked on the cove.**
+- Route walk: 72.2 s, no snags.
+- Joystick lean 3.4 m/s, push 8.2 m/s. D held 3.6, D double-tapped 8.2.
+- Walking off either side of the first stairs, Pip can walk out:
+  - north side: straight on, along the terrace
+  - south side: round by the new beach ramp
+- A running jump into the river: "Splash! Pip hops back onto dry land", hearts 3 to 3.
+- The builder's Play loads with no errors (the helper tested Thornbugs, chests, cracked walls, signs and
+  exits there).
+
+**Open design questions** (not urgent, for Day 9 and the polish pass):
+- A running double jump can cross the river where the far bank is lower. A river wider than 10.25 m is
+  a sure wall; wider than 5.6 m stops a single jump.
+- Hermit's Strand: with these jumps the stepping blocks probably reach it, and it is also walkable from
+  the east beach right now. If it should stay the ferry's secret, widen the water round it on Day 9.
+
+**For the coordinator.**
+- `shared/play.js` changed a lot (movement, jump physics, safe return, shadow).
+- `builder/index.html` needs a rebuild to pick all this up.
+- The Roll / Jump / Attack buttons in `builder/editor.js` could also fire on `pointerdown`.
+
 **Next.** Day 2: sculpted land in `shared/land.js`, so the cove's height grid becomes the shared format
 (smooth slopes and real decks for the bridge and arch), plus a top-down height picture.

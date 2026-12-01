@@ -2781,15 +2781,34 @@ const WORLD = (() => {
 
 /* ======================= shared/play.js =======================
    Plays a room: a follow camera you can turn and zoom, the dither fade on trees in the way, a joystick
-   (phone) or WASD (laptop) to walk and run, tap-to-walk, Attack and Roll, and Thornbugs that wander their
-   patrol box. The camera starts at the same angle as the Clover Hill test room in src/app.js.
+   (phone) or WASD (laptop) to walk and run, tap-to-walk, Jump, Attack and Roll, and Thornbugs that wander
+   their patrol box. The camera starts at the same angle as the Clover Hill test room in src/app.js.
 
    Controls (Dec 2026, Christopher's ask):
    - Phone: joystick bottom left. Lean it a little to walk, push it to the edge to run. Drag anywhere else
      on the view to turn the camera round Pip and tilt it; pinch to zoom. A quick tap still walks Pip there.
+     The page's Roll, Jump and Attack buttons call roll(), jump() and attack() here.
    - Laptop: WASD or the arrow keys walk; tap a direction twice quickly and hold it to run (Shift also runs).
-     Drag with the mouse to turn the camera, mouse wheel (or + and -) to zoom, Q and E turn it too.
-   Walking is relative to the camera: "up" on the stick is always away from the camera. */
+     Space jumps, J attacks, K rolls. Drag with the mouse to turn the camera, mouse wheel (or + and -) to
+     zoom, Q and E turn it too.
+   Walking is relative to the camera: "up" on the stick is always away from the camera.
+
+   How Pip moves (Dec 2026, "get the walking mechanics down"):
+   - Walk 3.6 m/s, run 8.2 m/s. He takes about 0.15 s to get up to speed and to stop, so he never slides.
+   - Jump is real: he leaves the ground and keeps the speed and direction he had, so a running jump goes
+     much farther than a walking one. In the air the stick steers him a little. Press Jump again in the air
+     for one more jump (he does a flip). Jump still works for a moment after walking off a ledge, and a
+     press just before landing jumps as he lands.
+   - How high: one jump lifts his feet 1.35 m, the second adds 1 m. So one jump gets him up a 1 m step and
+     two jumps up a 2 m step; the most he can ever get onto is 1.45 m and 2.45 m (PLAY.CLIMB). Nothing
+     gets him up a 2.5 m ledge, let alone a 4 m cliff. A bounce mushroom throws him as high as it always did.
+   - Moves chain. Jump while walking or running. Roll out of a run and keep the speed; point the stick to
+     roll that way. Jump out of the second half of a roll. Attack while running is a short lunge. Once the
+     sword has hit, Roll or Jump cuts the swing short, and so does simply walking away.
+     There is no roll in the air. A button pressed a moment early is remembered and done as soon as it can be.
+   - Water is a wall while Pip is on the ground. In the air he can cross over it, and landing in it sends
+     him back to the last safe spot he stood on (W.lastSafe) with a quick blink and no lost heart. The same
+     happens if he lands where the level says there is no way out (W.trapAt), or falls 30 m. */
 /* the joystick: bottom left, only on touch screens. It reports x (right) and y (forward), each -1..1. */
 const STICK = (() => {
   const CSS = `.pip-stick{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:136px;height:136px;border-radius:50%;
@@ -2818,7 +2837,20 @@ background:radial-gradient(circle,#1b241740 0 55%,#1b241766 56% 100%);box-shadow
 const PLAY = (() => {
   const V3 = THREE.Vector3, sm = x => x * x * (3 - 2 * x);
   const CAM_OFF = new V3(0, 7.5, 11), RES_H = 360, RES_W = 240;
-  const WALK = 3.6, RUN = 6.4;                            // metres per second; walking is the old speed
+  const WALK = 3.6, RUN = 8.2;                            // metres per second; walking is the old speed
+  /* ---------- how Pip moves: the numbers, in metres and seconds ---------- */
+  const GRAV = 24;                                        // how hard he is pulled down, m/s each second
+  const JUMP_H = 1.35, AIR_H = 1;                         // how high one jump lifts his feet, and how much the second jump adds
+  const LIP = .1;                                         // in the air he gets onto a ledge if his feet are within this of its top
+  const JUMP_V = Math.sqrt(2 * GRAV * JUMP_H), AIR_V = Math.sqrt(2 * GRAV * AIR_H);   // the take-off speeds that give those heights
+  const CLIMB = { one: JUMP_H + LIP, two: JUMP_H + AIR_H + LIP };   // the highest ledge he can get onto: 1.45 m with one jump, 2.45 m with two
+  const ACCEL = 55, BRAKE = 60, TURN = 85;                // speeding up, stopping, turning right round: each takes about 0.15 to 0.2 s at a run
+  const AIR_ACCEL = 10;                                   // steering in the air is gentle
+  const COYOTE = .1, BUFFER = .12;                        // Jump still works this long after walking off a ledge; a Jump pressed this early still counts
+  const ROLL_V = 5.5, ROLL_OUT = .36;                     // a roll from standing; from this far into a roll (0.62 s long) Jump may cut it short
+  const HIT_T = .26, ATK_OUT = .3;                        // the sword hits; a moment later Roll, Jump or walking away may cut the swing short
+  const LUNGE = .7, LUNGE_BRAKE = 14;                     // an attack on the move keeps this much of the speed and slides to a stop
+  const SAFE_T = .25, FALL_OUT = 30, POP_T = .4;          // on good ground this long = a safe spot; a fall this deep, or water, pops him back; the blink lasts this long
   const CAM0 = { yaw: 0, pitch: Math.atan2(7.5, 11), dist: Math.hypot(7.5, 11) };   // the old fixed angle
   const PITCH = [.12, 1.35], DIST = [5, 48];
   function create({ canvas, wrap, onTris, onHud, onMsg, onTravel, onEnter }) {
@@ -2861,7 +2893,14 @@ const PLAY = (() => {
       band(A.hills, 70, 2 * Math.PI * 70 / 4 / A.hillsAspect * .9, -2.5, 4, true, -10);
       W = ROOM.build(room, ART);
       scene.add(W.group); scene.background = new THREE.Color(W.type.sky); scene.fog = new THREE.Fog(W.type.fog, 26 * camK, 60 * camK); fogFit();
-      W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.fly = null; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
+      W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
+      // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
+      W.vel = new V3(); W.rollV = ROLL_V; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
+      W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
+      if (!W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
+      // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
+      W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 12), new THREE.MeshBasicMaterial({ color: 0x1b2417, transparent: true, opacity: .3, depthWrite: false }));
+      W.shadow.rotation.x = -Math.PI / 2; W.shadow.renderOrder = 2; W.shadow.position.set(W.pip.position.x, W.py + .04, W.pip.position.z); W.group.add(W.shadow);
       Object.defineProperties(W, { hearts: { get: () => S.hearts, set: v => S.hearts = v }, coins: { get: () => S.coins, set: v => S.coins = v }, found: { get: () => S.found } });
       // put back what this journey already changed here
       const done = S.done[W.id] ||= { items: [], chests: [], cracks: [] };
@@ -2927,30 +2966,99 @@ const PLAY = (() => {
     addEventListener('keydown', e => {
       if (!running) return; const k = e.key.toLowerCase();
       if (dirKeys[k] && !e.repeat) { const now = performance.now(); if (lastTap.dir === dirKeys[k] && now - lastTap.t < 300) keyRun = true; lastTap = { dir: dirKeys[k], t: now }; if (k.startsWith('arrow')) e.preventDefault(); }
-      keys.add(k); if (k === 'j') attack(); if (k === ' ') { jump(); e.preventDefault(); } if (k === 'k') roll();
+      keys.add(k);
+      // one press, one move: a held key does not repeat it
+      if (!e.repeat) { if (k === 'j') attack(); if (k === ' ') jump(); if (k === 'k') roll(); }
+      if (k === ' ') e.preventDefault();
       if (k === '+' || k === '=') zoom(.85); if (k === '-' || k === '_') zoom(1 / .85);
     });
     addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (!Object.keys(dirKeys).some(k => keys.has(k))) keyRun = false; });
     addEventListener('blur', () => { keys.clear(); keyRun = false; });
-    function attack() { if (!W || W.pip.userData.act) return; W.target = null; MODELS.pipPlay(W.pip, 'attack'); W.hitAt = .26; }
+    // what the stick or the keys ask for right now, turned to match the camera (forward is away from it):
+    // a direction along the ground, and whether it is a walk or a run
+    const want = { x: 0, z: 0, on: false, run: false };
+    function readWant() {
+      const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kf = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
+      let ix = stick.x, iy = stick.y, mag = Math.min(1, Math.hypot(ix, iy)), run = mag > RUN_AT;
+      if (kx || kf) { const n = Math.hypot(kx, kf); ix = kx / n; iy = kf / n; mag = 1; run = keyRun || keys.has('shift'); }
+      want.on = mag > DEAD; want.run = run;
+      if (want.on) { const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), x = ix * cy - iy * sy, z = -ix * sy - iy * cy, L = Math.hypot(x, z) || 1; want.x = x / L; want.z = z / L; }
+      return want;
+    }
+    /* ---------- the three moves: Jump, Roll, Attack ----------
+       begin() starts a move if Pip can do it this instant, and says whether he did. Moves chain: each one
+       may start from standing, walking or running, and may cut the END of another short:
+         a roll, from 0.36 s in      -> Jump (he keeps the roll's speed)
+         an attack, once it has hit  -> Roll or Jump (to get away)
+         a landing                   -> anything
+       A hurt flinch or a victory wave cannot be cut short. */
+    function begin(what) {
+      if (!W || W.intro < 1 || W.pop || W.respawn !== undefined) return false;
+      const pip = W.pip, u = pip.userData, act = u.act, at = u.actT, w = readWant();
+      const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = act === 'attack' && at >= ATK_OUT, hop = act === 'jump';
+      if (what === 'jump') {
+        if (act && !hop && !rollEnd && !hitDone) return false;
+        if (!W.air || W.coyote > 0) { W.vy = JUMP_V; W.airJumps = 1; W.takeY = W.py; W.flip = undefined; }   // off the ground (or just off a ledge)
+        else if (W.airJumps > 0) { W.airJumps--; W.vy = Math.max(W.vy, AIR_V); W.flip = 0; }                 // the one extra jump in the air, with a flip
+        else return false;
+        W.air = true; W.coyote = 0; W.airT = 0; MODELS.pipPlay(pip, 'jump'); return true;
+      }
+      if (what === 'roll') {
+        if (W.air || (act && !hop && !hitDone)) return false;                       // no roll in the air
+        if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);                            // roll the way the stick points, else the way he faces
+        W.rollV = THREE.MathUtils.clamp(Math.hypot(W.vel.x, W.vel.z), ROLL_V, RUN); // out of a run the roll keeps the run's speed
+        MODELS.pipPlay(pip, 'roll'); return true;
+      }
+      if (what === 'attack') {
+        if (act && !hop) return false;
+        if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);
+        // on the move it is a lunge: he keeps most of his speed, straight ahead, and slides to a stop as the sword lands
+        if (!W.air) { const s = Math.min(RUN, Math.hypot(W.vel.x, W.vel.z)) * LUNGE; W.vel.set(Math.sin(pip.rotation.y) * s, 0, Math.cos(pip.rotation.y) * s); }
+        W.target = null; MODELS.pipPlay(pip, 'attack'); W.hitAt = HIT_T; return true;
+      }
+      return false;
+    }
+    // a button pressed a moment too early is remembered for a short time and done as soon as Pip can
+    let wish = null;
+    function press(what) { wish = begin(what) ? null : { what, t: what === 'jump' ? BUFFER : .18 }; }
+    const attack = () => press('attack'), roll = () => press('roll'), jump = () => press('jump');
     const hud = () => onHud?.({ hearts: W.hearts, coins: W.coins, found: W.found.slice() });
     const say = m => onMsg?.(m);
     /* walls: a square is solid if it holds a wall that is still standing */
     /* a square blocks the way if a wall still stands on it, if it is water, or if its ground is higher
-       than the feet can climb: one step walking, two while jumping */
-    const solidAt = (x, z, feet, reach) => { const r = W.walls[z]; if (!r) return true; const c = r[x]; if (c === undefined || c === '#' || c === '-' || c === 'x') return true;
-      if (W.isWater(x, z)) return true; return feet !== undefined && W.surfAt(x, z) > feet + reach; };
-    function pushOut(p, rad, feet, reach) {
+       than the feet can climb. Water only blocks on the ground: in the air (`over`) Pip may cross it. */
+    const solidAt = (x, z, feet, reach, over) => { const r = W.walls[z]; if (!r) return true; const c = r[x]; if (c === undefined || c === '#' || c === '-' || c === 'x') return true;
+      if (!over && W.isWater(x, z)) return true; return feet !== undefined && W.surfAt(x, z) > feet + reach; };
+    function pushOut(p, rad, feet, reach, over) {
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-        const x = cx + i, z = cz + j; if (x < 0 || z < 0 || x >= W.size[0] || z >= W.size[1] || !solidAt(x, z, feet, reach)) continue;
+        const x = cx + i, z = cz + j; if (x < 0 || z < 0 || x >= W.size[0] || z >= W.size[1] || !solidAt(x, z, feet, reach, over)) continue;
         const nx = THREE.MathUtils.clamp(p.x, x, x + 1), nz = THREE.MathUtils.clamp(p.z, z, z + 1), dx = p.x - nx, dz = p.z - nz, dd = Math.hypot(dx, dz);
         if (dd < rad) { if (dd > 1e-5) { p.x = nx + dx / dd * rad; p.z = nz + dz / dd * rad; } else { p.z = z + 1 + rad; } }
       }
     }
+    /* ---------- the safe return ----------
+       W.lastSafe is the last spot Pip was on good ground for a quarter of a second: on his feet (standing,
+       walking or running), not in the air or mid-roll, not on water, not on something that is moving (a
+       lift), not at the very brink of a drop or of water, and not where the level's own W.trapAt(x, z)
+       says "no way back to the path from here".
+       popBack() blinks the screen and puts him there: no lost heart. A few older spots are kept too, in case
+       the newest has moved away since (he stood on a lift) or is no good any more. */
+    const veil = document.createElement('div');   // the blink: a cream sheet over the view, clear except during a pop back
+    veil.style.cssText = 'position:absolute;inset:0;background:#fff8ee;opacity:0;pointer-events:none;z-index:1';
+    wrap?.append(veil);
+    const goodSpot = s => s && !W.isWater(Math.floor(s.x), Math.floor(s.z)) && !W.trapAt?.(s.x, s.z) && Math.abs(W.surfAt(s.x, s.z) - s.y) < .1;
+    function safeSpot() { for (const s of [W.lastSafe, ...W.safeLog.slice().reverse()]) if (goodSpot(s)) return s; const st = { x: W.start.x, y: W.surfAt(W.start.x, W.start.z), z: W.start.z }; return goodSpot(st) ? st : null; }
+    const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.' };
+    function popBack(why = 'trap') {
+      if (!W || W.pop) return false; const to = safeSpot(); if (!to) return false;
+      W.pop = { t: 0, to: { x: to.x, y: to.y, z: to.z }, why, moved: false }; W.target = null; W.knock = null; wish = null;
+      if (!W.told[why]) { W.told[why] = true; say(POP_SAY[why]); }   // explained once per room, then it is only the blink
+      return true;
+    }
     const NAMES = PIECES.ITEMS;
     function hurt(from) {
-      if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt');
+      if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt'); W.vel.set(0, 0, 0);
       const k = new V3().subVectors(W.pip.position, from).setY(0); if (k.lengthSq() < 1e-4) k.set(0, 0, 1); W.knock = k.normalize().multiplyScalar(5);
       if (W.hearts <= 0) { W.hearts = 0; W.respawn = .6; say('Ouch! Pip gets back up where he came in'); }
       hud();
@@ -2961,8 +3069,6 @@ const PLAY = (() => {
       else { W.found.push(k); say('Found the ' + NAMES[k] + '!'); MODELS.pipPlay(W.pip, 'victory'); }
       hud();
     }
-    function roll() { if (!W || W.pip.userData.act || W.air) return; MODELS.pipPlay(W.pip, 'roll'); }
-    function jump() { if (!W || W.pip.userData.act || W.air || W.intro < 1) return; W.jumpFwd = W.lastMoving; MODELS.pipPlay(W.pip, 'jump'); }
     function spawnMarker(p) {
       if (!marker) { const b = new MODELS.B(1); b.add(new THREE.RingGeometry(.25, .4, 6), 0xffe27a, { rot: [-Math.PI / 2, 0, 0], vary: 0 }); marker = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); }
       marker.position.copy(p).setY(.06); marker.userData.t = 0; W.group.add(marker);
@@ -2971,47 +3077,88 @@ const PLAY = (() => {
     /* ---------- the loop ---------- */
     function segDist(p, a, b) { const ab = tmpV.subVectors(b, a); const t = THREE.MathUtils.clamp(new V3().subVectors(p, a).dot(ab) / ab.lengthSq(), 0, 1); return p.distanceTo(a.clone().addScaledVector(ab, t)); }
     const turnTo = (o, v, k) => { const want = Math.atan2(v.x, v.z); o.rotation.y += Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)) * k; };
+    // moves a speed toward the wanted speed by at most `by`, in a straight line: this is the short ease in and out
+    function ease(v, x, z, by) { const ex = x - v.x, ez = z - v.z, L = Math.hypot(ex, ez); if (L <= by) { v.x = x; v.z = z; } else { v.x += ex / L * by; v.z += ez / L * by; } }
     function step(dt, t) {
-      const pip = W.pip, [rw, rd] = W.size; let moving = false;
-      const act = pip.userData.act;
+      const pip = W.pip, u = pip.userData, vel = W.vel, [rw, rd] = W.size;
+      if (wish && (begin(wish.what) || (wish.t -= dt) <= 0)) wish = null;      // try the remembered button press again
+      const act = u.act, at = u.actT;
       const fwdV = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
-      if (act === 'roll') { pip.position.addScaledVector(fwdV, 5.5 * dt); W.target = null; }
-      if (act === 'jump' && W.jumpFwd) pip.position.addScaledVector(fwdV, 3.4 * dt);
-      if (W.fly) pip.position.addScaledVector(W.fly, dt);
-      if (act && act !== 'roll') W.target = null;
-      // the stick or the keys, turned to match the camera: forward is away from the camera
-      const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kf = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
-      let ix = stick.x, iy = stick.y, mag = Math.min(1, Math.hypot(ix, iy)), run = mag > RUN_AT;
-      if (kx || kf) { const n = Math.hypot(kx, kf); ix = kx / n; iy = kf / n; mag = 1; run = keyRun || keys.has('shift'); }
-      W.running = false;
-      if (mag > DEAD) {
-        W.target = null;
-        if (!act) {
-          const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), d = tmpV.set(ix * cy - iy * sy, 0, -ix * sy - iy * cy).normalize();
-          pip.position.addScaledVector(d, (run ? RUN : WALK) * dt); turnTo(pip, d, Math.min(1, dt * 14)); moving = true; W.running = run;
-        }
-      } else if (W.target) {
-        const d = tmpV.subVectors(W.target, pip.position).setY(0), L = d.length();
-        if (L > .15) { d.normalize(); pip.position.addScaledVector(d, Math.min(L, WALK * dt)); turnTo(pip, d, Math.min(1, dt * 14)); moving = true; }
-        else W.target = null;
+      if (act && act !== 'roll' && act !== 'jump') W.target = null;
+      // where Pip is asked to go: the stick or the keys first, else the tapped spot. (dx, dz) is the way, sp the speed.
+      const w = readWant(); let dx = 0, dz = 0, sp = 0;
+      if (w.on) { W.target = null; dx = w.x; dz = w.z; sp = w.run ? RUN : WALK; }
+      else if (W.target) {
+        const tx = W.target.x - pip.position.x, tz = W.target.z - pip.position.z, L = Math.hypot(tx, tz);
+        if (L > .15) { dx = tx / L; dz = tz / L; sp = Math.min(WALK, L * 10); } else W.target = null;
       }
-      if (W.knock) { pip.position.addScaledVector(W.knock, dt); W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
+      // he is free to steer when no move is playing, during a jump, and once an attack has hit
+      const free = !act || act === 'jump' || (act === 'attack' && at >= ATK_OUT);
+      if (W.pop) vel.set(0, 0, 0);
+      else if (act === 'roll') vel.copy(fwdV).multiplyScalar(W.rollV);                                   // a roll goes straight, at the speed it started with
+      else if (W.air) { if (sp && free) { ease(vel, dx * sp, dz * sp, AIR_ACCEL * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 8)); } }   // in the air he keeps his speed; the stick only nudges it
+      else if (sp && free) {
+        ease(vel, dx * sp, dz * sp, (vel.x * dx + vel.z * dz < 0 ? TURN : ACCEL) * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 14));
+        if (act === 'attack') u.actT += dt * 2;                                                         // walking away after a hit hurries the rest of the swing
+      }
+      else ease(vel, 0, 0, (act === 'attack' ? LUNGE_BRAKE : BRAKE) * dt);                                // no push on the stick: stop (an attack's lunge slides a little)
       W.ouch = Math.max(0, W.ouch - dt);
-      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); W.py = W.surfAt(W.start.x, W.start.z); W.air = false; W.fly = null; S.hearts = 3; hud(); W.camPos.copy(pip.position); W.target = null; W.knock = null; } }
-      for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
-      for (const c of W.chests) if (c.m.visible) { const dx = pip.position.x - c.m.position.x, dz = pip.position.z - c.m.position.z, dd = Math.hypot(dx, dz); if (dd < .95 && dd > 0) { pip.position.x = c.m.position.x + dx / dd * .95; pip.position.z = c.m.position.z + dz / dd * .95; } }
-      pushOut(pip.position, .35, W.py, W.air ? .15 : act === 'jump' ? 1.05 : .55);
-      pip.position.x = THREE.MathUtils.clamp(pip.position.x, .4, rw - .4); pip.position.z = THREE.MathUtils.clamp(pip.position.z, .4, rd - .4);
-      // up and down: steps are walked, ledges are fallen off, bounce mushrooms throw Pip high
+      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); W.py = W.surfAt(W.start.x, W.start.z); W.air = false; W.vy = 0; vel.set(0, 0, 0); W.airJumps = 1; W.flip = undefined; S.hearts = 3; hud(); W.camPos.copy(pip.position).setY(W.py); W.target = null; W.knock = null; } }
+      // (ax, az) is where he would get to this frame with nothing in the way: his own speed, plus any knock back
+      const x0 = pip.position.x, z0 = pip.position.z, ax = x0 + (vel.x + (W.knock ? W.knock.x : 0)) * dt, az = z0 + (vel.z + (W.knock ? W.knock.z : 0)) * dt;
+      if (W.knock) { W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
+      // on the ground he steps up 0.55 m. In the air he gets onto a ledge once his feet have nearly cleared it (LIP);
+      // while he is still above where he took off he also gets onto the small steps he could have walked up from there.
+      const reach = !W.air ? .55 : W.py >= W.takeY - .01 ? Math.max(LIP, W.takeY + .55 - W.py) : LIP;
+      // he goes there in hops of a quarter of a metre at most, each one checked against trees, chests and walls,
+      // so that even on a slow frame a fast run or roll cannot slip through a wall
+      const hops = W.pop ? 0 : Math.max(1, Math.ceil(Math.hypot(ax - x0, az - z0) / .25));   // (during a pop back he is held still)
+      for (let h = 0; h < hops; h++) {
+        pip.position.x += (ax - x0) / hops; pip.position.z += (az - z0) / hops;
+        for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
+        for (const c of W.chests) if (c.m.visible) { const dx = pip.position.x - c.m.position.x, dz = pip.position.z - c.m.position.z, dd = Math.hypot(dx, dz); if (dd < .95 && dd > 0) { pip.position.x = c.m.position.x + dx / dd * .95; pip.position.z = c.m.position.z + dz / dd * .95; } }
+        pushOut(pip.position, .35, W.py, reach, W.air);
+        pip.position.x = THREE.MathUtils.clamp(pip.position.x, .4, rw - .4); pip.position.z = THREE.MathUtils.clamp(pip.position.z, .4, rd - .4);
+      }
+      // whatever he ran into takes that part of his speed away, so he does not keep "running" inside a wall
+      if (dt > 0 && hops) { const cx = (pip.position.x - ax) / dt, cz = (pip.position.z - az) / dt; if (cx || cz) { const s0 = Math.hypot(vel.x, vel.z); vel.x += cx; vel.z += cz; const s1 = Math.hypot(vel.x, vel.z); if (s1 > s0) vel.multiplyScalar(s0 / s1); } }
+      // up and down: steps are walked, ledges are fallen off, jumps rise and fall, bounce mushrooms throw Pip high
       const g0 = W.surfAt(pip.position.x, pip.position.z);
-      if (W.air) { W.vy -= 24 * dt; W.py += W.vy * dt; if (W.py <= g0) { W.py = g0; W.air = false; W.vy = 0; W.fly = null; } }
-      else if (g0 < W.py - .6) { W.air = true; W.vy = 0; }
+      if (W.pop) {
+        // the pop back: the view blinks to cream, Pip is moved while nothing can be seen, the view clears again
+        const P = W.pop; P.t += dt; if (P.why === 'water' && !P.moved) W.py -= dt * 1.6;                 // he sinks a little into the water first
+        if (!P.moved && P.t >= POP_T / 2) { P.moved = true; pip.position.set(P.to.x, 0, P.to.z); W.py = W.surfAt(P.to.x, P.to.z); W.air = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; W.safeT = 0; u.act = null; W.camPos.set(P.to.x, W.py, P.to.z); }
+        veil.style.opacity = Math.max(0, 1 - Math.abs(P.t - POP_T / 2) / (POP_T / 2)).toFixed(2);
+        if (P.t >= POP_T) { W.pop = null; veil.style.opacity = 0; }
+      }
+      else if (W.air) {
+        W.coyote = Math.max(0, W.coyote - dt); W.airT += dt;
+        W.py += W.vy * dt - .5 * GRAV * dt * dt; W.vy -= GRAV * dt;                                      // the same jump height at any frame rate
+        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { W.air = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
+        else if (!u.act && W.airT > .2) MODELS.pipPlay(pip, 'jump');                                     // a long drop uses the jump's falling pose
+        if (W.lastSafe && W.py < W.lastSafe.y - FALL_OUT) popBack('fall');
+      }
+      else if (g0 < W.py - .6) { W.air = true; W.vy = 0; W.coyote = COYOTE; W.airT = 0; W.takeY = W.py; }   // walked off a ledge: Jump still works for a moment
       else W.py += (g0 - W.py) * Math.min(1, dt * 14);
       for (const b of W.bounces) {
         b.t = Math.max(0, b.t - dt); const sq = b.m.userData.squash; if (sq) sq.scale.y = 1 - Math.sin(Math.min(1, b.t / .3) * Math.PI) * .35;
-        if (!W.air && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; b.t = .3; W.fly = fwdV.clone().multiplyScalar(W.lastMoving ? 3.2 : 0); W.target = null; MODELS.pipPlay(pip, 'jump'); }
+        // a bounce mushroom throws him as high as before; that throw uses up the extra jump, so a mushroom never reaches higher than it did
+        if (!W.air && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
       }
+      // touching down on water, or where the level says there is no way out, sends him back
+      if (!W.air && !W.pop) { if (W.isWater(Math.floor(pip.position.x), Math.floor(pip.position.z))) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
+      // remember where he is once he has been on good, still ground for a quarter of a second
+      { const key = Math.floor(pip.position.x) + Math.floor(pip.position.z) * 4096, lifted = key === W.gKey && Math.abs(g0 - W.gLast) > 1e-4; W.gKey = key; W.gLast = g0;
+        // (and not at the very brink: a third of a metre every way must also be dry ground with no drop)
+        const px = pip.position.x, pz = pip.position.z, firm = (x, z) => !W.isWater(Math.floor(x), Math.floor(z)) && !W.trapAt?.(x, z) && W.surfAt(x, z) > g0 - .6;
+        const good = !W.air && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
+        W.safeT = good ? W.safeT + dt : 0;
+        if (W.safeT >= SAFE_T) { const s = W.lastSafe ||= {}; s.x = pip.position.x; s.y = g0; s.z = pip.position.z;
+          const o = W.safeLog[W.safeLog.length - 1]; if (!o || Math.hypot(o.x - s.x, o.z - s.z) > 2) { W.safeLog.push({ x: s.x, y: s.y, z: s.z }); if (W.safeLog.length > 8) W.safeLog.shift(); } } }
+      const spd = Math.hypot(vel.x, vel.z), moving = !W.pop && (spd > .5 || (sp > 0 && free && act !== 'roll'));
+      W.running = spd > WALK + .5;
       pip.position.y = W.py;
+      W.shadow.position.set(pip.position.x, g0 + .04, pip.position.z); W.shadow.scale.setScalar(THREE.MathUtils.clamp(1 - (W.py - g0) / 8, .5, 1));   // smaller the higher he is
       for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; say('The sign says: “' + sg.text + '”'); }
       for (const sp of W.spinners) sp.rotation.z += dt * 1.1;
       for (const f of W.flames) f.scale.set(1 + Math.sin(t * 17) * .08, 1 + Math.sin(t * 23 + 1) * .15, 1 + Math.sin(t * 19) * .08);
@@ -3046,11 +3193,17 @@ const PLAY = (() => {
         const ph = (t + tr.phase) % 3, want = ph > 1.75 && ph < 2.75 ? 1 : 0;
         tr.up = THREE.MathUtils.lerp(tr.up, want, Math.min(1, dt * (want ? 18 : 6)));
         tr.m.userData.spikes.position.y = -.48 + tr.up * .48 + (ph > 1.35 && ph < 1.75 ? Math.sin(t * 60) * .02 + .06 : 0);
-        if (tr.up > .6 && Math.abs(pip.position.x - tr.x) < .62 && Math.abs(pip.position.z - tr.z) < .62 && pip.userData.act !== 'roll') hurt(new V3(tr.x, 0, tr.z));
+        if (tr.up > .6 && Math.abs(pip.position.x - tr.x) < .62 && Math.abs(pip.position.z - tr.z) < .62 && W.py - tr.m.position.y < .5 && pip.userData.act !== 'roll') hurt(new V3(tr.x, 0, tr.z));   // jumped clear over, or rolling: no hurt
       }
-      // the run cycle has one speed, so walking plays it a little slower and running a lot faster
-      W.gait = (W.gait ?? t) + dt * (!moving ? 1 : W.running ? 1.55 : 1);
+      // the run cycle has one speed, so it plays faster the faster Pip goes: 1x at a walk, up to 1.9x at a full run
+      W.gait = (W.gait ?? t) + dt * (!moving ? 1 : 1 + .9 * THREE.MathUtils.clamp((spd - WALK) / (RUN - WALK), 0, 1));
+      // in the air the jump's pose follows the real jump: tucked on the way up, legs out on the way down
+      if (W.air && u.act === 'jump') u.actT = (W.vy > 0 ? .35 - .27 * Math.min(1, W.vy / JUMP_V) : .35 + .3 * Math.min(1, -W.vy / JUMP_V)) - dt;   // (anim adds dt back)
       pip.userData.anim(pip, W.gait, moving, dt);
+      // the model's own jump lifts the body 0.9 m as a pretend hop. The jump is real now, so that lift is taken out again.
+      if (u.act === 'jump') u.rig.position.y = 0;
+      // the second jump is a forward flip round the belly (0.9 m up, the same point a roll turns round)
+      if (W.flip !== undefined) { W.flip += dt; const a = sm(Math.min(1, W.flip / .42)) * Math.PI * 2; u.rig.rotation.x = a; u.rig.position.set(0, .9 - .9 * Math.cos(a), -.9 * Math.sin(a)); if (W.flip >= .42) W.flip = undefined; }
       // Thornbugs: wander inside the patrol box, chase Pip when he comes close, give up when he leaves the box
       let engaged = null, best = 7;
       for (const f of W.foes) {
@@ -3088,7 +3241,9 @@ const PLAY = (() => {
         if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
       }
       // follow camera, turned and zoomed by the player; on arrival it first swoops down from straight above, like the map coming to life
-      W.camPos.lerp(pip.position, Math.min(1, dt * (W.running ? 7 : 4)));
+      // (a hop barely lifts the camera; a climb or a long fall is followed)
+      { const ck = Math.min(1, dt * (W.running ? 7 : 4)), cy = W.air && Math.abs(W.py - W.camPos.y) < 2 ? Math.min(1, dt * 1.2) : ck;
+        W.camPos.x += (pip.position.x - W.camPos.x) * ck; W.camPos.z += (pip.position.z - W.camPos.z) * ck; W.camPos.y += (W.py - W.camPos.y) * cy; }
       for (const [kk, s] of [['q', 1], ['e', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
       const cp = Math.cos(cam.pitch), R = cam.dist * camK;
       camera.position.set(W.camPos.x + Math.sin(cam.yaw) * cp * R, W.camPos.y + Math.sin(cam.pitch) * R, W.camPos.z + Math.cos(cam.yaw) * cp * R);
@@ -3129,7 +3284,7 @@ const PLAY = (() => {
       requestAnimationFrame(tick);
     }
     function start() { if (running) return; running = true; last = 0; resize(); requestAnimationFrame(tick); }
-    function stop() { running = false; drag = null; ptrs.clear(); keys.clear(); keyRun = false; setStick(0, 0); }
+    function stop() { running = false; drag = null; ptrs.clear(); keys.clear(); keyRun = false; setStick(0, 0); wish = null; veil.style.opacity = 0; }
     /* a small picture of a model, for the builder's map and menus */
     function snapshot(obj, { px = 96, half = 2, tilt = 90, lookY = 0 } = {}) {
       const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l); s.add(obj);
@@ -3142,9 +3297,9 @@ const PLAY = (() => {
       cx.putImageData(id, 0, 0); return c;
     }
     STICK.mount(wrap, setStick);
-    return { load, playWorld, start, stop, attack, roll, jump, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
+    return { load, playWorld, start, stop, attack, roll, jump, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
   }
-  return { create, CAM_OFF, CAM0, WALK, RUN };
+  return { create, CAM_OFF, CAM0, WALK, RUN, CLIMB, JUMP_H, AIR_H };
 })();
 
 /* ======================= levels/conch-cove/cove.js =======================
@@ -3208,9 +3363,11 @@ const COVE = (() => {
     [[26.5, 78], [26.5, 66], 6, 10],      // up to the bridge terrace
     [[70.5, 54], [70.5, 45], 10, 13],     // up to the mill shelf
     [[34.5, 54], [34.5, 44], 10, 14],     // up to the west bank by the pool (side trip)
-    [[26, 37.5], [15, 37.5], 14, 18]      // up onto the side ledge (the sluice crank, Day 8)
+    [[26, 37.5], [15, 37.5], 14, 18],     // up onto the side ledge (the sluice crank, Day 8)
+    [[37.5, 96], [37.5, 85], 3, 6],       // the west beach up to the lower terrace
+    [[74.5, 89], [74.5, 79], 2, 6]        // the east beach up to the lower terrace
   ];
-  const PATHS = [[[8, 120], [14.5, 105]], [[24.5, 84], [26.5, 78]], [[26.5, 66], [26.5, 60], [46, 60]], [[66, 60], [70.5, 54]], [[70.5, 45], [78, 36], [82.5, 30.5]]];
+  const PATHS = [[[8, 120], [14.5, 105]], [[37.5, 96], [37.5, 100]], [[24.5, 84], [26.5, 78]], [[26.5, 66], [26.5, 60], [46, 60]], [[66, 60], [70.5, 54]], [[70.5, 45], [78, 36], [82.5, 30.5]]];
   // the way Pip walks from the bluff to the top of the arch (also the walk-time test)
   const ROUTE = [[8, 120], [14.5, 105], [14.5, 95], [24.5, 95], [24.5, 84], [26.5, 78], [26.5, 66], [26.5, 60], [46, 60], [66, 60], [70.5, 54], [70.5, 45],
     [78, 36], [82.5, 30.5], 'lift', [88, 30.5], [91, 10], [91, 4.6], [48, 4.6], [48, 7]];
@@ -3232,6 +3389,7 @@ const COVE = (() => {
     if (east && b === 0) h = 18;
     if (!east && b <= 1 && cx < 22) { h += 4; k = KIND.ledge; }                    // the upper west terraces
     if (east && b === 3 && cz > 84) { h = 2; k = KIND.beach; }                     // the east beach
+    if (!east && b === 4 && cx < 27) { h = 6; k = KIND.grass; }                     // under the first stairs: part of the terrace, not a pit
     if (cx < BLUFF.x1 + wob(cz, 5) && cz > BLUFF.z0 + wob(cx, 6)) { h = BLUFF.h; k = KIND.grass; }
     if (cz > 124 && cx > 44) { h = 2; k = KIND.rock; }
     G[i] = h; KD[i] = k;
@@ -3295,6 +3453,45 @@ const COVE = (() => {
     return onLiftCell(x, z) ? lift.y : WALK[I(x, z)];
   }
   const isWater = (x, z) => x >= 0 && z >= 0 && x < W && z < D && WET[I(x, z)] === 1 && !isDeck(x + .5, z + .5) && !onLiftCell(x, z);
+
+  /* ---------------- no dead ends ----------------
+     Work out, square by square, whether Pip standing there could ever walk (or jump, or ride the lift) back
+     to the start. Going down any drop is fine; going up he can manage CLIMB metres. A square that can't get
+     back is a trap: the game pops Pip back to his last safe spot if he lands on one (shared/play.js). */
+  const CLIMB = 1.0;
+  const onStep = i => { const x = i % W, z = (i - x) / W; return STEPS.some(([sx, sz]) => x >= sx - 1 && x < sx + 1 && z >= sz - 1 && z < sz + 1); };
+  const BACK = new Uint8Array(W * D), TRAP = new Uint8Array(W * D);
+  const standable = i => WALK[i] < BLOCK && (!WET[i] || isDeck((i % W) + .5, Math.floor(i / W) + .5));
+  function findTraps() {
+    BACK.fill(0); TRAP.fill(0);
+    const liftCells = [], landing = [];
+    each((x, z, cx, cz, i) => { if (onLiftCell(x, z)) liftCells.push(i); if (x === LIFT.x1 && z >= LIFT.z0 && z < LIFT.z1) landing.push(i); });
+    // search backwards from the start: square a joins if Pip could step from a onto a square already known to get back
+    const s0 = I(Math.floor(START.x), Math.floor(START.z)), q = [s0]; BACK[s0] = 1;
+    const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const join = (a, b) => { if (!BACK[a] && standable(a) && WALK[b] <= WALK[a] + CLIMB + 1e-3) { BACK[a] = 1; q.push(a); } };
+    for (let h = 0; h < q.length; h++) {
+      const b = q[h], x = b % W, z = (b - x) / W;
+      for (const [dx, dz] of N4) { const nx = x + dx, nz = z + dz; if (nx >= 0 && nz >= 0 && nx < W && nz < D) join(I(nx, nz), b); }
+      // the lift joins the shelf and the landing on the rim, both ways
+      if (liftCells.includes(b)) for (const a of landing) if (!BACK[a]) { BACK[a] = 1; q.push(a); }
+      if (landing.includes(b)) for (const a of liftCells) if (!BACK[a]) { BACK[a] = 1; q.push(a); }
+    }
+    for (let i = 0; i < W * D; i++) if (standable(i) && !BACK[i] && !onStep(i)) TRAP[i] = 1;   // the stepping blocks are a jumping puzzle, not a trap
+  }
+  findTraps();
+  const trapAt = (x, z) => { x = Math.floor(x); z = Math.floor(z); return x >= 0 && z >= 0 && x < W && z < D && TRAP[I(x, z)] === 1; };
+  // the traps grouped into patches, biggest first (for fixing the land, and for the proof picture)
+  function trapPatches() {
+    const seen = new Uint8Array(W * D), out = [];
+    for (let i = 0; i < W * D; i++) if (TRAP[i] && !seen[i]) {
+      const q = [i]; seen[i] = 1; let n = 0, sx = 0, sz = 0, lo = 1e9, hi = -1e9;
+      for (let h = 0; h < q.length; h++) { const c = q[h], x = c % W, z = (c - x) / W; n++; sx += x; sz += z; lo = Math.min(lo, WALK[c]); hi = Math.max(hi, WALK[c]);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D) continue; const k = I(nx, nz); if (TRAP[k] && !seen[k]) { seen[k] = 1; q.push(k); } } }
+      out.push({ squares: n, x: Math.round(sx / n), z: Math.round(sz / n), low: +lo.toFixed(1), high: +hi.toFixed(1) });
+    }
+    return out.sort((a, b) => b.squares - a.squares);
+  }
 
   /* ---------------- the material: flat facets, pixel grain, and the see-through tube to Pip ---------------- */
   function landMat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14 } = {}) {
@@ -3465,7 +3662,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     pip.position.set(st.x, surfCell(st.x, st.z), st.z); pip.rotation.y = (180 - st.face) * Math.PI / 180; g.add(pip);
     built = { liftM, wheel, land, water };
     return { group: g, grounds: [land, water, pieces, liftM], occluders: [], solids: [], foes: [], pip, items: [], chests: [], traps: [], cracks: [], exits: [{ side: 'w', at: 103, w: 6 }],
-      bounces: [], signs: [], spinners: [], flames: [], water: new THREE.Texture(), surfAt: surfCell, isWater, levelAt: () => 0, id: 'conch-cove', name: 'Conch Cove',
+      bounces: [], signs: [], spinners: [], flames: [], water: new THREE.Texture(), surfAt: surfCell, isWater, trapAt, levelAt: () => 0, id: 'conch-cove', name: 'Conch Cove',
       walls: Array.from({ length: D }, () => Array(W).fill('.')), size: [W, D], type: TYPE, start: st, tris: ROOM.countTris(g) };
   }
   /* the lift: step on at the bottom and it climbs the canyon wall; step off at the top and it comes back down */
@@ -3482,7 +3679,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
   const room = () => ({ cove: true, format: 'pip-room', version: 1, id: 'conch-cove', name: 'Conch Cove', type: 'clover_meadow', size: [W, D], start: { ...START } });
   // plug into the shared loader: a room marked `cove` is built here, every other room as before
   const plain = ROOM.build; ROOM.build = (r, ART) => r.cove ? build(r, ART) : plain(r, ART);
-  return { W, D, G, WALK, WET, KD, KIND, ROUTE, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift, room, update, surfCell, isWater, get built() { return built; } };
+  return { W, D, G, WALK, WET, KD, KIND, TRAP, BACK, trapAt, trapPatches, ROUTE, CONCHS, PINS, ARCH, MILL, LIFT, BRIDGE, lift, room, update, surfCell, isWater, get built() { return built; } };
 })();
 
 /* ======================= levels/conch-cove/page.js =======================
@@ -3529,7 +3726,10 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  $('atkBtn').onclick = () => game.attack(); $('jumpBtn').onclick = () => game.jump(); $('rollBtn').onclick = () => game.roll();
+  // the buttons fire the moment a thumb touches them, not when it lifts, so Jump feels instant
+  for (const [id, act] of [['atkBtn', () => game.attack()], ['jumpBtn', () => game.jump()], ['rollBtn', () => game.roll()]]) {
+    const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); act(); }); b.addEventListener('keydown', e => { if (e.key === 'Enter') act(); });
+  }
   window.COVE_TEST = { game, COVE, get stats() { return { tris, calls, fps }; } };
 }
 

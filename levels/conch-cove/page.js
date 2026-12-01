@@ -42,6 +42,9 @@
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  $('atkBtn').onclick = () => game.attack(); $('jumpBtn').onclick = () => game.jump(); $('rollBtn').onclick = () => game.roll();
+  // the buttons fire the moment a thumb touches them, not when it lifts, so Jump feels instant
+  for (const [id, act] of [['atkBtn', () => game.attack()], ['jumpBtn', () => game.jump()], ['rollBtn', () => game.roll()]]) {
+    const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); act(); }); b.addEventListener('keydown', e => { if (e.key === 'Enter') act(); });
+  }
   window.COVE_TEST = { game, COVE, get stats() { return { tris, calls, fps }; } };
 }
