@@ -1,5 +1,5 @@
 /* ======================= COVEFOLK: Conch Cove folk: Odo the otter miller, Snapclaw the sandstone hermit crab, Shellback the ferry turtle
-   Every model here was fitted to Christopher's reference art (the C1, C2 and C3 sheets), sculpted dense (6,542,256 triangles for the group),
+   Every model here was fitted to Christopher's reference art (the C1, C2 and C3 sheets), sculpted dense (6,540,750 triangles for the group),
    painted from the art and baked onto these faceted game shapes and ONE shared atlas (nearest filtering).
    The atlas alpha is a glow mask (255 = none, 55 = full), raised by each material's uGlow.
    Built one model at a time (models/covefolk/<model>/), then packed together by tools/epic/pack.py.
@@ -9,7 +9,7 @@
    userData.pose (set by the proof scripts) freezes a frame: { t, still, act, at, ... }.
    makeOdo(): otter miller NPC, 2.7 m to the hat top; parts body, head, hat, armL (holds the sack rope), armR, legL, legR, tail, sack, flag (hidden except in its one-shot); no floor; one-shots wave, talk, nod, flag
    makeSnapclaw(): shell block 1.2 m wide, 1.34 m tall standing; pieces shell, gap, body, eyes, claws + pincer fingers, 8 legs; no floor; one-shots popout, pinch, hurt; walk = sideways scuttle; userData.setTucked(bool)
-   makeShellback(): ferry turtle, 3.5 m nose to tail, deck top 1.29 m above the belly; parts body (shell, deck, rail, mast, crate, blanket, straps), head, ffll, fflr, rfll, rflr, lamp (swings, glass glows), pennant (flutters); floor { y 1.29, r 0.82, part body }; waterline 0.87; one-shots dive, surface
+   makeShellback(): ferry turtle, 3.5 m nose to tail, deck top 1.29 m above the belly; parts body (shell, deck, rail, mast, crate, blanket, straps), head, ffll, fflr, rfll, rflr, lamp (swings, glass glows), pennant (flutters); floor { y 1.29, r 0.82, part body }; waterline 0.91; one-shots dive, surface
 ======================= */
 let COVEFOLK_ATLAS = null, COVEFOLK_P = null, COVEFOLK_RIG = null;
 function covefolkInit() {
@@ -375,6 +375,6 @@ const COVEFOLK_LIST = [
     note: "Odo the otter miller, flour sack on his back; the flag one-shot is for when Pip blows the first conch." },
   { key: "snapclaw", label: "Snapclaw, sandstone hermit crab (foe)", make: makeSnapclaw, get tris() { return covefolkTris(covefolkNames("snapclaw")); }, acts: ["popout", "pinch", "hurt"], walk: true, budget: 2000,
     note: "A hermit crab under a sandstone block: tucked in it looks like a plain cove stepping block; it pops out, scuttles sideways and pinches." },
-  { key: "shellback", label: "Shellback the ferry turtle", make: makeShellback, get tris() { return covefolkTris(covefolkNames("shellback")); }, acts: ["dive", "surface"], walk: true, budget: 4000,
+  { key: "shellback", label: "Shellback the ferry turtle", make: makeShellback, get tris() { return covefolkTris(covefolkNames("shellback")); }, acts: ["dive", "surface"], budget: 4000,
     note: "Shellback the ferry turtle: Pip rides the round plank deck; swim = slow flipper strokes, dive sinks the deck just under the water and comes back." }
 ];

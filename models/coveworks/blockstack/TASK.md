@@ -10,3 +10,4 @@
 - Atlas tile: 256 x 256
 - Moves and parts: static. Each block is its own piece so the level can reuse the arrangement.
 - Closest finished examples: models/builds
+- Snapclaw (models/covefolk/snapclaw, read-only) hides among THESE blocks (the stepping block is a low slab). Its tucked block is about 1.2 m wide and 0.85 m tall with colours from the stepping-block drawing. Paint yours faithfully from your own drawing, then add a picture of your stack beside a tucked Snapclaw (packed build: models/covefolk/covefolk.js + covefolk.tex.json, makeSnapclaw, userData.setTucked(true)) and report the size and colour difference.

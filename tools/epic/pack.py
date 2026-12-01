@@ -22,16 +22,28 @@ OUTD = GD + ONLY + '/out/test/' if ONLY else GD
 ready = [m for m in order if os.path.exists(GD + m + '/out/game.npz') and os.path.exists(GD + m + '/out/tile.png') and os.path.exists(GD + m + '/meta.json')]
 skipped = [m for m in order if m not in ready]
 tiles = {m: Image.open(GD + m + '/out/tile.png').convert('RGBA') for m in ready}
+# --tile model=size,model=size: shrink a model's tile at pack time (UVs are 0..1 inside the tile, so nothing else changes)
+for kv in [s for s in opt('--tile').split(',') if '=' in s]:
+    k, v = kv.split('='); v = int(v)
+    if k in tiles and tiles[k].width > v: tiles[k] = tiles[k].resize((v, v), Image.LANCZOS)
 # shelf-pack the tiles, biggest first, into a width that holds the biggest tile (min 512); tiles keep 0 gap (each is already dilated)
 srt = sorted(ready, key=lambda m: -tiles[m].height * 10000 - tiles[m].width)
-W = max([512] + [t.width for t in tiles.values()])
-W = max(W, int(2 ** np.ceil(np.log2(max(1, np.sqrt(sum(t.width * t.height for t in tiles.values())))))))
-place, x, y, sh = {}, 0, 0, 0
-for m in srt:
-    t = tiles[m]
-    if x + t.width > W: x, y, sh = 0, y + sh, 0
-    place[m] = (x, y, t.width, t.height); x += t.width; sh = max(sh, t.height)
-H = y + sh
+def shelf(W):
+    pl, x, y, sh = {}, 0, 0, 0
+    for m in srt:
+        t = tiles[m]
+        if x + t.width > W: x, y, sh = 0, y + sh, 0
+        pl[m] = (x, y, t.width, t.height); x += t.width; sh = max(sh, t.height)
+    return pl, y + sh
+# try widths from the biggest tile up to 4x it and keep the smallest atlas (ties: the squarer one)
+mw = max([256] + [t.width for t in tiles.values()])
+best = None
+for W in sorted({mw * k for k in (1, 2, 3, 4)} | {max(512, mw)}):
+    pl, H = shelf(W)
+    if W > 2048 or H > 4096: continue
+    key = (W * H, abs(W - H))
+    if best is None or key < best[0]: best = (key, W, pl, H)
+_, W, place, H = best
 atlas = Image.new('RGBA', (W, H), (0, 0, 0, 255))
 for m in ready: atlas.paste(tiles[m], place[m][:2])
 os.makedirs(OUTD + ('' if ONLY else 'out/'), exist_ok=True); atlas.save(OUTD + ('' if ONLY else 'out/') + G + '_atlas.png')
