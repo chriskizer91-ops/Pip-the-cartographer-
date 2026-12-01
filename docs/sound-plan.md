@@ -2,6 +2,8 @@
 
 The sounds came with the Clover Hill museum (`reference/clover-hill-museum/assets/sfx/`, 81 files). Pip's own set is in **`audio/`**: 52 files for 40 game moments. The list of which sound plays when is **`audio/sounds.json`**. To hear them all, open **`audio/index.html`**, which is also published as the artifact "Pip's Sound Legend".
 
+**Approved (Dec 1, 2026):** Christopher listened to all 40 and confirmed every one as good, including the 14 made here in code. They are the game's sounds now; nothing below is waiting to be replaced. What's still to make is the *new* sounds in the last section (creatures, the conch notes, and the other levels' places).
+
 ## What was picked, and why
 
 The museum has four sets of sounds, one per zone, each in a different style. **Zone 2, the PS1 creek, is Pip's era**: it is recorded at 22 kHz, a little soft and crunchy like a PS1 game. So Pip uses that set as it is wherever it has a sound. Where it has none (sand, wading, bounce mushroom, sea, wind), the sound is borrowed from another zone and turned down to 22 kHz with its top softened, so it sits with the rest.
@@ -10,7 +12,7 @@ The museum has four sets of sounds, one per zone, each in a different style. **Z
 |---|---|---|
 | keep | 16 | the PS1 creek sound as it is |
 | matched | 10 | borrowed from zones 1, 3 or 4, then turned to 22 kHz |
-| stand-in | 14 | made from scratch (`tools/sound-standins.py`) because the museum has nothing like it. Swap each one for a generated sound. |
+| made-here | 14 | made in code (`tools/sound-standins.py`) because the museum has nothing like it. Approved as they are. |
 
 The loudness of every new sound was checked against the creek set: effects average between -24 and -34 dB, and footsteps between -33 and -37 dB, the same as the creek set's own.
 
@@ -37,9 +39,9 @@ The museum's sound player is the part to copy: search its `index.html` for `/* -
 
 Put it in a new file, `shared/sound.js`, read `audio/sounds.json`, and call it from `shared/play.js` at each moment named in the json's `when` lines.
 
-## Prompts for the 14 stand-ins (and the creatures)
+## Prompts for new sounds (and optional upgrades)
 
-Use these in the same sound generator that made the museum sounds. Make each as a short single sound with no music and no voice. Then turn it to 22 kHz to match: `ffmpeg -i in.mp3 -af "lowpass=f=8500,aresample=22050" -ac 2 -ar 22050 -b:a 80k out.mp3`. Save it over the stand-in's file name in `audio/sfx/` and set its `status` to `keep` in `sounds.json`.
+Items 1–10 and 13–15 below are **optional upgrades** of sounds that are already approved; only make them if Christopher wants a richer version later. Items 11–12 (creatures), 16–17 (conch) and the places list are **still needed**. Use these in the same sound generator that made the museum sounds. Make each as a short single sound with no music and no voice. Then turn it to 22 kHz to match: `ffmpeg -i in.mp3 -af "lowpass=f=8500,aresample=22050" -ac 2 -ar 22050 -b:a 80k out.mp3`. Save an upgrade over the old file's name in `audio/sfx/`; add a new sound as a new entry in `sounds.json` with `approved: false` until Christopher hears it.
 
 **Sword**
 1. `pip_sword_swing_1..3`: "Quick light sword swing whoosh, a small blade cutting the air fast, retro PS1 action game sound effect, 0.25 seconds, dry, no impact". Make 3 takes.
@@ -74,4 +76,10 @@ Use these in the same sound generator that made the museum sounds. Make each as 
 
 ## Your marks
 
-On the listening page, mark each sound **Good** or **Change** (with a note), tap **Copy my notes**, and paste them into the chat. Changes go in this file and in `sounds.json`.
+On the listening page, mark a sound **Change** (with a note), tap **Copy my notes**, and paste them into the chat. Changes go in this file and in `sounds.json`.
+
+## Not done yet (for whoever builds it)
+
+- `shared/sound.js` (the player) isn't written, and nothing in `shared/play.js` calls sounds yet.
+- Squash (landing on a foe) isn't in `shared/play.js` yet.
+- The camera is no longer fixed (see `docs/level-builder-notes.md`). Placed sounds should pan from the camera's current direction each frame, not a fixed one.

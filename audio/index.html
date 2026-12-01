@@ -28,7 +28,7 @@ p{margin:0 0 10px;max-width:62ch}.soft{color:var(--soft)}
 .scope i{position:absolute;left:12px;top:8px;font-style:normal;font-size:13px;color:var(--soft)}
 .key{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;margin:10px 0 0}
 .tag{display:inline-block;font-size:12px;font-weight:500;padding:1px 8px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
-.t-keep{color:var(--ok)}.t-matched{color:var(--sea)}.t-stand-in{color:var(--bad)}
+.t-keep{color:var(--ok)}.t-matched{color:var(--sea)}.t-made-here{color:var(--bad)}
 .row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}
 .pl{width:52px;height:52px;border-radius:50%;border:0;background:var(--fox);color:#fff;font-size:20px;cursor:pointer;grid-row:span 2}
 .pl.go{background:var(--sea)}
@@ -47,11 +47,11 @@ pre{white-space:pre-wrap;background:var(--card);border:1.5px solid var(--line);b
 </style></head><body>
 <div class="band">
 <h1>Pip's Sound Legend</h1>
-<p>Every sound the game will use, sorted by what Pip does. Tap a scene to hear sounds together, or tap ▶ on any row. Mark each one <b>Good</b> or <b>Change</b>, then copy your notes at the bottom.</p>
+<p>Every sound the game will use, sorted by what Pip does. Tap a scene to hear sounds together, or tap ▶ on any row. All 40 were approved by Christopher on Dec 1, 2026. To ask for a change later, mark it <b>Change</b> and copy your notes at the bottom.</p>
 <p class="loading" id="ld">Loading sounds…</p>
 <div class="scenes" id="sc"></div>
 <div class="scope"><canvas id="cv"></canvas><i id="now">Nothing playing</i></div>
-<div class="key"><span><span class="tag t-keep">keep</span> PS1 creek sound, as it is</span><span><span class="tag t-matched">matched</span> borrowed, turned to the PS1 sound</span><span><span class="tag t-stand-in">stand-in</span> made here, to replace later</span></div>
+<div class="key"><span><span class="tag t-keep">keep</span> PS1 creek sound, as it is</span><span><span class="tag t-matched">matched</span> borrowed, turned to the PS1 sound</span><span><span class="tag t-made-here">made-here</span> made in code for Pip</span></div>
 <div id="list"></div>
 <h2>Your notes</h2>
 <p class="soft">Paste these back to Claude. Your marks stay in this browser.</p>
