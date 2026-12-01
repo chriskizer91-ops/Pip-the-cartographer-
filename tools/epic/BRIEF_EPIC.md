@@ -79,3 +79,9 @@ else is at least 1,000,000.
 ## Report back (short, plain words)
 Triangles, dense sculpt count, IoU per view, page KB (from pack --only), the proof image paths, the parts and floor, and an
 honest list of what still doesn't match the art.
+
+## Small props (aim under 1,000 triangles): keep the job lean
+- Start from `models/coveworks/conchpost/tools/` (a finished single-drawing kit prop on this kit): copy its scripts and change
+  only what your object needs. Expect about 30-40 minutes, not hours.
+- One camera fit, one sculpt, one paint, one bake, one proof round. Fix only clear faults (wrong colours, missing drawn parts,
+  floating bits); don't chase the last few points of outline overlap.
