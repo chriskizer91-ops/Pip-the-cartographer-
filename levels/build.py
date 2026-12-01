@@ -6,7 +6,7 @@
 
 Like builder/build.py, it reads the game's own model code straight out of src/app.js (never copies or
 edits src/). Then it adds the shared runtime (shared/pieces.js, room.js, world.js, play.js, land.js),
-the kits in levels/ (cove-kit.js), the level's own level.js, and the page every level shares (page.js,
+every kit in levels/ (*-kit.js, such as cove-kit.js), the level's own level.js, and the page every level shares (page.js,
 shell.html). The level's title comes from its LEVEL.name.
 """
 import json, os, re, sys
@@ -43,7 +43,8 @@ lj = os.path.join(HERE, level, 'level.js')
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", open(lj).read())
 js = '\n'.join(["import * as THREE from 'three';", block] +
                [open(os.path.join(ROOT, 'shared', f)).read() for f in ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js')] +
-               [open(os.path.join(HERE, 'cove-kit.js')).read(), open(lj).read(), open(os.path.join(HERE, 'page.js')).read()])
+               [open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')] +   # every kit: cove-kit.js, and any a level adds
+               [open(lj).read(), open(os.path.join(HERE, 'page.js')).read()])
 s = open(os.path.join(HERE, 'shell.html')).read()
 s = s.replace('__TITLE__', (title.group(1) + ' · ' + title.group(2)) if title else level)
 s = s.replace('__TEXJSON__', open(os.path.join(ROOT, 'src', 'tex.json')).read())
