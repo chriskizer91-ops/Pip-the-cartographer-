@@ -27,7 +27,7 @@
   game.renderer.render = (s, c) => {
     if (window.__noRender) return;
     if (view) { const f = c.fov; c.fov = view.fov; c.far = 400; c.position.set(...view.pos); c.up.set(...(view.up || [0, 1, 0])); c.lookAt(...view.look); c.updateProjectionMatrix();
-      const fn = s.fog.near, ff = s.fog.far; s.fog.near = 400; s.fog.far = 900; render(s, c); s.fog.near = fn; s.fog.far = ff; c.fov = f; c.far = 200; c.up.set(0, 1, 0); c.updateProjectionMatrix(); }
+      const fn = s.fog.near, ff = s.fog.far; s.fog.near = view.hazeNear || 70; s.fog.far = view.hazeFar || 420; /* the far land fades into a lavender haze, as in the concept picture */ render(s, c); s.fog.near = fn; s.fog.far = ff; c.fov = f; c.far = 200; c.up.set(0, 1, 0); c.updateProjectionMatrix(); }
     else render(s, c);
   };
   /* the level's own moving parts (the lift), and the counters */

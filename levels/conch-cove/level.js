@@ -104,16 +104,16 @@ const LEVEL = (() => {
 
   /* ---------------- the grey boxes ---------------- */
   function pieces() {
-    const P = [], C = [], K = COVEKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))];
-    K.arch(P, C, ARCH); K.bridge(P, C, BRIDGE); K.mill(P, C, MILL);
-    K.flume(P, C, [[60, 26.6, 13], [71.5, 21, 28], [71.5, 18.6, 42.6], [WHEEL.x + .5, WHEEL.y + WHEEL.r + 1, 42.6]], (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))]);
-    K.liftTower(P, C, LIFT);
-    for (const [x, z] of CONCHS) K.conch(P, C, x, walkAt(x, z), z);
-    for (const [x, z, on] of PINS) K.pin(P, C, x, on === 'roof' ? MILL.ridge : walkAt(x, z), z);
-    K.stone(P, C, 33, G[I(33, 24)], 23.5, 35, G[I(33, 24)] + 1.6, 25);   // the shell-mark rock by the pool
-    return K.piecesMesh(P, C);
+    const S = COVEKIT.sink(), K = COVEKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))];
+    K.arch(S, ARCH); K.bridge(S, BRIDGE); K.mill(S, MILL);
+    K.flume(S, [[60, 26.6, 13], [71.5, 21, 28], [71.5, 18.6, 42.6], [WHEEL.x + .5, WHEEL.y + WHEEL.r + 1, 42.6]], (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))]);
+    K.liftTower(S, LIFT);
+    for (const [x, z] of CONCHS) K.conch(S, x, walkAt(x, z), z);
+    for (const [x, z, on] of PINS) K.pin(S, x, on === 'roof' ? MILL.ridge : walkAt(x, z), z);
+    K.stone(S, 33, G[I(33, 24)], 23.5, 35, G[I(33, 24)] + 1.6, 25);   // the shell-mark rock by the pool
+    return K.piecesMesh(S);
   }
-  const TYPE = { name: 'Conch Cove', fog: 0xa6d2d0, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
+  const TYPE = { name: 'Conch Cove', fog: 0xbfcbe4, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
   function build(room) {
     const pm = pieces();
     return LAND.room(L, { id: 'conch-cove', name: 'Conch Cove', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 103, w: 6 }],

@@ -39,9 +39,14 @@ block = ('/* ======================= the game\'s own models, read from src/app.j
 art = json.load(open(os.path.join(ROOT, 'shared', 'room-art.json')))
 art['types'] = {'clover_meadow': art['types']['clover_meadow']}   # sky_clover_hill and the blue mountains, as the plan says
 
+# Christopher's epic texture tiles the land uses (64 px, nearest filtering), as data for shared/land.js
+import base64
+TILES = {'T1': 'T1_beach_sand', 'T2': 'T2_sandstone_block_wall', 'T3': 'T3_wet_shore_sand', 'T4': 'T4_terracotta_roof', 'T5': 'T5_cream_plaster_wall', 'T14': 'T14_pale_banded_cliff'}
+landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(ROOT, 'art', 'reference', 'epic', v + '.png'), 'rb').read()).decode() for k, v in TILES.items()}
+
 lj = os.path.join(HERE, level, 'level.js')
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", open(lj).read())
-js = '\n'.join(["import * as THREE from 'three';", block] +
+js = '\n'.join(["import * as THREE from 'three';", 'const LANDTILES = ' + json.dumps(landtiles) + ';', block] +
                [open(os.path.join(ROOT, 'shared', f)).read() for f in ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js')] +
                [open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')] +   # every kit: cove-kit.js, and any a level adds
                [open(lj).read(), open(os.path.join(HERE, 'page.js')).read()])

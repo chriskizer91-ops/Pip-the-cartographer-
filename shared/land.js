@@ -124,23 +124,44 @@ const LAND = (() => {
 
   /* ---------------- drawing ---------------- */
   // flat facets, pixel grain, and the see-through tube to Pip (the same dither as the trees and walls)
-  function mat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14 } = {}) {
+  /* the texture sheet: Christopher's 64 px tiles packed 4 x 4 into one 256 px picture, so all the land in a
+     chunk is still one mesh and one draw. Each corner of the land carries (tile, u, v); u and v are in tiles
+     and repeat. Slots: see TILE. Filled from the room art (grass, cobbles, planks, water, dirt) and the epic
+     tiles (T1 sand, T2 sandstone blocks, T3 wet sand, T4 roof, T5 plaster, T14 pale banded cliff), which levels/build.py puts in LANDTILES. */
+  const TILE = { grass: 0, sand: 1, block: 2, wet: 3, cobble: 4, plank: 5, water: 6, dirt: 7, roof: 8, plaster: 9, cliff: 10 };
+  let ATLAS = null;
+  function atlas() {
+    if (ATLAS) return ATLAS;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const cx = cv.getContext('2d');
+    cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, 256, 256);
+    ATLAS = new THREE.CanvasTexture(cv); ATLAS.magFilter = ATLAS.minFilter = THREE.NearestFilter; ATLAS.generateMipmaps = false;
+    const RA = (typeof window !== 'undefined' && window.__ROOMART) || { tiles: {} }, LT = typeof LANDTILES !== 'undefined' ? LANDTILES : {};
+    const src = { grass: RA.tiles.g, sand: LT.T1, block: LT.T2, wet: LT.T3, cobble: RA.tiles.c, plank: RA.tiles.p, water: RA.tiles.w, dirt: RA.tiles.d, roof: LT.T4, plaster: LT.T5, cliff: LT.T14 };
+    for (const [k, slot] of Object.entries(TILE)) if (src[k]) { const im = new Image(); im.onload = () => { cx.drawImage(im, (slot % 4) * 64, Math.floor(slot / 4) * 64, 64, 64); ATLAS.needsUpdate = true; }; im.src = src[k]; }
+    return ATLAS;
+  }
+  // flat facets, pixel grain, the see-through tube to Pip (the same dither as the trees and walls), and the texture sheet
+  function mat({ transparent = false, opacity = 1, cut = true, grain = 2, amt = .14, tex = false } = {}) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent, opacity, side: transparent ? THREE.DoubleSide : THREE.FrontSide });
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, ROOM.CUT, { uGrain: { value: grain }, uAmt: { value: amt } });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      Object.assign(sh.uniforms, ROOM.CUT, { uGrain: { value: grain }, uAmt: { value: amt } }, tex ? { uAtlas: { value: atlas() } } : {});
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (tex ? '\nattribute vec3 tinfo; varying vec3 vT;' : ''))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + (tex ? '\nvT = tinfo;' : ''));
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR, uGrain, uAmt;
+${tex ? 'varying vec3 vT; uniform sampler2D uAtlas;' : ''}
 float h3(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
 float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+${tex ? `if (vT.x > -.5) { float t = floor(vT.x + .5); vec2 c = vec2(mod(t, 4.), floor(t / 4.)), f = fract(vT.yz);
+  vec2 uv = vec2((c.x + clamp(f.x, .008, .992)) / 4., 1. - (c.y + 1. - clamp(f.y, .008, .992)) / 4.);
+  diffuseColor.rgb *= pow(texture2D(uAtlas, uv).rgb, vec3(2.2)); }` : ''}
 { float n = h3(floor(vWP * uGrain + .001)); diffuseColor.rgb *= 1. + uAmt * (n - .5); }
 ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }' : ''}`);
     };
-    m.customProgramCacheKey = () => 'land' + (cut ? 'c' : '') + (transparent ? 't' : '') + grain;
+    m.customProgramCacheKey = () => 'land' + (cut ? 'c' : '') + (transparent ? 't' : '') + (tex ? 'x' : '') + grain;
     return m;
   }
   // geometry helpers: flat colour triangles into plain arrays (for the land, and for a level's grey boxes)
@@ -154,37 +175,93 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     quadTo(P, C, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex, .92);   // east
     quadTo(P, C, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex, .88);   // west
   }
-  function geo(P, C) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
+  /* textured quads and boxes for a level's pieces: the texture is laid in world space (S metres per tile),
+     projected along the face's main direction. tex = [tile, S]; with no tex the face is plain colour (tile -1). */
+  function quadT(P, C, T, a, b, c, d, hex, k = 1, tex) {
+    quadTo(P, C, a, b, c, d, hex, k);
+    if (!tex) { for (let j = 0; j < 6; j++) T.push(-1, 0, 0); return; }
+    const [tile, S] = tex, e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [Math.abs(e1[1] * e2[2] - e1[2] * e2[1]), Math.abs(e1[2] * e2[0] - e1[0] * e2[2]), Math.abs(e1[0] * e2[1] - e1[1] * e2[0])];
+    const uv = p => n[1] >= n[0] && n[1] >= n[2] ? [p[0] / S, -p[2] / S] : n[0] >= n[2] ? [p[2] / S, p[1] / S] : [p[0] / S, p[1] / S];
+    for (const v of [a, b, c, a, c, d]) T.push(tile, ...uv(v));
+  }
+  function boxT(P, C, T, x0, y0, z0, x1, y1, z1, hex, tex, bottom = true) {
+    quadT(P, C, T, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], hex, 1.04, tex);
+    if (bottom) quadT(P, C, T, [x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], hex, .8, tex);
+    quadT(P, C, T, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex, .96, tex);
+    quadT(P, C, T, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], hex, .9, tex);
+    quadT(P, C, T, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex, .92, tex);
+    quadT(P, C, T, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex, .88, tex);
+  }
+  function geo(P, C, T) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); if (T) g.setAttribute('tinfo', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
 
-  /* one chunk of land: tops merged into runs along each row, sides cut into 1 m (terraces) or 2 m (canyon)
-     courses of blocks, water drawn over a bed (so nothing shows through), and white water where one reach
-     of a river spills into the next */
+  /* how each kind of ground is drawn: [tile, tint, metres per tile] for its top and for its cliff faces.
+     Grass-topped kinds get a grass lip over their edges. Canyon rock is Christopher's pale banded cliff (T14),
+     with grass on every ledge (jungle on the ledges, like the concept picture). */
+  const LOOK = [
+    /* rock  */ { top: [TILE.grass, 0x86a86a, 4], side: [TILE.cliff, 0xf0e0dc, 7], lip: true },
+    /* grass */ { top: [TILE.grass, 0xfff8e0, 6], side: [TILE.block, 0xffffff, 4], lip: true, courses: true },
+    /* sand  */ { top: [TILE.sand, 0xffffff, 4], side: [TILE.block, 0xf4e6d0, 4], courses: true },
+    /* bank  */ { top: [TILE.grass, 0xd8e0b8, 4], side: [TILE.dirt, 0xd0b090, 4], lip: true },
+    /* yard  */ { top: [TILE.cobble, 0xffffff, 3], side: [TILE.block, 0xe4dcd0, 4], courses: true },
+    /* beach */ { top: [TILE.sand, 0xfff6e8, 4], side: [TILE.sand, 0xe8d8b8, 4] },
+    /* ledge */ { top: [TILE.grass, 0xd4e8b0, 6], side: [TILE.block, 0xf8ecdc, 4], lip: true, courses: true }
+  ];
+  const LIP_OUT = .28, LIP_DROP = .5;
+  /* one chunk of land: tops merged into runs along each row; cliff faces in courses of textured blocks, some
+     courses standing a little proud so the face looks stacked; grass lips hanging over the edges; water over
+     a bed of wet sand (so nothing shows through), and white water where one reach spills into the next */
   function chunkGeo(L, X0, Z0, X1, Z1) {
-    const { W, D, G, KD, WET } = L, P = [], C = [], wP = [], wC = [], bedOf = i => WET[i] ? G[i] - BED : G[i];
+    const { W, D, G, KD, WET } = L, P = [], C = [], T = [], wP = [], wC = [], wT = [], bedOf = i => WET[i] ? G[i] - BED : G[i];
+    // a quad with its texture: corners a b c d (counter-clockwise from outside), uv for each corner in tiles
+    const q = (P, C, T, a, b, c, d, hex, k, tile, ua, ub, uc, ud) => { quadTo(P, C, a, b, c, d, hex, k); for (const u of [ua, ub, uc, ua, uc, ud]) T.push(tile, u[0], u[1]); };
+    const flat = (P, C, T, x0, z0, x1, z1, y, [tile, tint, S], k) => q(P, C, T, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], tint, k, tile, [x0 / S, -z0 / S], [x0 / S, -z1 / S], [x1 / S, -z1 / S], [x1 / S, -z0 / S]);
     for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1;) {
       const i = z * W + x, h = G[i], k = KD[i], wet = WET[i];
       let x1 = x + 1; while (x1 < X1 && G[z * W + x1] === h && KD[z * W + x1] === k && WET[z * W + x1] === wet && x1 - x < 8) x1++;
-      if (wet) { quadTo(wP, wC, [x, h, z], [x, h, z + 1], [x1, h, z + 1], [x1, h, z], h1(x, z) > .8 ? WATER_HI : WATER, .97 + h1(z, x) * .06);
-        quadTo(P, C, [x, h - BED, z], [x, h - BED, z + 1], [x1, h - BED, z + 1], [x1, h - BED, z], BED_COL, .9 + h1(x, z) * .1); }
-      else quadTo(P, C, [x, h, z], [x, h, z + 1], [x1, h, z + 1], [x1, h, z], TOP[k], .94 + h1(x, z) * .12);
+      if (wet) { flat(wP, wC, wT, x, z, x1, z + 1, h, [TILE.water, h1(x, z) > .85 ? 0xe8fffc : 0xffffff, 4], .97 + h1(z, x) * .06);
+        flat(P, C, T, x, z, x1, z + 1, h - BED, [TILE.wet, 0x9ab8b0, 4], .9 + h1(x, z) * .1); }
+      else flat(P, C, T, x, z, x1, z + 1, h, LOOK[k].top, .94 + h1(x, z) * .12);
       x = x1;
     }
     const N = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) {
-      const i = z * W + x, h = bedOf(i), k = WET[i] ? KIND.rock : KD[i], course = k === KIND.rock ? 2 : 1;
+      const i = z * W + x, h = bedOf(i), k = WET[i] ? KIND.rock : KD[i], look = LOOK[k], [tile, tint, S] = look.side;
       for (let d = 0; d < 4; d++) {
         const nx = x + N[d][0], nz = z + N[d][1], out = nx < 0 || nz < 0 || nx >= W || nz >= D, n = out ? Math.min(h, 0) - 2 : bedOf(nz * W + nx);
         if (n >= h - 1e-3) continue;
         const [ax, az, bx, bz] = d === 0 ? [x + 1, z + 1, x + 1, z] : d === 1 ? [x, z, x, z + 1] : d === 2 ? [x, z + 1, x + 1, z + 1] : [x + 1, z, x, z];
-        if (WET[i] && !out && WET[nz * W + nx] && G[nz * W + nx] < G[i] - .5) quadTo(wP, wC, [ax, G[nz * W + nx], az], [bx, G[nz * W + nx], bz], [bx, G[i], bz], [ax, G[i], az], FOAM, .95 + h1(x, z) * .1);   // a cascade
+        const ox = N[d][0], oz = N[d][1], along = p => (d < 2 ? p[1] : p[0]) * (d === 0 || d === 3 ? -1 : 1);   // texture runs along the face
+        if (WET[i] && !out && WET[nz * W + nx] && G[nz * W + nx] < G[i] - .5) { const lo = G[nz * W + nx], hi = G[i];
+          q(wP, wC, wT, [ax, lo, az], [bx, lo, bz], [bx, hi, bz], [ax, hi, az], FOAM, .95 + h1(x, z) * .1, TILE.water, [along([ax, az]) / 2, lo / 2], [along([bx, bz]) / 2, lo / 2], [along([bx, bz]) / 2, hi / 2], [along([ax, az]) / 2, hi / 2]); }   // a cascade
+        const course = k === KIND.rock ? 2 : 1, ua = along([ax, az]) / S, ub = along([bx, bz]) / S;
         for (let y = n; y < h - 1e-3;) {
           const yb = Math.min(h, (Math.floor(y / course + 1e-4) + 1) * course), band = Math.floor(y / course + 1e-4);
-          quadTo(P, C, [ax, y, az], [bx, y, bz], [bx, yb, bz], [ax, yb, az], SIDE[k], ((x + z + band) & 1 ? .93 : 1.02) * (.97 + h1(x * 3 + d, band) * .06));
+          // a course of blocks: some stand a little proud of the face (0, 8 or 16 cm), with their own top and ends
+          const off = look.courses && !WET[i] && h - n >= .9 ? [0, 0, .08, .16][Math.floor(h1(x * 7 + z * 3 + d, band * 5) * 4)] : 0;
+          const a0 = [ax + ox * off, y, az + oz * off], b0 = [bx + ox * off, y, bz + oz * off], b1 = [bx + ox * off, yb, bz + oz * off], a1 = [ax + ox * off, yb, az + oz * off], kk = .96 + h1(x * 3 + d, band) * .08;
+          q(P, C, T, a0, b0, b1, a1, tint, kk, tile, [ua, y / S], [ub, y / S], [ub, yb / S], [ua, yb / S]);
+          if (off > 0) {
+            q(P, C, T, [ax, yb, az], a1, b1, [bx, yb, bz], tint, kk * 1.08, tile, [ua, 0], [ua, off / S], [ub, off / S], [ub, 0]);                           // its top
+            q(P, C, T, [ax, y, az], a0, a1, [ax, yb, az], tint, kk * .85, tile, [0, y / S], [off / S, y / S], [off / S, yb / S], [0, yb / S]);                // its ends
+            q(P, C, T, b0, [bx, y, bz], [bx, yb, bz], b1, tint, kk * .85, tile, [0, y / S], [off / S, y / S], [off / S, yb / S], [0, yb / S]);
+          }
           y = yb;
+        }
+        // a grass lip over the top edge: a short overhang and a ragged fringe hanging down
+        if (look.lip && !WET[i] && h - n >= .9) {
+          const g = LOOK[k].top, o = LIP_OUT, y0 = h + .03, A = [ax + ox * o, y0, az + oz * o], B = [bx + ox * o, y0, bz + oz * o];
+          q(P, C, T, [ax, y0, az], A, B, [bx, y0, bz], g[1], 1, g[0], [ax / 4, -az / 4], [A[0] / 4, -A[2] / 4], [B[0] / 4, -B[2] / 4], [bx / 4, -bz / 4]);
+          q(P, C, T, [A[0], y0 - .16, A[2]], [B[0], y0 - .16, B[2]], B, A, g[1], .7, g[0], [0, 0], [1 / 4, 0], [1 / 4, .04], [0, .04]);
+          for (let j = 0; j < 4; j++) {
+            const t0 = j / 4, t1 = (j + 1) / 4, tm = (t0 + t1) / 2, dr = .16 + LIP_DROP * h1(x * 13 + j, z * 7 + d);
+            const P0 = [A[0] + (B[0] - A[0]) * t0, y0 - .16, A[2] + (B[2] - A[2]) * t0], P1 = [A[0] + (B[0] - A[0]) * t1, y0 - .16, A[2] + (B[2] - A[2]) * t1], Pm = [A[0] + (B[0] - A[0]) * tm, y0 - .16 - dr, A[2] + (B[2] - A[2]) * tm];
+            q(P, C, T, P0, Pm, P1, P1, g[1], .62, g[0], [0, 0], [.03, -.1], [.06, 0], [.06, 0]);
+          }
         }
       }
     }
-    return { land: P.length ? geo(P, C) : null, water: wP.length ? geo(wP, wC) : null };
+    return { land: P.length ? geo(P, C, T) : null, water: wP.length ? geo(wP, wC, wT) : null };
   }
   /* the land round the level: it carries on from the edge, then climbs into jungle ridges */
   function skirtGeo(L, margin = 110) {
@@ -205,7 +282,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
      Returns the same shape ROOM.build returns, so shared/play.js plays a hand-made level unchanged.
      o: { id, name, type: { name, fog, sky, tint }, start: { x, z, face }, exits, add: [meshes], grounds: [meshes] } */
   function room(L, o) {
-    const g = new THREE.Group(), grounds = [], landM = mat(), waterM = mat({ transparent: true, opacity: .86, cut: false, amt: .06 });
+    const g = new THREE.Group(), grounds = [], landM = mat({ tex: true }), waterM = mat({ transparent: true, opacity: .86, cut: false, amt: .06, tex: true });
     let chunks = 0;
     for (let Z = 0; Z < L.D; Z += CHUNK) for (let X = 0; X < L.W; X += CHUNK) {
       const c = chunkGeo(L, X, Z, Math.min(L.W, X + CHUNK), Math.min(L.D, Z + CHUNK)); chunks++;
@@ -246,6 +323,6 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     LEVELS[id] = build;
     if (!ROOM.build.__land) { const plain = ROOM.build; ROOM.build = (r, ART) => LEVELS[r.level] ? LEVELS[r.level](r, ART) : plain(r, ART); ROOM.build.__land = true; }
   }
-  return { KIND, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
+  return { quadT, boxT, KIND, TILE, LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift,
     surf, isWater, trapAt, traps, trapPatches, mat, quadTo, boxTo, geo, room, update, register };
 })();
