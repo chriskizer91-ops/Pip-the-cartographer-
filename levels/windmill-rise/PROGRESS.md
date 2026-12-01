@@ -72,7 +72,15 @@ windmill yard), `day1-laptop.png`, `day1-zoomout.png`, `day1-traps-map.png`.
 2. **Landmarks through fog**: a flag on a mesh so the fog doesn't fade it (windmill here, the belfry at
    Mirrormere).
 
+**Christopher played it:** "Yes, this is a perfect gray box." On to Mirrormere.
+
+**Day 1b (same day).** Merged `origin/epic-levels` (the land detail: texture tiles, block courses, grass
+lips, haze). Windmill Rise picked them up with no change to its plan. Two fixes: the cove kit now draws into a
+"sink", so this level draws its pins and merges its pieces with `MEADOWKIT` instead; the top view gets its own
+haze distance. Retested: route still 87.3 s, traps unchanged. With the textures, triangles from Pip's camera
+are about 113,000 on the phone; the whole level from the postcard view 223,000. Picture:
+`screens/day1b-postcard-textured.png`.
+
 **Next.**
-1. Christopher plays it.
-2. Then the Mirrormere grey-box (5 times Level 0).
+1. Mirrormere grey-box (done the same day, see `levels/mirrormere/PROGRESS.md`).
 3. Then detail, following `levels/DETAIL.md` (merge `origin/epic-levels` first).

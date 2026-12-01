@@ -168,9 +168,9 @@ const LEVEL = (() => {
     K.marker(P, C, 140, walkAt(140, 149), 149, 0x5a5048, 0xf0f0f0);                // Bramble the badger, on the east road
     K.chest(P, C, 85, MILL.y + 12, 97);                                             // the balcony chest (the first map fragment)
     K.chest(P, C, 14, SPRING.y + 1, 38);                                            // the spring shelf's chest
-    for (const [x, z] of PINS) COVEKIT.pin(P, C, x, walkAt(x, z), z);
+    for (const [x, z] of PINS) K.pin(P, C, x, walkAt(x, z), z);
     sailMesh = K.sails(HUB);
-    return COVEKIT.piecesMesh(P, C);
+    return K.mesh(P, C);
   }
   const TYPE = { name: 'Windmill Rise', fog: 0xbfe2ee, sky: 0x9fd8f5, tint: 0xffffff, base: 'g' };
   function build(room) {
@@ -184,7 +184,7 @@ const LEVEL = (() => {
     id: 'windmill-rise', name: 'Windmill Rise', subtitle: 'Level 2 · grey-box',
     room: () => ({ level: 'windmill-rise', format: 'pip-room', version: 1, id: 'windmill-rise', name: 'Windmill Rise', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update: (dt, Wd) => { LAND.update(L, dt, Wd); if (sailMesh) sailMesh.rotation.z -= dt * .35; },
-    VIEWS: { postcard: { pos: [34, 30, 236], look: [92, 26, 92], fov: 42 }, top: { pos: [84, 400, 110], look: [84, 0, 110], fov: 40, up: [0, 0, -1] } },
+    VIEWS: { postcard: { pos: [34, 30, 236], look: [92, 26, 92], fov: 42, hazeNear: 150, hazeFar: 800 }, top: { pos: [84, 400, 110], look: [84, 0, 110], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, PINS, MILL, LIFT, lift, TREES,
     surfCell: (x, z) => LAND.surf(L, x, z), isWater: (x, z) => LAND.isWater(L, x, z), trapAt: (x, z) => LAND.trapAt(L, x, z), trapPatches: () => LAND.trapPatches(L)
   };

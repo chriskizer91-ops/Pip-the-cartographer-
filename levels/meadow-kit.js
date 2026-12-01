@@ -113,5 +113,8 @@ const MEADOWKIT = (() => {
     boxTo(P, C, x - .03, y + 2.25, z0, x + .03, y + 2.3, z1, 0xe8e2d4);
     for (let k = 0; k < 3; k++) { const z = z0 + (k + .6) * (z1 - z0) / 3.4; boxTo(P, C, x - .04, y + 1.3, z, x + .04, y + 2.25, z + 1.1, CLOTH[k]); }
   }
-  return { windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
+  // a survey pin: a brass spike on a stone foot (the same size as Conch Cove's)
+  function pin(P, C, x, y, z) { boxTo(P, C, x - .45, y, z - .45, x + .45, y + .25, z + .45, 0xa9a295); boxTo(P, C, x - .12, y + .25, z - .12, x + .12, y + 1.6, z + .12, 0xe0aa3a); }
+  const mesh = (P, C) => new THREE.Mesh(geo(P, C), mat({ grain: 3 }));
+  return { pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
 })();
