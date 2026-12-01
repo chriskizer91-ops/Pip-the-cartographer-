@@ -4,9 +4,9 @@ A phone game in the style of PlayStation 1 JRPGs like Final Fantasy VII and IX. 
 
 All the pictures are Christopher's, made in his own image-generation sessions. All the code is written by Claude.
 
-## Where things stand (Nov 30, 2026)
+## Where things stand (Dec 1, 2026)
 
-The **model viewer** (`viewer/index.html`) is the first piece. It shows the game's look and lets you test it:
+The **model viewer** (`viewer/index.html`) is the first piece. It shows the game's look and lets you test it. As of Dec 1 it holds every finished model: the Clover Hill set plus epic batch 1 for Conch Cove (35 models in four tabs). Every tab and every one-shot was clicked through in headless Chrome with no script errors; pictures of each epic tab are in `docs/screens/viewer_epic_<group>.png`. It is published at the same link as before.
 
 | Tab | What it is | Triangles |
 |---|---|---|
