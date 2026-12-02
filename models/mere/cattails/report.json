@@ -1,0 +1,55 @@
+{
+ "tris": 100,
+ "dense": 646095,
+ "iou": {
+  "three_quarter": 0.803
+ },
+ "tex_kb": 14,
+ "pieces": {
+  "reeds": 77,
+  "stones": 23
+ },
+ "per_part": {
+  "l1": 3,
+  "l3": 3,
+  "l4": 3,
+  "l6": 3,
+  "l7": 3,
+  "l8": 3,
+  "l2": 3,
+  "lc": 2,
+  "ld": 1,
+  "le": 2,
+  "sa": 2,
+  "ha": 13,
+  "ka": 2,
+  "sb": 2,
+  "hb": 13,
+  "kb": 2,
+  "sc": 2,
+  "hc": 13,
+  "kc": 2,
+  "ra": 7,
+  "rb": 7,
+  "rc": 3,
+  "rd": 3,
+  "re": 3
+ },
+ "parts": [
+  "reeds",
+  "stones"
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "The art shows only one side. The back and sides are made up to match it: leaves lean forward or back by up to about 50 cm and the bent ones turn partly out of the picture plane, so the clump has body from the side. From straight left or right it is still thinner and more see-through than from the front.",
+  "The drawn blue pool at the foot is left out (task card), so the leaf feet show where the water was. The outline score counts the pool as background.",
+  "The drawing has about 15 to 18 leaves packed tightly, each with a centre crease. The game has 10 leaves of 1 to 3 flat triangles each (they bend once instead of curving). Some narrow gaps between the middle leaves and stems are open in the game but filled in the art.",
+  "The outline matches at 0.80 (aim 0.85). Losses: the pool area, the small dark stone behind the right big stone (left out to stay at 100 triangles), the thin pinkish leaf scraps at the left and right of the stones, and some V-shaped gaps in the middle.",
+  "The heads are 5-sided with a flat top and an open bottom (unseen from above); the art's heads look about 6 to 8-sided with bevelled ends at both top and bottom.",
+  "Stems and spikes are single twisted strips (2 triangles each), so they look flat when seen up close from some angles.",
+  "Texture is coarse: the 128 tile gives about 37 texels per metre (heads and spikes a little more) against the drawing's ~200 px per metre, so stones and leaves are blocky up close. Fine at game distance.",
+  "The small stones are squat 3-sided pyramids (pointed tops); the art's small stones are rounder with flat tops. Stones are only in front, as drawn.",
+  "Size: the card's 1.5 m was kept; the drawing has nothing else to measure it against. The camera pitch (15 deg) is taken from the willow on the same sheet."
+ ]
+}

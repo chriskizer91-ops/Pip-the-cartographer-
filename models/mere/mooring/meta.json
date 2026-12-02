@@ -1,0 +1,13 @@
+{
+ "key": "mooring",
+ "label": "Mooring post",
+ "make": "makeMooringPost",
+ "acts": [],
+ "note": "A 1.5 m square mooring post with a mossy top and pebbled foot, two rope turns round its middle and the loose end trailing along the ground to a knot and a frayed tip.",
+ "dense": 1011603,
+ "doc": "makeMooringPost(): 1.5 m tall square post (0.57 m wide), foot centred at the origin, wide drawn face to +z; one still piece post (timber, two rope turns, trailing rope, knot, frayed tip; the rope runs off toward +x and a little -z, tip about 1.3 m out); no floor; no one-shots",
+ "rig": {
+  "r": 1.386,
+  "h": 1.5
+ }
+}
