@@ -1,0 +1,12 @@
+[
+ "Size: I read '8 m span' as 8 m end to end (the arch opening alone at 8 m would make the posts taller than Pip). With the drawing's proportions that gives a 2.8 m wide deck, the crown 2.5 m up, an arch opening 5.8 m wide and 2.0 m high, posts 0.8-1.2 m above the deck.",
+ "The drawing is not one true view: its left end (landing and grass) and the arch's left foot sit higher than flat ground allows, and the far right foot lower. The model stands on flat ground, so the left landing, left foot and left grass reach about 0.5 m lower than drawn, and the dark right foot under the arch is drawn lower than ours.",
+ "The left landing's three end blocks are drawn at a different angle (isometric style) from the bridge; the model's landing is square to the bridge. Its block joints match the drawing, but the bottom of its face, which the drawing doesn't show, is filled with nearby stone paint.",
+ "The right-end pillar, grassy ledge and low block are also drawn in that isometric style; they are placed from their drawn top corners and turned about 20 degrees. Their hidden backs are guesses.",
+ "Posts are placed one by one from the drawing, so they keep the drawn heights (taller at the steps end, shorter toward the right). Each rail is one bar per gap, bent once in the middle; the drawn rails are smooth curves. The front rail's curled end is a short stub post.",
+ "Grass is faceted leaf spikes standing where the drawn tufts are; the drawn tufts are softer leafy clumps. The left tuft's spikes are taller because the ground there is lower than drawn. The two tiny sprigs at the bottom right are only a few small spikes.",
+ "Some of the deck's paving is hidden behind posts and rails in the drawing. Those spots are copied from drawn paving elsewhere on the deck, so seen from above the pattern repeats in places.",
+ "No drawing shows the back of the bridge. The back face uses the front's paint mirrored; the left half of the arch's underside copies the drawn right half; the far end and other hidden block faces take their own opposite faces or a drawn stone patch.",
+ "The landing top is 1.1 m and the right deck end 1.6 m above the base, so the level needs banks or steps at both ends for Pip to get on. Pip is 2.7 m tall, so he can't walk under the 2.0 m arch.",
+ "The 512 tile gives about 35 texels per metre, so it's softer than the drawing (64 px per metre at this size)."
+]

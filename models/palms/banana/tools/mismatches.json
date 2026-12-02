@@ -1,0 +1,8 @@
+[
+ "Only one view of the banana plant exists. The back and sides are made up to match it: the six leaves are spread round the clump (two at the back, two at the sides, two in front), and their backs and hidden parts carry the leaf's own drawn greens.",
+ "In the drawing the foot is a bundle of separate yellow-green stalks over brown sheaths. In the game it is one six-sided brown and orange clump with the yellow stalks painted on; each leaf's stalk is one thin folded strip, so the stalks read thinner and fewer than drawn.",
+ "The drawn leaves hang their panels down from the midrib. To read from above and from the side too, the game leaves are tilted to face up and out; seen straight from the side the plant looks thinner and the back leaves flatter than from the front.",
+ "Each leaf has 6 panels per side (38 triangles). The torn panel edges are straight saw steps; the drawing's panel corners are a little more irregular, and a few small holes between the stalks show through in the middle (outline overlap 0.90).",
+ "Texture detail is coarser than the art: the 256 tile gives about 56 texels per metre against the drawing's ~97 px per metre, so the leaf speckle is softer and blockier (fine at game distance).",
+ "The wind sway is gentle (10 cm at a leaf tip), so the four sway frames look almost the same in still pictures."
+]

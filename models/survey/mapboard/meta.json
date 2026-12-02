@@ -1,0 +1,27 @@
+{
+ "key": "mapboard",
+ "label": "Map board",
+ "make": "makeMapBoard",
+ "acts": [],
+ "note": "A plank board on two brass-capped posts lashed with teal rope, standing on stone feet, with a parchment map pinned to it.",
+ "dense": 1227770,
+ "doc": "makeMapBoard(): 2.0 m wide, 1.86 m tall map board facing +z (two posts on stone feet, plank board, pinned parchment map); one still piece (board); no floor; no one-shots",
+ "rig": {
+  "width": 2.0,
+  "height": 1.8586,
+  "posts": [
+   -0.7006,
+   0.7006
+  ],
+  "postHalf": 0.1428,
+  "boardY": [
+   0.498,
+   1.6023
+  ],
+  "boardZ": [
+   -0.0793,
+   0.1179
+  ],
+  "mapZ": 0.1238
+ }
+}

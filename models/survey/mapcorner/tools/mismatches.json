@@ -1,0 +1,10 @@
+[
+ "Texture is softer than the drawing: the 128 tile gives the map face about 180 texels per metre (roughly one texel per 3.6 drawing pixels), so the dashed route, the river edges and the stamped star read blurrier and chunkier than drawn.",
+ "The torn outline has 16 corners; the drawing's smaller jags along the top and left edges are cut straight across (outline overlap still about 0.96). The raised, light-rimmed torn edge is only painted on, not modelled.",
+ "The wax seal is an eight-sided raised disc: its outline is an octagon, not the drawn wavy scalloped ring, and the stamped compass star is painted on its flat top, not raised.",
+ "The small loose drop of red wax below the seal is left out (it would float, not attached to anything).",
+ "The ribbon tails are two flat four-cornered strips with straight-cut ends; the drawn tails have a slight fold and sharper V-notched ends.",
+ "The back of the paper is not drawn: it is plain parchment taken from the map's own blank parchment pixels (no map showing through). The back of the seal, where it hangs past the paper's edge, is plain red wax.",
+ "The curl is my reading of 'slightly curled': the two long points bend toward the viewer by about 5 cm; the drawing (face-on) cannot show how much it curls.",
+ "The seal's glow is faint and breathes slowly; with the game's lighting the pulse is subtle in still pictures."
+]

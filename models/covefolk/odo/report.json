@@ -1,0 +1,56 @@
+{
+ "tris": 2428,
+ "tris_without_flag": 2376,
+ "dense": 2240004,
+ "iou": {
+  "front": 0.88,
+  "q1": 0.895,
+  "side": 0.899,
+  "q3": 0.807,
+  "back": 0.923
+ },
+ "tex_kb": 173,
+ "pieces": {
+  "body": 538,
+  "head": 700,
+  "hat": 210,
+  "arml": 150,
+  "armr": 124,
+  "legl": 116,
+  "legr": 152,
+  "tail": 104,
+  "sack": 282,
+  "flag": 52
+ },
+ "parts": [
+  "body",
+  "head",
+  "hat",
+  "armL",
+  "armR",
+  "legL",
+  "legR",
+  "tail",
+  "sack",
+  "flag"
+ ],
+ "floor": null,
+ "acts": [
+  "wave",
+  "talk",
+  "nod",
+  "flag"
+ ],
+ "mismatches": [
+  "Left arm: the front and 3/4 front drawings show his left paw up at the shoulder holding the sack rope, but the side, 3/4 back and back drawings show that arm hanging down. I followed the front drawings, so from the side his raised forearm crosses his chest where the drawing shows a hanging arm, and its outer side is filled from the front colours (no drawing shows it from there).",
+  "Tail: the front drawing shows the tail sweeping out to his left, the back drawing shows it hanging straight down behind him. I made it curve back and a little to his left (between the two), so from the back it does not hang down over the trousers the way the back drawing shows.",
+  "Right fist: the front drawing has it bent out and higher than the back drawing does; I followed the front.",
+  "Sack: the back drawing puts it about 10 cm closer to his spine than the front drawing does; I split the difference.",
+  "The 3/4 views of the sheet are less turned than true 45 degree views (best fits: 16 and 113 degrees), and their outline overlap is lower (3/4 back 0.81).",
+  "Whiskers are painted on the cheeks only; the drawn whisker tips that stick out past the face outline are not modelled.",
+  "Small texture noise remains where views disagree (shirt at the shoulders, sleeve shading, a few cream specks on the back of the vest). The back of the head and the hat brim underside are not shown plainly in any drawing and are filled from the nearest painted colours.",
+  "The ear tops are kept under the hat brim (the drawings hide them), so the ears look a little shorter if the hat bounces up.",
+  "The flag is not in the C1 sheet: it is a small stick + swallow-tailed red pennant painted from the survey pin in K0_cartographer_s_kit.png (top-left object), hidden except during the 'flag' one-shot.",
+  "Back bow: modelled as a small faceted knot, two loops and two tails; it is thinner and less puffy than the drawn bow, so from the back it reads smaller."
+ ]
+}

@@ -1,0 +1,58 @@
+{
+ "tris": 727,
+ "dense": 1534947,
+ "iou": {
+  "raised": 0.865,
+  "lowered": 0.767
+ },
+ "tex_kb": 153,
+ "pieces": {
+  "base": 317,
+  "deck": 74,
+  "link": 12
+ },
+ "links": 28,
+ "parts": [
+  "base",
+  "deck (hinge pivot)",
+  "chain (instanced links)"
+ ],
+ "hinge": [
+  0.0,
+  0.0,
+  -1.8998
+ ],
+ "up_deg": 28.5,
+ "size": {
+  "width": 9.235,
+  "tower_height": 3.719,
+  "depth_down": 7.424,
+  "deck": [
+   3.58,
+   5.58
+  ]
+ },
+ "floor": {
+  "y": 0.379,
+  "w": 3.579,
+  "d": 5.577,
+  "x": 0,
+  "z": 0.889
+ },
+ "acts": [
+  "lower",
+  "raise"
+ ],
+ "mismatches": [
+  "Triangles: 727 (aim 800): towers, steps, plates, rings, rods and banners 223 with the plants (12-leaf bush, pink flower, three grass tufts) 85 more = 308 base; deck 74; chain 28 links x 12 = 336 (14 copies of one link per chain, all counted).",
+  "The two drawings do not agree with each other: the towers are drawn almost face-on, but the deck is drawn skewed (its tip sits well to the right of its hinge in both drawings) and it is about 4 m wide when lowered but only about 2.7-3.4 m when raised. The model keeps one straight, square deck between the towers, so the cameras were turned about 9-11 degrees to share the difference: the towers show a sliver of their left sides that the drawings do not, and the lowered deck sits a little left of the drawn one. That is why the lowered drawing only reaches 0.77 outline overlap (raised: 0.86).",
+  "Size: following the drawings' proportions gives a deck 3.6 m wide and 5.6 m long (the card says 4 m x 8 m), towers 3.7 m tall and 2.0 m square, 9.2 m across the towers and plants, 7.4 m deep with the deck down. Scale the whole model by about 1.1 if the deck must be 4 m wide.",
+  "Up (setDeck 0) is the raised drawing's angle: only about 28 degrees, a slope rather than a closed gate. Pip could in principle climb it; if 'up' must block the way, rig.up can be raised (the chains follow any angle).",
+  "The chain links are flat open rings (no thickness; drawn both sides), every other one turned 69 degrees so the chain reads from any side; in the drawing they are round iron links. All links share one texture painted from the drawn chain, so they look alike and a little paler than drawn. When the deck rises, the links past the ring are hidden as if wound into the tower. The stray extra chain drawn off the right tower's inner side (lowered drawing) is not modelled.",
+  "The stone blocks, mortar lines, cap crenels and bolts are painted, not modelled: the towers are plain boxes with a cap and a top block, so their outlines are straight where the drawing is bumpy.",
+  "The camera is low (6-8 degrees down), so the tower tops and the deck top are seen almost edge-on in the drawings: they are painted from very few drawn pixels and look streaky; the towers' left sides are also stretched from a thin drawn strip. Hidden faces are copies: tower right sides and backs from the drawn left sides and fronts, the deck's right side from its left, banner backs from their fronts.",
+  "The bush is 12 spiky leaves plus a flat five-petal flower; the drawing has broader, rounder leaves. The grass tufts are three to five spikes each.",
+  "Iron caps on the deck tip render lighter (whiter) than the drawn grey-blue under the game's light.",
+  "Texture is one 512 tile (about 36 texels per metre on the drawn faces): the fine stone grain and plank lines are softer than the art."
+ ]
+}

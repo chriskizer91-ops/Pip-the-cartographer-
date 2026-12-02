@@ -1,0 +1,21 @@
+{
+ "key": "surveypin",
+ "label": "Survey pin",
+ "make": "makeSurveyPin",
+ "acts": [
+  "plant"
+ ],
+ "note": "A brass survey pin in a little cairn of stones; the red pennant flutters, and plant makes the brass glint.",
+ "dense": 1440430,
+ "doc": "makeSurveyPin(): 1.6 m brass pin in a stone cairn with grass, red pennant along +x; parts base (still, grass sways) and pennant (pivot on the pin axis, flutters); no floor; one-shot plant (brass glint)",
+ "rig": {
+  "pivot": [
+   0.0,
+   1.1725,
+   0.0
+  ],
+  "height": 1.6,
+  "flagLen": 0.853,
+  "flangeY": 0.7936
+ }
+}

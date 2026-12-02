@@ -1,0 +1,74 @@
+# Turnip patch reference: art/reference/epic/K3_farm_kit.png, top row FOURTH object (one three-quarter drawing on a pure green screen).
+# This drawing has clear perspective (the bed's back edge is 15% narrower than its front edge), so the camera is a perspective one:
+# yaw th, pitch ph (looking down), the eye L metres from the model origin along D, s px per metre at the origin's depth and the
+# picture position (u0, v0) of the origin:   k = L / (L - p . D),  u = u0 + s k (p . R),  v = v0 - s k (p . U),  depth = p . D
+# (larger = nearer the camera). L = 1e6 is the old orthographic camera.
+# Model frame: base at y = 0, the bed centred on x = z = 0, facing +z, 1 unit = 1 m.
+import numpy as np, cv2, os, sys
+from scipy import ndimage as ndi
+W = '/home/claude/work/'; ME = W + 'models/homestead/turnips/'
+SHEET = W + 'art/reference/epic/K3_farm_kit.png'
+REG = (1115, 78, 1520, 372)         # x0, y0, x1, y1 of the drawing on the sheet
+F32 = np.float32
+def cam_vectors(th, ph):
+    R = np.array([np.cos(th), 0, -np.sin(th)]); U = np.array([-np.sin(th) * np.sin(ph), np.cos(ph), -np.cos(th) * np.sin(ph)])
+    D = np.array([np.sin(th) * np.cos(ph), np.sin(ph), np.cos(th) * np.cos(ph)]); return R, U, D
+def make_proj(c):
+    R, U, D = cam_vectors(c['th'], c['ph']); L = c.get('L', 1e6)
+    def proj(p):
+        p = np.asarray(p, np.float64); d = p @ D; k = c['s'] * L / (L - d)
+        return (c['u0'] + k * (p @ R)).astype(F32), (c['v0'] - k * (p @ U)).astype(F32), d.astype(F32)
+    proj.D = D.astype(F32); proj.cam = c; return proj
+def pic_ray(cam, u, v):
+    """the point on the plane p . D = 0 seen at (u, v), and the unit direction from it back to the eye"""
+    R, U, D = cam_vectors(cam['th'], cam['ph']); b = R * (u - cam['u0']) / cam['s'] + U * (cam['v0'] - v) / cam['s']
+    e = D * cam.get('L', 1e6) - b; return b, e / np.linalg.norm(e)
+def pic_on_plane(cam, u, v, n, d):
+    """the point on plane n.p = d seen at picture (u, v)"""
+    b, D = pic_ray(cam, u, v); n = np.asarray(n, np.float64); t = (d - n @ b) / (n @ D); return b + D * t
+def hsv(rgb):
+    h = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV_FULL).astype(np.float32); return h[..., 0] * 360 / 256, h[..., 1] / 255, h[..., 2] / 255
+_c = {}
+def sheet():
+    """rgb (whole sheet), fg (this drawing only), bgmask (pure green screen)"""
+    if 'r' in _c: return _c['r']
+    rgb = cv2.cvtColor(cv2.imread(SHEET), cv2.COLOR_BGR2RGB); f = rgb.astype(np.float32)
+    g = f[..., 1] - np.maximum(f[..., 0], f[..., 2])            # green-screen key: how much greener than red / blue
+    bgm = g > 90
+    fg = ~bgm; out = np.zeros_like(fg); x0, y0, x1, y1 = REG; out[y0:y1, x0:x1] = fg[y0:y1, x0:x1]
+    out = ndi.binary_opening(out, iterations=1)
+    lab, n = ndi.label(out); sz = ndi.sum(out, lab, range(1, n + 1)); out = np.isin(lab, 1 + np.nonzero(sz > 40)[0])
+    _c['r'] = (rgb, out, bgm); return _c['r']
+def classes(rgb):
+    """colour classes of the drawing"""
+    H, S, V = hsv(rgb); C = {}
+    C['green'] = (H >= 45) & (H < 140) & (S > .35)                     # leaves and grass
+    C['pink'] = ((H >= 280) | (H < 8)) & (S > .2)                       # turnip tops
+    C['soil'] = (H >= 8) & (H < 40) & (S > .55) & (V < .72)              # dark brown soil (and brick shadows)
+    C['pale'] = (H >= 8) & (H < 60) & (S <= .55) & (V > .55)             # turnip cream, brick tops
+    return C, (H, S, V)
+def bleed(rgb, m, erode=1):
+    """fill everything outside mask m with the colours of m spread outward (so a part reads only its own colours)"""
+    mm = ndi.binary_erosion(m, iterations=erode).astype(np.float32) if erode else m.astype(np.float32); f = rgb.astype(np.float32) * mm[..., None]
+    out = f.copy(); w = mm.copy()
+    for s in (1.5, 3, 6, 12, 24, 48):
+        gf = cv2.GaussianBlur(f, (0, 0), s); gw = cv2.GaussianBlur(mm, (0, 0), s)
+        fill = (w < .5) & (gw > 1e-6); out[fill] = gf[fill] / gw[fill][:, None]; w[fill] = 1
+    if (w < .5).any() and (w >= .5).any():
+        _, (iy, ix) = ndi.distance_transform_edt(w < .5, return_indices=True); out = out[iy, ix]
+    return np.clip(out, 0, 255).astype(np.uint8)
+if __name__ == '__main__':
+    rgb, fg, bgm = sheet(); x0, y0, x1, y1 = REG; C, _ = classes(rgb)
+    ys, xs = np.nonzero(fg); print('bbox', xs.min(), ys.min(), xs.max(), ys.max(), 'area', int(fg.sum()))
+    vis = (rgb * .35).astype(np.uint8); vis[fg] = rgb[fg]; e = fg & ~ndi.binary_erosion(fg); vis[e] = (255, 0, 255)
+    crop = vis[y0:y1, x0:x1]; crop = cv2.resize(crop, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST)
+    for gx in range(0, x1 - x0, 10):
+        cv2.line(crop, (gx * 3, 0), (gx * 3, crop.shape[0]), (255, 255, 255) if (x0 + gx) % 50 == 0 else (90, 90, 90), 1)
+        if (x0 + gx) % 50 == 0: cv2.putText(crop, str(x0 + gx), (gx * 3 + 2, 12), 0, .4, (255, 255, 255), 1)
+    for gy in range(0, y1 - y0, 10):
+        cv2.line(crop, (0, gy * 3), (crop.shape[1], gy * 3), (255, 255, 255) if (y0 + gy) % 50 == 0 else (90, 90, 90), 1)
+        if (y0 + gy) % 50 == 0: cv2.putText(crop, str(y0 + gy), (2, gy * 3 - 2), 0, .4, (255, 255, 255), 1)
+    os.makedirs(ME + 'dbg', exist_ok=True); cv2.imwrite(ME + 'dbg/grid.png', cv2.cvtColor(crop, cv2.COLOR_RGB2BGR))
+    cl = np.zeros_like(rgb); cols = {'green': (40, 200, 40), 'pink': (240, 60, 200), 'soil': (110, 50, 10), 'pale': (250, 240, 200)}
+    for k, c in cols.items(): cl[C[k] & fg] = c
+    cv2.imwrite(ME + 'dbg/classes.png', cv2.cvtColor(cv2.resize(cl[y0:y1, x0:x1], None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST), cv2.COLOR_RGB2BGR))

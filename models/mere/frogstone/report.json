@@ -1,0 +1,39 @@
+{
+ "tris": 289,
+ "dense": 2470966,
+ "iou": {
+  "three_quarter": 0.893
+ },
+ "tex_kb": 46,
+ "pieces": {
+  "stone": 254,
+  "plants": 35
+ },
+ "per_part": {
+  "torso": 32,
+  "head": 60,
+  "eye": 56,
+  "leg": 32,
+  "foot": 20,
+  "rock": 54,
+  "leaf": 20,
+  "flower": 15
+ },
+ "parts": [
+  "stone (frog and boulders, still)",
+  "plants (leaves and flower, two-sided, wind sway)"
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "Triangles: 289, under the 300 aim: frog 200 (body 32, head 60, eyes 56, legs 32, feet 20), boulders 54, leaves 20, flower 15.",
+  "The art shows one side only. The frog's right side is its drawn left side mirrored. The body's sides and back take the drawn front of the body (chest, front legs, jaw) turned round, so the back reads as mottled stone and moss with faint leg-like facets. The back of the head is the drawn face reflected with the mouth line and nostrils left out.",
+  "The leaves are flat folded cards (2 triangles each, 10 of them, two-sided). The drawing has about 12 broader, rounder leaves; the cards are pointier and look thin when seen edge-on from the side or from above.",
+  "The hibiscus is one flat 15-point star (5 notched petals) with its yellow centre painted on; the drawn flower has slightly cupped petals and a raised stamen.",
+  "Eyes are short 8-sided stone domes; the ring and pupil are painted on their faces, not carved in. The toes are painted on simple wedge feet, not separate toes.",
+  "The front legs sit about 0.1 m toward the frog's right, as drawn (the drawing is not quite symmetric). The body is deep (about 1.6 m front to back, unseen in the drawing), so from behind the frog has a big rounded rump.",
+  "Size: the card's 2 m is kept from the ground to the eye tops; the drawing's proportions then make the frog body about 1.5 m wide and the whole piece 2.7 m wide with its leaves.",
+  "Texture is about 40 texels per metre (50 on the face) on one 256 tile, so close up it is blockier than the drawing.",
+  "Camera: fitted to the drawn outline, yaw 23 deg, pitch 14 deg (a little flatter than the 19.5 deg used for the buoy on this sheet)."
+ ]
+}

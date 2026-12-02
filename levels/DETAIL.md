@@ -46,7 +46,9 @@ Status: **done** (in the shared code; use it), **building** (on Conch Cove now),
 | Land detail: texture tiles, stacked block courses, grass lips, grassy canyon ledges, haze | **done** | `shared/land.js` (`LOOK`, `TILE`), `levels/page.js` | Automatic for every level built with `LAND.room`. See "Land detail" below |
 | Flowing water, foam edges, waterfall spray and mist | planned | | |
 | Plants and clutter in bulk (palms, banana, ferns, hibiscus, tufts, coconuts, shells, driftwood, boulders, rocks), swaying | **done** | `shared/plants.js`; cove rules in `levels/cove-kit.js` | See "Plants" below |
-| Real models swapped in for grey boxes | planned | | |
+| Creatures and characters: foes, Snapclaw, people who talk, a ferry Pip rides, moving floors | **done** | `shared/folk.js`, hooks in `shared/play.js` and `shared/land.js`; the cove's cast in `levels/cove-kit.js` | See "Creatures and folk" below |
+| Real models swapped in for grey boxes | **building** (characters and palms are in; the cove buildings are next) | every model in `src/app.js` is `MODELS.makeX` | See "Shared pieces for filling levels" below |
+| The journey: flags between levels, lines by flag, items, chests | **done** | `shared/journey.js` | See "Shared pieces for filling levels" below |
 
 ## Land detail (done Dec 1, 2026)
 
@@ -124,7 +126,129 @@ unchanged (24 to 53). Budget: 200,000 to 600,000.
     232,000 drawn from Pip's camera; 470,000 for the whole level from the wide view. 415 trunks and boulders
     Pip bumps into. The route walk is unchanged (172.7 s, no snags).
 
+## Creatures and folk (done Dec 1, 2026)
+
+`shared/folk.js` makes the creatures and characters; `shared/play.js` plays them. Models are the real baked ones:
+Thornbug and Bramble, and the model builder's Cove folk (Odo, Snapclaw, Shellback), all from `src/app.js`.
+
+- **`FOLK.foe(L, 'thornbug2', x, z, { r })`:** wanders a box r metres each way, chases Pip when he's close.
+  Three sword hits (a dash attack counts as two) and it poofs, then comes back 4 s later.
+- **`FOLK.snapclaw(L, x, z, { face })`:** sits as a plain sandstone block. When Pip comes within 3.6 m on its
+  level it pops out, keeps its stone front turned toward him (slowly), scuttles side to side and pinches
+  (one heart) if he stands in front. Hits from in front clink off ("get round behind it", said once); hits
+  from behind or the side count. A roll or a dash gets round it. It goes home and tucks in when Pip leaves.
+- **Any foe can have its own brain:** give the foe object `brain(f, dt, ctx)` (return true while it walks),
+  `guard(f, d)` (true = this hit is shrugged off) and `reset(f)` (on respawn). `ctx` has `pip, W, toPip, dp,
+  near, hurt, say, turnTo`. Foes never step off a ledge (more than 0.6 m) or into water.
+- **`FOLK.npc(L, make, x, z, { lookAt, lines, hello })`:** stands facing `lookAt`, turns to Pip within 6 m,
+  says the next of its `lines` when he's within 2.8 m (every 6 s at most), playing `hello` the first time
+  and `talk` after. Pip bumps into it.
+- **`FOLK.ferry(L, { a, b, via, landA, landB, lines })`:** Shellback, drawn 1.35 times the model's size.
+  - He waits at dock `a`. When Pip has stood on his shell for 0.8 s, he swims the path to `b` (3.4 m/s,
+    easing in and out); while moving, Pip holds on and can't walk off.
+  - If Pip waits by the other dock (within 4 m of its `land` point for 1.2 s), he swims over to fetch him.
+  - Give each dock a sand slipway down to 0.6 m (a `LAND.ramps` entry) so Pip steps on and off; the shell
+    top floats at about 0.75 m.
+  - Create the ferry **before** `LAND.traps`: it joins the two docks for the no-dead-ends check, so land only
+    the ferry reaches (Hermit's Strand on Level 1) is not a trap.
+- **Moving floors** (`LAND.mover(L, { r })`, used by the ferry): the level sets `x, z, y` (the top) and
+  `moving` each frame; Pip within `r` stands on it and is carried. Over water it counts as dry only where it
+  really is. A rider is never saved as a safe spot to come back to. Rootback in Amberfall and the mine cart
+  in Lantern Deep can use the same thing.
+- **Using it:** call `COVEKIT.folk(L, { odo, bramble, thornbugs, snapclaws, ferry })` (or the FOLK functions
+  yourself) after `LAND.walk`/`deck`/`lift` and before `LAND.traps`, then pass `foes` and `npcs` to `LAND.room`.
+- **Draw cost:** a character is 8 to 17 moving pieces (Thornbug 14, Snapclaw 17, Odo 10, Bramble 9,
+  Shellback 8), each one draw. So characters are only drawn when they're in the picture, within 140 m and
+  inside the fog, nearest first, and only up to what the rest of the picture leaves under 78 draws (32 at
+  most). Characters that aren't drawn still move and think, but aren't animated.
+  - Level 0: 15 to 29 draws and about 1,500 to 3,000 triangles from Pip's camera; the whole view stays
+    50 to 64 draws.
+  - Level 1: 54 draws in play, 73 zoomed right out, 78 at the postcard.
+- **Tests:** `levels/tests/folk.py` proves the crab, the talking and the ferry; `folkshots.py` takes the
+  pictures; `viewcost.py` measures a view with and without the characters.
+
+## Shared pieces for filling levels (done Dec 2, 2026; claude/pip-populate-brief.md part 1)
+
+Merge `epic-levels` into your branch to get these. `epic-levels` has `main` merged in, so every finished model
+(batches 1 and 2) is in `src/app.js`.
+
+- **Every model, no list to edit.** `levels/build.py` exports every `make…` function and every `…_LIST` in the
+  model section of `src/app.js` as `MODELS.makeX`. If any level, kit or shared file names a model that doesn't
+  exist (`MODELS.makeX`, `'model:makeX'`, `make: 'makeX'`), the build stops and names it.
+- **Only the textures a level uses.** A page now carries only the texture groups its models need:
+  - Pip's always.
+  - The models named in `level.js` and in the kits `level.js` uses (`COVEKIT` → `cove-kit.js`). The build
+    follows each model's code down to the textures it reads.
+  - Any groups listed in the level: `textures: ['thornbug', 'flora']` next to `name` and `subtitle`. List
+    the groups of models that shared code makes for you: foes (`thornbug`, `mosslug`, …) and the instanced
+    `boulder` / `rock` / `bush` plants (`flora`).
+  - A model whose group is missing stops with a clear message the moment it's made ("This level page has no
+    texture …"), so a test run catches it.
+  - The build prints the groups and the size. Conch Cove Extended: 2.8 MB of textures (of 8.3 MB); the page
+    is 3.8 MB, down from 6.9.
+- **Real models as plants.** A plant rule can name any model: `{ shape: 'model:makeCoconutPalm', every: 7,
+  size: [1.15, 1.5], solid: .3, p: ... }`. `size` is times the model's own size.
+  - Merged in 144 m areas, **one mesh per material**. Models drawn the same way share it (the whole Palms
+    group is one material), so an area of palms, ferns, bananas, grass and flowers is two or three draws.
+  - Each planting sways on its own timing with the model's own sway, and the see-through tube between camera
+    and Pip works on them like the land.
+  - The cove's rules (`COVEKIT.PLANT_RULES`) now use all 11 Palms models. The old code-made shapes still work
+    (`palm`, `fern`, `tuft`, …); `tuft` stays as the cheap 6-triangle grass.
+  - Cost on Conch Cove Extended: 267,000 plant triangles in 21 meshes. From Pip's camera, 380,000 to 430,000
+    triangles and 46 to 61 draws; the postcard is 564,000 and 73.
+- **The journey: `shared/journey.js`** (global `J`). The game remembers between levels:
+  - `J.set('cove.millRunning')`, `J.has(...)`, `J.add('pins.rise')`, `J.get(...)`, `J.on(name, fn)`.
+  - Saved on the phone; if saving fails, the game still runs.
+  - **Automatic:** a key item given sets `item.<key>`; a character's first line sets `met.<id>`; a chest opened
+    sets `chest.<level>.<n>` (pass `journey: 'cove'` etc. to `LAND.room`).
+  - For your level code to call: `J.pin(level)`, `J.fragment(level)`, `J.clue(level)`.
+  - **Characters** (`FOLK.npc(L, 'makeOdo', x, z, { id, name, lookAt, lines, when, gives, showIf, hideIf })`):
+    - their lines come from `when` (first true wins) or `lines`;
+    - `gives` hands over an item after the last first-time line;
+    - `showIf` / `hideIf` decide at load whether they're there.
+    - The toast shows `name` in bold above the line, so lines never start with the name.
+  - **Signs** take `when` too.
+  - **Conditions:** `'flag'`, `'!flag'`, `'pins.rise>=3'`, or a list (all must be true).
+  - **Test pages set flags from the address and save nothing:** `index.html?flags=item.conch_horn,pins.rise=3`.
+    `?flags=` alone is "nothing done yet". Tests reach it as `LEVEL_TEST.J`.
+  - **Item names:** `spyglass` (Surveyor's Spyglass) and `conch_horn` (Conch Horn) are in `PIECES.ITEMS`, drawn with
+    `makeSpyglass` / `makeConchHorn`.
+  - Proof: `levels/tests/journey.py`.
+
+## Filling a level: `shared/finds.js` (done Dec 2, 2026)
+
+Everything Level 1 was filled with, as shared code. See the top of `shared/finds.js`, and `levels/conch-cove-1/level.js` (`build`) for a level using all of it.
+
+- `const F = FINDS.start(L)` in `build()`, then:
+  - `F.coins(points)`: all a level's coins are **one draw**. Points come from `FINDS.trail(points, every)` and `FINDS.ring(x, z, r, n)`.
+  - `F.chest(x, z, { holds: 'coins10', hidden, rot })`: the real Treasure Chest. A swing opens it.
+  - `F.boulder(x, z, { s })`: a real Cracked Boulder, solid until three swings. Cut a little alcove into a cliff (set its squares' `G` before `LAND.walk`), put the boulder in its mouth and the chest inside.
+  - `F.sign(x, z, rot, text)`: the real Signpost.
+  - `F.prop(name, x, z, { y, rot, s })`: still models, merged one draw per material, see-through like the plants.
+  - `F.model(name, ...)`: moving models; each is drawn only in the picture and under the draw budget, unless `always`.
+  - `F.pin(level, n, x, z)`: plants with the spyglass and counts `pins.<level>`.
+  - `F.dig(level, x, z)`: the X; it shows at three pins, and a swing digs the Map Fragment.
+  - `F.clue(level, model, x, z, { toast })`: the teacher's clue.
+  - `F.hit(x, y, z, r, fn)` (a swing works it: cranks, conches) and `F.zone(x, y, z, r, enter)` (stepping there does something).
+- Pass `F.room()`'s parts to `LAND.room`: `items, chests, cracks, signs, hits, zones, cull`, and its `add` meshes into `add`.
+- Call `FINDS.update(LAND.TIME.value, dt)` in `update`.
+- **Plants keep clear:** `PLANTS.scatter(L, rules, { route, clear: [[x, z, r], ...] })`, or `COVEKIT.plants(L, route, clear)`.
+- **Draws in wide views:**
+  - A level's water is now one mesh.
+  - A big level can draw its land in bigger pieces with `LAND.room(L, { chunk: 60, ... })`: fewer draws, a few more triangles drawn.
+  - Code plants are merged over 144 m areas like the real ones.
+  - Moving models share the characters' draw budget, under 76 in all.
+- **Tests:**
+  - `tests/fill.py`: the boulders, the chain, the loft, the hidden chest, the pins, the X.
+  - `tests/fillshots.py`: pictures by scene or character, with `PAGE='index.html?flags=...'` for any journey state.
+  - `tests/drawparts.py`: where a view's draws go.
+  - `tests/errors.py`: why a page didn't start.
+  - `tests/run.sh` now passes `PAGE` through.
+
 ## Change log
+- **Dec 2, 2026 (later):** `shared/finds.js`; Conch Cove Extended filled; water one mesh; land piece size per level; plants keep clear of placed things.
+- **Dec 2, 2026:** shared pieces for filling levels: main merged, every model exported, per-level textures, real models as plants, `shared/journey.js`.
+- **Dec 1, 2026 (night):** creatures and folk done: shared/folk.js, Snapclaw, talking characters, Shellback's ferry, moving floors, the model builder's Cove folk read into the build.
 
 - **Dec 1, 2026 (evening):** plants done: shared/plants.js, the cove's planting rules.
 - **Dec 1, 2026 (later):** land detail done: texture tiles, block courses, grass lips, grassy ledges, haze, textured cove pieces.

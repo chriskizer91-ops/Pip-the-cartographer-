@@ -1,0 +1,36 @@
+{
+ "key": "cottage",
+ "label": "Pip's map cottage",
+ "make": "makeMapCottage",
+ "acts": [
+  "open",
+  "close"
+ ],
+ "note": "Pip's round stone cottage from your H2 sheet: the teal door opens, the big map window glows with the map table inside, the two lanterns glow, and the ferns, flowers, cloth and thatch tufts sway in the wind.",
+ "dense": 2041256,
+ "doc": "makeMapCottage(): round house 7 m across (wall radius 3.5, centred on the origin), 11.6 x 9.2 m with the rack and laundry post, 7.4 m to the chimney top; pieces body, door (hinge, opens outward), glass (additive window pane), plants (double-sided, sway); one-shots open, close; no floor",
+ "rig": {
+  "door": [
+   -2.6267,
+   0.62,
+   2.0501
+  ],
+  "doorOpen": -1.6,
+  "wallR": 3.5,
+  "size": [
+   11.5508,
+   7.4105,
+   9.1709
+  ],
+  "lo": [
+   -6.0487,
+   0.0,
+   -4.3843
+  ],
+  "hi": [
+   5.5021,
+   7.4105,
+   4.7866
+  ]
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "tris": 1150,
+ "dense": 1875196,
+ "iou": {
+  "front": 0.942,
+  "q1": 0.86,
+  "side": 0.931,
+  "q3": 0.892,
+  "back": 0.933,
+  "tuck": 0.959
+ },
+ "tex_kb": 135,
+ "parts": [
+  "shell",
+  "gap (dark opening under the lip)",
+  "body",
+  "eyel",
+  "eyer",
+  "clawl",
+  "clawr",
+  "pinchl",
+  "pinchr",
+  "legl0",
+  "legl1",
+  "legl2",
+  "legl3",
+  "legr0",
+  "legr1",
+  "legr2",
+  "legr3"
+ ],
+ "floor": null,
+ "acts": [
+  "popout",
+  "pinch",
+  "hurt"
+ ],
+ "tucked": "userData.setTucked(bool); pose {tucked:true}",
+ "mismatches": [
+  "Size: the block is 1.2 m wide as the card says, but with the drawing's proportions the standing crab is 1.34 m tall (card: about 1.1 m).",
+  "Tucked: the block rests flat on its slanted bottom, so its top leans about 8 degrees toward the front; a small darker smudge stays low on its front.",
+  "Front three-quarter view: overlap 0.86, the lowest; the drawn block is turned further than one camera can match with the other views, and the drawing keeps all feet on one line while also showing the top.",
+  "The block's facets are simpler than the drawn ones (the block piece is 58 triangles); the drawn facet lines are painted on, so they don't always meet our edges.",
+  "Claws are a little duller and blurrier than the drawn ones; the cream pincer fingers are thinner, straighter wedges.",
+  "Legs: the right thickness now, three segments with dark joint lines, but they slant out more and their lower segments are less upright than drawn.",
+  "Side view: the eye sits a little forward of the drawn spot on a longer stalk, and there is no dark shadow behind it under the lip.",
+  "The block's top is painted from the cove kit's stepping block (K2), since every crab drawing sees the top almost edge-on."
+ ]
+}

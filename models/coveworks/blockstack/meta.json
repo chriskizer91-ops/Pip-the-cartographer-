@@ -1,0 +1,54 @@
+{
+ "key": "blockstack",
+ "label": "Sandstone block stack (3, grass caps)",
+ "make": "makeBlockStack",
+ "acts": [],
+ "note": "Three grass-capped sandstone blocks, two on the ground and one resting on top; each block is its own piece and the grass tufts sway.",
+ "dense": 1672435,
+ "doc": "makeBlockStack(): 2.16 m wide (x), 1.82 m deep (z), 1.63 m tall; three still pieces a (left ground block), b (right ground block), c (top block), each about 1 m across (a 0.86 m tall, b 0.92, c 0.64), each its stone and grass cap; tuft tips sway; userData.blocks gives each block centre/yaw/width/top; no one-shots",
+ "rig": {
+  "size": [
+   2.1632,
+   1.6324,
+   1.8154
+  ],
+  "blocks": {
+   "a": {
+    "centre": [
+     -0.4537,
+     0.0,
+     0.2843
+    ],
+    "yaw": 0.1304,
+    "w": 1.0916,
+    "h": 0.8648,
+    "top": 0.8648,
+    "stone_w": 1.0197
+   },
+   "b": {
+    "centre": [
+     0.5082,
+     0.0,
+     -0.2662
+    ],
+    "yaw": 0.0,
+    "w": 1.0986,
+    "h": 0.916,
+    "top": 0.916,
+    "stone_w": 1.0268
+   },
+   "c": {
+    "centre": [
+     -0.2297,
+     0.8904,
+     -0.3469
+    ],
+    "yaw": 0.0662,
+    "w": 1.0254,
+    "h": 0.6413,
+    "top": 1.5318,
+    "stone_w": 0.9535
+   }
+  }
+ }
+}

@@ -5,7 +5,8 @@
     python3 build.py conch-cove-1 https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js conch-cove-1/index.html
 
 Like builder/build.py, it reads the game's own model code straight out of src/app.js (never copies or
-edits src/). Then it adds the shared runtime (shared/pieces.js, room.js, world.js, play.js, land.js, plants.js),
+edits src/). Every model there is exported (each make… function and …_LIST), and the page carries only the texture
+groups its models use (see "Textures" below). Then it adds the shared runtime (shared/pieces.js, room.js, world.js, play.js, land.js, plants.js, folk.js),
 every kit in levels/ (*-kit.js, such as cove-kit.js), the level's own level.js, and the page every level shares (page.js,
 shell.html). The level's title comes from its LEVEL.name.
 """
@@ -28,15 +29,29 @@ models = app[app.index(START):app.index(STOP)]
 m = re.search(r'const loader = new THREE\.TextureLoader\(\);\nfunction tex\(.*?\n}\n', app, re.S)
 if not m:
     fail('could not find the texture loader')
-EXPORTS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'makePip', 'pipPlay', 'makeThornbug', 'makeOak', 'makePine', 'makeBush', 'makeRock', 'tex',
-           'makeFloraMat', 'makeFloraMossyBoulder', 'makeFloraSmallRock', 'makeFloraFlowerBush']
-for name in EXPORTS:
+# every model: each make… function and each …_LIST in the model section, so a new model needs no list edited here
+HELPERS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'pipPlay', 'tex']
+MAKES = re.findall(r'^function (make\w+)\s*\(', models, re.M)
+LISTS = re.findall(r'^(?:const|let|var) (\w+_LIST)\b', models, re.M)
+EXPORTS = HELPERS + [n for n in MAKES if n not in HELPERS] + LISTS
+for name in HELPERS:
     if not re.search(r'(function|const|let|class)\s+' + name + r'\b', models + m.group(0)):
         fail('could not find ' + name)
-block = ('/* ======================= the game\'s own models, read from src/app.js ======================= */\n'
-         'const MODELS = (() => {\nconst TEX = window.__TEX;\n' + m.group(0) + models +
-         '\nreturn { ' + ', '.join(EXPORTS) + ' };\n})();\n')
 
+# which texture groups each model needs. A model group's textures load the first time one of its models is made
+# (thornbugInit, coveworksInit, …), so a page only needs the groups of the models it makes. Found by following the
+# model section's own function calls down to its texture reads (tex('coveworks_atlas'), TEX.coveworks_rig, …).
+fpos = [(x.start(), x.group(1)) for x in re.finditer(r'^(?:async )?function (\w+)\s*\(', models, re.M)]
+BODY = {n: models[p:(fpos[i + 1][0] if i + 1 < len(fpos) else len(models))] for i, (p, n) in enumerate(fpos)}
+CALLS = {n: set(re.findall(r'\b(\w+)\s*\(', b)) & set(BODY) - {n} for n, b in BODY.items()}
+READS = {n: set(re.findall(r"(?:\btex\(\s*['\"]|\bTEX\.|__TEX\.|\bTEX\[\s*['\"])([a-z]+)", b)) for n, b in BODY.items()}
+def groups_of(names):
+    seen, todo, out = set(), [n for n in names if n in BODY], set()
+    while todo:
+        n = todo.pop()
+        if n in seen: continue
+        seen.add(n); out |= READS[n]; todo += CALLS[n]
+    return out
 art = json.load(open(os.path.join(ROOT, 'shared', 'room-art.json')))
 art['types'] = {'clover_meadow': art['types']['clover_meadow']}   # sky_clover_hill and the blue mountains, as the plan says
 
@@ -46,14 +61,50 @@ TILES = {'T1': 'T1_beach_sand', 'T2': 'T2_sandstone_block_wall', 'T3': 'T3_wet_s
 landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(ROOT, 'art', 'reference', 'epic', v + '.png'), 'rb').read()).decode() for k, v in TILES.items()}
 
 lj = os.path.join(HERE, level, 'level.js')
-title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", open(lj).read())
+level_src = open(lj).read()
+title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
+SHARED = ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js')
+shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
+kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
+
+# every model name the code asks for must exist, or the page would fail later with something unclear
+def asked(src):
+    return set(re.findall(r'MODELS\.(\w+)', src)) | set(re.findall(r"""['"]model:(\w+)['"]""", src)) | set(re.findall(r"""\bmake:\s*['"](make\w+)['"]""", src))
+for f, src in [('levels/%s/level.js' % level, level_src)] + [('levels/' + k, v) for k, v in kits.items()] + [('shared/' + k, v) for k, v in shared_src.items()]:
+    missing = sorted(n for n in asked(src) if n not in EXPORTS)
+    if missing:
+        sys.exit('build.py: %s asks for %s, which src/app.js does not have (its models: %s …). Check the spelling, or merge main for newer models.'
+                 % (f, ', '.join(missing), ', '.join(MAKES[:8])))
+
+block = ('/* ======================= the game\'s own models, read from src/app.js ======================= */\n'
+         'const MODELS = (() => {\nconst TEX = window.__TEX;\n' +
+         m.group(0).replace('function tex(key, rep = 1, alpha = false) {', 'function tex(key, rep = 1, alpha = false) {\n  if (!(key in TEX)) throw new Error("This level page has no texture \'" + key + "\'. Add its group (" + key.split("_")[0] + ") to textures: [...] in the level\'s level.js.");', 1) +
+         models + '\nreturn { ' + ', '.join(EXPORTS) + ' };\n})();\n')
+
 js = '\n'.join(["import * as THREE from 'three';", 'const LANDTILES = ' + json.dumps(landtiles) + ';', block] +
-               [open(os.path.join(ROOT, 'shared', f)).read() for f in ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js')] +
-               [open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')] +   # every kit: cove-kit.js, and any a level adds
-               [open(lj).read(), open(os.path.join(HERE, 'page.js')).read()])
+               list(shared_src.values()) + list(kits.values()) + [level_src, open(os.path.join(HERE, 'page.js')).read()])
 s = open(os.path.join(HERE, 'shell.html')).read()
 s = s.replace('__TITLE__', (title.group(1) + ' · ' + title.group(2)) if title else level)
-s = s.replace('__TEXJSON__', open(os.path.join(ROOT, 'src', 'tex.json')).read())
+
+# Textures: only the groups this level's models use (src/tex.json holds every group and is 8.5 MB).
+#  - always: Pip's own;
+#  - the models named in level.js and in the kits level.js uses (COVEKIT → cove-kit.js), followed down to their textures;
+#  - any extra groups the level lists as  textures: ['thornbug', 'covefolk']  (models made by shared code, such as foes).
+# A model whose group is missing stops with a clear message the moment it is made.
+texall = json.load(open(os.path.join(ROOT, 'src', 'tex.json')))
+src_for = level_src + ''.join(v for k, v in kits.items() if re.search(r'const (\w+) = ', v) and re.search(r'\b' + re.search(r'const (\w+) = ', v).group(1) + r'\b', level_src))
+names = (set(re.findall(r'\b(make[A-Z]\w*)\b', src_for)) | asked(src_for)) & set(BODY)
+want = groups_of({'makePip'} | names)
+listed = re.search(r'textures:\s*\[([^\]]*)\]', level_src)
+if listed:
+    want |= set(re.findall(r"""['"]([a-z]+)['"]""", listed.group(1)))
+grp = lambda k: re.match(r'[a-z]+', k).group(0)
+unknown = sorted(g for g in want if not any(grp(k) == g for k in texall))
+if unknown:
+    sys.exit('build.py: no texture group %s in src/tex.json (groups: %s)' % (', '.join(unknown), ', '.join(sorted({grp(k) for k in texall}))))
+texj = {k: v for k, v in texall.items() if grp(k) in want}
+s = s.replace('__TEXJSON__', json.dumps(texj))
+print('textures: %s (%d KB of %d KB)' % (' '.join(sorted(want)), len(json.dumps(texj)) // 1024, len(json.dumps(texall)) // 1024))
 s = s.replace('__ROOMART__', json.dumps(art))
 s = s.replace('__THREEURL__', url)
 s = s.replace('__APPJS__', js)

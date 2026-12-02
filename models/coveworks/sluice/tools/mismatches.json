@@ -1,0 +1,12 @@
+[
+ "The drawing is not a true projection (the front stones' ground lines, their top faces and the side faces do not agree on one camera). The fitted camera (yaw about 10 deg, pitch 13 deg) is a compromise; every front face is placed where drawn, but some stone bottoms and top faces sit a few pixels off.",
+ "Piers: eleven crisp boxes (two columns, two steps, four foot stones, a column stone each side). The drawn column leans in toward the top and the stones have chipped, bevelled edges; the model's are straight. The stone joints are painted, not cut.",
+ "Crank wheel: to look like the drawn (nearly round) wheel with a level grip, its axle is turned about 33 deg toward the front and tipped about 9 deg up; it is mounted on a short axle stub at the right column's front-right corner (the column's hidden right face was placed to meet it). Rim 12-sided, spokes three-sided, hub six-sided; the hub's nut is painted, not modelled.",
+ "The nut block and the lifting stem stay where drawn, a little right of the gate's centre. The stem is a square post; fully up it sticks out about 0.6 m above the beam through the drawn hole in the beam's top (the drawing only shows the gate shut, so the open look is designed, not drawn).",
+ "So the gate can slide up, the beam stands about 7 cm in front of the gate's face and the gate rises behind it; the iron posts are a little deeper than their drawn side faces suggest.",
+ "Grass: three faceted tufts (6, 6 and 4 blades). The drawn grass is a fuller clump draped over the stone edges; the model's tufts are sparser.",
+ "Texture detail is coarser than the art (the 256 tile gives about 39 texels per metre on the drawn faces against the drawing's ~150 px per metre), so the stones read paler and softer than drawn and their pink shading and joints are blurred.",
+ "Hidden sides (the left pier's left faces, all backs, the gate's back) are filled from mirrored copies of the drawn faces; the drawn side faces were seen almost edge-on, so those sides are smeared.",
+ "The far-left and far-right foot stones are shallow (about 0.3 m deep, as their drawn tops show), so from the side they read as separate low blocks in front of the piers.",
+ "Bolts are low four-sided pyramids, not round domes."
+]

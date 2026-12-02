@@ -1,0 +1,135 @@
+{
+ "tris": 294,
+ "dense": 1672435,
+ "iou": {
+  "three_quarter": 0.961
+ },
+ "tex_kb": 40,
+ "pieces": {
+  "a": 98,
+  "b": 98,
+  "c": 98
+ },
+ "parts": [
+  "a",
+  "b",
+  "c"
+ ],
+ "floor": null,
+ "size": [
+  2.1632,
+  1.6324,
+  1.8154
+ ],
+ "blocks": {
+  "a": {
+   "centre": [
+    -0.4537,
+    0.0,
+    0.2843
+   ],
+   "yaw": 0.1304,
+   "w": 1.0916,
+   "h": 0.8648,
+   "top": 0.8648,
+   "stone_w": 1.0197
+  },
+  "b": {
+   "centre": [
+    0.5082,
+    0.0,
+    -0.2662
+   ],
+   "yaw": 0.0,
+   "w": 1.0986,
+   "h": 0.916,
+   "top": 0.916,
+   "stone_w": 1.0268
+  },
+  "c": {
+   "centre": [
+    -0.2297,
+    0.8904,
+    -0.3469
+   ],
+   "yaw": 0.0662,
+   "w": 1.0254,
+   "h": 0.6413,
+   "top": 1.5318,
+   "stone_w": 0.9535
+  }
+ },
+ "acts": [],
+ "snapclaw_mean_colour": {
+  "drawn view (front 3/4)|block stack (this model)": [
+   185,
+   152,
+   35
+  ],
+  "drawn view (front 3/4) stone only|block stack (this model)": [
+   221,
+   139,
+   45
+  ],
+  "drawn view (front 3/4)|Snapclaw tucked in": [
+   237,
+   173,
+   80
+  ],
+  "drawn view (front 3/4) stone only|Snapclaw tucked in": [
+   237,
+   172,
+   79
+  ],
+  "back 3/4|block stack (this model)": [
+   178,
+   141,
+   34
+  ],
+  "back 3/4 stone only|block stack (this model)": [
+   209,
+   131,
+   42
+  ],
+  "back 3/4|Snapclaw tucked in": [
+   222,
+   159,
+   71
+  ],
+  "back 3/4 stone only|Snapclaw tucked in": [
+   222,
+   159,
+   70
+  ],
+  "from above|block stack (this model)": [
+   188,
+   195,
+   28
+  ],
+  "from above stone only|block stack (this model)": [
+   239,
+   162,
+   53
+  ],
+  "from above|Snapclaw tucked in": [
+   249,
+   202,
+   107
+  ],
+  "from above stone only|Snapclaw tucked in": [
+   249,
+   201,
+   105
+  ]
+ },
+ "mismatches": [
+  "Top block height: the card says 1 m blocks. The two ground blocks are 1.02-1.03 m across and 0.86-0.92 m tall; the top block is 0.95 m across but only 0.64 m tall, because that is what the drawing shows above the caps below it (its front edge meets them at that height). Following the drawing kept the outline overlap at 0.96; true 1 m cubes would make the top block stick up about 30 px above the drawn one.",
+  "The blocks are not perfectly square to each other: the fit turned the left block 7.5 deg and the top block 3.8 deg against the right one, as drawn. The left and right blocks overlap by up to about 6 cm where they touch (hidden), and the top block sits 2.5 cm above the left block's cap and 2.6 cm into the right block's cap.",
+  "The hanging grass tufts are sharp triangles (7 per side, random lengths); the drawing's drips are rounder, more blob-shaped and more numerous, and the modelled tufts do not sit exactly where the drawn drips are. Their colours come only from the drawing's grass pixels, so they stay clean green either way.",
+  "The drawn grass caps have lots of tiny spikes poking up along the top edges; the model has only 4 small upward tufts per block (the triangle budget). The drawn strip of bare stone between the left and right caps (just under the top block) is covered by the right block's cap in the model.",
+  "Only one drawing exists: the hidden back and side faces are mirrored copies of the drawn faces of the same block (or of the same place on another block). A few vertical streaks show on hidden sides (e.g. the left block's back-left side), copied from drawn creases.",
+  "The drawing's own light and shade is painted into the colours (like every kit prop), so in the game the shaded right sides are shaded twice and read a little darker.",
+  "Texture detail is softer than the art: one 256 tile gives about 50 texels per metre against the drawing's ~131 px per metre, so the small blotches and the thin stone course lines are blurrier.",
+  "Snapclaw does not match this stack: the tucked Snapclaw is a bare, bumpy sandstone rock about 1.2 m wide and 0.85 m tall with no grass cap, while these blocks are about 1.0 m across with a thick green cap, so a tucked Snapclaw next to the stack looks like a different, grassless rock. Its stone is also paler and yellower than these blocks' stone (mean in the drawn view 237,172,79 against 221,139,45) - it was painted from the stepping-block drawing, as its card says, not from this one."
+ ]
+}

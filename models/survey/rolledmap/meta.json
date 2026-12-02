@@ -1,0 +1,18 @@
+{
+ "key": "rolledmap",
+ "label": "Rolled map",
+ "make": "makeRolledMap",
+ "acts": [],
+ "note": "A rolled parchment map with its spiral end, tied with a teal ribbon, knot and two swallow-tail tails.",
+ "dense": 313398,
+ "doc": "makeRolledMap(): 0.7 m parchment roll lying on the ground along x (spiral end at -x), teal ribbon band, knot and two tails on its +z side; one still piece (map); no floor; no one-shots",
+ "rig": {
+  "length": 0.7,
+  "radius": 0.1336,
+  "size": [
+   0.754,
+   0.264,
+   0.57
+  ]
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "tris": 364,
+ "dense": 1798650,
+ "iou": {
+  "three_quarter": 0.845
+ },
+ "tex_kb": 42,
+ "pieces": {
+  "flume": 344,
+  "water": 2,
+  "spill": 18
+ },
+ "per_part": {
+  "trough": 28,
+  "tbottom": 8,
+  "straps": 152,
+  "legs": 48,
+  "braces": 48,
+  "stones": 60,
+  "water": 2,
+  "spill": 18
+ },
+ "parts": [
+  "flume",
+  "water",
+  "spill"
+ ],
+ "floor": null,
+ "channel": {
+  "y": 1.3428,
+  "w": 0.4772,
+  "x": -0.0644,
+  "top": 1.6428,
+  "water": 1.5521
+ },
+ "acts": [],
+ "len": 4.0,
+ "trestles": [
+  0.8228,
+  -0.5105,
+  -1.8439
+ ],
+ "straps": [
+  1.871,
+  0.8438,
+  -0.4895,
+  -1.8228
+ ],
+ "mismatches": [
+  "The drawing is not a true projection: the footings of the middle and far trestles are drawn higher than a flat ground under the trough allows (the drawn ground rises faster than the trough). The game flume stands on flat ground, so those four stones sit about 10 cm lower than drawn; that is the main outline gap.",
+  "Trestle spacing is kept exactly 4/3 m (z = +0.82, -0.51, -1.84) so the spacing stays the same across every joint when sections tile; the drawn spacing is a little uneven (about 1.5 m then 1.2 m).",
+  "Both walls end flush at z = -2 and +2 (needed for tiling); in the drawing the back wall's near end pokes out a little past the front wall's end. Not modelled.",
+  "The channel depth (0.30 m, inside floor at 1.34 m) is measured on the drawn near end only, because the water hides the floor everywhere else. The channel floor and the inner walls under the water are not drawn: they are filled with the nearest drawn timber colour (the floor reads plain orange when the water piece is hidden).",
+  "Bolts on the straps and the groove between the two boards of each wall are painted, not modelled (they are only a few drawing pixels).",
+  "Strap caps on the wall tops are thin (about 2 cm); the drawing makes them a little chunkier. In the game light their lit tops read paler, almost white, than the drawn grey.",
+  "Each section has a strap at its near end and one over its far trestle, so in a tiled run two straps stand about 0.3 m apart at every joint.",
+  "Hidden sides (the back wall's outer face, the far end, the back of the legs, braces and stones) are copied or mirrored from the drawn faces, since only one view exists.",
+  "To tile without a seam, the trough and water colours within 0.3 m of each end are blended half-and-half with the other end, which softens the drawn wood marks there.",
+  "The spill is one curved sheet (double-sided) plus a six-sided foam mound; the scattered foam droplets in the drawing are not modelled, and the fall lands about 0.6 m past the end. The water does not flow (no animation).",
+  "Texture detail is coarser than the art: about 30 texels per metre on one 256 tile against the drawing's ~130 px per metre, so the wood grain is soft."
+ ]
+}

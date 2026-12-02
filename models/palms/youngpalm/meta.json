@@ -1,0 +1,22 @@
+{
+ "key": "youngpalm",
+ "label": "Young palm",
+ "make": "makeYoungPalm",
+ "acts": [],
+ "note": "A 2.5 m young palm: a short stepped trunk on a wide foot and five broad saw-toothed fronds that sway in the wind.",
+ "dense": 1101558,
+ "doc": "makeYoungPalm(opts): 2.5 m tall young palm, foot at the origin; one piece, palm (trunk + 5 fronds, fronds sway); no floor; no one-shots; opts { mat, sway }",
+ "rig": {
+  "crown": [
+   0.0058,
+   1.3559,
+   0.0
+  ],
+  "trunkR": 0.284,
+  "footR": 0.493,
+  "canopy": {
+   "y": 1.824,
+   "r": 1.314
+  }
+ }
+}

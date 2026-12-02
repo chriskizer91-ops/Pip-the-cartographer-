@@ -1,0 +1,47 @@
+{
+ "tris": 324,
+ "dense": 1570414,
+ "iou": {
+  "three_quarter": 0.909
+ },
+ "tex_kb": 43,
+ "pieces": {
+  "palm": 264,
+  "nuts": 60
+ },
+ "per_part": {
+  "trunk": 84,
+  "f1": 20,
+  "f2": 20,
+  "f3": 20,
+  "f4": 20,
+  "f5": 20,
+  "f6": 20,
+  "f7": 20,
+  "f8": 20,
+  "f9": 20,
+  "nut0": 20,
+  "nut1": 20,
+  "nut2": 20
+ },
+ "parts": [
+  "palm",
+  "nuts"
+ ],
+ "pivot": [
+  0.0984,
+  4.8572,
+  0.0
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "Only one view of the palm exists. The back and sides are made up to match it: the two back drooping fronds are turned copies of the two front ones and use the same paint, and the back of the trunk and coconuts is the drawn front carried round.",
+  "The drawn fronds face the viewer like flat paper. To make them read from above and from the side too, the game fronds are tilted to face up and out. From the drawn angle they match (outline overlap 0.91), but from straight at the side the crown is thinner than a real palm's.",
+  "The fronds have 4 saw-teeth per side (20 triangles each). The drawing shows a few more, smaller leaflets, and its frond tips are rounder; the two front drooping fronds end a little square.",
+  "Coconuts are 20-triangle faceted balls, so they look a bit more gem-like and pointed than the round drawn ones. The dark eyes are painted on once, where drawn, but at this texture size they are small dark specks, not clear dots.",
+  "The trunk has 7 flat sides and a smooth taper. The drawn ring ledges are painted on, not modelled, so the outline does not show the small steps at each ring.",
+  "Texture detail is coarser than the art: the 256 tile gives about 27 texels per metre against the drawing's ~62 px per metre, so leaf shading and bark speckle are softer and blockier.",
+  "The fronds' dark inner shadows near the crown come out a little lighter and yellower in the game than in the drawing."
+ ]
+}

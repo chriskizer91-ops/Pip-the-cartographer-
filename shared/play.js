@@ -124,7 +124,7 @@ const PLAY = (() => {
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
       W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
       W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
-      if (!W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
+      if (!(W.wetAt ? W.wetAt(W.pip.position.x, W.pip.position.z) : W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z)))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
       W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 12), new THREE.MeshBasicMaterial({ color: 0x1b2417, transparent: true, opacity: .3, depthWrite: false }));
       W.shadow.rotation.x = -Math.PI / 2; W.shadow.renderOrder = 2; W.shadow.position.set(W.pip.position.x, W.py + .04, W.pip.position.z); W.group.add(W.shadow);
@@ -132,8 +132,8 @@ const PLAY = (() => {
       // put back what this journey already changed here
       const done = S.done[W.id] ||= { items: [], chests: [], cracks: [] };
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
-      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } });
-      done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); W.walls[k.z][k.x] = '.'; } });
+      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
+      done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
       W.done = done; hud(); return W;
     }
     /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
@@ -274,12 +274,12 @@ const PLAY = (() => {
     }
     const roll = () => press('roll'), jump = () => press('jump'), dash = () => press('dash');
     const hud = () => onHud?.({ hearts: W.hearts, coins: W.coins, found: W.found.slice() });
-    const say = m => onMsg?.(m);
+    const say = (m, who) => onMsg?.(m, who);   // who: the speaker's name, shown above the line (lines never start with it)
     /* walls: a square is solid if it holds a wall that is still standing */
     /* a square blocks the way if a wall still stands on it, if it is water, or if its ground is higher
        than the feet can climb. Water only blocks on the ground: in the air (`over`) Pip may cross it. */
     const solidAt = (x, z, feet, reach, over) => { const r = W.walls[z]; if (!r) return true; const c = r[x]; if (c === undefined || c === '#' || c === '-' || c === 'x') return true;
-      if (!over && W.isWater(x, z)) return true; return feet !== undefined && W.surfAt(x, z) > feet + reach; };
+      if (!over && (W.wetCell ? W.wetCell(x, z) : W.isWater(x, z))) return true; return feet !== undefined && W.surfAt(x, z) > feet + reach; };
     function pushOut(p, rad, feet, reach, over) {
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -298,7 +298,10 @@ const PLAY = (() => {
     const veil = document.createElement('div');   // the blink: a cream sheet over the view, clear except during a pop back
     veil.style.cssText = 'position:absolute;inset:0;background:#fff8ee;opacity:0;pointer-events:none;z-index:1';
     wrap?.append(veil);
-    const goodSpot = s => s && !W.isWater(Math.floor(s.x), Math.floor(s.z)) && !W.trapAt?.(s.x, s.z) && Math.abs(W.surfAt(s.x, s.z) - s.y) < .1;
+    // water under a point. A hand-made level can answer for the exact point (W.wetAt), so a moving floor over water
+    // (a ferry) counts as dry only where it really is; whole squares (W.wetCell) are what blocks walking.
+    const wetAt = (x, z) => W.wetAt ? W.wetAt(x, z) : W.isWater(Math.floor(x), Math.floor(z));
+    const goodSpot = s => s && !wetAt(s.x, s.z) && !W.onMover?.(s.x, s.z) && !W.trapAt?.(s.x, s.z) && Math.abs(W.surfAt(s.x, s.z) - s.y) < .1;
     function safeSpot() { for (const s of [W.lastSafe, ...W.safeLog.slice().reverse()]) if (goodSpot(s)) return s; const st = { x: W.start.x, y: W.surfAt(W.start.x, W.start.z), z: W.start.z }; return goodSpot(st) ? st : null; }
     const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.' };
     function popBack(why = 'trap') {
@@ -308,6 +311,9 @@ const PLAY = (() => {
       return true;
     }
     const NAMES = PIECES.ITEMS;
+    const folkView = new THREE.Frustum(), folkBall = new THREE.Sphere(new V3(), 2.6), tmpM = new THREE.Matrix4();
+    let folkBudget = 32, folkUsed = 0; const DRAW_CAP = 76;
+    const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
     function hurt(from) {
       if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt'); W.vel.set(0, 0, 0);
       const k = new V3().subVectors(W.pip.position, from).setY(0); if (k.lengthSq() < 1e-4) k.set(0, 0, 1); W.knock = k.normalize().multiplyScalar(5);
@@ -315,9 +321,9 @@ const PLAY = (() => {
       hud();
     }
     function give(k) {
-      if (k === 'coins') { W.coins += 5; say('5 coins!'); }
+      if (k === 'coins' || k === 'coins10') { const n = k === 'coins' ? 5 : 10; W.coins += n; say(n + ' coins!'); }
       else if (k === 'coin') { W.coins++; }
-      else { W.found.push(k); say('Found the ' + NAMES[k] + '!'); MODELS.pipPlay(W.pip, 'victory'); }
+      else { W.found.push(k); say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
     }
     function spawnMarker(p) {
@@ -405,12 +411,12 @@ const PLAY = (() => {
         if (!W.air && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
       }
       // touching down on water, or where the level says there is no way out, sends him back
-      if (!W.air && !W.pop) { if (W.isWater(Math.floor(pip.position.x), Math.floor(pip.position.z))) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
+      if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
       // remember where he is once he has been on good, still ground for a quarter of a second
       { const key = Math.floor(pip.position.x) + Math.floor(pip.position.z) * 4096, lifted = key === W.gKey && Math.abs(g0 - W.gLast) > 1e-4; W.gKey = key; W.gLast = g0;
         // (and not at the very brink: a third of a metre every way must also be dry ground with no drop)
-        const px = pip.position.x, pz = pip.position.z, firm = (x, z) => !W.isWater(Math.floor(x), Math.floor(z)) && !W.trapAt?.(x, z) && W.surfAt(x, z) > g0 - .6;
-        const good = !W.air && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
+        const px = pip.position.x, pz = pip.position.z, firm = (x, z) => !wetAt(x, z) && !W.trapAt?.(x, z) && W.surfAt(x, z) > g0 - .6;
+        const good = !W.air && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && !W.onMover?.(px, pz) && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
         W.safeT = good ? W.safeT + dt : 0;
         if (W.safeT >= SAFE_T) { const s = W.lastSafe ||= {}; s.x = pip.position.x; s.y = g0; s.z = pip.position.z;
           const o = W.safeLog[W.safeLog.length - 1]; if (!o || Math.hypot(o.x - s.x, o.z - s.z) > 2) { W.safeLog.push({ x: s.x, y: s.y, z: s.z }); if (W.safeLog.length > 8) W.safeLog.shift(); } } }
@@ -418,7 +424,7 @@ const PLAY = (() => {
       W.running = spd > WALK + .5;
       pip.position.y = W.py;
       W.shadow.position.set(pip.position.x, g0 + .04, pip.position.z); W.shadow.scale.setScalar(THREE.MathUtils.clamp(1 - (W.py - g0) / 8, .5, 1));   // smaller the higher he is
-      for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; say('The sign says: “' + sg.text + '”'); }
+      for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; const tx = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines[0] : sg.text; if (tx) say('The sign says: “' + tx + '”'); }
       for (const sp of W.spinners) sp.rotation.z += dt * 1.1;
       for (const f of W.flames) f.scale.set(1 + Math.sin(t * 17) * .08, 1 + Math.sin(t * 23 + 1) * .15, 1 + Math.sin(t * 19) * .08);
       W.water.offset.set(t * .025, Math.sin(t * .6) * .04);
@@ -434,6 +440,9 @@ const PLAY = (() => {
           break;
         }
       }
+      // places that do something when Pip steps there: a survey pin, the teacher's clue, a toast on a sleeping hill
+      for (const zn of W.zones || []) { const inside = !zn.off && Math.hypot(pip.position.x - zn.x, pip.position.z - zn.z) < (zn.r || 1.5) && Math.abs((zn.y ?? W.py) - W.py) < (zn.dy || 1.6);
+        if (inside && !zn.in) zn.enter?.({ say, give, W }); else if (!inside && zn.in) zn.leave?.({ say, give, W }); zn.in = inside; }
       // treasure: hidden things appear when Pip comes close; walking over a coin or a findable picks it up
       for (const it of W.items) {
         if (it.got) continue; const d = Math.hypot(pip.position.x - it.m.position.x, pip.position.z - it.m.position.z);
@@ -445,7 +454,8 @@ const PLAY = (() => {
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
         if (c.hidden && !c.m.visible && d < 2.6) { c.m.visible = true; say('A hidden chest!'); }
-        if (c.opened && c.open < 1) { c.open = Math.min(1, c.open + dt * 2.5); c.m.userData.hinge.rotation.x = -1.9 * sm(c.open); c.m.userData.glow.visible = c.open < 1; c.m.userData.glow.scale.setScalar(1 + c.open); }
+        if (!c.m.userData.hinge) { if (c.m.visible) c.m.userData.anim?.(c.m, t, false, dt); }   // the real chest (makeTreasureChest) opens itself
+        else if (c.opened && c.open < 1) { c.open = Math.min(1, c.open + dt * 2.5); c.m.userData.hinge.rotation.x = -1.9 * sm(c.open); c.m.userData.glow.visible = c.open < 1; c.m.userData.glow.scale.setScalar(1 + c.open); }
       }
       // spike traps: down for a while, a little shake, then up for one second
       for (const tr of W.traps) {
@@ -465,44 +475,89 @@ const PLAY = (() => {
       // the second jump is a forward flip round the belly (0.9 m up, the same point a roll turns round)
       if (W.dashT > 0 && W.flip === undefined && u.act !== 'roll') u.rig.rotation.x += .35;                 // he leans into a dash
       if (W.flip !== undefined) { W.flip += dt; const a = sm(Math.min(1, W.flip / .5)) * Math.PI * 2; u.rig.rotation.x = a; u.rig.position.set(0, .9 - .9 * Math.cos(a), -.9 * Math.sin(a)); if (W.flip >= .5) W.flip = undefined; }
+      // creatures and folk past the fog are not drawn or animated (they still think and move): a character is up to
+      // 17 moving pieces, so a whole cove of them would cost 200 draws in a wide view where none of them can be seen
+      // (decided as each picture is drawn, from the camera actually drawing it, so a postcard or vista camera counts too)
+      const drawn = m => m.userData.seen !== false;
+      //  and at most FOLK_DRAWS draws of them, nearest first, so zooming right out over a crowded cove stays under budget
+      //  (only the ones inside the picture count: the rest are skipped anyway)
+      scene.onBeforeRender = (r, sc, cam) => { const far = Math.min(sc.fog ? sc.fog.far + 4 : 1e9, FOLK_FAR); let used = 0;
+        cam.updateMatrixWorld(); folkView.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        const all = [...W.foes.filter(f => f.m.visible).map(f => f.m), ...(W.npcs || []).map(n => n.m), ...(W.cull || []).filter(m => m.visible && m.parent), ...W.chests.filter(c => c.m.visible && !c.m.userData.hinge).map(c => c.m), ...W.cracks.filter(k => k.m.parent && k.m.userData.play).map(k => k.m)].map(m => [cam.position.distanceTo(m.position), m]).sort((a, b) => a[0] - b[0]);
+        for (const [d, m] of all) { const n = m.userData.draws ??= (() => { let k = 0; m.traverse(o => { if (o.isMesh) k++; }); return k; })();
+          folkBall.center.copy(m.position).y += 1.2;
+          const on = d < far && folkView.intersectsSphere(folkBall) && used + n <= folkBudget; if (on) used += n;
+          if (on !== m.userData.seen) { m.userData.seen = on; for (const c of m.children) c.visible = on; } }
+        folkUsed = used; };
+      // the folk get what the rest of the picture leaves under the draw budget (measured on the last picture), at most FOLK_DRAWS
+      scene.onAfterRender = r => { folkBudget = THREE.MathUtils.clamp(DRAW_CAP - (r.info.render.calls - folkUsed), 0, FOLK_DRAWS); };
       // Thornbugs: wander inside the patrol box, chase Pip when he comes close, give up when he leaves the box
       let engaged = null, best = 7;
       for (const f of W.foes) {
-        const bug = f.m, [px, pz, pw, pd] = f.patrol, toPip = new V3().subVectors(pip.position, bug.position).setY(0), dp = toPip.length();
+        const bug = f.m, ox = bug.position.x, oz = bug.position.z, [px, pz, pw, pd] = f.patrol, toPip = new V3().subVectors(pip.position, bug.position).setY(0), dp = toPip.length();
         const near = pip.position.x > px - 3 && pip.position.x < px + pw + 3 && pip.position.z > pz - 3 && pip.position.z < pz + pd + 3;
         let bm = false, face = null;
-        if (!bug.visible || f.vel) { /* stunned or gone */ }
+        if (f.brain) { if (bug.visible && !f.vel && f.poof === undefined) bm = f.brain(f, dt, { t, pip, W, toPip, dp, near, hurt, say, turnTo }); }   // a foe with its own way of acting (Snapclaw)
+        else if (!bug.visible || f.vel) { /* stunned or gone */ }
         else if (dp < 6 && near) { face = toPip; if (dp > 2.4) { bug.position.addScaledVector(toPip.clone().normalize(), 1.4 * dt); bm = true; } }
         else { f.wait -= dt; const gv = new V3().subVectors(f.goal, bug.position).setY(0);
           if (gv.length() < .3) { if (f.wait <= 0) { f.goal.set(px + .8 + Math.random() * (pw - 1.6), 0, pz + .8 + Math.random() * (pd - 1.6)); f.wait = 1.5 + Math.random() * 2; } }
           else { bug.position.addScaledVector(gv.normalize(), 1.1 * dt); face = gv; bm = true; } }
         if (face) turnTo(bug, face, Math.min(1, dt * 5));
         if (f.vel) { bug.position.addScaledVector(f.vel, dt); f.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); if (f.vel.length() < .05) f.vel = null; }
-        bug.position.x = THREE.MathUtils.clamp(bug.position.x, px, px + pw); bug.position.z = THREE.MathUtils.clamp(bug.position.z, pz, pz + pd); pushOut(bug.position, .6, bug.position.y, .55); bug.position.y += (W.surfAt(bug.position.x, bug.position.z) - bug.position.y) * Math.min(1, dt * 10);
-        f.flash = Math.max(0, (f.flash || 0) - dt); f.mat.emissive.setRGB(f.flash > 0 ? .9 : 0, f.flash > 0 ? .25 : 0, f.flash > 0 ? .1 : 0);
+        bug.position.x = THREE.MathUtils.clamp(bug.position.x, px, px + pw); bug.position.z = THREE.MathUtils.clamp(bug.position.z, pz, pz + pd); pushOut(bug.position, .6, bug.position.y, .55);
+        // never off a ledge or into water: a foe stays on the ground it lives on (and a wanderer picks a new spot)
+        if (Math.abs(W.surfAt(bug.position.x, bug.position.z) - W.surfAt(ox, oz)) > .6 || (W.wetAt ? W.wetAt(bug.position.x, bug.position.z) : W.isWater(Math.floor(bug.position.x), Math.floor(bug.position.z)))) {
+          bug.position.x = ox; bug.position.z = oz; f.goal.set(ox, 0, oz); if (f.vel) f.vel = null; }
+        bug.position.y += (W.surfAt(bug.position.x, bug.position.z) - bug.position.y) * Math.min(1, dt * 10);
+        f.flash = Math.max(0, (f.flash || 0) - dt);
+        if (f.mat) f.mat.emissive.setRGB(f.flash > 0 ? .9 : 0, f.flash > 0 ? .25 : 0, f.flash > 0 ? .1 : 0); else bug.userData.setFlash?.(f.flash > 0 ? 1 : 0);   // baked models flash themselves
         if (f.poof !== undefined) { f.poof -= dt; bug.scale.setScalar(Math.max(.01, ROOM.FOES[f.k].scale * f.poof / .35)); if (f.poof <= 0) { f.poof = undefined; bug.visible = false; f.respawn = 4; MODELS.pipPlay(pip, 'victory'); } }
-        if (f.respawn !== undefined) { f.respawn -= dt; if (f.respawn <= 0) { f.respawn = undefined; bug.position.copy(f.home); f.goal.copy(f.home); bug.scale.setScalar(ROOM.FOES[f.k].scale); bug.visible = true; } }
-        bug.userData.anim(bug, t, bm, dt);
+        if (f.respawn !== undefined) { f.respawn -= dt; if (f.respawn <= 0) { f.respawn = undefined; bug.position.copy(f.home); f.goal.copy(f.home); bug.scale.setScalar(ROOM.FOES[f.k].scale); bug.visible = true; f.reset?.(f); } }
+        if (drawn(bug)) bug.userData.anim(bug, t, bm, dt);
         if (bug.visible && dp < best) { best = dp; engaged = f; }
       }
+      // the folk who live here: they turn to Pip when he comes near and say their lines one at a time
+      for (const n of W.npcs || []) {
+        const m = n.m, dx = pip.position.x - m.position.x, dz = pip.position.z - m.position.z, dn = Math.hypot(dx, dz), u2 = m.userData;
+        if (n.still) { /* it keeps its own heading (Shellback) */ }
+        else if (dn < (n.look || 6) && Math.abs(W.py - m.position.y) < 3) turnTo(m, new V3(dx, 0, dz), Math.min(1, dt * 3)); else if (n.face !== undefined) turnTo(m, new V3(Math.sin(n.face), 0, Math.cos(n.face)), Math.min(1, dt * 1.5));
+        // which lines: the journey's flags pick them (shared/journey.js); a change of state starts again from its first line
+        const st = n.when && typeof J !== 'undefined' ? J.linesFor(n) : { key: 'first', lines: n.lines || [] };
+        if (st.key !== n.stKey) { n.stKey = st.key; n.next = 0; }
+        if (dn < (n.talk || 2.8) && Math.abs(W.py - m.position.y) < 2 && t - (n.said ?? -99) > (n.gap || 6) && st.lines.length) {
+          n.said = t; const k = n.next || 0; n.next = (k + 1) % st.lines.length; say(st.lines[k], n.name);
+          if (n.id && typeof J !== 'undefined') J.met(n.id);
+          if (n.gives && st.key === 'first' && k === st.lines.length - 1 && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) setTimeout(() => give(n.gives), 2200);   // handed over after the last first-time line
+          const act = k === 0 && n.hello ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (act) u2.play?.(act); }
+        n.tick?.(n, dt, t, dn, W);
+        if (drawn(m)) u2.anim?.(m, t, !!n.moving, dt);
+      }
+      // a foe with a hard front (Snapclaw's stone shell) shrugs off a hit from in front: a clink and a little push back for Pip
+      function guarded(f, d) { if (!f.guard?.(f, d)) return false; f.hurt = 0; W.knock = d.clone().setY(0).normalize().multiplyScalar(-4); f.m.userData.play?.('hurt');
+        if (!W.told.guard) { W.told.guard = true; say(f.guardSay || 'Clink! Too hard from the front. Get behind it!'); } return true; }
       // sword hits: knockback, flash, three hits and it poofs
       // a dash attack hits every foe it passes, once each: a strong hit (it counts as two) that knocks them well back
       if (W.dashAtk && W.dashT > 0) for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
-        if (f.m.visible && f.poof === undefined && f.dashHit !== W.dashId && d.length() < 2.2 && Math.abs(f.m.position.y - W.py) < 3) { f.dashHit = W.dashId; f.vel = d.normalize().multiplyScalar(11); f.flash = .2; f.hits += 2; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
+        if (f.m.visible && f.poof === undefined && f.dashHit !== W.dashId && d.length() < 2.2 && Math.abs(f.m.position.y - W.py) < 3) { f.dashHit = W.dashId; if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(11); f.flash = .2; f.hits += 2; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
       if (W.hitAt !== undefined) { W.hitAt -= dt; if (W.hitAt <= 0) { W.hitAt = undefined;
         const fwd = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
         for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
-          if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
+          if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; f.m.userData.play?.('hurt'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
-          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); give(c.holds); } }
+          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); give(c.holds); } }
+        // things a swing works: a crank, a conch to blow, the X to dig (W.hits: { x, y, z, r, hit() })
+        for (const h of W.hits || []) { const d = new V3(h.x - pip.position.x, 0, h.z - pip.position.z);
+          if (!h.off && d.length() < (h.r || 1.9) && (d.length() < .6 || d.normalize().dot(fwd) > .25) && Math.abs((h.y ?? W.py) - W.py) < (h.dy || 2.5)) h.hit({ say, give, W }); }
         // three swings break a cracked wall and open the way
-        for (const k of W.cracks) { if (!k.m.parent) continue; const d = new V3(k.x + .5 - pip.position.x, 0, k.z + .5 - pip.position.z);
-          if (d.length() < 1.9 && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25;
-            if (k.hits >= 3) { k.crumble = .4; W.walls[k.z][k.x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); if (!W.saidSecret) { W.saidSecret = true; say('The cracked wall broke. A secret way!'); } } } } } }
+        for (const k of W.cracks) { if (!k.m.parent || k.crumble !== undefined) continue; const d = new V3((k.cx ?? k.x + .5) - pip.position.x, 0, (k.cz ?? k.z + .5) - pip.position.z);
+          if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25;
+            if (k.hits >= 3) { k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); k.m.userData.play?.('break');
+              if (!W.saidSecret) { W.saidSecret = true; say(k.m.userData.play ? 'The cracked boulder breaks apart. Something was behind it!' : 'The cracked wall broke. A secret way!'); } } } } } }
       for (const k of W.cracks) {
-        if (k.shake > 0) { k.shake -= dt; k.m.position.x = Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
-        if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
+        if (k.shake > 0) { k.shake -= dt; k.m.position.x = (k.cx ?? 0) + Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
+        if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; if (k.m.userData.play) k.m.userData.anim?.(k.m, t, false, dt); else k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
       }
       // follow camera, turned and zoomed by the player; on arrival it first swoops down from straight above, like the map coming to life
       // (a hop barely lifts the camera; a climb or a long fall is followed)
