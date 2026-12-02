@@ -184,12 +184,14 @@ Details (size, parts, floor):
 
 ## Windmill upgrade (`builds`)
 
-`makeWindmill()` (Clover Hill props group) now has rideable sails for Windmill Rise: 2,364 triangles (was 1,780).
-- `userData.sails` still turns everything (`sailSpeed`, `sailAng`); each sail is its own pivot `userData.parts.sail0..3`.
-- `userData.boards[k] = { part, y, y2, w: 0.78, d: 0.90, x, z }` in that sail's own frame: stand on `y` when the sail points up
-  and `y2` when it points down (at the sides the board is on edge, so keep Pip level there).
-- Balcony on the timber band: `userData.floor = { y: 1.876, r: 2.099, rIn: 1.386 }`, rail top 2.216.
-- The drawn windmill is only about two Pips tall (5.6 m to the finial): scale it 2-3x for riding. Proof: `docs/screens/windmill_ride.png`.
+`makeWindmill()` (Clover Hill props group) is now 4x larger with rideable, always-level boards for Windmill Rise: 2,588 triangles.
+- 22 m to the finial; hub at (0, 14.12, 9.52). `userData.sails` still turns everything (`sailSpeed`, `sailAng`); each sail is its own
+  pivot `userData.parts.sail0..3`.
+- Boards are Ferris-wheel seats: `userData.parts.board0..3`, each on a pin on its sail, counter-rotated every frame so the top stays
+  level at every angle. `userData.boards[k] = { part, y: 0.06, w: 2.30, d: 1.80, x: 0, z: 2.10 }` in the board's own (level) frame.
+  Board tops travel from 8.1 m (sail down) to 20.3 m (sail up); boards clear every other part by at least 0.18 m over a full turn.
+- Balcony on the timber band: `userData.floor = { y: 7.51, r: 8.40, rIn: 5.54 }`, rail top 8.87.
+- Proof: `docs/screens/windmill_ride.png`. In the Clover Hill test room its collision radius is now 9 m.
 
 ## Notes for placing
 - Well: its shaft is 0.72 m across and reaches 1.08 m below ground (cut a hole in the ground); scale the well about 1.5x if Pip must drop down it.

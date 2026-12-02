@@ -212,12 +212,12 @@ def main():
         L = .2 + .05 * np.sin(j * 3.1); leaves.append(S.leaf(p + n * .03, n + np.array([0, .25, 0]) + .2 * np.array([np.sin(j), 0, np.cos(j)]), dr, L, L * .8))
     low['w_ivy'] = G.merge(leaves); print('ivy leaves', len(leaves))
     # Windmill Rise upgrade (not in the drawing): a board on each sail (moves with that sail), the cap balcony on the timber band, the windshaft
-    board = S.mill_board(P)
-    for k, a in enumerate(GAME_ANG): low['w_board%d' % k] = S.xform(S.xform(board, S.rot_z(-a)), None, (0, P['hubY'], P['hubZ']))
+    board = S.mill_board(P); pins = []
+    for k, a in enumerate(GAME_ANG): pin = S.mill_board_pin(P, a); pins.append(pin.tolist()); low['w_board%d' % k] = S.xform(board, None, pin)   # level, on its pin
     bal = S.mill_balcony(P); low['w_deck'] = bal['deck']; low['w_rail'] = bal['rail']; low['w_joists'] = bal['joists']; low['w_axle'] = S.mill_axle(P)
     rig['mill'] = dict(hub=[0, P['hubY'], P['hubZ']], gameAng=[float(a) for a in GAME_ANG], drawnAng=[P['a0'], P['a1'], P['a2'], P['a3']], windows=info,
                        top=P['fin'], sailR=P['sailR'], sailIn=P['sailIn'], sailW=P['sailW'], bandR=P['bandR'], bandY=P['bandY'], bandH=P['bandH'],
-                       board=dict(S.MILL_BOARD, y=S.mill_board_y(P)[1], y2=S.mill_board_y(P)[0]), balcony=S.mill_balcony_dims(P),
+                       board=dict(S.MILL_BOARD, y=S.MILL_BOARD['t'] / 2, z=S.MILL_BOARD['z0'] + S.MILL_BOARD['d'] / 2), pins=pins, balcony=S.mill_balcony_dims(P),
                        balc=dict(S.MILL_BALC), joistAng=[15 + 30 * k for k in range(12)], ph=S.MILL_PH, N=S.MILL_N)
     # ---------------- dense: every game triangle cut into n x n flat pieces, n from its size (~1.4 picture px between dense vertices)
     HSTEP = {k[0]: 1.35 / cams[{'f': 'fence', 's': 'sign', 'm': 'mush', 't': 'torch', 'w': 'mill'}[k[0]]]['s'] for k in low}

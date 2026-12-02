@@ -13,12 +13,15 @@
    makeBounceMushroom(): 1.06 tall. The cap is its own part on a pivot at the stem top (userData.capPivot).
      play('bounce') = the cap squashes down and springs back with a wobble (0.5 s); userData.bouncing is true while it plays.
    makeTorch(): 2.0 tall to the flame tips. anim = the flames flicker and sway (additive), the fire bed's glow flickers with them.
-   makeWindmill(): 5.57 tall to the finial, 6.0 to the top of the sails. The hub and sails turn slowly in anim() (userData.sails;
-     userData.sailSpeed, radians per second, default 0.35; 0 stops it; pose.sail sets the turn). Each sail is its own piece on its own
-     pivot inside the hub (userData.parts.sail0..3) and carries a plank board across its inner end, 0.78 wide x 0.90 deep x 0.05 thick:
-     userData.boards = [{ part, y, y2, w, d, x, z }] in that sail pivot's frame. A balcony rings the tower on the timber band:
-     userData.floor = { y 1.88, r 2.10, rIn 1.39 } (ring), rail top 2.22. The hub stands 2.38 in front of the tower axis so the
-     sails sweep clear of the balcony rail. The lit windows glow softly.
+   makeWindmill(): 22.0 tall to the finial (4x the first build, baked into the mesh; 1 mm position steps); the sail tips reach 22.0 too.
+     The hub and sails turn slowly in anim() (userData.sails; userData.sailSpeed, radians per second, default 0.35; 0 stops it; pose.sail
+     sets the turn). Each sail is its own piece on its own pivot inside the hub (userData.parts.sail0..3). Each sail carries a level
+     board on a pin 6.08 out along its arm (userData.parts.board0..3, child of that sail's pivot): 2.30 wide x 1.80 deep x 0.12 thick,
+     a 0.50 rail along each side, counter-rotated every frame so it stays level at every sail angle, wholly in front of the sails, hub
+     and shaft (it never touches them, the balcony or another board over a full turn). userData.boards = [{ part, y 0.06, w 2.30,
+     d 1.80, x 0, z 2.10 }] in the board pivot's own level frame; the board top runs from 8.1 up (sail down) to 20.3 (sail up).
+     The balcony rings the tower on the timber band: userData.floor = { y 7.51, r 8.40, rIn 5.54 } (ring), rail top 8.87. The hub
+     stands 9.52 in front of the tower axis on a wooden windshaft. The lit windows glow softly.
    setFlash(0..1) = hit tint (same as the creatures), setFade(0..1) = dithered fade. ======================= */
 let BUILDS_ATLAS = null, BUILDS_PARTS = null, BUILDS_RIG = null;
 const BUILDS_FX = ['tflame'];
@@ -32,9 +35,9 @@ function buildsReadMesh() {
   const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}, Q = BUILDS_RIG.posq; let o = 8;
   for (let k = 0; k < n; k++) {
     let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
-    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), Qg = (BUILDS_RIG.posqG && BUILDS_RIG.posqG[name]) || Q; o += 8;
     const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
-    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Qg;   // windmill pieces: 1 mm steps (it is 22 m tall)
     for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
     for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
     const col = new Uint8Array(nv * 3).fill(255);
@@ -154,32 +157,36 @@ function buildsAnimTorch(root, t) {
   u.fmat.userData.u.uAmt.value = .8 * fl; u.mat.userData.u.uGlow.value = .7 + .5 * (fl - .8);
 }
 /* ---------------- Windmill ---------------- */
-// Pieces: mill (tower, roof, door, windows, ivy, rocks, the cap balcony), mhub (hub + windshaft) and msail0..3 (each sail with its
-// board, stored in that sail's own frame: arm along +y from the hub axis, sail plane x-y, front +z). The hub group (userData.sails)
-// turns all of them; each sail hangs in its own pivot group (userData.parts.sail0..3) set to its angle on the hub.
-// userData.boards[k] = { part, y, w, d, x, z, y2 }: the board on sail k, a box top in that sail pivot's frame (convert to world every
-//   frame). y = its outer face (the floor when the sail points up), y2 = its hub-side face (the floor when the sail points down).
+// 4x its first size (22 m to the finial), baked into the mesh. Pieces: mill (tower, roof, door, windows, ivy, rocks, the balcony),
+// mhub (hub + windshaft), msail0..3 (each sail, in its own frame: arm along +y from the hub axis, sail plane x-y, front +z) and
+// mboard0..3 (the level boards). Hierarchy: root > sails (hub group, turns) > sail pivot k (its angle on the hub) > board pivot k (the
+// pin on the sail's front face, out along the arm). anim() counter-rotates every board pivot so its world turn about the hub axis is
+// 0: the boards stay level like Ferris-wheel seats at every sail angle, and sit wholly in front of the sails, hub and shaft.
+// userData.boards[k] = { part: board pivot k, y, w, d, x, z }: the board top, a box in that board pivot's own always-level frame.
 // userData.floor = { y, r, rIn }: the balcony deck, a ring between rIn (the tower wall) and r (inside the rail).
 function makeWindmill() {
   buildsInit();
   const R = BUILDS_RIG, M = R.mill, P = BUILDS_PARTS, root = new THREE.Group(), mat = makeBuildsMat({ glow: .55, tint: [.45, .25, .02] });
   root.add(new THREE.Mesh(P.mill.geo, mat));
   const sails = new THREE.Group(); sails.position.set(...R.hub); root.add(sails); sails.add(new THREE.Mesh(P.mhub.geo, mat));
-  const parts = { sails }, B = M.board, boards = [];
+  const parts = { sails }, B = M.board, boards = [], sailPivots = [], boardPivots = [];
   for (let k = 0; k < 4; k++) {
-    const piv = new THREE.Group(); piv.rotation.z = -M.gameAng[k]; sails.add(piv); piv.add(new THREE.Mesh(P['msail' + k].geo, mat)); parts['sail' + k] = piv;
-    boards.push({ part: piv, y: B.y, y2: B.y2, w: B.w, d: B.d, x: 0, z: B.z0 + B.d / 2 });
+    const piv = new THREE.Group(); piv.rotation.z = -M.gameAng[k]; sails.add(piv); piv.add(new THREE.Mesh(P['msail' + k].geo, mat));
+    const bp = new THREE.Group(); bp.position.set(...M.pin); piv.add(bp); bp.add(new THREE.Mesh(P['mboard' + k].geo, mat));
+    parts['sail' + k] = piv; parts['board' + k] = bp; sailPivots.push(piv); boardPivots.push(bp);
+    boards.push({ part: bp, y: B.y, w: B.w, d: B.d, x: B.x, z: B.z });
   }
+  const level = () => { for (let k = 0; k < 4; k++) boardPivots[k].rotation.z = -(sails.rotation.z + sailPivots[k].rotation.z); };
   root.userData = { sails, parts, boards, floor: { y: M.floor.y, r: M.floor.r, rIn: M.floor.rIn }, mat, sailSpeed: .35, sailAng: 0,
-    tris: buildsTris(['mill', 'mhub', 'msail0', 'msail1', 'msail2', 'msail3']), pieces: 6,
+    tris: buildsTris(['mill', 'mhub', 'msail0', 'msail1', 'msail2', 'msail3', 'mboard0', 'mboard1', 'mboard2', 'mboard3']), pieces: 10,
     anim: (m, t, moving, dt) => {
       const u = root.userData, Q = u.pose, tt = Q && Q.t !== undefined ? Q.t : t;
       if (Q && Q.sail !== undefined) u.sailAng = Q.sail; else u.sailAng += (dt || 0) * u.sailSpeed;
-      sails.rotation.z = u.sailAng;   // turns anticlockwise as seen from the front (the right-hand sails rise)
+      sails.rotation.z = u.sailAng; level();   // turns anticlockwise as seen from the front (the right-hand sails rise); boards stay level
       u.mat.userData.u.uGlow.value = Q && Q.still ? .55 : .5 + .06 * Math.sin(tt * 1.3) + .03 * Math.sin(tt * 4.1 + 2);   // a soft, slow lamp flicker
     },
     play: () => {} };
-  buildsCommon(root, [mat]); return root;
+  level(); buildsCommon(root, [mat]); return root;
 }
 const BUILDS_LIST = [
   { key: 'fence', label: 'Fence', make: makeFence, get tris() { buildsInit(); return buildsTris(['fpostL', 'fpostR', 'frails']); }, acts: [],
@@ -190,6 +197,6 @@ const BUILDS_LIST = [
     note: 'Fitted to your stemmed mushroom (sheet B), painted from the art; each cream spot is its own raised patch, placed once. Bounce squashes the cap and springs it back.' },
   { key: 'torch', label: 'Torch', make: makeTorch, get tris() { buildsInit(); return buildsTris(['torch', 'tflame']); }, acts: [],
     note: 'Fitted to your torch drawing, painted from the art. The flames are their own glowing tongues in the drawn fire colours, flickering.' },
-  { key: 'windmill', label: 'Windmill', make: makeWindmill, get tris() { buildsInit(); return buildsTris(['mill', 'mhub', 'msail0', 'msail1', 'msail2', 'msail3']); }, acts: [],
-    note: 'Fitted to your windmill drawing, sculpted dense, painted from the art and baked onto this game model. The sails turn slowly; the lit windows glow. Each sail has a board Pip can ride, and a balcony rings the tower on the timber band (not in the drawing: plain timber painted from the drawn band and sails).' }
+  { key: 'windmill', label: 'Windmill', make: makeWindmill, get tris() { buildsInit(); return buildsTris(['mill', 'mhub', 'msail0', 'msail1', 'msail2', 'msail3', 'mboard0', 'mboard1', 'mboard2', 'mboard3']); }, acts: [],
+    note: 'Fitted to your windmill drawing, sculpted dense, painted from the art and baked onto this game model. The sails turn slowly; the lit windows glow. 22 m tall. Each sail carries a level board Pip can ride (it stays flat like a Ferris-wheel seat), and a balcony rings the tower on the timber band (not in the drawing: plain timber painted from the drawn band and sails).' }
 ];

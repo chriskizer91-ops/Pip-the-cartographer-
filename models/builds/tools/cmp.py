@@ -1,7 +1,8 @@
 # Game models (rendered in the browser) vs the drawings at the drawings' own fitted camera angles, same scale: each model shot sits
 # above its drawing. Outline overlap (IoU) against the drawn outline (green-screen shot with the additive flames hidden). The fence is
 # shown at the drawn post spacing (its game default spreads the posts to 1.6, the rails stretch); the torch is scored below the flames
-# (picture y >= 836, the brazier rim) since the flames are light; the windmill's sails are set to the turn closest to the drawn X.
+# (picture y >= 836, the brazier rim) since the flames are light; the windmill's sails are set to the turn closest to the drawn X. The game
+# windmill is 4x its fitted size: its camera is moved 4x further and its px per unit divided by 4, so it lines up with the drawing.
 # usage: cmp.py out.png
 import asyncio, sys, os, json, numpy as np
 from PIL import Image, ImageDraw
@@ -14,22 +15,24 @@ yy = np.arange(rgb.shape[0])[:, None]; tref = M['torch'] & (yy >= 836)
 R = rig['mill']; dang = float(np.mean(np.array(R['drawnAng']) - np.array(R['gameAng'])))
 span = rig['fence']['span']
 # index in BUILDS_LIST, label, camera key, target y, crop w,h, ref mask, pose js, row cut (picture y below which the score counts)
-DIST = {'mill': 100}
+MS = json.loads(json.load(open(V.ME + 'builds.tex.json'))['builds_rig'])['mill']['scale']   # the game windmill is MS x its fitted size
+DIST = {'mill': 100 * MS}
+CAM = {k: dict(c, s=c['s'] / MS) if k == 'mill' else c for k, c in cams.items()}   # px per game unit
 VW = [(0, 'fence', 'fence', .6, 320, 240, M['fence'], f"{{span:{span}}}", None),
       (1, 'signpost', 'sign', .85, 250, 300, M['sign'], "{}", None),
       (2, 'bounce mushroom', 'mush', .55, 320, 280, M['mush'], "{}", None),
       (3, 'torch', 'torch', 1.0, 200, 500, tref, "{t:0,still:true}", 836),
-      (4, 'windmill', 'mill', 3.0, 430, 570, M['mill'], f"{{t:0,still:true,sail:{-dang}}}", None)]
+      (4, 'windmill', 'mill', 3.0 * MS, 430, 570, M['mill'], f"{{t:0,still:true,sail:{-dang}}}", None)]
 async def main():
     async with async_playwright() as p:
         b, pg, errs = await PG.open_page(p, 520, 950, 2)
         await pg.click('#resBtn'); shots = []; tris = {}
         for i, name, ck, ty, cw, ch, ref, pose, cut in VW:
-            cam = cams[ck]
+            cam = CAM[ck]
             await pg.evaluate(f"(()=>{{const d=__dbg; d.MODELS.group9.pick={i}; d.setMode('group9');}})()"); await pg.wait_for_timeout(500)
             tris[name] = await pg.evaluate("document.getElementById('tri').textContent")
             await pg.evaluate("""(()=>{const d=__dbg; d.backdrop.visible=false; d.bigGround.visible=false; d.disc.visible=false; d.scene.fog=null;
-              d.scene.background.set(0xe3b88c); d.camera.fov=4; d.camera.updateProjectionMatrix();})()""")
+              d.scene.background.set(0xe3b88c); d.camera.fov=4; d.camera.far=3000; d.camera.updateProjectionMatrix();})()""")
             await pg.evaluate(f"""(()=>{{const d=__dbg;d.scene.fog=null;const it=d.cur().children[0];it.position.set(0,0,0);const P={pose};it.userData.pose=P;
               if(P.span)it.userData.setSpan(P.span);const o=d.orbit;o.yaw={cam['th']};o.pitch={cam['ph']};o.dist={DIST.get(ck, 36)};o.target.set(0,{ty},0);}})()""")
             await pg.wait_for_timeout(450)
@@ -42,7 +45,7 @@ async def main():
         await b.close()
     cols = []; res = {}
     for k, (i, name, ck, ty, CW, CH, ref, pose, cut) in enumerate(VW):
-        cam = cams[ck]; im = Image.open(shots[k]).convert('RGB'); ppu = im.height / (2 * DIST.get(ck, 36) * np.tan(np.radians(2)))
+        cam = CAM[ck]; im = Image.open(shots[k]).convert('RGB'); ppu = im.height / (2 * DIST.get(ck, 36) * np.tan(np.radians(2)))
         size = (round(im.width * cam['s'] / ppu), round(im.height * cam['s'] / ppu)); im = im.resize(size, Image.LANCZOS)
         cx, cy = im.width / 2, im.height / 2; bx, by = int(cx - CW / 2), int(cy - CH / 2); box = (bx, by, bx + CW, by + CH)
         prj = V.make_proj(cam); u, v, _ = prj(np.array([[0, ty, 0.]])); c = (float(u[0]), float(v[0]))

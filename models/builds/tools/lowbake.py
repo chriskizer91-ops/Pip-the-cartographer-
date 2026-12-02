@@ -15,12 +15,17 @@ FENCE_SPAN = 1.6            # game fence section: post centres 1.6 apart (about 
 FX = ('tflame',)
 XK = float(os.environ.get('BD_XK', .7))   # atlas density of the upgrade's parts (not in the drawing, painted from mapped timber) vs the drawn parts
 EXTRA = ('w_board', 'w_deck', 'w_rail', 'w_joists', 'w_axle')
+MS = float(os.environ.get('BD_MS', 4))      # the windmill's game size vs its fitted size (5.5 -> 22 m to the finial), baked into its mesh
+WK = float(os.environ.get('BD_WK', 2))      # the windmill's atlas density vs before the 4x (per drawn pixel), so 4x larger is only 2x coarser
+MILLG = lambda g: g in ('mill', 'mhub') or g.startswith('msail') or g.startswith('mboard')
+POSQ_M = 1024                               # windmill pieces: position steps of 1 mm (up to +-32 m)
 def group_of(n):
     if n.startswith('f_'): return {'f_postL': 'fpostL', 'f_postR': 'fpostR', 'f_rails': 'frails'}.get(n, 'fstuds')
     if n.startswith('s_'): return 'sign'
     if n.startswith('m_'): return 'mstem' if n == 'm_stem' else 'mcap'
     if n.startswith('t_'): return 'torch'
-    if n.startswith('w_sail') or n.startswith('w_board'): return 'msail' + n[-1]      # each sail with its board: its own piece
+    if n.startswith('w_sail'): return 'msail' + n[-1]                                 # each sail: its own piece
+    if n.startswith('w_board'): return 'mboard' + n[-1]                               # each level board: its own piece
     if n.startswith('w_'): return 'mhub' if n in ('w_hub', 'w_axle') else 'mill'
 def fnormals(v, f):
     n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
@@ -58,7 +63,7 @@ def main():
     names = [k[:-2] for k in L.files if k.endswith('_v')]; atlas = xatlas.Atlas(); low = {}
     sobj = {'f': cams['fence']['s'], 's': cams['sign']['s'], 'm': cams['mush']['s'], 't': cams['torch']['s'], 'w': cams['mill']['s']}
     for n in names:
-        v, f = L[n + '_v'], L[n + '_f'].astype(np.uint32); low[n] = (v, f); atlas.add_mesh(v * sobj[n[0]] / 150. * (XK if n.startswith(EXTRA) else 1.), f)
+        v, f = L[n + '_v'], L[n + '_f'].astype(np.uint32); low[n] = (v, f); atlas.add_mesh(v * sobj[n[0]] / 150. * (XK if n.startswith(EXTRA) else 1.) * (WK if n[0] == 'w' else 1.), f)
     co = xatlas.ChartOptions(); co.max_iterations = 2
     po = xatlas.PackOptions(); po.resolution = RES; po.padding = 2; po.bilinear = False; po.bruteForce = True
     TPU = float(os.environ.get('BD_TPU', 0))   # fixed texel density (keeps the drawn parts as sharp as before the upgrade); 0 = fit to RES
@@ -104,6 +109,8 @@ def main():
         if gname == 'mcap': Pp[:, 1] -= capY
         if gname == 'mhub': Pp = Pp - hub
         if gname.startswith('msail'): Pp = ((Pp - hub) @ S.rot_z(rig['mill']['gameAng'][int(gname[-1])]).T).astype(F32)   # the sail's own frame
+        if gname.startswith('mboard'): Pp = (Pp - np.array(rig['mill']['pins'][int(gname[-1])], F32)).astype(F32)            # the board's own level frame (origin = its pin)
+        if MILLG(gname): Pp = (Pp * MS).astype(F32)
         groups.setdefault(gname, []).append((Pp, UV, F, None)); per[n] = len(F)
         del tree, dist, ix
     for _ in range(4):   # gutter fill
@@ -131,22 +138,26 @@ def main():
         Ps, UVs, Fs, Ks = [], [], [], []; base = 0
         for Pp, UV, F, K in lst: Ps.append(Pp); UVs.append(UV); Fs.append(F + base); Ks.append(K); base += len(Pp)
         Pp = np.concatenate(Ps); UV = np.concatenate(UVs); F = np.concatenate(Fs); uvq = np.stack([UV[:, 0], 1 - UV[:, 1]], 1)
-        assert np.abs(Pp).max() * POSQ < 32767, gname
-        blob += [gname.encode().ljust(8, b'\0'), struct.pack('<II', len(Pp), len(F)), np.round(Pp * POSQ).astype('<i2').tobytes(), np.round(np.clip(uvq, 0, 1) * 65535).astype('<u2').tobytes(), F.astype('<u2').tobytes()]
+        q = POSQ_M if MILLG(gname) else POSQ; assert np.abs(Pp).max() * q < 32767, gname
+        blob += [gname.encode().ljust(8, b'\0'), struct.pack('<II', len(Pp), len(F)), np.round(Pp * q).astype('<i2').tobytes(), np.round(np.clip(uvq, 0, 1) * 65535).astype('<u2').tobytes(), F.astype('<u2').tobytes()]
         if gname in FX: blob.append(np.round(np.concatenate(Ks) * 255).astype(np.uint8).tobytes())
         tris[gname] = len(F)
     blob = b''.join(blob)
-    rj = {'tris': tris, 'posq': POSQ, 'fence': {'drawnSpan': round(span, 4), 'span': FENCE_SPAN, 'H': round(rig['fence']['H'], 4)}, 'capY': round(capY, 4),
-          'hub': [round(float(x), 4) for x in hub], 'flames': fmeta, 'torchTop': round(rig['torch']['top'], 4), 'millTop': round(rig['mill']['top'], 4),
-          'mill': {'gameAng': [round(a, 6) for a in rig['mill']['gameAng']], 'board': {k: round(v, 4) for k, v in rig['mill']['board'].items()},
-                   'floor': {'y': round(rig['mill']['balcony']['y1'], 4), 'r': round((rig['mill']['balcony']['rr'] - rig['mill']['balc']['rail_w'] / 2) * np.cos(np.pi / 16), 4),
-                             'rIn': round(rig['mill']['balcony']['rIn'], 4)}, 'railTop': round(rig['mill']['balcony']['top'], 4)}}
+    M = rig['mill']; bd = M['board']; X = lambda v: round(float(v) * MS, 4)
+    rj = {'tris': tris, 'posq': POSQ, 'posqG': {g: POSQ_M for g in tris if MILLG(g)},
+          'fence': {'drawnSpan': round(span, 4), 'span': FENCE_SPAN, 'H': round(rig['fence']['H'], 4)}, 'capY': round(capY, 4),
+          'hub': [X(x) for x in hub], 'flames': fmeta, 'torchTop': round(rig['torch']['top'], 4), 'millTop': X(M['top']),
+          'mill': {'scale': MS, 'gameAng': [round(a, 6) for a in M['gameAng']],
+                   'pin': [X(0), X(bd['rp']), X(bd['zpin'])],                                     # board pivot in its sail's frame
+                   'board': {'y': X(bd['y']), 'w': X(bd['w']), 'd': X(bd['d']), 'x': 0, 'z': X(bd['z']), 'railH': X(bd['rail_h'])},
+                   'floor': {'y': X(M['balcony']['y1']), 'r': X((M['balcony']['rr'] - M['balc']['rail_w'] / 2) * np.cos(np.pi / 16)), 'rIn': X(M['balcony']['rIn'])},
+                   'railTop': X(M['balcony']['top'])}}
     tj = {'builds_atlas': 'data:image/webp;base64,' + base64.b64encode(webp.tobytes()).decode(),
           'builds_mesh': 'data:application/octet-stream;base64,' + base64.b64encode(blob).decode(), 'builds_rig': json.dumps(rj)}
     json.dump(tj, open(ME + 'builds.tex.json', 'w'))
     json.dump({'tris': tris, 'per_part': per}, open(ME + 'out/low_stats.json', 'w'), indent=1)
     obj = {'fence': tris['fpostL'] + tris['fpostR'] + tris['frails'], 'sign': tris['sign'], 'mushroom': tris['mstem'] + tris['mcap'],
-           'torch': tris['torch'] + tris['tflame'], 'windmill': tris['mill'] + tris['mhub'] + sum(tris['msail%d' % k] for k in range(4))}
+           'torch': tris['torch'] + tris['tflame'], 'windmill': tris['mill'] + tris['mhub'] + sum(tris['msail%d' % k] + tris['mboard%d' % k] for k in range(4))}
     print('game triangles', obj, '| atlas', AW, 'x', AH, 'webp KB', len(webp) // 1024, 'mesh KB', len(blob) // 1024,
           '| tex.json KB', os.path.getsize(ME + 'builds.tex.json') // 1024, 'coverage', round(float(filled[:AH0].mean()), 3), round(time.time() - t0, 1))
 if __name__ == '__main__': main()

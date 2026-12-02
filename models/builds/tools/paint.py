@@ -201,7 +201,7 @@ def tri_wave(x):
 def paint_extra(Gd, R, proj, pose, ids, names, src):
     """The upgrade's parts (not in the drawing) are painted by laying each of their dense points onto a drawn surface of the same
     material and reading the drawing there (no invented texture):
-      sail boards -> their own sail's drawn timber: the board is three planks running out from the sail, each read along one of the
+      sail boards -> their own sail's drawn timber: the board is three planks running out from the pin, each read along one of the
                      drawn long rails / the spar (the drawing's own wood grain and shading), from the sail's wood pixels only
       balcony deck -> the drawn timber band: the band's front (+-22.5 deg, mirrored repeats round the ring) laid along the deck's
                      circumference, its height repeated in three mirrored rows across the deck's 0.8 m (ring planks)
@@ -229,14 +229,14 @@ def paint_extra(Gd, R, proj, pose, ids, names, src):
     for n in [k for k in Gd if k.startswith('w_board')] + ['w_deck', 'w_rail', 'w_joists', 'w_axle']:
         g = Gd[n]; p = np.asarray(g['v'], np.float64)
         if n.startswith('w_board'):
-            k = int(n[-1]); a = R['gameAng'][k]; Mz = S.rot_z(a)                 # model -> this sail's own frame
-            q = (p - hub) @ Mz.T; bd = R['board']; w = bd['w']; z0, z1 = bd['z0'], bd['z0'] + bd['d']
+            k = int(n[-1]); a = R['gameAng'][k]; bd = R['board']; q = p - np.array(R['pins'][k])     # the board's own (level) frame
+            w = bd['w']; z0, z1 = bd['z0'], bd['z0'] + bd['d']
             j = np.clip(np.floor((q[:, 0] + w / 2) / (w / 3)), 0, 2).astype(int); uu = np.mod(q[:, 0] + w / 2, w / 3) / (w / 3)
-            xr = np.array([-R['sailW'] / 2, 0, R['sailW'] / 2])[j] + (uu - .5) * .06
+            xr = np.array([-R['sailW'] / 2, 0, R['sailW'] / 2])[j] + (uu - .5) * .04
             yr = R['sailIn'] + .06 + np.clip((q[:, 2] - z0) / (z1 - z0), 0, 1) * (R['sailR'] - R['sailIn'] - .12)
-            flat = np.stack([xr, yr, np.full(len(q), .045)], 1) @ S.rot_z(-a).T + hub   # on the sail's drawn face, back in the model frame
+            flat = np.stack([xr, yr, np.full(len(q), .045)], 1) @ S.rot_z(-a).T + hub   # on its sail's drawn face, in the model frame
             flat, _ = pose(n.replace('board', 'sail'), flat.astype(F32), np.zeros_like(flat, F32))
-            i = names.index('w_sail%d' % k); sel = ndi.binary_erosion(ids == i) & C['wood'] & m
+            i = names.index('w_sail%d' % k); sel = ndi.binary_erosion(ids == i, iterations=2) & C['wood'] & ~ndi.binary_dilation(C['red'], iterations=2) & m   # the frame's timber, never the roof behind it
             if 'img' not in R.setdefault('_srcw', {}).get(k, {}): R['_srcw'][k] = {'img': bleed_reg(rgb, sel, reg)}
             col = sample_at(R['_srcw'][k]['img'], np.asarray(flat, np.float64))
         elif n == 'w_deck':
