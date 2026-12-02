@@ -21,9 +21,10 @@ JS_MOVES = r"""() => { const g = T.g, W = T.W, A = COVE_TEST.SOUND.api, out = {}
   // footsteps: a two-second walk and run in several places, which surface each step played
   const walkAt = (name, x, z, face, push) => { T.place(x, z, face); T.run(5); const n = mark(); g.setStick(0, push); T.run(120); g.setStick(0, 0); T.run(10);
     const st = A.log.slice(n).filter(e => e.ev === 'step'); out['steps_' + name] = { steps: st.length, on: [...new Set(st.map(e => e.s))], start: W.groundAt(x, z) }; };
-  walkAt('beach', 60.5, 236, 0, .5); walkAt('highlands', 48, 100, Math.PI, 1); walkAt('stoneBridge', 103, 152, Math.PI / 2, .5); walkAt('plankBridge', 96, 64, Math.PI / 2, .5);
+  if (W.id === 'conch-cove-1') { walkAt('beach', 60.5, 236, 0, .5); walkAt('highlands', 48, 100, Math.PI, 1); walkAt('stoneBridge', 103, 152, Math.PI / 2, .5); walkAt('plankBridge', 96, 64, Math.PI / 2, .5); }
+  else walkAt('fromStart', W.start.x, W.start.z, W.pip.rotation.y, .5);   // another level: a walk from where Pip starts
   // jump and land (a real fall), and the swing
-  T.place(48, 100); T.run(5); let n = mark(); g.jump(); T.run(90, i => i > 2 && !W.air); out.jump = since(n).filter(e => ['jump', 'land'].includes(e));
+  T.place(W.start.x, W.start.z); T.run(5); let n = mark(); g.jump(); T.run(90, i => i > 2 && !W.air); out.jump = since(n).filter(e => ['jump', 'land'].includes(e));
   n = mark(); g.attack(); T.run(40); out.swing = since(n).filter(e => e === 'swing');
   n = mark(); g.roll(); T.run(50); out.roll = since(n).filter(e => e === 'roll');
   // a coin
@@ -42,11 +43,13 @@ JS_MOVES = r"""() => { const g = T.g, W = T.W, A = COVE_TEST.SOUND.api, out = {}
   return out; }"""
 JS_SPOT = r"""() => { const g = T.g, W = T.W, A = COVE_TEST.SOUND.api, out = {};
   // stand 14 m in front of the waterfall, then turn the camera round: the falls stay loud and swing from side to side
+  if (!W.sounds.length) return { note: 'this level has no placed sounds yet' };
   const s = W.sounds[0], spot = () => { const st = A.state().spots[0]; return { playing: st[1], gain: st[2], metres: st[3], pan: st[4] }; };
   T.place(s.x + 6, s.z + 13, Math.PI);
   for (const [name, yaw] of [['cameraSouth', 0], ['cameraEast', Math.PI / 2], ['cameraNorth', Math.PI], ['cameraWest', -Math.PI / 2]]) { g.cam.yaw = yaw; T.run(45); out[name] = spot(); }
   // and far away it is silent
-  T.place(60.5, 236, 0); T.run(90); out.farAway = spot();
+  let far = null; for (let z = 2; z < W.size[1] && !far; z += 6) for (let x = 2; x < W.size[0]; x += 6) if (Math.hypot(x - s.x, z - s.z) > (s.max || 20) + 10 && !W.wetAt(x, z)) { far = [x, z]; break; }
+  if (far) { T.place(far[0], far[1], 0); T.run(90); out.farAway = spot(); }
   out.state = A.state(); return out; }"""
 async def main():
     async with async_playwright() as p:
