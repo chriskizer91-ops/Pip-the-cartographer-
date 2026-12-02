@@ -1,0 +1,30 @@
+{
+ "key": "laundry",
+ "label": "Laundry line",
+ "make": "makeLaundryLine",
+ "acts": [],
+ "note": "Two posts in stones with a sagging rope; a shirt, a red cloth and a white cloth pegged on it swing and flutter in the wind.",
+ "dense": 1173734,
+ "doc": "makeLaundryLine(): 4.1 m long, 2.8 m tall, line along x, facing +z; parts frame (still, grass sways) and shirt / red / white (each on a pivot at its pegs, swing + flutter); userData.setWind(0..2); no floor; no one-shots",
+ "rig": {
+  "pivots": {
+   "shirt": [
+    -0.7952,
+    2.2642,
+    0.0
+   ],
+   "red": [
+    0.1488,
+    2.1175,
+    0.0
+   ],
+   "white": [
+    0.9308,
+    2.2688,
+    0.0
+   ]
+  },
+  "length": 4.062,
+  "height": 2.821
+ }
+}

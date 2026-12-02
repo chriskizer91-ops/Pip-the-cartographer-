@@ -1,0 +1,12 @@
+[
+ "Triangles: 234 (the card's aim is 250): body 122 (tray 34, rails 20, handles 16, iron bands 12, legs 16, braces and back struts 24) and wheel 112 (tyre and rim 64, spokes 36, hub 12). Faces nobody can see from above (the tray's underside, the rails' and handles' bottoms) were dropped from the body; the wheel keeps every face because it turns.",
+ "Size: 1.5 m long from the tyre's front to the handle ends, as the card says, with the drawing's proportions: 0.52 m wide, 0.49 m tall to the tray rim, tyre 0.40 m across.",
+ "The wheel has 6 spokes; the drawing has 8 (kept to 6 for the triangle aim). The spokes are real three-sided bars with open gaps between them.",
+ "The drawn wheel looks rounder (more face-on) than the camera that fits the tray allows; ours is the true oval for that camera, so the wheel's right edge sits a little inside the drawn one.",
+ "The drawn legs reach about 7 cm lower than the ground the wheel stands on (the drawing is not quite one flat ground). The wheel and feet both stand on y = 0, so our legs are shorter than drawn and the far leg hides behind the near rail.",
+ "Each shaft is a straight rail from the axle to the back of the tray plus a handle laid on its back end; the drawing shows a small step with an iron bracket there, which is painted on, not modelled.",
+ "Bolts, the iron bracket plates on the rails, plank seams and the tray's corner posts are painted from the drawing, not modelled.",
+ "The tray's far side, back and inside of the near wall are never drawn: the far side is the drawn near side mirrored, the hidden front and back faces are the drawn back and front turned half round; the tray floor is barely drawn, so it is filled from the nearest painted wood and looks a little patchy from straight above.",
+ "The wheel's hidden faces (back face, tread underneath) are the drawn faces mirrored and turned round the axle, so the wheel looks the same at every roll angle.",
+ "Texture is one 256 tile (about 99 texels per metre): the wood grain is softer than the art."
+]

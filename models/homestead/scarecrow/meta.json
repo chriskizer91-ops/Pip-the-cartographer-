@@ -1,0 +1,23 @@
+{
+ "key": "scarecrow",
+ "label": "Scarecrow",
+ "make": "makeScarecrow",
+ "acts": [],
+ "note": "A straw-hatted scarecrow with a red neckerchief; its gloved arm points (setPoint / pointAt) and its straw sways in the wind.",
+ "dense": 1726395,
+ "doc": "makeScarecrow(): 2.5 m scarecrow on a post, facing +z, pointing arm along +x; parts body (still, straw sways) and arm (pivot at the left shoulder; userData.setPoint(yaw) / pointAt(x, z) aim it); no floor; no one-shots",
+ "rig": {
+  "pivot": [
+   0.2848,
+   1.2472,
+   0.0
+  ],
+  "height": 2.5,
+  "armLen": 0.9274,
+  "tip": [
+   1.2122,
+   1.5527,
+   -0.04
+  ]
+ }
+}
