@@ -233,3 +233,28 @@ Merged `origin/main` (the model builder's Homestead, Lake, survey kit and windmi
 
 Numbers: route 85.9 s (was 87.7), traps unchanged (the far bank on purpose, 1,648 + 6), phone 22 to 88 draws and 150k to 260k
 triangles, whole-level top view 118 draws.
+
+## Filled (populate brief part 3, Dec 2, 2026)
+
+Merged `epic-levels` (part 1: every model exported, texture groups per level, journey flags, shared finds and folk).
+
+- **Characters** are the shared kind now (`FOLK.npc`): their lines come from the brief, word for word, and change with the
+  journey's flags. Aunt Vellum (by the windmill) has five states and hands over the spyglass after her first three lines.
+  Bramble stands at the raised drawbridge, locked out; he is gone once the bridge is down.
+- **The three brass pins** are the shared survey pins: without the spyglass a toast says it would fit; with it each one
+  counts (`pins.rise`). After the third, **the X** shows where the scarecrows point; a swing digs up the Map Fragment.
+- **The teacher's clue**: the rolled map on the windmill balcony (`clue.rise`), with the brief's toast.
+- **The drawbridge** is raised unless `rise.bridgeDown`. Swing at the conch post beside it: without the Conch Horn its old
+  conch only wheezes; with it, both decks swing down, the gorge has a floor and the far bank is open (tested: Pip walks
+  across). The far bank was lowered to 9.1 m so both decks meet level. Bramblewick's gate is shut for now (fence + sign).
+- **Palms**: the first two (Coconut Palm, Young Palm) by the east road. Real lily pads on the duck pond.
+- **Coins 104** (was 62: path coins, and a ring over the bridge), **chests 4** (one hidden, moved behind the garden wall's
+  corner now that the X is at the scarecrows' spot), **Thornbugs 7**, **characters 2**.
+- Page 6.4 MB (textures 5.3 MB of 8.3). Phone 28 to 72 draws, 190k to 275k triangles along the route.
+- Proof: `continuity-wr.png` (every conversation in every state), chain test (spyglass, 3 pins, X, clue, horn, bridge down,
+  crossing) all pass. Route 85.9 s; traps only the far bank (closed until the bridge is down) as before.
+
+### Asks (part 3)
+10. Texture groups: the finder in `levels/build.py` follows every call, so the windmill brings in covefolk, coveworks, palms
+    and gear, and the item models bring most groups. Both pages carry about 5.2 MB of textures, not 3 to 4.
+11. The drawbridge's raised angle is only 28 degrees, so from far off it can read as down. A steeper `up` would help.

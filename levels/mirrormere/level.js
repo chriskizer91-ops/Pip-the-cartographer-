@@ -30,7 +30,7 @@ const LEVEL = (() => {
   const SHALLOWS = [[22, 166], [64, 170], [84, 204], [76, 222], [24, 212]];    // the lily shallows (wade)
   const MARSH = [[172, 110], [204, 108], [228, 124], [230, 170], [204, 182], [176, 172], [170, 140]];
   const ISLE = { x: 92, z: 84, rx: 18, rz: 14 };                               // Willow Isle
-  const BELFRY = { x: 71, z: 133, y: SHORE, s: 2.8, hx: 6.6, hz: 5.3, room: 4.6, floor: 7, islet: { x0: 62, x1: 80, z0: 124, z1: 142 } };   // the real belfry at 2.8 times (34 m to the finial); hx/hz its walls, room the bell room's half-width, floor its height in the model   // Christopher: bigger (Dec 1)
+  const BELFRY = { x: 71, z: 133, y: SHORE, s: 2.8, hx: 6.6, hz: 5.3, room: 4.6, floor: 6.5, bell: 2, islet: { x0: 62, x1: 80, z0: 124, z1: 142 } };   // the real belfry at 2.8 times (34 m to the finial); hx/hz its walls, room the bell room's half-width, floor its height in the model   // Christopher: bigger (Dec 1)
   const SPIT = { x0: 6, x1: 30, z0: 98, z1: 110 };                              // Heron Point
   const LADDER = { x0: 6, x1: 24, z0: 20, z1: 44, n: 8 };                       // the fish ladder: 8 steps of 1.8 m, 3 m deep
   const LANDING = { x0: 6, x1: 26, z0: 4, z1: 20 };                             // top of the ladder (the way north)
@@ -42,7 +42,8 @@ const LEVEL = (() => {
   const RAFTS = [{ a: [148.5, 102.5], b: [111.5, 84.5] }, { a: [72.5, 84.5], b: [31.5, 104.5] }, { a: [150.5, 139.5], b: [81.5, 133.5] }];
   const BUOYS = [[27, 57], [156, 111], [104, 208]];                              // sounding buoys = the survey pins, 2 x 2 floats
   const STONES = [[60, 146], [57, 150], [55, 154], [53, 158], [51, 162], [49, 166]];   // rise during the flip
-  const FROG = { x: 46, z: 196 }, HERON = { x: 13, z: 101 }, BELL = { x: 80, z: 121.5, reach: 3.2 };   // BELL: the bell buoy, off the islet's north-east corner
+  const DIG = [89.5, 88.5];                                                          // the X: on the great willow's isle, shown once the three buoys are mapped
+  const FROG = { x: 46, z: 196 }, HERON = { x: 13, z: 101 }, BELL = { x: 71, z: 126.6, reach: 2.4 };   // BELL: strike the belfry at its door (its old bell still hangs inside)
   const START = { x: 236, z: 147, face: 270 };
   const RAMPS = [[[200.5, 24], [200.5, 54], HIGH, q(base(200.5, 54))]];       // rim walk down to the north-east meadow
   const PATHS = [[[236, 150], [236, 200], [220, 232], [160, 236], [110, 232], [88, 226]], [[14, 46], [14, 200]], [[20, 106], [14, 112]],
@@ -98,7 +99,8 @@ const LEVEL = (() => {
   for (const [bx, bz] of BUOYS) for (let z = bz - 1; z < bz + 1; z++) for (let x = bx - 1; x < bx + 1; x++) { const i = I(x, z); setDeck(i, WATER + .5); SKIP[i] = 1; }
   for (const [sx, sz] of STONES) for (let z = sz - 1; z < sz + 1; z++) for (let x = sx - 1; x < sx + 1; x++) SKIP[I(x, z)] = 1;
   const towerSq = (cx, cz) => Math.abs(cx - BELFRY.x) < BELFRY.hx && Math.abs(cz - BELFRY.z) < BELFRY.hz;
-  const roomSq = (cx, cz) => Math.abs(cx - BELFRY.x) < BELFRY.room && Math.abs(cz - BELFRY.z) < BELFRY.room;   // the bell room (and the row by the stair)
+  const roomSq = (cx, cz) => Math.abs(cx - BELFRY.x) < BELFRY.room && Math.abs(cz - BELFRY.z) < BELFRY.room &&   // the bell room (and the row by the stair),
+    !(Math.abs(cx - BELFRY.x) < BELFRY.bell && Math.abs(cz - BELFRY.z) < BELFRY.bell);                            // round the hanging bell
   LAND.block(L, towerSq);
   LAND.block(L, (cx, cz) => Math.abs(cx - FROG.x) < 1.6 && Math.abs(cz - FROG.z) < 1.6);
   LAND.block(L, (cx, cz) => Math.abs(cx - HERON.x) < 1.6 && Math.abs(cz - HERON.z) < 1.6);
@@ -150,16 +152,18 @@ const LEVEL = (() => {
     for (const i of stoneSq) { WALK[i] = on ? WATER + .6 : WATER; DECK[i] = on ? 1 : 0; }
     for (const i of topSq) WALK[i] = on ? stair.high : LAND.BLOCK;
     if (sunk) { sunk.visible = !on; whole.visible = on; stones.visible = on; if (on) whole.userData.play('ring'); }
-    if (pop) { pop.chests[1].m.visible = on && !pop.chests[1].opened; const sh = pop.items[0]; if (!sh.got) sh.m.visible = on; }   // the isle's chest and the Thistle Shield exist only in the flip
+    if (pop) { pop.chests[1].m.visible = on && !pop.chests[1].opened; const sh = pop.items[0]; if (!sh.got) sh.m.visible = on; }
+    for (const m of flipOnly) m.visible = on;   // the isle's chest and the Thistle Shield exist only in the flip
   }
-  let stones = null, buoy = null;
+  let stones = null;
   const RAFT_SY = 2.15, RAFT_BASE = RAFT_Y - .557 * RAFT_SY;                                     // the real log raft, deepened so it sits in the water
   function update(dt, Wd) {
     if (!Wd) return;
     const p = Wd.pip.position;
     // the bell: an attack within reach rings it
-    if (!flip && Wd.pip.userData.act === 'attack' && Math.hypot(p.x - BELL.x, p.z - BELL.z) < BELL.reach) { flip = 25; buoy?.userData.play('ring'); setFlip(true); }
-    const t = LAND.TIME.value; for (const m of [sunk, whole, buoy]) m?.userData.anim(m, t, false, dt);
+    if (!flip && Wd.pip.userData.act === 'attack' && Math.hypot(p.x - BELL.x, p.z - BELL.z) < BELL.reach) { flip = 25; setFlip(true);
+      MEADOWKIT.say(J.set('mere.belfryRung') ? 'Bong! The old bell rings out over the mere, and the belfry stands whole!' : 'Bong! The belfry stands whole again!'); }
+    const t = LAND.TIME.value; for (const m of [sunk, whole]) m?.userData.anim(m, t, false, dt);
     if (flip) { flip = Math.max(0, flip - dt);
       if (!flip) { const up = Wd.py > stairLow + 2 && Math.abs(p.x - BELFRY.x) < BELFRY.hx + 1 && Math.abs(p.z - BELFRY.z) < BELFRY.hz + 1.5; setFlip(false);
         if (up) { p.set(74.5, 0, 126.5); Wd.py = surf(74.5, 126.5); p.y = Wd.py; Wd.air = false; Wd.vy = 0; } } }
@@ -196,7 +200,7 @@ const LEVEL = (() => {
     K.weir(P, C, CREST.x0, CREST.x1, CREST.z0, CREST.z1, HIGH + .4);
     const steps = []; for (let s = 1; s <= LADDER.n; s++) steps.push([LADDER.x1 - 4, LADDER.z1 - s * 3, LADDER.x1, LADDER.z1 - s * 3 + 3, SHORE + s * (HIGH - SHORE) / LADDER.n]);
     K.ladderPools(P, C, steps);
-    for (const [x, z] of BUOYS) K.buoy(P, C, x, WATER + .5, z);
+    for (const [x, z] of BUOYS) K.buoy(P, C, x, WATER + .5, z);                                   // the 2 x 2 float Pip stands on (its bell buoy is the real model, beside it)
     return K.mesh(P, C);
   }
   function movers() {
@@ -205,7 +209,7 @@ const LEVEL = (() => {
     // the real belfry: the sunk one (its water line on the mere) and the whole one (on the islet, its door to the stair), turned to face south
     sunk = MODELS.makeSunkenBelfry({ state: 'sunk' }); sunk.scale.setScalar(BELFRY.s); sunk.position.set(BELFRY.x, WATER - sunk.userData.water * BELFRY.s, BELFRY.z); sunk.rotation.y = Math.PI;
     whole = MODELS.makeSunkenBelfry({ state: 'whole' }); whole.scale.setScalar(BELFRY.s); whole.position.set(BELFRY.x, BELFRY.y, BELFRY.z); whole.rotation.y = Math.PI; whole.visible = false;
-    buoy = MODELS.makeBellBuoy(); buoy.scale.setScalar(1.3); buoy.position.set(BELL.x, WATER, BELL.z); out.push(sunk, whole, buoy);
+    out.push(sunk, whole);
     const S = [], SC = []; for (const [sx, sz] of STONES) LAND.boxTo(S, SC, sx - 1, WATER - 1, sz - 1, sx + 1, WATER + .6, sz + 1, 0xa8a090); stones = WETKIT.mesh(S, SC); stones.visible = false; out.push(stones);
     return out;
   }
@@ -222,7 +226,8 @@ const LEVEL = (() => {
     { shape: 'tallgrass', every: 1.4, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.water < 7 ? .35 : .06 },
     { shape: 'tuft', every: 1.7, size: [.8, 1.4], p: f => soft(f) ? .4 : f.k === KIND.beach ? .1 : 0 },
     { shape: 'flowers', every: 2.6, size: [.8, 1.2], p: f => soft(f) && f.water > 6 ? .2 : 0 },
-    { shape: 'fern', every: 3, size: [.7, 1.2], p: f => soft(f) && (f.water < 4 || f.cliff < 2) ? .25 : 0 },
+    { shape: 'fernclump', every: 3.4, size: [.7, 1.1], p: f => soft(f) && (f.water < 4 || f.cliff < 2) ? .25 : 0 },   // the real fern clumps
+    { shape: 'driftwood', every: 12, size: [.8, 1.2], solid: .6, p: f => f.k === KIND.beach && f.water < 5 && f.path > 1.5 ? .6 : 0 },   // washed up on the shore
     { shape: 'bush', every: 8, size: [.8, 1.2], solid: .5, p: f => soft(f) && f.path > 1.5 && f.path < 4 ? .2 : 0 },
     { shape: 'boulder', every: 12, size: [.7, 1.3], solid: .8, p: f => f.rim ? 0 : f.cliff < 2 ? .22 : .01 },
     { shape: 'rock', every: 6, size: [.7, 1.4], p: f => f.rim ? .02 : f.cliff < 3 ? .12 : f.water < 2 ? .06 : .02 }
@@ -240,6 +245,15 @@ const LEVEL = (() => {
   const line = (a, b, n, y) => Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n, y]);
   const around = (x, z, r, n, y) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * 6.283) * r, z + Math.sin(k / n * 6.283) * r, y]);
   const steps = Array.from({ length: LADDER.n }, (_, k) => [LADDER.x0 + 9, LADDER.z1 - (k + 1) * 3 + 1.5, SHORE + (k + 1) * (HIGH - SHORE) / LADDER.n]);
+  // more coins along the walking paths (the guide's coin count): one every few metres, never on top of a coin already
+  // placed, in water or in a dead end
+  function pathCoins(paths, every, gap, have, n) {
+    const out = [], near = (x, z) => have.concat(out).some(c => Math.hypot(c[0] - x, c[1] - z) < gap);
+    for (const p of paths) for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], d = Math.hypot(bx - ax, bz - az);
+      for (let t = every / 2; t < d; t += every) { const x = ax + (bx - ax) * t / d, z = az + (bz - az) * t / d;
+        if (x < 1 || z < 1 || x > W - 1 || z > D - 1 || LAND.isWater(L, Math.floor(x), Math.floor(z)) || LAND.trapAt(L, x, z) || near(x, z)) continue; out.push([x, z]); } }
+    return out.filter((_, k) => k % Math.max(1, Math.round(out.length / n)) === 0).slice(0, n);
+  }
   const COINS = [
     ...BOARDWALK.slice(1).map(([x, z]) => [x, z]), ...line([152, 102.5], [170, 102.5], 3),
     ...RAFTS.flatMap(r => line([r.a[0] + (r.b[0] - r.a[0]) * .1, r.a[1] + (r.b[1] - r.a[1]) * .1], [r.a[0] + (r.b[0] - r.a[0]) * .9, r.a[1] + (r.b[1] - r.a[1]) * .9], 4, RAFT_Y)),
@@ -247,22 +261,35 @@ const LEVEL = (() => {
     [22, 104], [26, 107], ...line([14, 56], [14, 96], 4), ...line([14, 120], [14, 160], 4), ...around(38, 186, 6, 6, WATER - .35),
     ...steps, ...line([30, 15.5], [82, 15.5], 4, HIGH + .4), ...line([100, 14], [190, 14], 6), ...line([214, 40], [234, 70], 4), ...line([150, 236], [100, 232], 5),
     ...around(204, 222, 3, 3)
-  ];
+  ];  COINS.push(...pathCoins(PATHS, 3.4, 4, COINS, 56));
+
   const SIGNS = [
-    { x: 232, z: 153, text: 'Mirrormere. The boardwalk leads to the jetty. Mind the Mosslugs.' },
+    { x: 232, z: 153, text: 'East: Windmill Rise. Mirrormere: the boardwalk leads to the jetty. Mind the Mosslugs.' },
     { x: 17, z: 48, text: 'Heron\'s Weir. The fish ladder climbs north toward Amberfall.' },
     { x: 34, z: 210, text: 'The Frog Choir sings in order. Listen first, then hop.' }
   ];
+  /* ---------------- Fennimore (populate brief, Level 3; shared/journey.js picks his lines by flag) ---------------- */
+  const FENNIMORE = { id: 'fennimore', name: 'Fennimore', make: 'makeFennimore', x: 158, z: 100.7, face: Math.PI,
+    lines: ["Ribbit! Fennimore's the name. You must be the little mapmaker.",
+            "Stand still on a raft and it carries you across. Wait at the far dock and it paddles back.",
+            "See the old belfry? They say one ring of its bell and the tower stands whole, like in the water."],
+    when: [{ if: 'pins.mere>=3', lines: ["A causeway, all this time? Under my own jetty? Ribbit!"] },
+           { if: 'item.thistle_shield', lines: ["A thistle shield! Waterfalls and spitting things will think twice now."] },
+           { if: 'mere.belfryRung', lines: ["You rang it! My granny swore it was true, and nobody believed her.",
+              "The top room only stays while the bell hums. Be quick on the stair!"] }] };
+  const flipOnly = [];                                                                             // the bell room's pedestal and ink bottle
   const POP = {
     coins: COINS,
-    items: [{ k: 'thistle_shield', x: BELFRY.x, z: BELFRY.z, y: stair.high }],
-    chests: [{ x: 18, z: 10, rot: 180 }, { x: ISLE.x + 5, z: ISLE.z + 3, away: true }, { x: 204, z: 222, hidden: true }],
+    items: [{ k: 'thistle_shield', x: BELFRY.x - 2.8, z: BELFRY.z + 2.4, y: stair.high + .92 }],   // on the Mossy Pedestal, in the corner clear of the hanging bell
+    chests: [{ x: 18, z: 10, rot: 180 }, { x: ISLE.x + 5, z: ISLE.z + 3, away: true }, { x: 204, z: 222, hidden: true },
+      { x: 167, z: 139.5, y: DECK_Y, rot: 90 }, { x: 10, z: 100, rot: 270 }, { x: 240, z: 30, rot: 200 }],   // the north jetty's end, behind the heron, the north-east rise
     foes: [
       { k: 'thornbug', x: 196, z: 66, patrol: [190, 60, 14, 12] }, { k: 'thornbug', x: 220, z: 89, patrol: [214, 84, 12, 10] },
       { k: 'thornbug', x: 135, z: 232, patrol: [128, 228, 14, 8] }, { k: 'thornbug', x: 14, z: 67, patrol: [8, 60, 12, 14] },
       { k: 'thornbug', x: 148, z: 13, patrol: [140, 8, 16, 10] },
-      { k: 'mosslug', x: 181, z: 89, patrol: [176, 84, 10, 10] }, { k: 'mosslug', x: 219, z: 230, patrol: [214, 226, 10, 8] },
-      { k: 'pondskater', x: 128, z: 112, patrol: [118, 106, 20, 12] }, { k: 'pondskater', x: 48, z: 112, patrol: [40, 104, 16, 16] }   // skating the open mere, by the raft lanes
+      { k: 'mosslug', x: 193, z: 123, patrol: [189, 119, 8, 8] }, { k: 'mosslug', x: 160, z: 139.5, patrol: [155, 138.5, 10, 2] },   // on the damp boards: the boardwalk, the north jetty
+      { k: 'pondskater', x: 128, z: 112, patrol: [118, 106, 20, 12] }, { k: 'pondskater', x: 48, z: 112, patrol: [40, 104, 16, 16] },   // skating the open mere, by the raft lanes
+      { k: 'pondskater', x: 100, z: 150, patrol: [92, 144, 16, 12] }
     ],
     signs: SIGNS,
     torches: [[171, 100.4, DECK_Y], [24.5, 12], [79.5, 125]],
@@ -275,14 +302,7 @@ const LEVEL = (() => {
       ...[[149.3, 99.4], [149.3, 105.6], [151, 137.4], [83.6, 131.2], [30.5, 102.2], [74.5, 82.4]].map(([x, z]) => ({ k: 'makeMooringPost', x, z, y: WATER - .3, rot: 0, still: true })),
       { k: 'makeHeronStatue', x: HERON.x, z: HERON.z, y: G[I(HERON.x, HERON.z)], rot: 90, s: 1.6, still: true },
       { k: 'makeFrogStone', x: FROG.x, z: FROG.z, y: WATER - .2, rot: 0, s: 1.4, still: true }
-    ],
-    // the teacher's initials, scratched in the bell room (only there in the flip, as in the reflection)
-    notes: [{ x: BELFRY.x + 3, z: BELFRY.z + 2.5, y: BELFRY.y + BELFRY.floor * BELFRY.s, r: 3, when: () => flip > 0,
-      text: 'Scratched into the bell-room wall: two small initials and a tiny compass rose. Your teacher stood here once.' }],
-    npcs: [{ name: 'Fennimore', look: 'frog', x: 158, z: 100.7, face: 180, lines: [
-      'Ribbit! You must be the little mapmaker. Stand still on a raft and it\'ll carry you across.',
-      'Wait at the far dock and the raft paddles back for you. Clever things, rafts.',
-      'See the old belfry? They say one ring of its bell and the tower stands whole again, like in the water.' ] }]
+    ]
   };
   // the Glimmerwing in the south-east reeds: it flutters away when Pip comes near, always toward the hidden chest
   const MOTH = { home: [186, 204], lead: [202, 220], at: [186, 204], m: null };
@@ -299,9 +319,21 @@ const LEVEL = (() => {
   const TYPE = { name: 'Mirrormere', fog: 0xcad8e2, sky: 0xa8d4ee, tint: 0xffffff, base: 'g' };
   function build(room) {
     const pm = pieces(), mv = movers(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: [GREAT, ...LILIES] }); built.plants = pl;
-    const R = LAND.room(L, { solids: pl.solids, id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START,
-      exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }], add: [pm, ...mv, ...pl.meshes], grounds: [pm] });
-    R.surfAt = surf; R.isWater = isWater;                                                           // rafts are ground wherever they are
+    // the shared finds (shared/finds.js): the three sounding buoys with a brass pin on each, the X, the teacher's clue
+    const FD = FINDS.start(L), top = stair.high;
+    BUOYS.forEach(([x, z], n) => { FD.model('makeBellBuoy', x + 1.6, z - 1.2, { y: WATER - .1, rot: 30 * n, s: 1.2 }); FD.pin('mere', n + 1, x, z, { y: WATER + .5 }); });
+    FD.dig('mere', ...DIG);
+    const ped = FD.model('makePedestal', BELFRY.x - 2.8, BELFRY.z + 2.4, { y: top });                                   // the Mossy Pedestal
+    const ink = FD.clue('mere', 'makeInkBottle', BELFRY.x + 3.4, BELFRY.z + 3, { y: top + 1.05, rot: 200, toast: 'Scratched in the sill: your teacher\'s mark, and an arrow pointing north.' });
+    flipOnly.push(ped, ink);
+    built.finds = FD;
+    const folk = [FENNIMORE].map(n => FOLK.npc(L, n.make, n.x, n.z, { ...n, y: DECK_Y })).filter(Boolean);
+    const FR = FD.room();
+    const R = LAND.room(L, { solids: pl.solids, journey: 'mere', id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START, npcs: folk,
+      exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }],
+      items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
+      add: [pm, ...mv, ...pl.meshes, ...FR.add], grounds: [pm] });
+    R.surfAt = surf; R.isWater = isWater; R.wetCell = isWater; R.wetAt = (x, z) => !raftAt(x, z) && LAND.isWater(L, Math.floor(x), Math.floor(z));                                                           // rafts are ground wherever they are
     pop = MEADOWKIT.populate(R, POP, surf);
     MOTH.m = MODELS.makeGlimmerwing(); MOTH.m.scale.setScalar(.6); R.group.add(MOTH.m);                // the real Glimmerwing (4 m wingspan at full size)
     const F = built.forest = MEADOWKIT.forest(L); R.group.add(F.mesh);
@@ -310,14 +342,15 @@ const LEVEL = (() => {
   }
   LAND.register('mirrormere', build);
   return {
-    id: 'mirrormere', name: 'Mirrormere', subtitle: 'Level 3 · detail',
+    id: 'mirrormere', name: 'Mirrormere', subtitle: 'Level 3 · filled',
     room: () => ({ level: 'mirrormere', format: 'pip-room', version: 1, id: 'mirrormere', name: 'Mirrormere', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { update(dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); moth(dt, Wd, t);
+    update: (dt, Wd) => { update(dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); FINDS.update(t, dt); moth(dt, Wd, t);
       if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
     get built() { return built; },
     get pop() { return pop; }, POP, MOTH,
     get plants() { return built.plants; },
-    VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, belfry: { pos: [104, 16, 96], look: [71, 14, 133], fov: 50, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
+    textures: ['finds', 'builds', 'flora', 'mere', 'mosslug', 'palms', 'relics'],   // groups the kits make here (chests, signs, trees, plants, foes, finds); levels/build.py finds the rest from the names above
+    VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, belfry: { pos: [104, 16, 96], look: [71, 14, 133], fov: 50, hazeNear: 150, hazeFar: 800 }, bellroom: { pos: [66, 24.5, 116], look: [70, 22, 134], fov: 45, hazeNear: 150, hazeFar: 800 }, buoy: { pos: [149, 6.5, 119], look: [156.5, 2.6, 110.5], fov: 50, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, BUOYS, RAFTS, lift: ride, stair, ring: () => setFlip(true) || (flip = 25),
     surfCell: (x, z) => surf(x, z), isWater, trapAt: (x, z) => LAND.trapAt(L, x, z), trapPatches: () => LAND.trapPatches(L)
   };

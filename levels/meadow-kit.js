@@ -27,7 +27,7 @@ const MEADOWKIT = (() => {
     quadTo(P, C, d, c, t, t, hex, 1); quadTo(P, C, c, b, t, t, hex, .9); quadTo(P, C, b, a, t, t, hex, .8); quadTo(P, C, a, d, t, t, hex, .86);
   }
   /* the windmill's stone base and its gallery (the floor Pip stands on and the sail ride brings him to). The real
-     windmill (MODELS.makeWindmill, 4 times its prop size) stands on the base, its body inside the gallery.
+     windmill (the real model, 4 times its prop size) stands on the base, its body inside the gallery.
      M: { x, z, y (the yard), r (half-width of base and gallery), base (height of the base), deck (height of the gallery) } */
   function windmill(P, C, M) {
     const { x, z, y, r, base, deck } = M;
@@ -203,13 +203,13 @@ const MEADOWKIT = (() => {
   /* real models used by the dozen, drawn as instanced batches: one batch per mesh of the model, every copy's matrix
      is its spot times that mesh's place in the model. The template model is kept (not drawn) and its own anim runs
      every frame, which drives the shared materials' sway. */
-  const REALS = { willow: ['makeWillow', 1], cattails: ['makeCattails', 1], lilypad: ['makeLilyPad', 1], turnips: ['makeTurnipPatch', 1], haystack: ['makeHaystack', 1], driftwood: ['makeDriftwood', 1] };
+  const REALS = { willow: ['Willow', 1], cattails: ['Cattails', 1], lilypad: ['LilyPad', 1], turnips: ['TurnipPatch', 1], haystack: ['Haystack', 1], driftwood: ['Driftwood', 1], fernclump: ['FernClump', 1] };
   const templates = [];
   function realInstances(spots) {
     const meshes = [], solids = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), sc = new V3(), mm = new THREE.Matrix4(); let tris = 0;
     for (const kind of Object.keys(REALS)) {
       const list = spots.filter(sp => sp.shape === kind); if (!list.length) continue;
-      const [mk, k] = REALS[kind], tpl = M()[mk](); tpl.updateMatrixWorld(true); templates.push(tpl);
+      const [mk0, k] = REALS[kind], tpl = mk(mk0)(); tpl.updateMatrixWorld(true); templates.push(tpl);
       tpl.traverse(c => { if (!c.isMesh) return; const inst = new THREE.InstancedMesh(c.geometry, c.material, list.length);
         list.forEach((sp, j) => inst.setMatrixAt(j, mm.multiplyMatrices(m4.compose(v.set(sp.x, sp.y, sp.z), q.setFromEuler(e.set(0, sp.rot, 0)), sc.setScalar(sp.s * k)), c.matrixWorld)));
         inst.computeBoundingSphere(); meshes.push(inst); });
@@ -233,6 +233,9 @@ const MEADOWKIT = (() => {
              foes: [{ k, x, z, patrol }], signs: [{ x, z, rot, text }], bounces: [{ x, z, s }], torches: [[x, z, y?]],
              fences: [[x0, z0, x1, z1]], npcs: [{ name, look, x, z, face, lines }] } */
   const V3 = THREE.Vector3, M = () => MODELS;
+  // a model by its name without the prefix ('Willow' for the willow): levels/build.py gives a page only the texture groups of the
+  // models its level.js names (plus its textures: [...] list), so the kit, shared by two levels, does not pull in both levels' textures
+  const mk = n => { const f = MODELS['make' + n]; if (!f) throw new Error('No model ' + n + ' in this page'); return f; };
   function standIn(look) {
     const P = [], C = [], b = (x0, y0, z0, x1, y1, z1, hex) => boxTo(P, C, x0, y0, z0, x1, y1, z1, hex);
     if (look === 'owl') {        // Aunt Vellum, the barn owl mapmaker (stand-in until the model conversation builds her)
@@ -251,11 +254,11 @@ const MEADOWKIT = (() => {
     return o;
   }
   // the real models in their place: the Mosslug as a foe play.js can run (its hit flash goes through the model's own setFlash)
-  ROOM.FOES.mosslug ||= { name: 'Mosslug', make: () => M().makeMosslug(), scale: 1, reach: 1.4 };
-  ROOM.FOES.pondskater ||= { name: 'Pondskater', make: () => M().makePondskater(), scale: 1, reach: 1.4 };
-  const FINDS = { thistle_shield: 'makeThistleShield', star_compass: 'makeStarCompass', ember_acorn: 'makeEmberAcorn', gale_feather: 'makeGaleFeather', glowcap_lantern: 'makeGlowcapLantern',
-    spyglass: 'makeSpyglass', map_fragment: 'makeMapCorner' };
-  Object.assign(PIECES.ITEMS, { spyglass: "Surveyor's Spyglass", map_fragment: 'map fragment' });       // the names play.js shows when Pip finds them
+  ROOM.FOES.mosslug ||= { name: 'Mosslug', make: () => mk('Mosslug')(), scale: 1, reach: 1.4 };
+  ROOM.FOES.pondskater ||= { name: 'Pondskater', make: () => mk('Pondskater')(), scale: 1, reach: 1.4 };
+  const FINDS = { thistle_shield: 'ThistleShield', star_compass: 'StarCompass', ember_acorn: 'EmberAcorn', gale_feather: 'GaleFeather', glowcap_lantern: 'GlowcapLantern',
+    spyglass: 'Spyglass', map_fragment: 'MapCorner' };
+
   // static props (signposts, fences) all share one material kind: merge them into a single mesh, one draw
   function mergeStatic(objs) {
     const byMat = new Map();
@@ -275,7 +278,7 @@ const MEADOWKIT = (() => {
     const g = R.group, out = { npcs: [], items: [], chests: [], mushrooms: [], anims: [], sparks: [], allItems: [] };
     const y = o => o.y ?? surf(o.x, o.z);
     const item = (k, x, z, yy) => {
-      const real = FINDS[k], m = real ? M()[real]() : PIECES.MAKE[k](), lift = real ? .9 : 0;   // finds float at chest height
+      const real = FINDS[k], m = real ? mk(real)() : PIECES.MAKE[k](), lift = real ? .9 : 0;   // finds float at chest height
       m.position.set(x, yy + lift, z); m.userData.y0 = yy + lift; g.add(m); const it = { k, m, hidden: false, got: false }; R.items.push(it); out.allItems.push(it);
       if (m.userData.anim) out.anims.push(m); return it; };
     /* coins: Christopher's painted star coin is 3 meshes (front, back, rim). Each placed coin is an empty stand-in
@@ -291,7 +294,7 @@ const MEADOWKIT = (() => {
     }
     for (const it of spec.items || []) out.items.push(item(it.k, it.x, it.z, y(it)));
     for (const c of spec.chests || []) {
-      const m = M().makeTreasureChest(); m.position.set(c.x, y(c), c.z); m.rotation.y = (c.rot || 0) * Math.PI / 180; m.visible = !c.hidden && !c.away; g.add(m);
+      const m = mk('TreasureChest')(); m.position.set(c.x, y(c), c.z); m.rotation.y = (c.rot || 0) * Math.PI / 180; m.visible = !c.hidden && !c.away; g.add(m);
       Object.assign(m.userData, { hinge: new THREE.Object3D(), glow: new THREE.Object3D() });       // what play.js turns on its own chest; the real lid plays instead
       const ch = { m, holds: c.holds || 'coins', hidden: !!c.hidden, open: 0, opened: false }; R.chests.push(ch); out.chests.push(ch);
     }
@@ -303,16 +306,16 @@ const MEADOWKIT = (() => {
       R.foes.push({ k: f.k, m, mat: fm, home: new V3(f.x, 0, f.z), patrol: f.patrol, goal: new V3(f.x, 0, f.z), wait: 0, vel: null, hits: 0 });
     }
     const statics = [];
-    for (const s of spec.signs || []) { R.signs.push({ x: s.x, z: s.z, text: s.text, said: -99 }); const m = M().makeSignpost(); m.position.set(s.x, surf(s.x, s.z), s.z); m.rotation.y = (s.rot || 0) * Math.PI / 180; statics.push(m); R.solids.push([s.x, s.z, .3]); }
+    for (const s of spec.signs || []) { R.signs.push({ x: s.x, z: s.z, text: s.text, said: -99 }); const m = mk('Signpost')(); m.position.set(s.x, surf(s.x, s.z), s.z); m.rotation.y = (s.rot || 0) * Math.PI / 180; statics.push(m); R.solids.push([s.x, s.z, .3]); }
     for (const [x0, z0, x1, z1] of spec.fences || []) {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.6)), span = len / n, rot = -Math.atan2(z1 - z0, x1 - x0);
-      for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, m = M().makeFence({ span }); m.position.set(x, surf(x, z), z); m.rotation.y = rot; statics.push(m); }
+      for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, m = mk('Fence')({ span }); m.position.set(x, surf(x, z), z); m.rotation.y = rot; statics.push(m); }
     }
-    for (const bo of spec.bounces || []) { const m = M().makeBounceMushroom(), yy = surf(bo.x, bo.z); m.position.set(bo.x, yy, bo.z); m.scale.setScalar(bo.s || 1); g.add(m);
+    for (const bo of spec.bounces || []) { const m = mk('BounceMushroom')(), yy = surf(bo.x, bo.z); m.position.set(bo.x, yy, bo.z); m.scale.setScalar(bo.s || 1); g.add(m);
       const e = { m, x: bo.x, z: bo.z, y: yy + (bo.top ?? 0), t: 0 }; R.bounces.push(e); out.mushrooms.push(e); out.anims.push(m); }
-    for (const [x, z, yy] of spec.torches || []) { const m = M().makeTorch(); m.position.set(x, yy ?? surf(x, z), z); g.add(m); out.anims.push(m); R.solids.push([x, z, .25]); }
+    for (const [x, z, yy] of spec.torches || []) { const m = mk('Torch')(); m.position.set(x, yy ?? surf(x, z), z); g.add(m); out.anims.push(m); R.solids.push([x, z, .25]); }
     for (const n of spec.npcs || []) {
-      const m = n.look === 'badger' ? M().makeBramble() : n.look === 'owl' ? M().makeAuntVellum() : n.look === 'frog' ? M().makeFennimore() : standIn(n.look); m.position.set(n.x, y(n), n.z); m.rotation.y = (n.face || 0) * Math.PI / 180; g.add(m); R.solids.push([n.x, n.z, .7]);
+      const m = n.look === 'badger' ? mk('Bramble')() : n.look === 'owl' ? mk('AuntVellum')() : n.look === 'frog' ? mk('Fennimore')() : standIn(n.look); m.position.set(n.x, y(n), n.z); m.rotation.y = (n.face || 0) * Math.PI / 180; g.add(m); R.solids.push([n.x, n.z, .7]);
       const np = { ...n, m, i: 0, said: -99, rot0: m.rotation.y, near: false };
       if (n.gives) { const it = item(n.gives.k, n.x + Math.sin(m.rotation.y) * 1.6, n.z + Math.cos(m.rotation.y) * 1.6, y(n)); it.m.visible = false; np.givesItem = it; }   // handed over after a line
       out.npcs.push(np);
@@ -328,7 +331,7 @@ const MEADOWKIT = (() => {
     }
     for (const m of mergeStatic(statics.splice(0))) g.add(m);
     out.notes = (spec.notes || []).map(n => ({ ...n, said: false }));
-    for (let k = 0; k < 3; k++) { const r = M().makeSparkleRing(); r.visible = false; r.userData.y0 = 0; g.add(r); out.sparks.push(r); }   // the pick-up sparkle
+    for (let k = 0; k < 3; k++) { const r = mk('SparkleRing')(); r.visible = false; r.userData.y0 = 0; g.add(r); out.sparks.push(r); }   // the pick-up sparkle
     return out;
   }
   // every frame: the real models' own animation, chests opening, mushrooms bouncing, sparkles on pick-up, and the characters
@@ -368,13 +371,13 @@ const MEADOWKIT = (() => {
      The real oak, birch and pine from the environment kit (src/app.js). In the rules they are shapes like any
      other; plants() takes their spots out of the shared PLANTS build and draws each kind as one instanced batch.
      FLORA_SCALE takes the kit trees (built at Pip's scale, an oak 4.5 m) up to these levels' grander size. */
-  const FLORA = { oak: 'makeFloraOak', birch: 'makeFloraBirch', pine: 'makeFloraPine' }, FLORA_SCALE = { oak: 1.6, birch: 1.5, pine: 1.8 };
+  const FLORA = { oak: 'FloraOak', birch: 'FloraBirch', pine: 'FloraPine' }, FLORA_SCALE = { oak: 1.6, birch: 1.5, pine: 1.8 };
   const floraMats = [];
   function floraTrees(spots) {
     const meshes = [], solids = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), sc = new V3(); let tris = 0;
     for (const kind of Object.keys(FLORA)) {
       const list = spots.filter(sp => sp.shape === kind); if (!list.length) continue;
-      const r = M()[FLORA[kind]](), inst = new THREE.InstancedMesh(r.userData.mesh.geometry, r.userData.mat, list.length);
+      const r = mk(FLORA[kind])(), inst = new THREE.InstancedMesh(r.userData.mesh.geometry, r.userData.mat, list.length);
       list.forEach((sp, j) => { const s = sp.s * FLORA_SCALE[kind]; inst.setMatrixAt(j, m4.compose(v.set(sp.x, sp.y, sp.z), q.setFromEuler(e.set(0, sp.rot, 0)), sc.setScalar(s))); if (sp.solid) solids.push([sp.x, sp.z, sp.solid * sp.s]); });
       inst.computeBoundingSphere(); meshes.push(inst); floraMats.push(r.userData.mat); tris += r.userData.tris * list.length;
     }
@@ -432,7 +435,7 @@ void main() { vec4 a = texture2D(tA, vU); if (a.a < .5) discard; gl_FragColor = 
   // photograph each Flora tree from 8 sides into one picture, with the game's own lights, once its texture has loaded
   function bake(F) {
     if (F.baked) return true;
-    const trees = IMP.kinds.map(k => M()[FLORA[k]]()), tx = trees[0].userData.mat.map;
+    const trees = IMP.kinds.map(k => mk(FLORA[k])()), tx = trees[0].userData.mat.map;
     if (!tx || !tx.image || (tx.image.complete === false) || !(tx.image.width > 0)) return false;
     const { TW, TH } = IMP, Wd = TW * 8, Hd = TH * 3, r = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
     r.setPixelRatio(1); r.setSize(Wd, Hd, false); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0); r.autoClear = false; r.clear();

@@ -174,3 +174,25 @@ Glimmerwing flees toward the hidden chest. Phone: 177,000 to 218,000 triangles, 
 - Two **Pondskaters** skate the open mere by the raft lanes.
 
 Numbers: route 94.9 s, traps 0, phone 49 to 85 draws and 180k to 235k triangles, whole-level top view 147 draws.
+
+## Filled (populate brief part 3, Dec 2, 2026)
+
+- **Fennimore** is the shared kind of character (`FOLK.npc`) on his jetty; his four states are the brief's lines.
+- **The belfry bell**: swing at the sunken belfry's door and its old bell rings (`mere.belfryRung`, toast "Bong! The old
+  bell rings out over the mere, and the belfry stands whole!"). The separate bell buoy is gone. The stair climbs to the bell
+  room, now at the sill under the hanging bell (21.7 m); Pip walks round the bell.
+- **The Thistle Shield** sits on the Mossy Pedestal in the room's corner; **the teacher's clue** is the ink bottle on the
+  sill (`clue.mere`, the brief's toast). Both are there only while the tower stands whole.
+- **The sounding buoys**: each is a real bell buoy beside its float, with a shared survey pin on the float (`pins.mere`).
+  After all three, the X shows on the great willow's isle (Map Fragment).
+- **Signs**: the first now starts "East: Windmill Rise."
+- **Foes**: Mosslugs moved onto the boardwalk and the north jetty; 3 Pondskaters on open water; 5 Thornbugs on the dry rim.
+- Real fern clumps along damp ground; driftwood on the beaches.
+- **Coins 132** (was 76), **chests 6** (three new: the north jetty's end, behind the heron, the north-east rise; one hidden,
+  one only in the flip), **characters 1**.
+- Page 6.2 MB (textures 5.1 MB). Phone 38 to 69 draws, 205k to 272k triangles along the route.
+- The rafts now tell the game they are dry (`wetAt`), which the merged `play.js` asks for; without it Pip couldn't step on.
+- Proof: `continuity-mm.png`, chain test (Fennimore, ring, stair, shield, clue, 3 pins, X) all pass. Route 94.9 s, traps 0.
+
+### Asks (part 3)
+5. Lily pads: the brief says big ones are floors to hop on. They sit in the wading shallows for now (Pip wades past them).
