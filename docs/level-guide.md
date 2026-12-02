@@ -1,7 +1,8 @@
 # Pip the Cartographer: what goes in every level, and where every model goes
 
 Hub document, Dec 1, 2026. For every level builder and the model builder. Read it with `docs/story.md` (the
-story, approved by Christopher Dec 1). Project copy: `claude/pip-level-guide.md`.
+story, approved by Christopher Dec 1) and `docs/populate-brief.md` (how to fill each level, with every
+character's lines). Project copy: `claude/pip-level-guide.md`.
 
 Three parts: **1** the checklist every level must meet, **2** the findables and tokens, the same in every
 level, **3** where every model goes (the ones built and the ones still coming).
@@ -31,8 +32,8 @@ Level 0 (the Conch Cove demo) teaches the player how to play and is exempt. Ever
 ### People and foes
 10. **One to three friendly characters**, at most three lines each, written from `story.md`. Lines change
     once after the level's big moment.
-11. **Two or three kinds of foe**, plus at most one new kind per level, so each kind gets taught before it's
-    mixed with others. Foes guard pins, chests and shortcuts, not the main path's first minute.
+11. **Two or three kinds of foe**, plus at most one new kind per level (two in a 10-times level), so each kind
+    gets taught before it's mixed with others. Foes guard pins, chests and shortcuts, not the main path's first minute.
 
 ### Treasure
 12. **Coin trails** that lead the eye along the route and up to high places, plus a few coins as a reward at
@@ -129,7 +130,7 @@ is permission to reuse it there; reuse comes before asking for something new.
 | Fence · Signpost | Windmill Rise; signposts at every exit of every level | Bramblewick |
 | Bounce Mushroom | Windmill Rise terrace 2 | Amberfall glade; Bramblewick awnings |
 | Torch | Conch Cove mill yard | Lantern Deep, Meridian Vault |
-| Windmill | Windmill Rise (see 3.3: sail upgrade) | seen far off from the Cove and Mirrormere |
+| Windmill (now 22 m, with boards Pip rides and a cap balcony) | Windmill Rise | seen far off from the Cove and Mirrormere |
 
 ### 3.2 The epic models
 
@@ -151,19 +152,19 @@ is permission to reuse it there; reuse comes before asking for something new.
 | Spyglass · Conch Horn | held by Pip from Windmill Rise / Conch Cove on | |
 | Wind Lens · Inkwell Quill | Galecrest / Starwatch Peak | |
 
-**Batch 2: Windmill Rise and Mirrormere**
+**Batch 2: Windmill Rise and Mirrormere** (all ✓ since Dec 1 evening)
 
 | Model | Status | Main place | Also good in |
 |---|---|---|---|
-| Pip's map cottage | ◐ | Windmill Rise (start) | the finale's "rubbed-out cottage", drawn as ink outline |
-| Aunt Vellum | ◐ | Windmill Rise | the finale, at the map table |
-| Scarecrow · Turnip patch · Haystack · Wheelbarrow · Laundry line | ◐ | Windmill Rise | Bramblewick's gardens; the laundry line and wheelbarrow in Odo's mill yard |
-| Stone well | ◐ | Windmill Rise | Bramblewick green (its own well secret) |
-| Drawbridge | ◐ | Windmill Rise, north road | |
-| Sunken Belfry (both states) · Fennimore | ◐ | Mirrormere | Fennimore in Bramblewick (the trade chain) |
-| Weeping willow · Cattails · Lily pad · Mooring post · Boardwalk | ○ | Mirrormere | Windmill Rise's duck pond and creek; Amberfall's beaver pond |
-| Log raft · Bell buoy | ○ | Mirrormere | raft on Amberfall's beaver pond; buoy in the Cove lagoon |
-| Heron statue · Frog standing stone · Pondskater | ○ | Mirrormere | Pondskaters on any still water |
+| Pip's map cottage | ✓ | Windmill Rise (start) | the finale's "rubbed-out cottage", drawn as ink outline |
+| Aunt Vellum | ✓ | Windmill Rise | the finale, at the map table |
+| Scarecrow · Turnip patch · Haystack · Wheelbarrow · Laundry line | ✓ | Windmill Rise | Bramblewick's gardens; the laundry line and wheelbarrow in Odo's mill yard |
+| Stone well | ✓ | Windmill Rise | Bramblewick green (its own well secret) |
+| Drawbridge | ✓ | Windmill Rise, north road | |
+| Sunken Belfry (both states) · Fennimore | ✓ | Mirrormere | Fennimore in Bramblewick (the trade chain) |
+| Weeping willow · Cattails · Lily pad · Mooring post · Boardwalk | ✓ | Mirrormere | Windmill Rise's duck pond and creek; Amberfall's beaver pond |
+| Log raft · Bell buoy | ✓ | Mirrormere | raft on Amberfall's beaver pond; buoy in the Cove lagoon |
+| Heron statue · Frog standing stone · Pondskater | ✓ | Mirrormere | Pondskaters on any still water |
 
 **Batch 3: Lantern Deep and Bramblewick** (·, not started)
 
@@ -199,7 +200,7 @@ is permission to reuse it there; reuse comes before asking for something new.
 
 ### 3.3 What the model builder should do next (asks from the hub)
 
-1. **Order:** finish the `mere` group, then do **Batch 4's `amberwood` before Batch 3**, because Amberfall is
+1. **Order:** do **Batch 4's `amberwood` before Batch 3**, because Amberfall is
    being built now and Bramblewick isn't.
 2. **Pull forward from Batch 5:** the **Campfire with kettle** and the **Cairn with flag**. Every level uses
    them for the teacher's trail and on summits.
@@ -207,8 +208,8 @@ is permission to reuse it there; reuse comes before asking for something new.
    triangles), with a bigger gold-rimmed version for the heart container. Needs a picture from Christopher,
    or a match to the hearts already drawn in the game's on-screen display.
 4. **The teacher**, once Christopher has made the character sheet (prompt in `story.md`).
-5. **Two upgrades** waiting on Christopher's yes, both needed now: the **windmill sails Pip rides** (Windmill
-   Rise has a stand-in) and **a walkable top on Old Rootback's shell** (Amberfall has a stand-in).
+5. **One upgrade** waiting on Christopher's yes, needed now: **a walkable top on Old Rootback's shell**
+   (Amberfall has a stand-in). The windmill sail boards are done.
 
 ## 4. Rules for using models in a level
 
