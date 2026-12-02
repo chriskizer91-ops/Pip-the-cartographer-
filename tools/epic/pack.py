@@ -110,7 +110,7 @@ for m in ready:
     me = metas[m]
     lst.append("  { key: %s, label: %s, make: %s, get tris() { return %sTris(%sNames(%s)); }, acts: %s,%s\n    note: %s }" % (
         json.dumps(me['key']), json.dumps(me['label']), me['make'], G, G, json.dumps(me['key']), json.dumps(me.get('acts', [])),
-        (' walk: true,' if me.get('walk') else '') + ' budget: %d,' % budget_of(m), json.dumps(me.get('note', ''))))
+        (' walk: true,' if me.get('walk') else '') + (' sunk: true,' if me.get('sunk') else '') + ' budget: %d,' % budget_of(m), json.dumps(me.get('note', ''))))
 body.append('const %s_LIST = [\n%s\n];\n' % (G.upper(), ',\n'.join(lst)))
 open(OUTD + G + '.js', 'w').write('\n'.join(body))
 # clash check against the game's own code

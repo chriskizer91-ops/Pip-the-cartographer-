@@ -43,7 +43,7 @@ else is at least 1,000,000.
    55 = full glow (only where something truly glows: lit windows, lantern glass, embers, crystals, wax seal...). Dilate the
    painted islands a few texels so nearest filtering never shows seams.
 3. `meta.json`: `{ "key": "<card key>", "label": "...", "make": "<card make name>", "acts": ["one-shot names"],
-   "note": "one plain sentence for the viewer", "walk": true (characters with a walk cycle only), "dense": <dense triangle count>, "doc": "<make>(): size, parts, floor, one-shots",
+   "note": "one plain sentence for the viewer", "walk": true (characters with a walk cycle only), "sunk": true (only if parts reach below y = 0, like a well shaft), "dense": <dense triangle count>, "doc": "<make>(): size, parts, floor, one-shots",
    "rig": { pivots, floor, lengths... whatever numbers your code reads with <group>Rig('<key>') } }`.
 4. `<model>.js`: your `make<Thing>()` function(s). Use the helpers (replace `<group>` with the group name, `<Group>` with it
    capitalised): `<group>Init()`, `make<Group>Mat({ glow, tint, lit, side })`, `make<Group>FxMat(amt)`,
