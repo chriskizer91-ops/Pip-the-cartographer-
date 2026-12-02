@@ -1,0 +1,11 @@
+[
+ "Shut: the drawing shows a dark maroon gap between the two shells. On the model the lid sits about 10 cm open at the front (as drawn), but what shows through that slit is the bowl's inside pink and the bottom lip's cream, painted from the open drawing, so the seam reads as a thin light line, not a dark one. (The same faces cannot be both the dark gap of the shut drawing and the pink/cream of the open one.)",
+ "Open drawing: the lid is drawn slightly rolled (its left side higher than its right). A lid on a hinge can only swing straight up, so the model's lid is level; its upper-left corner sticks out past the drawn outline and its lower-right corner falls short. That is most of the open view's lower outline overlap.",
+ "Rim scallops: 18 corners (9 crests, 9 valleys), placed where the shut drawing's band corners are. The model's zigzag is a little gentler than drawn (crests 5.5% out, valleys 5.5% in); deeper scallops fit the drawn outline worse.",
+ "Dome ribs: a ridge at every rim corner and a groove between (36 facets round the lid). The drawing's stripes are a bit wider and fewer (about 14 across the front, the model shows about 16-18).",
+ "Texture detail is coarser than the art (the 256 tile gives about 40 texels per metre against the drawing's ~125 px per metre), so the cream bands look softer and paler and the fine mottling is blurred.",
+ "The shut lid's rim band and the bottom band read as one tall cream band in the game render (no dark line between them); the drawing separates them clearly.",
+ "Hidden sides (the backs of both shells and the hinge area, the pearl's underside) are filled from the left-right mirror, then from the same facet on the best-seen rib (rib to rib), then from the nearest painted surface; the back of the bottom band by the hinge has a slightly lighter patch.",
+ "The pearl is an 80-facet ball, 0.71 m across, resting in the bowl (sunk 1 cm, never floating); it is a little whiter and brighter than drawn because of its faint glow. Its hidden back is filled from turned copies of its drawn front.",
+ "The lid's shell is thin near the top-back (about 6 cm) so the shut lid's inside clears the pearl by 3 cm; from outside this does not show."
+]

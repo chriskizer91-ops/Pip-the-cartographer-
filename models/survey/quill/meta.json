@@ -1,0 +1,37 @@
+{
+ "key": "quill",
+ "label": "Inkwell Quill",
+ "make": "makeInkwellQuill",
+ "acts": [],
+ "note": "A cream crystal-cut feather quill with a gold-and-teal collar; the gold nib's point and the little drop under it glow with a slow pulse.",
+ "dense": 1215265,
+ "doc": "makeInkwellQuill(): 0.40 m long (nib point to feather tip); origin = the grip in the middle of the teal collar band (hold it in Pip's paw like the Clover Blade), quill along +y (feather up, nib point at y = -0.106), drawn face and gem toward +z; pieces body (feather, collar, nib - still) and drop (pivot at its top, swells with the pulse); nib point and drop glow, pulsing slowly; no floor; no one-shots",
+ "rig": {
+  "grip": [
+   0,
+   0,
+   0
+  ],
+  "axis": [
+   0,
+   1,
+   0
+  ],
+  "length": 0.4,
+  "tip_y": 0.2941,
+  "nib_y": -0.1059,
+  "nib_tip": [
+   -0.0101,
+   -0.1059,
+   0.0
+  ],
+  "drop": [
+   -0.0101,
+   -0.1151,
+   0.0
+  ],
+  "drop_h": 0.037,
+  "collarR": 0.0328,
+  "pulse": 2.1
+ }
+}

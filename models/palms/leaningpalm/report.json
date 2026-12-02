@@ -1,0 +1,102 @@
+{
+ "tris": 366,
+ "dense": 1986360,
+ "iou": {
+  "three_quarter": 0.899
+ },
+ "tex_kb": 43,
+ "pieces": {
+  "palm": 306,
+  "nuts": 60
+ },
+ "per_part": {
+  "trunk": 126,
+  "fa": 20,
+  "fb": 20,
+  "fc": 20,
+  "fd": 20,
+  "fe": 20,
+  "ff": 20,
+  "fg": 20,
+  "f8": 20,
+  "f9": 20,
+  "nut0": 20,
+  "nut1": 20,
+  "nut2": 20
+ },
+ "parts": [
+  "palm",
+  "nuts"
+ ],
+ "pivot": [
+  4.7697,
+  4.3833,
+  0.0
+ ],
+ "floor": null,
+ "line": {
+  "a": [
+   -0.683,
+   0.501,
+   0.0
+  ],
+  "b": [
+   3.586,
+   3.881,
+   0.0
+  ],
+  "w": 0.36,
+  "pts": [
+   [
+    -0.683,
+    0.501,
+    0.0
+   ],
+   [
+    -0.371,
+    1.154,
+    0.0
+   ],
+   [
+    0.038,
+    1.814,
+    0.0
+   ],
+   [
+    0.563,
+    2.434,
+    0.0
+   ],
+   [
+    1.254,
+    3.011,
+    0.0
+   ],
+   [
+    2.029,
+    3.406,
+    0.0
+   ],
+   [
+    2.79,
+    3.644,
+    0.0
+   ],
+   [
+    3.586,
+    3.881,
+    0.0
+   ]
+  ]
+ },
+ "acts": [],
+ "mismatches": [
+  "Only one view of the palm exists. The back is made up to match it: the trunk's back is its drawn front mirrored, and the two back fronds are turned copies of the right and upper-left fronds with the same paint.",
+  "The walk line follows the flat top face of the trunk, which is only about 0.36 m wide (narrower near the top, about 0.2 m). The trunk is steep near the foot (about 60 degrees for the first metre and a half), flattening to under 20 degrees near the crown. The straight line a -> b cuts inside the bend, so the game should follow line.pts. It stops just before the coconuts, and the drooping fronds hang over the last metre of it, so Pip walks through frond tips near the top.",
+  "The drawn fronds face the viewer like flat paper; the game fronds are tilted up and out so they read from above and the side too. From the drawn angle they match (outline overlap 0.90).",
+  "Fronds have 4 saw-teeth per side (20 triangles each); the drawing shows more, smaller leaflets, so the frond edges are coarser and the tips a little blunter.",
+  "Coconuts are 20-triangle faceted balls, a bit more gem-like than the round drawn ones; the dark eyes are painted on once, where drawn, but are small specks at this texture size. The third coconut, half hidden in the drawing, has invented paint on its hidden side (its own colours carried round).",
+  "The trunk has 7 flat sides and 10 rings. The drawn ring ledges are painted on, not modelled, so the outline does not show the small steps; the flared foot is a little narrower and lower than drawn.",
+  "Texture detail is coarser than the art (256 tile, about 23 texels per metre against the drawing's ~58 px per metre), so bark speckle and leaf shading are softer and blockier, and the front drooping fronds come out a little more yellow in the game light than drawn."
+ ]
+}

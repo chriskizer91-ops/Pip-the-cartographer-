@@ -1,0 +1,50 @@
+{
+ "key": "shells",
+ "label": "Seashell cluster",
+ "make": "makeShellCluster",
+ "acts": [],
+ "note": "A little cluster of seashells: a big pink-striped scallop standing at the back, an orange spiral conch, a small pink scallop and a small cream one.",
+ "dense": 357870,
+ "doc": "makeShellCluster(opts): 0.6 m wide, 0.25 m tall cluster of 4 shells centred on the origin; one still piece (cluster); no floor; no one-shots; opts { mat }",
+ "rig": {
+  "size": [
+   0.6,
+   0.248,
+   0.565
+  ],
+  "shells": [
+   {
+    "c": [
+     0.002,
+     0.128,
+     -0.1953
+    ],
+    "r": 0.184
+   },
+   {
+    "c": [
+     -0.1851,
+     0.1017,
+     0.1451
+    ],
+    "r": 0.17
+   },
+   {
+    "c": [
+     0.1933,
+     0.0575,
+     0.0718
+    ],
+    "r": 0.12
+   },
+   {
+    "c": [
+     0.0373,
+     0.0389,
+     0.2524
+    ],
+    "r": 0.088
+   }
+  ]
+ }
+}

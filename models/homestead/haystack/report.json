@@ -1,0 +1,37 @@
+{
+ "tris": 199,
+ "dense": 1269240,
+ "iou": {
+  "front": 0.914
+ },
+ "tex_kb": 44,
+ "pieces": {
+  "stack": 199
+ },
+ "per_part": {
+  "body": 90,
+  "crown": 60,
+  "rope": 40,
+  "straw": 9
+ },
+ "parts": [
+  "stack"
+ ],
+ "floor": null,
+ "size": {
+  "height": 2.0,
+  "radius": 1.38,
+  "width": 2.98
+ },
+ "acts": [],
+ "mismatches": [
+  "Triangles: 199 (the card's aim is 200). They go to the stack's two straw layers (90), the crown (60), the rope band (40) and three loose straw clumps (9).",
+  "Size: kept 2.0 m tall as the card says, with the drawing's proportions: the stack is about 2.8 m across at the ground (3.0 m with the loose straw), the rope band about 1.2 m up.",
+  "The crown above the rope is one zig-zag ring of 20 spikes (two heights) and a small top; the drawing's crown is a bushier fan of many separate pointed bundles, so ours reads rounder, more like a dome. The pointed bundles are painted on, not cut out.",
+  "The straw bundles on the stack are 10 ribs per layer (the tips cut the outline as in the drawing); the smaller bundles between them are painted only.",
+  "The rope is a bulging 10-sided band; its twist is painted from the drawing, not modelled as strands.",
+  "The loose straw at the foot is three small three-sided spikes (left, right, front-left); the drawing has five or six flatter clumps.",
+  "The back is never drawn: it is the drawn front turned round the stack (in 36 degree steps, so drawn bundles land on matching ribs), and the loose clumps' backs are their fronts mirrored. From behind it looks a little blurrier than the front.",
+  "Texture is one 256 tile (about 42 texels per metre): the fine straw lines are softer than the art."
+ ]
+}

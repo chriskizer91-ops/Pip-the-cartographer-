@@ -1,0 +1,46 @@
+{
+ "tris": 298,
+ "dense": 1287382,
+ "iou": {
+  "three_quarter": 0.931
+ },
+ "tex_kb": 52,
+ "pieces": {
+  "hibiscus": 298
+ },
+ "per_part": {
+  "body": 182,
+  "p1": 15,
+  "a1": 7,
+  "p2": 15,
+  "a2": 7,
+  "p3": 15,
+  "a3": 7,
+  "bud": 6,
+  "p4": 15,
+  "a4": 7,
+  "p5": 15,
+  "a5": 7
+ },
+ "parts": [
+  "hibiscus"
+ ],
+ "size": {
+  "r": 1.114,
+  "h": 1.676,
+  "footR": 0.628
+ },
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "Only one view of the bush exists. The back and sides are made up: the body is a round dome as deep as it is wide, and its leaves there are the drawn front leaves turned round, so from the sides and back the leaf paint is smeared and streaky instead of separate leaves.",
+  "The drawn leaves have sharp, separate pointed tips all round the edge. The game body is one 182-triangle shell, so the outline is a coarser zigzag (outline overlap 0.93) and the leaves show only in the paint, not as their own shapes.",
+  "The drawn stamens end in a cluster of round yellow-orange anther dots. The game stamen is a thin orange spike with a small orange point at the tip, so it reads as an arrow rather than a fluffy tuft.",
+  "The bud's green leaf cup (sepals) shows only as a little green paint at its base; the bud stands a little off the leaves on no stalk.",
+  "The top flower's stamen tip reaches 1.68 m; the leafy body itself is 1.5 m tall as the card asks.",
+  "The back has two flowers (turned copies of the left and right front flowers, same paint), which the drawing cannot show; the drawing's three open flowers and the bud are where drawn.",
+  "Texture detail is coarser than the art: the 256 tile gives about 45 texels per metre against the drawing's ~160 px per metre, so leaf veins and petal facets are softer and blockier (fine at game distance).",
+  "The camera pitch (15 degrees) is taken from the palms on the same sheet; the bush has no ground mark to measure it from.",
+  "The wind sway is gentle (3.5 cm at the top), so the four sway frames look almost the same in still pictures."
+ ]
+}

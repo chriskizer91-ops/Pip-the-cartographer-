@@ -1,0 +1,51 @@
+{
+ "tris": 2376,
+ "dense": 2317315,
+ "iou": {
+  "front": 0.905,
+  "q1": 0.903,
+  "side": 0.892,
+  "q3": 0.855,
+  "back": 0.893
+ },
+ "tex_kb": 163,
+ "pieces": {
+  "body": 340,
+  "head": 804,
+  "shawl": 338,
+  "wingl": 190,
+  "wingr": 190,
+  "legl": 150,
+  "legr": 150,
+  "bag": 54,
+  "scroll": 160
+ },
+ "parts": [
+  "body",
+  "head",
+  "wingL",
+  "wingR",
+  "legL",
+  "legR",
+  "bag",
+  "scroll",
+  "shawl"
+ ],
+ "floor": null,
+ "acts": [
+  "talk",
+  "nod",
+  "give"
+ ],
+ "mismatches": [
+  "Scroll: the front and 3/4 front drawings show the scroll in front of her left wing (screen right), the side drawing shows it tucked under that wing near her chest. I followed the front drawings and tilted its top forward so the spiral end shows, so from the side the scroll sits about 0.2 m further forward than drawn. One scroll is modelled: the sheet shows one roll with its red tie.",
+  "Head: the side drawing puts the eye about 0.27 m behind the beak, the front drawing shows both eyes on a broad face. The face is shaped as a shallow prow (the two halves of the facial disc angle back from the beak) so the front-drawn eyes also show from the side; the side drawing's own eye is retouched out so the 3/4 views never show three eyes. The head is smoother than the drawing's big flat facets; the jagged side outline is four pointed tufts per side.",
+  "Glasses: gold wire rims, bridge and arms are modelled (in the head piece, so they turn with her head). No lens glass: the faint lens tint stays in the face paint. The little curled arm end the 3/4 back drawing shows behind the head, and the small dark mark at the side of the head in the front and back drawings, are not modelled.",
+  "Back of the body and tail feathers under the shawl: 5 pointed tail feathers; the drawing shows more, layered in rows. Some brown streaks remain there; they are the drawing's own shaded feathers, but they do not line up with the modelled feathers exactly.",
+  "Wings: each is a curved shell of feathers round her side with a pointed lower edge (7 feather tips). Their inner sides (against the body) are not drawn and are filled from the nearest painted feathers. Purple is only taken below 1.08 m (the drawn tips and the spots just above them).",
+  "Shawl fringe: 34 flat strips hanging from the hem (drawn both sides); the drawing's strips are a little shorter and more irregular at the front.",
+  "Satchel: a simple box with a flap and a gold stud; the brass ring where the strap meets the bag is painted, not modelled; the strap's back half (over her right shoulder) is hidden under the shawl and not modelled.",
+  "The 3/4 drawings are less turned than true 45 degree views (best fits about 25 and 120 degrees), and the 3/4 back outline overlap is the lowest (0.86).",
+  "Size: the sheet's proportions give 3.0 m to the head top (the card's 'about 3 m'), so nothing was changed."
+ ]
+}

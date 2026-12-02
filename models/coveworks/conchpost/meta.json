@@ -1,0 +1,19 @@
+{
+ "key": "conchpost",
+ "label": "Conch post",
+ "make": "makeConchPost",
+ "acts": [
+  "blow"
+ ],
+ "note": "Bent timber post on a stone footing; the pink conch swings on its chain, and blow kicks it into a bigger swing.",
+ "dense": 1266505,
+ "doc": "makeConchPost(): 3.0 m tall bent timber post on five stones, the arm reaching 1.6 m along +x; parts post (still, grass sways) and conch (chain + shell on a pivot under the arm rope); no floor; one-shot blow",
+ "rig": {
+  "pivot": [
+   1.1553,
+   2.4504,
+   0.0
+  ],
+  "conchX": 1.1613
+ }
+}

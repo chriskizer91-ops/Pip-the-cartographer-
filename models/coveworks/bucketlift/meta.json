@@ -1,0 +1,40 @@
+{
+ "key": "bucketlift",
+ "label": "Bucket lift cage",
+ "make": "makeBucketLift",
+ "acts": [],
+ "note": "Timber gallows post on a stone footing with a big pulley; a slatted cage hangs from the rope (setLift raises it, setTop sets the pulley height for the level).",
+ "dense": 1905415,
+ "doc": "makeBucketLift(): 5.8 m tall timber lift (post on a stone footing at +x, beam reaching 4.4 m along -x, pulley axle 4.63 m up), 2 x 2 m slatted cage under the pulley; parts base (still, grass sways), post (stretches), head (beam/brace/strap), pulley (pivot at the axle, turns with the lift), rope (stretches), cage (with ring + slings); userData.setLift(h) raises the cage h m off the ground (0 .. maxLift(), 0.40 m at the drawn top), userData.setTop(y) puts the pulley axle at y m (>= 4.24; the post and rope stretch, the travel grows with it); floor = the cage floor { y 0.35, w 2.0, d 2.0, x -2.09, z -0.11, part: cage }; no one-shots",
+ "rig": {
+  "axle": [
+   -1.662,
+   4.6335,
+   0.1307
+  ],
+  "postC": [
+   1.8031,
+   0.0,
+   0.1307
+  ],
+  "beamTip": -2.5729,
+  "groove": 0.4319,
+  "postFoot": 1.6411,
+  "postCut": 3.2954,
+  "postTop": 5.743,
+  "ropeBot": 3.6084,
+  "ropeTop": 4.6335,
+  "maxLift": 0.3972,
+  "minTop": 4.2362,
+  "drawnLift": 0.3786,
+  "floor": {
+   "y": 0.3478,
+   "w": 2.0,
+   "d": 2.0,
+   "x": -2.0939,
+   "z": -0.1065
+  },
+  "cageTop": 1.9414,
+  "height": 5.7969
+ }
+}

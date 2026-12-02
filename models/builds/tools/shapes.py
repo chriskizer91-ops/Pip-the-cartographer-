@@ -224,3 +224,58 @@ def mill_parts(P, angs=None):
     out = {'tower': mill_tower(P), 'band': mill_band(P), 'roof': mill_roof(P), 'finial': mill_finial(P)}
     out['hub'] = xform(mill_hub(P), None, (0, P['hubY'], P['hubZ'] + .06)); out['sails'] = mill_sails(P, angs)
     return out
+# ---------------------------------------------------------------- windmill upgrade (Windmill Rise): sail boards, cap balcony, windshaft
+# None of these are in the drawing; fit.py never sees them (mill_parts above is unchanged), sculpt.py adds them after the fit.
+MILL_HUBZ = 2.38          # the hub and sails stand this far in front of the tower's axis (was 1.82), so the sails sweep clear of the balcony
+MILL_BOARD = dict(w=.575, d=.45, t=.03, rp=1.52, zpin=.0, z0=.30, rail_h=.125, post=.026, rail_w=.026, rail_t=.024, stub=.022)   # Ferris seat (1x units; the game model is 4x)
+MILL_BALC = dict(depth=.80, t=.10, lift=.012, rail_h=.34, post=.075, rail_w=.075, rail_t=.06, joist_w=.09, joist_h=.10)
+def mill_board(P):
+    """one level board (a Ferris-wheel seat), in its own frame: origin = the pin on the sail's front face (the board pivot, on the sail's
+    spar where its third cross bar crosses it, rp out along the arm), x across, y up (always level in the game), z out in front. The
+    plank lies wholly in front of the hub's bolt (z0), so it never meets a sail, the hub, the shaft or the balcony; a 6-sided pin runs
+    from the sail into the plank's back edge; a low rail on posts along each side."""
+    B = MILL_BOARD; w, d, t, z0 = B['w'], B['d'], B['t'], B['z0']; z1 = z0 + d; parts = [box(-w / 2, w / 2, -t / 2, t / 2, z0, z1)]
+    v, f = revolve([(B['stub'], B['zpin'] - .01), (B['stub'], z0 + .02)], 6, 0.0); v = np.asarray(v, np.float64)[:, [0, 2, 1]]   # along z
+    c = np.stack([np.zeros(len(f)), np.zeros(len(f)), v[np.asarray(f)].mean(1)[:, 2]], 1); parts.append(G.orient_out(v.astype(F32), f, c))
+    pw, rw, rh = B['post'] / 2, B['rail_w'] / 2, B['rail_h']
+    for sx in (-1, 1):
+        x = sx * (w / 2 - rw)
+        for z in (z0 + .045, z1 - .045): parts.append(box(x - pw, x + pw, t / 2 - .005, rh - B['rail_t'] + .005, z - pw, z + pw, skip=('-y', '+y')))
+        parts.append(box(x - rw, x + rw, rh - B['rail_t'], rh, z0 + .02, z1 - .02))
+    return G.merge(parts)
+def mill_board_pin(P, a):
+    """the board pivot (pin) in the model frame for a sail at angle a (rad, from +y toward +x as seen from the front)"""
+    return np.array([np.sin(a) * MILL_BOARD['rp'], P['hubY'] + np.cos(a) * MILL_BOARD['rp'], P['hubZ'] + MILL_BOARD['zpin']])
+def mill_balcony_dims(P):
+    B = MILL_BALC; y1 = P['bandY'] + P['bandH'] / 2 + B['lift']; y0 = y1 - B['t']
+    rIn = mill_r_at(P, y1)                                   # the tower's corner radius at the deck top
+    flat = rIn + B['depth']; ro = flat / np.cos(np.pi / MILL_N)  # deck: 0.8 deep at the middle of each of its 16 sides
+    rr = (flat - .05) / np.cos(np.pi / MILL_N)               # rail / post line (corner radius), 5 cm in from the deck edge
+    return dict(y0=y0, y1=y1, rIn=rIn, ro=ro, rr=rr, flat=flat, top=y1 + B['rail_h'])
+def mill_balcony(P):
+    """ring deck on the timber band (16 sides like the tower), 16 posts at the corners, a 16-sided top rail, 12 joists under the deck
+    in line with the drawn beam ends"""
+    B = MILL_BALC; D = mill_balcony_dims(P); y0, y1 = D['y0'], D['y1']; ri = mill_r_at(P, y0) * .97
+    deck = revolve([(ri, y0), (D['ro'], y0), (D['ro'], y1), (mill_r_at(P, y1) * .97, y1)], MILL_N, MILL_PH)
+    hw = B['rail_w'] / 2; ry1 = D['top']; ry0 = ry1 - B['rail_t']
+    rail = revolve([(D['rr'] - hw, ry0), (D['rr'] + hw, ry0), (D['rr'] + hw, ry1), (D['rr'] - hw, ry1), (D['rr'] - hw, ry0)], MILL_N, MILL_PH)
+    posts = []; angs = np.radians(MILL_PH) + 2 * np.pi * np.arange(MILL_N) / MILL_N
+    for a in angs:
+        out = np.array([np.sin(a), 0, np.cos(a)]); side = np.array([np.cos(a), 0, -np.sin(a)]); c = out * D['rr'] + [0, (y1 + ry0) / 2 + .005, 0]
+        v, f = frame_box(c, side * B['post'] / 2, np.array([0, 1., 0]) * ((ry0 - y1) / 2 + .015), out * B['post'] / 2)
+        f = np.asarray(f); nrm = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); f = f[np.abs(nrm[:, 1]) < 1e-6 * np.abs(nrm).max() + 1e-9]
+        posts.append((v, f))                                  # no top / bottom faces (inside the rail and the deck)
+    joists = []
+    for k in range(12):
+        a = np.radians(15 + 30 * k); out = np.array([np.sin(a), 0, np.cos(a)]); side = np.array([np.cos(a), 0, -np.sin(a)])
+        r0, r1 = mill_r_at(P, y0) * .92, D['flat'] - .04; c = out * (r0 + r1) / 2 + [0, y0 - B['joist_h'] / 2 + .004, 0]
+        v, f = frame_box(c, side * B['joist_w'] / 2, np.array([0, 1., 0]) * B['joist_h'] / 2, out * (r1 - r0) / 2)
+        f = np.asarray(f); cen = v[f].mean(1); f = f[~((cen - c) @ -out > (r1 - r0) / 2 - 1e-4)]   # the inner end is inside the wall
+        joists.append((v, f))
+    return {'deck': deck, 'rail': G.merge([rail] + posts), 'joists': G.merge(joists)}
+def mill_axle(P):
+    """the windshaft: an 8-sided wooden shaft from inside the roof out to the back of the hub (along z)"""
+    z0, z1 = 1.0, P['hubZ'] - .04
+    v, f = revolve([(.11, z0), (.11, z1)], 8, 22.5); v = np.asarray(v, np.float64)[:, [0, 2, 1]]   # axis along z
+    v[:, 1] += P['hubY']; c = np.stack([np.zeros(len(f)), np.full(len(f), P['hubY']), np.asarray(v)[np.asarray(f)].mean(1)[:, 2]], 1)
+    return G.orient_out(v.astype(F32), f, c)

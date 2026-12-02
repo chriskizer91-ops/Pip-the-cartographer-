@@ -1,0 +1,31 @@
+{
+ "key": "spyglass",
+ "label": "Surveyor's spyglass",
+ "make": "makeSpyglass",
+ "acts": [
+  "extend",
+  "retract"
+ ],
+ "note": "Pip's brass spyglass with a blue lens, teal stitched wrap and a star on the eyepiece; the draw tubes slide out and back.",
+ "dense": 1079840,
+ "doc": "makeSpyglass(): 0.80 m brass spyglass (1.07 m extended); origin = the grip in the middle of the teal wrap (hold it in Pip's paw like the Clover Blade), tube along y with the lens at +y and the eyepiece at -y, X stitches toward +z; pieces body (still), draw1 and draw2 (slide along -y); no floor; one-shots extend, retract",
+ "rig": {
+  "length": 0.8,
+  "grip": [
+   0,
+   0,
+   0
+  ],
+  "axis": [
+   0,
+   1,
+   0
+  ],
+  "objective_y": 0.4094,
+  "eyepiece_y": -0.3906,
+  "ext1": 0.1347,
+  "ext2": 0.1185,
+  "rimR": 0.1926,
+  "wrapR": 0.1293
+ }
+}

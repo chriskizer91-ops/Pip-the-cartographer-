@@ -1,0 +1,28 @@
+{
+ "key": "clam",
+ "label": "Giant clam",
+ "make": "makeGiantClam",
+ "acts": [
+  "open",
+  "close"
+ ],
+ "note": "Ribbed pink giant clam with a scalloped cream rim; open swings the lid up on its back hinge to show the faintly glowing pearl, close drops it shut.",
+ "dense": 1509597,
+ "doc": "makeGiantClam(): 2.5 m wide, 1.3 m tall shut; parts body (bottom shell, still), lid (top shell on a hinge pivot at the back: userData.setOpen(0..1), 1 = 55 deg up) and pearl (own piece, faint glow); no floor; one-shots open / close",
+ "rig": {
+  "hinge": [
+   0.0,
+   0.5866,
+   -1.0017
+  ],
+  "closed": 0.0491,
+  "open": 0.9582,
+  "pearl": [
+   0.0,
+   0.6235,
+   -0.171
+  ],
+  "pearlR": 0.3539,
+  "lip": 0.5866
+ }
+}

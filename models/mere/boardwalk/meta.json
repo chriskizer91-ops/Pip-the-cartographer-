@@ -1,0 +1,49 @@
+{
+ "key": "boardwalk",
+ "label": "Boardwalk on stilts",
+ "make": "makeBoardwalk",
+ "acts": [],
+ "note": "A 4 m plank boardwalk section on six square stilts with bolted clamp blocks and mossy, stone-studded feet; sections tile end to end.",
+ "dense": 1685184,
+ "doc": "makeBoardwalk(opt): a 4.0 m long, 1.52 m wide plank deck (along z, ends flush at z = -2 / +2, so sections tile with origins 4 m apart), top 1.25 m above the stilt feet (y = 0), centred on x = 0; six stilts in three pairs with clamp blocks, bolts and stones; one still piece; floor = the flat deck top between the stilt caps { y 1.25, w 1.24, d 4.00 }; opt.sections = n builds n sections toward -z; no one-shots",
+ "rig": {
+  "floor": {
+   "y": 1.2492,
+   "w": 1.244,
+   "d": 4.0
+  },
+  "deckW": 1.519,
+  "len": 4.0,
+  "stilts": [
+   [
+    -0.762,
+    1.636
+   ],
+   [
+    0.762,
+    1.636
+   ],
+   [
+    -0.762,
+    -0.165
+   ],
+   [
+    0.762,
+    -0.165
+   ],
+   [
+    -0.762,
+    -1.674
+   ],
+   [
+    0.762,
+    -1.674
+   ]
+  ],
+  "stiltHalf": 0.14,
+  "stiltTop": 1.573,
+  "w": 2.037,
+  "d": 4.0,
+  "h": 1.573
+ }
+}

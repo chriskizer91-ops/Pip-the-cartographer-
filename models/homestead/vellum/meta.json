@@ -1,0 +1,63 @@
+{
+ "key": "vellum",
+ "label": "Aunt Vellum, barn owl mapmaker",
+ "make": "makeAuntVellum",
+ "acts": [
+  "talk",
+  "nod",
+  "give"
+ ],
+ "note": "Aunt Vellum the barn owl mapmaker: glasses, teal shawl, satchel and a rolled scroll she hands over in the give one-shot.",
+ "walk": true,
+ "dense": 2317315,
+ "doc": "makeAuntVellum(): barn owl NPC, 3.0 m to the head top; parts body, head (+ glasses), shawl, wingL (holds the scroll), wingR, legL, legR, bag, scroll; no floor; walk = waddle; one-shots talk, nod, give",
+ "rig": {
+  "pivots": {
+   "body": [
+    0.0,
+    0.58,
+    0.0
+   ],
+   "head": [
+    0.0,
+    1.86,
+    0.02
+   ],
+   "wingL": [
+    0.5,
+    1.52,
+    0.05
+   ],
+   "wingR": [
+    -0.5,
+    1.52,
+    0.05
+   ],
+   "legL": [
+    0.265,
+    0.58,
+    0.0
+   ],
+   "legR": [
+    -0.265,
+    0.58,
+    0.0
+   ],
+   "bag": [
+    0.4,
+    1.25,
+    0.3
+   ],
+   "scroll": [
+    0.42,
+    0.88,
+    0.44
+   ],
+   "shawl": [
+    0.0,
+    1.86,
+    0.02
+   ]
+  }
+ }
+}

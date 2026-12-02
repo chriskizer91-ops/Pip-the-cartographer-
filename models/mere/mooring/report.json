@@ -1,0 +1,33 @@
+{
+ "tris": 117,
+ "dense": 1011603,
+ "iou": {
+  "three_quarter": 0.945
+ },
+ "tex_kb": 13,
+ "pieces": {
+  "post": 117
+ },
+ "per_part": {
+  "post": 10,
+  "coil": 56,
+  "trail": 36,
+  "knot": 8,
+  "fray": 7
+ },
+ "parts": [
+  "post"
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "The art shows only one side. The two hidden faces of the post and the back half of the rope turns are the drawn front turned round, so the pebbles and moss drips repeat on the back.",
+  "The rope's hidden underside and back take the colour of the nearest drawn bit of the same rope. Seen from behind, the trailing rope is a 3-sided strip, so it can look like a flat band where it leaves the coil.",
+  "The rope turns are rounded squares (8 corners) rather than round, and the trailing rope has 3 sides, so it bends in straight pieces where the art shows a smooth curve. The twisted strands are painted on, not modelled.",
+  "The knot is one 8-sided lump and the frayed tip is a short flared 3-sided piece. The art shows two or three knot lumps and separate loose strands.",
+  "The drawing doesn't quite agree with itself: the top of the post looks seen from a steeper angle than its foot. The fit takes a middle camera (yaw 39 deg, pitch 20 deg). The post's top is flat, while the art's moss cap is slightly domed and bevelled.",
+  "The pebbles at the foot are painted on, not modelled as bumps, to stay near 120 triangles.",
+  "The texture is coarse: the 128 tile gives about 33 texels per metre against the drawing's ~158 px per metre. Pebbles and rope twists look blocky close up, but they read fine at game distance.",
+  "Size: the card's 1.5 m was kept for the post's height. The drawing then makes the post 0.57 m wide. The rope runs off toward +x and back (-z), and its tip lies about 1.4 m from the post's centre."
+ ]
+}

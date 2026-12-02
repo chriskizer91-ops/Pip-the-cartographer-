@@ -1,0 +1,12 @@
+[
+ "The drawing is not a true projection: the post is drawn turned about 46 deg to the view, the footing only about 22 deg, and the beam nearly level although it reaches toward the viewer. The fitted camera (yaw -46 deg, pitch 6 deg) is a compromise; the footing is turned 14 deg against the post (as the conch post's base) and the beam's tip sits about 14 cm higher than its root so it reads level as drawn.",
+ "Texture detail is much coarser than the art: the model is large (5.8 m tall, 6.4 m across) and the 256 tile gives about 21 texels per metre against the drawing's ~51 px per metre, so wood grain, the stone cracks and the small bolts read soft and blocky up close.",
+ "Pulley: two 8-sided flanges round a 6-sided groove (the drawing's discs are round); the rope comes off the groove's outer side and bends over its top inside the groove; where the rope's other end goes is not drawn, so it stops at the top of the sheave.",
+ "The ring is a 6-sided ring (drawn round); the knot under it is a small eight-faced lump; the four sling ropes are three-sided, the main rope four-sided; the braid is painted, not modelled.",
+ "Cage: one bottom tray (bottom rails and floor boards as one block, so Pip's floor is level with the bottom rails' top, 0.35 m up), four corner posts, four top rails, one slat in each side. The drawn corners are chunkier blocks that stand a little proud of the rails; the model's are flush. Iron corner plates are on the front / back faces of each corner (as drawn on the faces turned right), bolts are low three-sided pyramids, not round domes.",
+ "The drawing shows the cage hanging about 0.38 m up with the ring just under the pulley, so at the drawn pulley height the cage can only rise 0.40 m: setTop must raise the pulley for a real lift (the travel grows by the same amount). Rest (setLift(0)) puts the cage on the ground.",
+ "When setTop stretches the post and setLift / setTop stretch the rope, their painted grain and braid stretch with them (one atlas tile cannot repeat a pattern).",
+ "The cage gaps are narrower than drawn (the slats and posts are a little wide), so less of the inside shows through.",
+ "Grass: two faceted tufts (5 and 4 blades) where the drawing shows a fuller clump at the footing's right; the moss on the stones is painted.",
+ "Hidden sides (the backs, the post's +x face, the cage's far sides) are filled from mirrored or turned copies of the drawn faces."
+]

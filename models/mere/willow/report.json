@@ -1,0 +1,50 @@
+{
+ "tris": 845,
+ "dense": 1533700,
+ "iou": {
+  "three_quarter": 0.876
+ },
+ "tex_kb": 73,
+ "pieces": {
+  "tree": 719,
+  "foot": 126
+ },
+ "per_part": {
+  "trunk": 84,
+  "l1": 16,
+  "l2": 8,
+  "l3": 8,
+  "l4": 16,
+  "l5": 8,
+  "cA": 96,
+  "cB": 80,
+  "cC": 96,
+  "cD": 112,
+  "cE": 96,
+  "iA": 24,
+  "iC": 24,
+  "iD": 27,
+  "iE": 24,
+  "bushL": 28,
+  "bushR": 32,
+  "flowL": 15,
+  "flowR": 15,
+  "rockL": 18,
+  "rockR": 18
+ },
+ "parts": [
+  "tree",
+  "foot"
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "Only one view of the willow exists. The back and sides are made up to match it: frond strips that face away from the drawing reuse the paint of their mirror-partner strip that faces it, the trunk's back is its drawn front carried round, and rocks and bushes are their drawn fronts turned round.",
+  "The crowns are smooth umbrellas of 10-14 strips each, so the fronds read as broad painted strips; the drawing's individual leaf blades with saw-toothed edges are painted on, not cut out. Only the bottom edge of each crown is saw-toothed in the outline.",
+  "The 256 tile has to cover about 160 square metres of crown, so the leaves get about 17 texels per metre against the drawing's 46 pixels per metre: the frond paint is blocky up close and the fine leaf veins and light edges are lost.",
+  "The trunk's drawn facet lines and highlights come out as soft speckles at this texture size, and the trunk is a little slimmer in the middle than drawn.",
+  "The bushes are a star of leaf points plus a few upright blades (about 30 triangles each), so they look spikier and thinner than the drawing's full, round leaf clumps. The flowers are flat five-petal stars, placed once where drawn.",
+  "The hidden boughs (from the trunk top into each crown) are not in the drawing; they are there so nothing floats, and are painted with the trunk's own bark. From high above, small gaps between the crowns show them and the trunk top.",
+  "The drawing has no ground mark, so its camera pitch (15 degrees) is the kit's usual value, not measured. I kept the card's 7 m height; the drawing's proportions then make the tree about 8.7 m wide."
+ ]
+}

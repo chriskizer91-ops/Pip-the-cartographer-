@@ -1,0 +1,21 @@
+{
+ "key": "buoy",
+ "label": "Bell buoy",
+ "make": "makeBellBuoy",
+ "acts": [
+  "ring"
+ ],
+ "note": "A red and cream striped float with a mossy foot, a brass frame and ring on top and a brass bell; it bobs on the water, and ring swings the bell hard.",
+ "dense": 1137872,
+ "doc": "makeBellBuoy(): 2.0 m from the float's bottom to the ring's top, y = 0 the waterline (0.15 m hangs below), float 1.45 m across; parts body (float, brackets, frame, ring) and bell (on a pivot at the ring's bottom bar), the whole buoy bobs; no floor; one-shot ring",
+ "rig": {
+  "pivot": [
+   0.0,
+   1.57,
+   0.0
+  ],
+  "below": 0.146,
+  "r": 0.724,
+  "h": 1.854
+ }
+}

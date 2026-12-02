@@ -1,0 +1,18 @@
+{
+ "key": "fern",
+ "label": "Fern clump",
+ "make": "makeFernClump",
+ "acts": [],
+ "note": "A 1.2 m clump of nine arching saw-toothed fern fronds that sway gently in the wind.",
+ "dense": 1205324,
+ "doc": "makeFernClump(opts): 1.2 m tall fern clump, root at the origin; one piece, fern (9 fronds, gentle sway); no floor; no one-shots; opts { mat, sway }",
+ "rig": {
+  "root": [
+   0.0,
+   0.0691,
+   0.0
+  ],
+  "r": 1.05,
+  "h": 1.2
+ }
+}

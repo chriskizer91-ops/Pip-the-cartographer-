@@ -1,0 +1,29 @@
+{
+ "key": "heron",
+ "label": "Heron statue",
+ "make": "makeHeronStatue",
+ "acts": [],
+ "note": "A carved stone heron on a two-step stone plinth, with leaves and three pink flowers at its foot.",
+ "dense": 1151964,
+ "doc": "makeHeronStatue(): 2.5 m tall stone heron on a two-step plinth (lower step 0.99 x 0.75 m, 0.36 m high; upper step 0.73 x 0.67 m, 0.30 m high), base y = 0, centred on the lower step; pieces stone (one-sided) and leaves (leaves, stems, flowers; double-sided); static, no floor, no one-shots",
+ "rig": {
+  "lower": {
+   "w": 0.9886,
+   "d": 0.7478,
+   "h": 0.3602
+  },
+  "upper": {
+   "w": 0.7313,
+   "d": 0.6687,
+   "h": 0.2993,
+   "at": [
+    0.0536,
+    0.3602,
+    -0.0396
+   ]
+  },
+  "w": 2.245,
+  "d": 1.162,
+  "h": 2.5
+ }
+}

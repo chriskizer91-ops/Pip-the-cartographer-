@@ -1,0 +1,18 @@
+{
+ "key": "willow",
+ "label": "Weeping willow",
+ "make": "makeWillow",
+ "acts": [],
+ "note": "A 7 m weeping willow: twisted trunk, five drooping crowns of hanging fronds that sway in the wind, and bushes, pink flowers and rocks at its foot.",
+ "dense": 1533700,
+ "doc": "makeWillow(opts): 7.0 m tall willow, trunk foot at the origin; pieces tree (trunk, boughs, five crowns; fronds sway) and foot (2 bushes, 2 flowers, 2 rocks); no floor; no one-shots; opts { mat, fmat, sway }",
+ "rig": {
+  "trunkR": 0.757,
+  "footR": 1.233,
+  "canopy": {
+   "y0": 0.686,
+   "y1": 7.0,
+   "r": 4.234
+  }
+ }
+}

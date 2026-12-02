@@ -1,0 +1,81 @@
+{
+ "key": "leaningpalm",
+ "label": "Leaning palm",
+ "make": "makeLeaningPalm",
+ "acts": [],
+ "note": "A 6 m palm whose ringed trunk bends about 5 m out; Pip can walk up the flat top of the trunk. Nine saw-toothed fronds sway in the wind; three coconuts hang under the crown.",
+ "dense": 1986360,
+ "doc": "makeLeaningPalm(opts): 6.0 m tall palm leaning about 4.8 m toward +x (crown at x 4.8), foot at the origin; pieces palm (trunk + fronds, fronds sway) and nuts (3 coconuts on a pivot at the crown); userData.line = { a, b, w, pts } along the trunk top (pts = the bend); no floor; no one-shots; opts { mat, nmat, sway }",
+ "rig": {
+  "crown": [
+   4.7697,
+   4.3833,
+   0.0
+  ],
+  "footR": 0.92,
+  "canopy": {
+   "c": [
+    4.77,
+    4.383,
+    0.0
+   ],
+   "y": 4.495,
+   "r": 3.323
+  },
+  "line": {
+   "a": [
+    -0.683,
+    0.501,
+    0.0
+   ],
+   "b": [
+    3.586,
+    3.881,
+    0.0
+   ],
+   "w": 0.36,
+   "pts": [
+    [
+     -0.683,
+     0.501,
+     0.0
+    ],
+    [
+     -0.371,
+     1.154,
+     0.0
+    ],
+    [
+     0.038,
+     1.814,
+     0.0
+    ],
+    [
+     0.563,
+     2.434,
+     0.0
+    ],
+    [
+     1.254,
+     3.011,
+     0.0
+    ],
+    [
+     2.029,
+     3.406,
+     0.0
+    ],
+    [
+     2.79,
+     3.644,
+     0.0
+    ],
+    [
+     3.586,
+     3.881,
+     0.0
+    ]
+   ]
+  }
+ }
+}

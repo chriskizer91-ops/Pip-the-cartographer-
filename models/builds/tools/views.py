@@ -8,7 +8,7 @@ from scipy import ndimage as ndi
 sys.path.insert(0, os.path.dirname(__file__))
 import seg
 W = '/home/claude/work/'; ME = W + 'models/builds/'
-SHEET = W + 'refs/batch6/environment_kit_b.png'; SHEET_A = W + 'refs/batch5/environment_kit.png'
+SHEET = W + 'art/reference/world/environment_kit_b.png'; SHEET_A = W + 'art/reference/world/environment_kit.png'
 F32 = np.float32
 HOLE_MIN = {'fence': 30, 'sign': 30, 'mush': 1e9, 'torch': 30, 'mill': 400}   # smallest see-through gap kept open (px)
 REG = {'fence': (620, 455, 925, 680), 'sign': (995, 410, 1225, 698), 'mush': (55, 885, 365, 1155),

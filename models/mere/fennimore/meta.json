@@ -1,0 +1,103 @@
+{
+ "key": "fennimore",
+ "label": "Fennimore, frog fisherman",
+ "make": "makeFennimore",
+ "acts": [
+  "cast",
+  "reel",
+  "talk"
+ ],
+ "note": "Fennimore the frog fisherman: yellow rain hat, patched vest, creel basket, and a rod on his back that he swings off to cast and reel.",
+ "walk": true,
+ "dense": 2296984,
+ "doc": "makeFennimore(): frog NPC, 2.7 m to the hat top; parts body (+ strap, buckle, buttons), head, hat, armL, armR, legL, legR, bag (creel), rod (on his back; in his right hand for cast and reel), line + bob (bobber and hook, hang from the rod tip); no floor; walk; one-shots cast, reel, talk",
+ "rig": {
+  "pivots": {
+   "body": [
+    0.0,
+    0.55,
+    0.0
+   ],
+   "head": [
+    0.0,
+    1.42,
+    0.0
+   ],
+   "hat": [
+    0.0,
+    2.25,
+    -0.2092
+   ],
+   "armL": [
+    0.53,
+    1.39,
+    -0.13
+   ],
+   "armR": [
+    -0.53,
+    1.39,
+    -0.13
+   ],
+   "legL": [
+    0.355,
+    0.55,
+    0.0
+   ],
+   "legR": [
+    -0.355,
+    0.55,
+    0.0
+   ],
+   "bag": [
+    0.62,
+    0.8636,
+    0.11
+   ],
+   "rod": [
+    0.3136,
+    1.2274,
+    -0.6392
+   ],
+   "line": [
+    0.9454,
+    2.2563,
+    -0.7688
+   ],
+   "bob": [
+    0.9454,
+    1.95,
+    -0.7688
+   ]
+  },
+  "rodB": [
+   0.22,
+   1.0634,
+   -0.62
+  ],
+  "rodT": [
+   1.0,
+   2.43,
+   -0.78
+  ],
+  "lineAt": [
+   0.9454,
+   2.2563,
+   -0.7688
+  ],
+  "bobTop": [
+   0.9454,
+   1.95,
+   -0.7688
+  ],
+  "handR": [
+   -0.86,
+   0.93,
+   -0.06
+  ],
+  "handL": [
+   0.86,
+   0.93,
+   -0.06
+  ]
+ }
+}

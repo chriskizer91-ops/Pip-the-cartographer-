@@ -1,0 +1,14 @@
+{
+ "key": "hibiscusbush",
+ "label": "Hibiscus bush",
+ "make": "makeHibiscusBush",
+ "acts": [],
+ "note": "A 1.5 m round leafy hibiscus bush with big pink flowers and a bud, swaying gently in the wind.",
+ "dense": 1287382,
+ "doc": "makeHibiscusBush(opts): 1.5 m round leafy bush, foot centre at the origin; one piece, hibiscus (leaves + 5 pink flowers + bud, gentle sway); no floor; no one-shots; opts { mat, sway }",
+ "rig": {
+  "r": 1.114,
+  "h": 1.676,
+  "footR": 0.628
+ }
+}

@@ -1,0 +1,11 @@
+surveypin
+tripod
+mapcorner
+rolledmap
+inkbottle
+inkblot
+mapboard
+spyglass
+conchhorn
+windlens
+quill

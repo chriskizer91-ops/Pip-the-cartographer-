@@ -1,0 +1,24 @@
+# Frozen frames (rendered with the game's lights by tools/epic/shoot.py) -> coconutpile_moves.png: the still pile from several sides,
+# from above, from a game-like distance, and at a later moment (nothing moves: it must look the same)
+import json, subprocess, sys
+from PIL import Image, ImageDraw, ImageFont
+D = '/home/claude/work/models/palms/coconutpile/'
+F = [('front 3/4', dict(t=0, still=True), .55), ('right side', dict(t=0, still=True), 1.57), ('back 3/4', dict(t=0, still=True), 3.7), ('left side', dict(t=0, still=True), -1.57),
+     ('back', dict(t=0, still=True), 3.14), ('from above', dict(t=0, still=True), .3), ('game distance (9 m)', dict(t=0, still=True), .4), ('still at 2.0 s', dict(t=2.0), .55)]
+CAMS = {'from above': {'yaw': .3, 'pitch': 1.2, 'dist': 3.2, 'fov': 30, 'target': [0, .25, 0]},
+        'game distance (9 m)': {'yaw': .4, 'pitch': .25, 'dist': 9, 'fov': 30, 'target': [0, 1.35, 0]}}
+job = {'js': ['/models/palms/coconutpile/out/test/palms.js'], 'tex': ['/models/palms/coconutpile/out/test/palms.tex.json'], 'w': 340, 'h': 300, 'shots': []}
+for i, (nm, pose, yaw) in enumerate(F):
+    job['shots'].append({'make': 'makeCoconutPile', 'pose': pose, 'cam': CAMS.get(nm, {'yaw': yaw, 'pitch': .3, 'dist': 2.6, 'fov': 30, 'target': [0, .3, 0]}), 'bg': '#e3b88c',
+                         'ground': 1.0, 'out': D + f'out/mv_{i}.png'})
+json.dump(job, open(D + 'out/moves_job.json', 'w'))
+r = subprocess.run([sys.executable, '/home/claude/work/tools/epic/shoot.py', D + 'out/moves_job.json'], capture_output=True, text=True)
+errs = [l for l in r.stdout.split('\n') if 'ERROR' in l]; print('page errors:', errs or 'none', r.stderr[-300:] if r.returncode else '')
+ims = [Image.open(D + f'out/mv_{i}.png').convert('RGB') for i in range(len(F))]
+w, h = ims[0].size; cols = 4; rows = (len(F) + cols - 1) // cols
+S = Image.new('RGB', (cols * w, rows * (h + 28)), (255, 248, 238)); d = ImageDraw.Draw(S)
+try: font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
+except Exception: font = ImageFont.load_default()
+for i, ((nm, pose, yaw), im) in enumerate(zip(F, ims)):
+    r_, c = divmod(i, cols); S.paste(im, (c * w, r_ * (h + 28) + 28)); d.text((c * w + 8, r_ * (h + 28) + 5), nm, fill=(59, 32, 22), font=font)
+S.save(D + 'coconutpile_moves.png'); print(S.size)
