@@ -291,3 +291,47 @@ The hub writes its story section before you reach its populate stage. Until then
 - Numbers: coins, chests (and what's in them), secrets, foes by kind, characters, triangles drawn at once (under
   600,000), draw calls (under 80), page size, frame rate.
 - `PROGRESS.md`: what's done, what's still a stand-in, and "Asks" (new flags, new models, anything shared).
+
+---
+
+## 5. Sound (added Dec 2)
+
+The sound player is built: **`shared/sound.js`**, on the branch **`sound`** (from `epic-levels`). It plays the 40
+sounds Christopher approved (`audio/sounds.json`) in every level, with no work from a level beyond two lines of
+data. Hear it: the published page "Pip sound test: Conch Cove Extended".
+
+**Order:** the epic level builder merges `origin/sound` into `epic-levels` (it changes `shared/play.js`, `land.js`,
+`room.js`, `levels/build.py`, `page.js`, `shell.html` and Conch Cove Extended's `level.js`), pushes, and says so.
+Then the other two merge `epic-levels` as before. Nothing else in `shared/` changes behaviour: `levels/tests/moves.py`
+gives the same 16 numbers before and after.
+
+**What every level gets for free:** footsteps by the ground (grass, sand, stone, wood, wading), jump, landing from a
+real fall, roll, sword swing (3 takes), hit, clink, poof, hurt, coins (chained), finds, key-item fanfare (the music
+ducks), chests, cracked walls, spikes, a foe spotting Pip, signs and characters talking, splash, bounce mushroom,
+and **squash**: coming down on a foe's back bounces Pip off and beats it (a Snapclaw's shell clinks instead). The
+nearest two live Thornbugs chitter. The music loops quietly; the **♪ button** under the hearts goes 1 to 6 and Off.
+The first touch anywhere starts the sound (phones need a tap).
+
+**What each level adds,** in its `LAND.room(L, { … })` options:
+- `bed: 'amb_…'`: the background bed. Windmill Rise `amb_hilltop`, Mirrormere `amb_creek`, Amberfall `amb_meadow`
+  (until a forest bed is made), Conch Cove `amb_seaside`. Leave it out and the journey id picks the same ones.
+- `sounds: [{ k, x, y, z, ref, max, gain, on }]`: placed sounds, quieter with distance and panned with the camera.
+  `ref` = full volume inside this many metres, `max` = silent beyond, `on()` = playing now (a flag, say).
+  The ones there are: `spot_waterfall`, `spot_windmill`, `spot_torch`, `spot_chimney`, `spot_foghorn`.
+  - Windmill Rise: `spot_windmill` at the windmill (ref 5, max 40); `spot_chimney` at Pip's cottage (ref 2.5, max 16);
+    a small `spot_waterfall` (gain .4) where the creek drops, if it does.
+  - Mirrormere: `spot_waterfall` at Heron's Weir (ref 4, max 30).
+  - Amberfall: `spot_waterfall` at the ravine waterfall (ref 6, max 50); `spot_torch` at any lanterns or torches.
+  - Conch Cove Extended: done (the Great Arch falls; the mill wheel and chimney once `cove.millRunning`).
+- `groundAt: (x, z) => 'stone' | null`: only where the automatic answer is wrong. Decks count as wood, so a stone
+  bridge or stone stairs built as a deck say `'stone'` here (Conch Cove's stone bridge does).
+
+**Test:** `levels/tests/run.sh <level> sound.py`. It prints every file decoded, the bed and music running, the
+ground under the level, steps on a walk, and the sounds for a jump, swing, roll, coin, chest, a Thornbug fight and a
+squash, then the first placed sound's loudness and left-right as the camera turns. Show Christopher the numbers.
+
+**Sounds that don't exist yet** (they need Christopher's sound generator; prompts are in `claude/pip-sound-plan.md`):
+the conch notes for the Cove's three posts, the belfry bell and bell buoys, the drawbridge, Old Rootback waking and
+stomping, the creatures' own sounds, and the beds for Amberfall's forest and Lantern Deep's cave. Until then a level
+uses the nearest sound that exists, or none. Put any you need in "Asks".
+
