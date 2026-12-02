@@ -120,3 +120,79 @@ Details (size, parts, floor):
 - **Wind Lens:** 0.35 m across the gold rim (0.60 m wing tip to wing tip, 0.45 m tall with the loop); origin = the centre of the lens (pickup / key item), glass facing +z, ring loop at +y; pieces body (rim, loop, wings - still) and curls (the glass, turns slowly about z; its curls glow); no floor; no one-shots
 - **Inkwell Quill:** 0.40 m long (nib point to feather tip); origin = the grip in the middle of the teal collar band (hold it in Pip's paw like the Clover Blade), quill along +y (feather up, nib point at y = -0.106), drawn face and gem toward +z; pieces body (feather, collar, nib - still) and drop (pivot at its top, swells with the pulse); nib point and drop glow, pulsing slowly; no floor; no one-shots
 
+## Homestead (`homestead`)
+
+9 models, 7,535 triangles in all, 447 KB of texture and mesh data. List: `HOMESTEAD_LIST`. Comparison pictures: `docs/screens/homestead_<key>_cmp.png`.
+
+| Model | Make (key) | Triangles | One-shots |
+|---|---|---|---|
+| Pip's map cottage | `makeMapCottage()` (`cottage`) | 2,885 | open, close |
+| Scarecrow | `makeScarecrow()` (`scarecrow`) | 325 | none |
+| Stone well | `makeStoneWell()` (`well`) | 431 | crank |
+| Laundry line | `makeLaundryLine()` (`laundry`) | 212 | none |
+| Turnip patch | `makeTurnipPatch()` (`turnips`) | 146 | none |
+| Haystack | `makeHaystack()` (`haystack`) | 199 | none |
+| Wheelbarrow | `makeWheelbarrow()` (`wheelbarrow`) | 234 | none |
+| Drawbridge | `makeDrawbridge()` (`drawbridge`) | 727 | lower, raise |
+| Aunt Vellum, barn owl mapmaker | `makeAuntVellum()` (`vellum`) | 2,376 | talk, nod, give |
+
+Details (size, parts, floor):
+
+- **Pip's map cottage:** round house 7 m across (wall radius 3.5, centred on the origin), 11.6 x 9.2 m with the rack and laundry post, 7.4 m to the chimney top; pieces body, door (hinge, opens outward), glass (additive window pane), plants (double-sided, sway); one-shots open, close; no floor
+- **Scarecrow:** 2.5 m scarecrow on a post, facing +z, pointing arm along +x; parts body (still, straw sways) and arm (pivot at the left shoulder; userData.setPoint(yaw) / pointAt(x, z) aim it); no floor; no one-shots
+- **Stone well:** 2.0 m tall stone well (ring 1.36 m across, centred on the origin, windlass along x); parts body (still; leaves and the rope end sway), roller (drum + axle on a pivot on the axle), rope (scales from its top), bucket (moves down); userData.shaft = { r 0.36, y 0.62 } (hollow, dark down to -1.09); setBucket(0..1) lowers the bucket (1 = 0.95 m down); one-shot crank (lowers then raises it, about 3.6 s); no floor
+- **Laundry line:** 4.1 m long, 2.8 m tall, line along x, facing +z; parts frame (still, grass sways) and shirt / red / white (each on a pivot at its pegs, swing + flutter); userData.setWind(0..2); no floor; no one-shots
+- **Turnip patch:** 2.0 x 2.0 m bed, 0.83 m to the leaf tips, centred, facing +z; parts bed (still) and leaves (sway); userData.setWind(0..2), userData.turnips (feet); no floor; no one-shots
+- **Haystack:** 2.0 m tall, 2.8 m across the stack (3.0 m with the loose straw), centred on the origin; one still piece (stack); no floor; no one-shots
+- **Wheelbarrow:** 1.5 m long, 0.52 m wide, 0.49 m tall, wheel at +z; pieces body (still) and wheel (pivot at the hub, turns about x: userData.setRoll(angle), userData.radius = 0.201 m); no floor; no one-shots
+- **Drawbridge:** 9.2 m wide, 3.7 m tall towers, 7.4 m deep with the deck down (deck 3.6 x 5.6 m); parts base (towers, banners, plants: still, sway), deck (hinge pivot: userData.setDeck(0..1), 0 = up 28 deg as drawn, 1 = down) and chain (28 instanced links); floor = the deck top when fully down; one-shots lower / raise (2.5 s)
+- **Aunt Vellum, barn owl mapmaker:** barn owl NPC, 3.0 m to the head top; parts body, head (+ glasses), shawl, wingL (holds the scroll), wingR, legL, legR, bag, scroll; no floor; walk = waddle; one-shots talk, nod, give
+
+## Lake (`mere`)
+
+12 models, 9,278 triangles in all, 532 KB of texture and mesh data. List: `MERE_LIST`. Comparison pictures: `docs/screens/mere_<key>_cmp.png`.
+
+| Model | Make (key) | Triangles | One-shots |
+|---|---|---|---|
+| The sunken belfry | `makeSunkenBelfry()` (`belfry`) | 3,946 | ring |
+| Weeping willow | `makeWillow()` (`willow`) | 845 | none |
+| Cattail reeds | `makeCattails()` (`cattails`) | 100 | none |
+| Lily pad with flower | `makeLilyPad()` (`lilypad`) | 40 | none |
+| Mooring post | `makeMooringPost()` (`mooring`) | 117 | none |
+| Log raft with pole | `makeLogRaft()` (`raft`) | 260 | none |
+| Bell buoy | `makeBellBuoy()` (`buoy`) | 259 | ring |
+| Heron statue | `makeHeronStatue()` (`heron`) | 390 | none |
+| Frog standing stone | `makeFrogStone()` (`frogstone`) | 289 | none |
+| Boardwalk on stilts | `makeBoardwalk()` (`boardwalk`) | 192 | none |
+| Pondskater, water strider (foe) | `makePondskater()` (`pondskater`) | 881 | bump, hurt |
+| Fennimore, frog fisherman | `makeFennimore()` (`fennimore`) | 1,959 | cast, reel, talk |
+
+Details (size, parts, floor):
+
+- **The sunken belfry:** whole 12 m tall, base 4.6 x 3.5 m (pieces whole, bell on pivot rig.bell, wplant; one-shot ring; window glows); sunk: broken top, leaning 19 deg, lowest corner at y = 0, lake surface at y = rig.water = 1.58 m (pieces sunk, splant); no floor
+- **Weeping willow:** 7.0 m tall willow, trunk foot at the origin; pieces tree (trunk, boughs, five crowns; fronds sway) and foot (2 bushes, 2 flowers, 2 rocks); no floor; no one-shots; opts { mat, fmat, sway }
+- **Cattail reeds:** 1.5 m tall cattail clump, foot centred at the origin; pieces reeds (10 leaves, 3 stems, 3 heads, 3 spikes, wind sway) and stones (5, still); the drawn pool is not included; no floor; no one-shots; opts { mat, sway }
+- **Lily pad with flower:** 1 m round lily pad (6 cm thick, wedge notch to the front-left) with a pink water-lily (0.4 m tall); one still piece "pad", 40 triangles; floor { y: 0.06, r: 0.47 } (the flat pad top); no one-shots; opts { mat }
+- **Mooring post:** 1.5 m tall square post (0.57 m wide), foot centred at the origin, wide drawn face to +z; one still piece post (timber, two rope turns, trailing rope, knot, frayed tip; the rope runs off toward +x and a little -z, tip about 1.3 m out); no floor; no one-shots
+- **Log raft with pole:** five 0.56 m logs, 3.0 m long (along z, cut ends to +z) and 2.8 m across, bottoms at y = 0, centred on the origin; two cross-sticks with rope and four lashings; pieces raft (still) and pole (its own pivot at the foot: parts.pole, the level can lift it); floor = flat log tops { y 0.56, w 2.79, d 3.00 }; no one-shots
+- **Bell buoy:** 2.0 m from the float's bottom to the ring's top, y = 0 the waterline (0.15 m hangs below), float 1.45 m across; parts body (float, brackets, frame, ring) and bell (on a pivot at the ring's bottom bar), the whole buoy bobs; no floor; one-shot ring
+- **Heron statue:** 2.5 m tall stone heron on a two-step plinth (lower step 0.99 x 0.75 m, 0.36 m high; upper step 0.73 x 0.67 m, 0.30 m high), base y = 0, centred on the lower step; pieces stone (one-sided) and leaves (leaves, stems, flowers; double-sided); static, no floor, no one-shots
+- **Frog standing stone:** 2.0 m tall to the eye tops, 2.71 m wide with the leaves, 1.81 m deep; pieces stone (frog and boulders) and plants (leaves and flower, two-sided, wind sway); no floor, no one-shots
+- **Boardwalk on stilts:** a 4.0 m long, 1.52 m wide plank deck (along z, ends flush at z = -2 / +2, so sections tile with origins 4 m apart), top 1.25 m above the stilt feet (y = 0), centred on x = 0; six stilts in three pairs with clamp blocks, bolts and stones; one still piece; floor = the flat deck top between the stilt caps { y 1.25, w 1.24, d 4.00 }; opt.sections = n builds n sections toward -z; no one-shots
+- **Pondskater, water strider (foe):** 1.5 m across the feet, 1.85 m front to rear pads, 0.9 m tall; pieces body, eyel, eyer, thigh/shin/pad x 4 legs (fl fr rl rr, two-bone legs solved each frame, pads flat on y = 0 = the water); no floor; moving = skate glide; one-shots bump, hurt
+- **Fennimore, frog fisherman:** frog NPC, 2.7 m to the hat top; parts body (+ strap, buckle, buttons), head, hat, armL, armR, legL, legR, bag (creel), rod (on his back; in his right hand for cast and reel), line + bob (bobber and hook, hang from the rod tip); no floor; walk; one-shots cast, reel, talk
+
+## Windmill upgrade (`builds`)
+
+`makeWindmill()` (Clover Hill props group) now has rideable sails for Windmill Rise: 2,364 triangles (was 1,780).
+- `userData.sails` still turns everything (`sailSpeed`, `sailAng`); each sail is its own pivot `userData.parts.sail0..3`.
+- `userData.boards[k] = { part, y, y2, w: 0.78, d: 0.90, x, z }` in that sail's own frame: stand on `y` when the sail points up
+  and `y2` when it points down (at the sides the board is on edge, so keep Pip level there).
+- Balcony on the timber band: `userData.floor = { y: 1.876, r: 2.099, rIn: 1.386 }`, rail top 2.216.
+- The drawn windmill is only about two Pips tall (5.6 m to the finial): scale it 2-3x for riding. Proof: `docs/screens/windmill_ride.png`.
+
+## Notes for placing
+- Well: its shaft is 0.72 m across and reaches 1.08 m below ground (cut a hole in the ground); scale the well about 1.5x if Pip must drop down it.
+- Drawbridge: "up" (0) is the drawn 28-degree raised angle; raise `homesteadRig('drawbridge').up` if it must block the way.
+- Sunken Belfry: `makeSunkenBelfry({ state: 'sunk' })` / `({ state: 'whole' })`; put the lake surface at the sunk model's `userData.water` (1.58 m).
+- Bell buoy: y = 0 is its waterline. Pondskater: feet on y = 0 = the water surface.

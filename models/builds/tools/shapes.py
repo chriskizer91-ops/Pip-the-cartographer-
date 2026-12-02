@@ -224,3 +224,51 @@ def mill_parts(P, angs=None):
     out = {'tower': mill_tower(P), 'band': mill_band(P), 'roof': mill_roof(P), 'finial': mill_finial(P)}
     out['hub'] = xform(mill_hub(P), None, (0, P['hubY'], P['hubZ'] + .06)); out['sails'] = mill_sails(P, angs)
     return out
+# ---------------------------------------------------------------- windmill upgrade (Windmill Rise): sail boards, cap balcony, windshaft
+# None of these are in the drawing; fit.py never sees them (mill_parts above is unchanged), sculpt.py adds them after the fit.
+MILL_HUBZ = 2.38          # the hub and sails stand this far in front of the tower's axis (was 1.82), so the sails sweep clear of the balcony
+MILL_BOARD = dict(w=.78, d=.90, t=.05, z0=-.045)   # board across each sail's inner end: width (across the sail), depth (out in front), thickness
+MILL_BALC = dict(depth=.80, t=.10, lift=.012, rail_h=.34, post=.075, rail_w=.075, rail_t=.06, joist_w=.09, joist_h=.10)
+def mill_board_y(P):
+    """the board's two faces along the arm (sail frame): rests on the outward side of the innermost cross bar"""
+    y0 = P['sailIn'] + .0375; return y0, y0 + MILL_BOARD['t']
+def mill_board(P):
+    """one sail's board, in the sail's own frame (arm along +y from the hub axis, sail plane x-y, front +z): a plank across the sail's
+    inner end, perpendicular to the arm, sticking out in front of the lattice, with one brace from the spar under its front edge"""
+    B = MILL_BOARD; y0, y1 = mill_board_y(P); z1 = B['z0'] + B['d']
+    board = box(-B['w'] / 2, B['w'] / 2, y0, y1, B['z0'], z1)
+    brace = beam((0, .3, .02), (0, y0 + .005, z1 - .12), .07, .055, up=(1, 0, 0))
+    return G.merge([board, brace])
+def mill_balcony_dims(P):
+    B = MILL_BALC; y1 = P['bandY'] + P['bandH'] / 2 + B['lift']; y0 = y1 - B['t']
+    rIn = mill_r_at(P, y1)                                   # the tower's corner radius at the deck top
+    flat = rIn + B['depth']; ro = flat / np.cos(np.pi / MILL_N)  # deck: 0.8 deep at the middle of each of its 16 sides
+    rr = (flat - .05) / np.cos(np.pi / MILL_N)               # rail / post line (corner radius), 5 cm in from the deck edge
+    return dict(y0=y0, y1=y1, rIn=rIn, ro=ro, rr=rr, flat=flat, top=y1 + B['rail_h'])
+def mill_balcony(P):
+    """ring deck on the timber band (16 sides like the tower), 16 posts at the corners, a 16-sided top rail, 12 joists under the deck
+    in line with the drawn beam ends"""
+    B = MILL_BALC; D = mill_balcony_dims(P); y0, y1 = D['y0'], D['y1']; ri = mill_r_at(P, y0) * .97
+    deck = revolve([(ri, y0), (D['ro'], y0), (D['ro'], y1), (mill_r_at(P, y1) * .97, y1)], MILL_N, MILL_PH)
+    hw = B['rail_w'] / 2; ry1 = D['top']; ry0 = ry1 - B['rail_t']
+    rail = revolve([(D['rr'] - hw, ry0), (D['rr'] + hw, ry0), (D['rr'] + hw, ry1), (D['rr'] - hw, ry1), (D['rr'] - hw, ry0)], MILL_N, MILL_PH)
+    posts = []; angs = np.radians(MILL_PH) + 2 * np.pi * np.arange(MILL_N) / MILL_N
+    for a in angs:
+        out = np.array([np.sin(a), 0, np.cos(a)]); side = np.array([np.cos(a), 0, -np.sin(a)]); c = out * D['rr'] + [0, (y1 + ry0) / 2 + .005, 0]
+        v, f = frame_box(c, side * B['post'] / 2, np.array([0, 1., 0]) * ((ry0 - y1) / 2 + .015), out * B['post'] / 2)
+        f = np.asarray(f); nrm = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); f = f[np.abs(nrm[:, 1]) < 1e-6 * np.abs(nrm).max() + 1e-9]
+        posts.append((v, f))                                  # no top / bottom faces (inside the rail and the deck)
+    joists = []
+    for k in range(12):
+        a = np.radians(15 + 30 * k); out = np.array([np.sin(a), 0, np.cos(a)]); side = np.array([np.cos(a), 0, -np.sin(a)])
+        r0, r1 = mill_r_at(P, y0) * .92, D['flat'] - .04; c = out * (r0 + r1) / 2 + [0, y0 - B['joist_h'] / 2 + .004, 0]
+        v, f = frame_box(c, side * B['joist_w'] / 2, np.array([0, 1., 0]) * B['joist_h'] / 2, out * (r1 - r0) / 2)
+        f = np.asarray(f); cen = v[f].mean(1); f = f[~((cen - c) @ -out > (r1 - r0) / 2 - 1e-4)]   # the inner end is inside the wall
+        joists.append((v, f))
+    return {'deck': deck, 'rail': G.merge([rail] + posts), 'joists': G.merge(joists)}
+def mill_axle(P):
+    """the windshaft: an 8-sided wooden shaft from inside the roof out to the back of the hub (along z)"""
+    z0, z1 = 1.0, P['hubZ'] - .04
+    v, f = revolve([(.11, z0), (.11, z1)], 8, 22.5); v = np.asarray(v, np.float64)[:, [0, 2, 1]]   # axis along z
+    v[:, 1] += P['hubY']; c = np.stack([np.zeros(len(f)), np.full(len(f), P['hubY']), np.asarray(v)[np.asarray(f)].mean(1)[:, 2]], 1)
+    return G.orient_out(v.astype(F32), f, c)

@@ -30,7 +30,7 @@ async def main():
             tris[name] = await pg.evaluate("document.getElementById('tri').textContent")
             await pg.evaluate("""(()=>{const d=__dbg; d.backdrop.visible=false; d.bigGround.visible=false; d.disc.visible=false; d.scene.fog=null;
               d.scene.background.set(0xe3b88c); d.camera.fov=4; d.camera.updateProjectionMatrix();})()""")
-            await pg.evaluate(f"""(()=>{{const d=__dbg;d.scene.fog=null;const it=d.cur().children[0];it.position.y=0;const P={pose};it.userData.pose=P;
+            await pg.evaluate(f"""(()=>{{const d=__dbg;d.scene.fog=null;const it=d.cur().children[0];it.position.set(0,0,0);const P={pose};it.userData.pose=P;
               if(P.span)it.userData.setSpan(P.span);const o=d.orbit;o.yaw={cam['th']};o.pitch={cam['ph']};o.dist={DIST.get(ck, 36)};o.target.set(0,{ty},0);}})()""")
             await pg.wait_for_timeout(450)
             f = V.ME + 'out/c_' + name.replace(' ', '_') + '.png'; await pg.locator('#view').screenshot(path=f)

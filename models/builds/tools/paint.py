@@ -127,12 +127,12 @@ def part_src(rgb, M, obj, ids, names, rules, reg, C):
         print('  src %-12s %6d px' % (n, int(sel.sum())))
         out[n] = bleed_reg(rgb, sel, reg)
     return out
-def run(obj, pre, views_fn, rules, glowfn, Gd, low, cams, rig, pose_draw=ident):
-    rgb, M, bg = V.masks(); C, _ = classes(rgb); names = sorted(n for n in Gd if n.startswith(pre)); reg = V.REG[obj]
+def run(obj, pre, views_fn, rules, glowfn, Gd, low, cams, rig, pose_draw=ident, skip=()):
+    rgb, M, bg = V.masks(); C, _ = classes(rgb); names = sorted(n for n in Gd if n.startswith(pre) and n not in skip); reg = V.REG[obj]
     proj = V.make_proj(cams[obj]); ids = id_buffer(low, names, pose_draw, proj, reg)
     src = part_src(rgb, M, obj, ids, names, rules, reg, C)
     views = views_fn(proj, names); paint(Gd, low, names, views, src, glowfn, names, reg)
-    return ids, names
+    return ids, names, src
 no_glow = lambda n, c, u, v: np.zeros(len(c), F32)
 def main():
     Gd, low = load(); cams = json.load(open(ME + 'out/cams.json')); rig = json.load(open(ME + 'out/rig.json'))
@@ -163,7 +163,7 @@ def main():
     # windmill: sails posed to their drawn arms for the drawing
     R = rig['mill']; hub = np.array(R['hub'], F32)
     def pose_mill(n, p, nn):
-        if not n.startswith('w_sail'): return p, nn
+        if not (n.startswith('w_sail') or n.startswith('w_board')): return p, nn
         k = int(n[-1]); a = R['drawnAng'][k] - R['gameAng'][k]; M_ = S.rot_z(-a).astype(F32)
         return (p - hub) @ M_.T + hub, nn @ M_.T
     round_parts = {'w_tower', 'w_band', 'w_ends', 'w_roof', 'w_finial'}; sails = {'w_sail%d' % k for k in range(4)}
@@ -182,7 +182,9 @@ def main():
     rules = {'w_tower': {1: lambda C: C['stone'] & ~C['wood'] & ~C['green'], 2: plain}, 'w_band': lambda C: C['wood'], 'w_ends': lambda C: C['wood'], 'w_roof': lambda C: C['red'],
              'w_finial': lambda C: C['gold'] | C['wood'], 'w_doorframe': lambda C: C['stone'] & ~C['green'], 'w_rocks': lambda C: C['stone'] & ~C['green'], 'w_ivy': lambda C: C['green'],
              'w_knock': lambda C: C['iron'] | C['grey'], 'w_door': lambda C: ~C['green'] & ~C['stone'] | C['iron'], 'w_frames': lambda C: ~C['green'], **{s: sailc for s in sails}}
-    run('mill', 'w_', mviews, rules, mglow, Gd, low, cams, rig, pose_draw=pose_mill)
+    extra = [n for n in Gd if n.startswith('w_board')] + ['w_deck', 'w_rail', 'w_joists', 'w_axle']
+    ids, mnames, msrc = run('mill', 'w_', mviews, rules, mglow, Gd, low, cams, rig, pose_draw=pose_mill, skip=extra)
+    paint_extra(Gd, R, V.make_proj(cams['mill']), pose_mill, ids, mnames, msrc)
     views_img(Gd, cams, ME + 'out/dense_views.png', pose_mill)
     np.savez(ME + 'out/dense_painted.npz', **{n + '_' + k: g[k] for n, g in Gd.items() for k in ('v', 'n', 'col', 'glow')})
     # flame colours for the torch's light (core -> tip), read from the drawn flames above the brazier
@@ -193,6 +195,69 @@ def main():
     pal['ground'] = V.masks()[2][1240, 30].tolist()
     print('flame colours (dark -> bright)', {k: np.round(v).astype(int).tolist() for k, v in pal.items()})
     json.dump(pal, open(ME + 'out/palettes.json', 'w'), indent=1)
+def tri_wave(x):
+    """0..1..0 every 2 units (mirrored repeats, so a repeated drawing has no seams)"""
+    f = np.mod(x, 2.0); return np.where(f < 1, f, 2 - f)
+def paint_extra(Gd, R, proj, pose, ids, names, src):
+    """The upgrade's parts (not in the drawing) are painted by laying each of their dense points onto a drawn surface of the same
+    material and reading the drawing there (no invented texture):
+      sail boards -> their own sail's drawn timber: the board is three planks running out from the sail, each read along one of the
+                     drawn long rails / the spar (the drawing's own wood grain and shading), from the sail's wood pixels only
+      balcony deck -> the drawn timber band: the band's front (+-22.5 deg, mirrored repeats round the ring) laid along the deck's
+                     circumference, its height repeated in three mirrored rows across the deck's 0.8 m (ring planks)
+      rail, posts, joists, windshaft -> the drawn band read along each beam's length (grain along the beam)"""
+    rgb = V.masks()[0]; m = V.masks()[1]['mill']; C, _ = classes(rgb); reg = V.REG['mill']
+    hub = np.array(R['hub'], np.float64); bR, bY, bH = R['bandR'], R['bandY'], R['bandH']; yb0, yb1 = bY - bH / 2 + .025, bY + bH / 2 - .025
+    arc = bR * np.pi / 4                                    # length of the band's drawn front used per repeat (45 deg)
+    def band_pt(along, across):
+        """a point on the drawn band: along (m, mirrored every arc), across 0..1 (bottom..top of the band)"""
+        a = np.radians(-22.5) + tri_wave(along / arc) * np.radians(45); y = yb0 + np.clip(across, 0, 1) * (yb1 - yb0)
+        return np.stack([bR * np.sin(a), y, bR * np.cos(a)], 1)
+    def sample_at(img, P3):
+        u, v, _ = proj(P3.astype(F32)); return sample(img, u, v)
+    band = src['w_band']
+    def beam_paint(p, segs, hw):
+        """grain along the nearest of segs [(a, b)]; across = the offset from the beam's middle line (two directions mixed)"""
+        p = np.asarray(p, np.float64); best = np.full(len(p), np.inf); L = np.zeros(len(p)); X = np.zeros(len(p))
+        for si, (a, b) in enumerate(segs):
+            a = np.asarray(a, np.float64); b = np.asarray(b, np.float64); d = b - a; ln = np.linalg.norm(d); d /= ln
+            t = np.clip((p - a) @ d, 0, ln); q = p - (a + np.outer(t, d)); dist = np.linalg.norm(q, axis=1)
+            e1 = np.cross(d, [0, 1., 0]) if abs(d[1]) < .9 else np.array([1., 0, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(d, e1)
+            x = .5 + ((q @ e1) + (q @ e2)) / (4 * hw); sel = dist < best; best[sel] = dist[sel]; L[sel] = t[sel] + .37 * si; X[sel] = x[sel]
+        return band_pt(L, X)
+    B = R['balcony']; BA = R['balc']; N = R['N']; angs = np.radians(R['ph']) + 2 * np.pi * np.arange(N) / N
+    for n in [k for k in Gd if k.startswith('w_board')] + ['w_deck', 'w_rail', 'w_joists', 'w_axle']:
+        g = Gd[n]; p = np.asarray(g['v'], np.float64)
+        if n.startswith('w_board'):
+            k = int(n[-1]); a = R['gameAng'][k]; Mz = S.rot_z(a)                 # model -> this sail's own frame
+            q = (p - hub) @ Mz.T; bd = R['board']; w = bd['w']; z0, z1 = bd['z0'], bd['z0'] + bd['d']
+            j = np.clip(np.floor((q[:, 0] + w / 2) / (w / 3)), 0, 2).astype(int); uu = np.mod(q[:, 0] + w / 2, w / 3) / (w / 3)
+            xr = np.array([-R['sailW'] / 2, 0, R['sailW'] / 2])[j] + (uu - .5) * .06
+            yr = R['sailIn'] + .06 + np.clip((q[:, 2] - z0) / (z1 - z0), 0, 1) * (R['sailR'] - R['sailIn'] - .12)
+            flat = np.stack([xr, yr, np.full(len(q), .045)], 1) @ S.rot_z(-a).T + hub   # on the sail's drawn face, back in the model frame
+            flat, _ = pose(n.replace('board', 'sail'), flat.astype(F32), np.zeros_like(flat, F32))
+            i = names.index('w_sail%d' % k); sel = ndi.binary_erosion(ids == i) & C['wood'] & m
+            if 'img' not in R.setdefault('_srcw', {}).get(k, {}): R['_srcw'][k] = {'img': bleed_reg(rgb, sel, reg)}
+            col = sample_at(R['_srcw'][k]['img'], np.asarray(flat, np.float64))
+        elif n == 'w_deck':
+            rho = np.hypot(p[:, 0], p[:, 2]); th = np.arctan2(p[:, 0], p[:, 2])
+            across = tri_wave((rho - B['rIn']) / (B['flat'] - B['rIn']) * 3)  # three ring planks across the deck
+            col = sample_at(band, band_pt(th * (B['rIn'] + B['flat']) / 2, across))
+        elif n == 'w_rail':
+            ry = B['top'] - BA['rail_t'] / 2; rr = B['rr']
+            ring = [((rr * np.sin(a0), ry, rr * np.cos(a0)), (rr * np.sin(a1), ry, rr * np.cos(a1))) for a0, a1 in zip(angs, np.roll(angs, -1))]
+            posts = [((rr * np.sin(a0), B['y1'], rr * np.cos(a0)), (rr * np.sin(a0), B['top'], rr * np.cos(a0))) for a0 in angs]
+            col = sample_at(band, beam_paint(p, ring + posts, BA['post'] / 2))
+        elif n == 'w_joists':
+            segs = []
+            for a0 in np.radians(R['joistAng']):
+                o = np.array([np.sin(a0), 0, np.cos(a0)]); segs.append((o * 1.2 + [0, B['y0'] - BA['joist_h'] / 2, 0], o * B['flat'] + [0, B['y0'] - BA['joist_h'] / 2, 0]))
+            col = sample_at(band, beam_paint(p, segs, BA['joist_w'] / 2))
+        else:
+            col = sample_at(band, beam_paint(p, [((0, hub[1], 1.0), (0, hub[1], hub[2]))], .11))
+        g['col'] = np.clip(col, 0, 255).astype(np.uint8); g['glow'] = np.zeros(len(p), F32); g['seen'] = np.ones(len(p), bool)
+        print('%-12s painted from the drawn %s' % (n, 'sail timber' if n.startswith('w_board') else 'timber band'), flush=True)
+    R.pop('_srcw', None)
 def views_img(Gd, cams, path, pose):
     rgb = V.masks()[0]; rows = []
     for obj, pre in (('fence', 'f_'), ('sign', 's_'), ('mush', 'm_'), ('torch', 't_'), ('mill', 'w_')):
