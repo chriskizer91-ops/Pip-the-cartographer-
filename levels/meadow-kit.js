@@ -196,12 +196,30 @@ const MEADOWKIT = (() => {
     let spots = PLANTS.scatter(L, rules, { route });
     if (tweak) spots = spots.map(tweak).filter(Boolean);
     spots = spots.concat(extra);
-    const trees = floraTrees(spots.filter(sp => FLORA[sp.shape])), pl = PLANTS.build(L, spots.filter(sp => !FLORA[sp.shape]));
-    for (const sp of spots) if (FLORA[sp.shape]) pl.counts[sp.shape] = (pl.counts[sp.shape] || 0) + 1;
-    return { ...pl, meshes: pl.meshes.concat(trees.meshes), solids: pl.solids.concat(trees.solids), tris: pl.tris + trees.tris };
+    const trees = floraTrees(spots.filter(sp => FLORA[sp.shape])), reals = realInstances(spots.filter(sp => REALS[sp.shape])), pl = PLANTS.build(L, spots.filter(sp => !FLORA[sp.shape] && !REALS[sp.shape]));
+    for (const sp of spots) if (FLORA[sp.shape] || REALS[sp.shape]) pl.counts[sp.shape] = (pl.counts[sp.shape] || 0) + 1;
+    return { ...pl, meshes: pl.meshes.concat(trees.meshes, reals.meshes), solids: pl.solids.concat(trees.solids, reals.solids), tris: pl.tris + trees.tris + reals.tris };
   }
-  // the breeze for the Flora trees (and their impostors have none: they are far away)
-  function sway(t) { for (const m of floraMats) m.userData.u.uTime.value = t; }
+  /* real models used by the dozen, drawn as instanced batches: one batch per mesh of the model, every copy's matrix
+     is its spot times that mesh's place in the model. The template model is kept (not drawn) and its own anim runs
+     every frame, which drives the shared materials' sway. */
+  const REALS = { willow: ['makeWillow', 1], cattails: ['makeCattails', 1], lilypad: ['makeLilyPad', 1], turnips: ['makeTurnipPatch', 1], haystack: ['makeHaystack', 1], driftwood: ['makeDriftwood', 1] };
+  const templates = [];
+  function realInstances(spots) {
+    const meshes = [], solids = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), sc = new V3(), mm = new THREE.Matrix4(); let tris = 0;
+    for (const kind of Object.keys(REALS)) {
+      const list = spots.filter(sp => sp.shape === kind); if (!list.length) continue;
+      const [mk, k] = REALS[kind], tpl = M()[mk](); tpl.updateMatrixWorld(true); templates.push(tpl);
+      tpl.traverse(c => { if (!c.isMesh) return; const inst = new THREE.InstancedMesh(c.geometry, c.material, list.length);
+        list.forEach((sp, j) => inst.setMatrixAt(j, mm.multiplyMatrices(m4.compose(v.set(sp.x, sp.y, sp.z), q.setFromEuler(e.set(0, sp.rot, 0)), sc.setScalar(sp.s * k)), c.matrixWorld)));
+        inst.computeBoundingSphere(); meshes.push(inst); });
+      for (const sp of list) if (sp.solid) solids.push([sp.x, sp.z, sp.solid * sp.s]);
+      tris += (tpl.userData.tris || 0) * list.length;
+    }
+    return { meshes, solids, tris };
+  }
+  // the breeze for the Flora trees and the real plant batches (impostors have none: they are far away)
+  function sway(t, dt = 1 / 60) { for (const m of floraMats) m.userData.u.uTime.value = t; for (const tp of templates) tp.userData.anim?.(tp, t, false, dt); }
 
   /* ---------------- populating a level: coins, items, chests, foes, signs, mushrooms, torches, fences, characters ----------------
      Everything goes into the room object LAND.room returned (R.items, R.chests, R.foes, R.signs, R.bounces), so
@@ -234,7 +252,10 @@ const MEADOWKIT = (() => {
   }
   // the real models in their place: the Mosslug as a foe play.js can run (its hit flash goes through the model's own setFlash)
   ROOM.FOES.mosslug ||= { name: 'Mosslug', make: () => M().makeMosslug(), scale: 1, reach: 1.4 };
-  const FINDS = { thistle_shield: 'makeThistleShield', star_compass: 'makeStarCompass', ember_acorn: 'makeEmberAcorn', gale_feather: 'makeGaleFeather', glowcap_lantern: 'makeGlowcapLantern' };
+  ROOM.FOES.pondskater ||= { name: 'Pondskater', make: () => M().makePondskater(), scale: 1, reach: 1.4 };
+  const FINDS = { thistle_shield: 'makeThistleShield', star_compass: 'makeStarCompass', ember_acorn: 'makeEmberAcorn', gale_feather: 'makeGaleFeather', glowcap_lantern: 'makeGlowcapLantern',
+    spyglass: 'makeSpyglass', map_fragment: 'makeMapCorner' };
+  Object.assign(PIECES.ITEMS, { spyglass: "Surveyor's Spyglass", map_fragment: 'map fragment' });       // the names play.js shows when Pip finds them
   // static props (signposts, fences) all share one material kind: merge them into a single mesh, one draw
   function mergeStatic(objs) {
     const byMat = new Map();
@@ -287,14 +308,26 @@ const MEADOWKIT = (() => {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.6)), span = len / n, rot = -Math.atan2(z1 - z0, x1 - x0);
       for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, m = M().makeFence({ span }); m.position.set(x, surf(x, z), z); m.rotation.y = rot; statics.push(m); }
     }
-    for (const m of mergeStatic(statics)) g.add(m);
     for (const bo of spec.bounces || []) { const m = M().makeBounceMushroom(), yy = surf(bo.x, bo.z); m.position.set(bo.x, yy, bo.z); m.scale.setScalar(bo.s || 1); g.add(m);
       const e = { m, x: bo.x, z: bo.z, y: yy + (bo.top ?? 0), t: 0 }; R.bounces.push(e); out.mushrooms.push(e); out.anims.push(m); }
     for (const [x, z, yy] of spec.torches || []) { const m = M().makeTorch(); m.position.set(x, yy ?? surf(x, z), z); g.add(m); out.anims.push(m); R.solids.push([x, z, .25]); }
     for (const n of spec.npcs || []) {
-      const m = n.look === 'badger' ? M().makeBramble() : standIn(n.look); m.position.set(n.x, y(n), n.z); m.rotation.y = (n.face || 0) * Math.PI / 180; g.add(m); R.solids.push([n.x, n.z, .7]);
-      out.npcs.push({ ...n, m, i: 0, said: -99, rot0: m.rotation.y, near: false });
+      const m = n.look === 'badger' ? M().makeBramble() : n.look === 'owl' ? M().makeAuntVellum() : n.look === 'frog' ? M().makeFennimore() : standIn(n.look); m.position.set(n.x, y(n), n.z); m.rotation.y = (n.face || 0) * Math.PI / 180; g.add(m); R.solids.push([n.x, n.z, .7]);
+      const np = { ...n, m, i: 0, said: -99, rot0: m.rotation.y, near: false };
+      if (n.gives) { const it = item(n.gives.k, n.x + Math.sin(m.rotation.y) * 1.6, n.z + Math.cos(m.rotation.y) * 1.6, y(n)); it.m.visible = false; np.givesItem = it; }   // handed over after a line
+      out.npcs.push(np);
     }
+    // the real props: placed models (k = the maker's name). Still ones are merged into one draw per material.
+    for (const pr of spec.props || []) {
+      const m = M()[pr.k](pr.opts); m.position.set(pr.x, pr.y ?? surf(pr.x, pr.z), pr.z); m.rotation.y = (pr.rot || 0) * Math.PI / 180;
+      if (pr.s) Array.isArray(pr.s) ? m.scale.set(...pr.s) : m.scale.setScalar(pr.s);
+      if (pr.setup) pr.setup(m);
+      if (pr.solid) R.solids.push([pr.x, pr.z, pr.solid]);
+      if (pr.still) { m.userData.anim?.(m, 0, false, 0); statics.push(m); } else { g.add(m); if (m.userData.anim) out.anims.push(m); }
+      if (pr.name) out[pr.name] = m;
+    }
+    for (const m of mergeStatic(statics.splice(0))) g.add(m);
+    out.notes = (spec.notes || []).map(n => ({ ...n, said: false }));
     for (let k = 0; k < 3; k++) { const r = M().makeSparkleRing(); r.visible = false; r.userData.y0 = 0; g.add(r); out.sparks.push(r); }   // the pick-up sparkle
     return out;
   }
@@ -321,11 +354,14 @@ const MEADOWKIT = (() => {
       n.m.rotation.y += Math.atan2(Math.sin(want - n.m.rotation.y), Math.cos(want - n.m.rotation.y)) * .08;
       if (d < 7 && !n.near) { n.near = true; u.play?.('wave'); }
       if (d > 9 && n.near) { n.near = false; u.play?.('idle'); }
-      if (d < 2.8 && t - n.said > 6) { say(n.name + ': ' + n.lines[n.i % n.lines.length]); n.i++; n.said = t; u.play?.('talk'); n.talkT = t; }
+      if (d < 2.8 && t - n.said > 6) { const k = n.i % n.lines.length; say(n.name + ': ' + n.lines[k]); n.i++; n.said = t; u.play?.('talk'); n.talkT = t;
+        if (n.givesItem && n.gives.after === k && !n.givesItem.m.visible && !n.givesItem.got) { n.givesItem.m.visible = true; u.play?.('give'); n.talkT = t + 1.5; } }
       if (n.talkT !== undefined && t - n.talkT > 4) { n.talkT = undefined; u.play?.('idle'); }
       if (d > 5) n.said = Math.min(n.said, t - 6);
       u.anim(n.m, t, false, dt);
     }
+    for (const nt of P.notes) { const d = Math.hypot(p.x - nt.x, p.z - nt.z), level = nt.y === undefined || Math.abs(W.py - nt.y) < 2.5, ok = !nt.when || nt.when();
+      if (d < (nt.r || 2.2) && level && ok && !nt.said) { nt.said = true; say(nt.text); } else if (d > (nt.r || 2.2) + 3) nt.said = false; }
   }
 
   /* ---------------- the Flora trees, instanced (one draw per kind for the whole level) ----------------

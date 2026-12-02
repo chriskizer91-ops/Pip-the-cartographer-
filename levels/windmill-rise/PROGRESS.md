@@ -211,3 +211,25 @@ Clover Hill museum's zone 4 method for big distant forests.
 290,000 triangles, 34 to 68 draws. Pictures (game next to the viewer): `screens/real-cmp-bramble.png`,
 `real-cmp-chest.png` (opening, 4 frames), `real-cmp-coin.png` (next to his star coin picture: the coin is
 not in the viewer), `real-cmp-trees.png`, and `real-postcard.png`.
+
+## Real models, batch 2 (Dec 2, 2026)
+
+Merged `origin/main` (the model builder's Homestead, Lake, survey kit and windmill upgrade) and exported their makers in
+`levels/build.py` (asked for by Christopher). What changed in the level:
+
+- **The windmill** is the real 22 m model at its own size, on the top terrace. Its balcony ring (5.6 to 8.3 m out, 7.6 m up) is
+  the floor of the old gallery; the inside is solid. The hoist (still a stand-in lift by the door) goes up to the balcony.
+- **The sail ride works**: the four sail boards are floors. Jump onto one from the balcony and it carries Pip up and round to
+  20 m above the yard (tested: 32 m to 43.5 m, he stays on). Three coins hang over the top of the turn.
+- **Homestead**: the real map cottage (door opens when Pip comes up to it), laundry line, three scarecrows that really point at the
+  dig spot, stone well, four haystacks, wheelbarrow, turnip beds (the real patch model, instanced).
+- **Drawbridge**: two real drawbridge decks (1.5 times, 8.4 m each), raised on the piers; the piers are now 76 to 92. The conch post
+  stands where the horn will be blown.
+- **Survey**: the three brass pins are the real survey pins; each plays its "plant" when Pip reaches it. A rolled map and a note
+  from the teacher on the balcony ("North, to finish the last sheet").
+- **Story lines (story doc section 8)**: Aunt Vellum is the real model and hands over the Surveyor's Spyglass after her second line
+  (first line unchanged). Bramble says "Morning" and "The bridge went up while I was out on my rounds. Somebody find that horn!".
+- Real willows and cattails by the creek and the duck pond.
+
+Numbers: route 85.9 s (was 87.7), traps unchanged (the far bank on purpose, 1,648 + 6), phone 22 to 88 draws and 150k to 260k
+triangles, whole-level top view 118 draws.

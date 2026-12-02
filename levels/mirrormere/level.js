@@ -30,7 +30,7 @@ const LEVEL = (() => {
   const SHALLOWS = [[22, 166], [64, 170], [84, 204], [76, 222], [24, 212]];    // the lily shallows (wade)
   const MARSH = [[172, 110], [204, 108], [228, 124], [230, 170], [204, 182], [176, 172], [170, 140]];
   const ISLE = { x: 92, z: 84, rx: 18, rz: 14 };                               // Willow Isle
-  const BELFRY = { x: 71, z: 133, y: SHORE, w: 10, h: 34, islet: { x0: 62, x1: 80, z0: 124, z1: 142 } };   // Christopher: bigger (Dec 1)
+  const BELFRY = { x: 71, z: 133, y: SHORE, s: 2.8, hx: 6.6, hz: 5.3, room: 4.6, floor: 7, islet: { x0: 62, x1: 80, z0: 124, z1: 142 } };   // the real belfry at 2.8 times (34 m to the finial); hx/hz its walls, room the bell room's half-width, floor its height in the model   // Christopher: bigger (Dec 1)
   const SPIT = { x0: 6, x1: 30, z0: 98, z1: 110 };                              // Heron Point
   const LADDER = { x0: 6, x1: 24, z0: 20, z1: 44, n: 8 };                       // the fish ladder: 8 steps of 1.8 m, 3 m deep
   const LANDING = { x0: 6, x1: 26, z0: 4, z1: 20 };                             // top of the ladder (the way north)
@@ -42,7 +42,7 @@ const LEVEL = (() => {
   const RAFTS = [{ a: [148.5, 102.5], b: [111.5, 84.5] }, { a: [72.5, 84.5], b: [31.5, 104.5] }, { a: [150.5, 139.5], b: [81.5, 133.5] }];
   const BUOYS = [[27, 57], [156, 111], [104, 208]];                              // sounding buoys = the survey pins, 2 x 2 floats
   const STONES = [[60, 146], [57, 150], [55, 154], [53, 158], [51, 162], [49, 166]];   // rise during the flip
-  const FROG = { x: 46, z: 196 }, HERON = { x: 13, z: 101 }, BELL = { x: 77, z: 125 };
+  const FROG = { x: 46, z: 196 }, HERON = { x: 13, z: 101 }, BELL = { x: 80, z: 121.5, reach: 3.2 };   // BELL: the bell buoy, off the islet's north-east corner
   const START = { x: 236, z: 147, face: 270 };
   const RAMPS = [[[200.5, 24], [200.5, 54], HIGH, q(base(200.5, 54))]];       // rim walk down to the north-east meadow
   const PATHS = [[[236, 150], [236, 200], [220, 232], [160, 236], [110, 232], [88, 226]], [[14, 46], [14, 200]], [[20, 106], [14, 112]],
@@ -97,14 +97,14 @@ const LEVEL = (() => {
   });
   for (const [bx, bz] of BUOYS) for (let z = bz - 1; z < bz + 1; z++) for (let x = bx - 1; x < bx + 1; x++) { const i = I(x, z); setDeck(i, WATER + .5); SKIP[i] = 1; }
   for (const [sx, sz] of STONES) for (let z = sz - 1; z < sz + 1; z++) for (let x = sx - 1; x < sx + 1; x++) SKIP[I(x, z)] = 1;
-  const towerSq = (cx, cz) => Math.abs(cx - BELFRY.x) < BELFRY.w / 2 && Math.abs(cz - BELFRY.z) < BELFRY.w / 2;
+  const towerSq = (cx, cz) => Math.abs(cx - BELFRY.x) < BELFRY.hx && Math.abs(cz - BELFRY.z) < BELFRY.hz;
+  const roomSq = (cx, cz) => Math.abs(cx - BELFRY.x) < BELFRY.room && Math.abs(cz - BELFRY.z) < BELFRY.room;   // the bell room (and the row by the stair)
   LAND.block(L, towerSq);
   LAND.block(L, (cx, cz) => Math.abs(cx - FROG.x) < 1.6 && Math.abs(cz - FROG.z) < 1.6);
-  LAND.block(L, (cx, cz) => Math.abs(cx - HERON.x) < 1 && Math.abs(cz - HERON.z) < 1);
-  LAND.block(L, (cx, cz) => Math.abs(cx - BELL.x) < 1 && Math.abs(cz - BELL.z) < 1);
+  LAND.block(L, (cx, cz) => Math.abs(cx - HERON.x) < 1.6 && Math.abs(cz - HERON.z) < 1.6);
   // the stair inside the belfry (a lift at its door, working only during the flip) and the top room
   const stairLow = G[I(70, 126)];
-  const stair = LAND.lift(L, { x0: 70, x1: 72, z0: 126, z1: 128, low: stairLow, high: stairLow + BELFRY.h - 4, speed: 6 });
+  const stair = LAND.lift(L, { x0: 70, x1: 72, z0: 126, z1: 128, low: stairLow, high: BELFRY.y + BELFRY.floor * BELFRY.s, speed: 6 });   // up to the bell room
 
   /* ---------------- no dead ends, with the rafts ----------------
      The same check as LAND.traps, plus the raft lanes: the squares beside each end of a lane join the squares
@@ -145,21 +145,23 @@ const LEVEL = (() => {
   const ride = { get state() { return RAFTS.some(r => r.carried && r.at !== 'go') ? 'top' : 'down'; } };
   let flip = 0, sunk = null, whole = null, isleChest = null;
   const stoneSq = []; for (const [sx, sz] of STONES) for (let z = sz - 1; z < sz + 1; z++) for (let x = sx - 1; x < sx + 1; x++) stoneSq.push(I(x, z));
-  const topSq = []; each((x, z, cx, cz, i) => { if (towerSq(cx, cz)) topSq.push(i); });
+  const topSq = []; each((x, z, cx, cz, i) => { if (roomSq(cx, cz)) topSq.push(i); });
   function setFlip(on) {
     for (const i of stoneSq) { WALK[i] = on ? WATER + .6 : WATER; DECK[i] = on ? 1 : 0; }
     for (const i of topSq) WALK[i] = on ? stair.high : LAND.BLOCK;
-    if (sunk) { sunk.visible = !on; whole.visible = on; stones.visible = on; }
+    if (sunk) { sunk.visible = !on; whole.visible = on; stones.visible = on; if (on) whole.userData.play('ring'); }
     if (pop) { pop.chests[1].m.visible = on && !pop.chests[1].opened; const sh = pop.items[0]; if (!sh.got) sh.m.visible = on; }   // the isle's chest and the Thistle Shield exist only in the flip
   }
-  let stones = null;
+  let stones = null, buoy = null;
+  const RAFT_SY = 2.15, RAFT_BASE = RAFT_Y - .557 * RAFT_SY;                                     // the real log raft, deepened so it sits in the water
   function update(dt, Wd) {
     if (!Wd) return;
     const p = Wd.pip.position;
     // the bell: an attack within reach rings it
-    if (!flip && Wd.pip.userData.act === 'attack' && Math.hypot(p.x - BELL.x - .5, p.z - BELL.z - .5) < 2.6) { flip = 25; setFlip(true); }
+    if (!flip && Wd.pip.userData.act === 'attack' && Math.hypot(p.x - BELL.x, p.z - BELL.z) < BELL.reach) { flip = 25; buoy?.userData.play('ring'); setFlip(true); }
+    const t = LAND.TIME.value; for (const m of [sunk, whole, buoy]) m?.userData.anim(m, t, false, dt);
     if (flip) { flip = Math.max(0, flip - dt);
-      if (!flip) { const up = Wd.py > stairLow + 2 && Math.abs(p.x - BELFRY.x) < BELFRY.w / 2 + 1 && Math.abs(p.z - BELFRY.z) < BELFRY.w / 2 + 1; setFlip(false);
+      if (!flip) { const up = Wd.py > stairLow + 2 && Math.abs(p.x - BELFRY.x) < BELFRY.hx + 1 && Math.abs(p.z - BELFRY.z) < BELFRY.hz + 1.5; setFlip(false);
         if (up) { p.set(74.5, 0, 126.5); Wd.py = surf(74.5, 126.5); p.y = Wd.py; Wd.air = false; Wd.vy = 0; } } }
     if (!flip) stair.t = 0;                                                                    // the stair only works during the flip
     LAND.update(L, dt, Wd);
@@ -180,7 +182,7 @@ const LEVEL = (() => {
         if (r.carried && !Wd.pop) { p.x += x1 - x0; p.z += z1 - z0; Wd.target = null; }
         if (r.s === 0 || r.s === r.len) { r.at = r.to; r.ready = !r.carried; }
       }
-      if (r.mesh) { const [cx, cz] = raftPos(r); r.mesh.position.set(cx, RAFT_Y, cz); }
+      if (r.mesh) { const [cx, cz] = raftPos(r); r.mesh.position.set(cx, RAFT_BASE, cz); }
     }
   }
 
@@ -188,22 +190,22 @@ const LEVEL = (() => {
   function pieces() {
     const P = [], C = [], K = WETKIT, MK = MEADOWKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
     const decks = [], dposts = [];
-    each((x, z, cx, cz, i) => { if (DECK[i] && !WADE[i] && !SKIP[i]) { decks.push([x, z, WALK[i]]); if ((x + z * 3) % 5 === 0 && WET[i]) dposts.push([cx, cz, WALK[i]]); } });
+    const realDeck = (cx, cz) => inR(cx, cz, JETTY) || inR(cx, cz, JETTY2) || lineDist(cx, cz, BOARDWALK) < 1.3;   // drawn by the real jetty and boardwalk
+    each((x, z, cx, cz, i) => { if (DECK[i] && !WADE[i] && !SKIP[i] && !realDeck(cx, cz)) { decks.push([x, z, WALK[i]]); if ((x + z * 3) % 5 === 0 && WET[i]) dposts.push([cx, cz, WALK[i]]); } });
     K.planks(P, C, decks); K.posts(P, C, dposts, 2.4);
     K.weir(P, C, CREST.x0, CREST.x1, CREST.z0, CREST.z1, HIGH + .4);
     const steps = []; for (let s = 1; s <= LADDER.n; s++) steps.push([LADDER.x1 - 4, LADDER.z1 - s * 3, LADDER.x1, LADDER.z1 - s * 3 + 3, SHORE + s * (HIGH - SHORE) / LADDER.n]);
     K.ladderPools(P, C, steps);
-    for (let k = 0; k < 40; k++) { const x = 26 + h1(k, 3) * 52, z = 172 + h1(3, k) * 42; if (inPoly(x, z, SHALLOWS) && Math.hypot(x - FROG.x, z - FROG.z) > 5) K.lilyPad(P, C, x, WATER + .02, z, .6 + h1(k, k) * .6); }
-    K.frogStone(P, C, FROG.x, WATER, FROG.z);
-    K.heron(P, C, HERON.x, gAt(HERON.x, HERON.z), HERON.z);
     for (const [x, z] of BUOYS) K.buoy(P, C, x, WATER + .5, z);
-    K.bell(P, C, BELL.x + .5, gAt(BELL.x, BELL.z), BELL.z + .5);
     return K.mesh(P, C);
   }
   function movers() {
     const out = [];
-    for (const r of RAFTS) { r.mesh = WETKIT.raft(); const [cx, cz] = raftPos(r); r.mesh.position.set(cx, RAFT_Y, cz); out.push(r.mesh); }
-    sunk = WETKIT.belfryLeaning(BELFRY); whole = WETKIT.belfryWhole(BELFRY); whole.visible = false; out.push(sunk, whole);
+    for (const r of RAFTS) { r.mesh = MODELS.makeLogRaft(); r.mesh.scale.set(1.08, RAFT_SY, 1.08); const [cx, cz] = raftPos(r); r.mesh.position.set(cx, RAFT_BASE, cz); out.push(r.mesh); }
+    // the real belfry: the sunk one (its water line on the mere) and the whole one (on the islet, its door to the stair), turned to face south
+    sunk = MODELS.makeSunkenBelfry({ state: 'sunk' }); sunk.scale.setScalar(BELFRY.s); sunk.position.set(BELFRY.x, WATER - sunk.userData.water * BELFRY.s, BELFRY.z); sunk.rotation.y = Math.PI;
+    whole = MODELS.makeSunkenBelfry({ state: 'whole' }); whole.scale.setScalar(BELFRY.s); whole.position.set(BELFRY.x, BELFRY.y, BELFRY.z); whole.rotation.y = Math.PI; whole.visible = false;
+    buoy = MODELS.makeBellBuoy(); buoy.scale.setScalar(1.3); buoy.position.set(BELL.x, WATER, BELL.z); out.push(sunk, whole, buoy);
     const S = [], SC = []; for (const [sx, sz] of STONES) LAND.boxTo(S, SC, sx - 1, WATER - 1, sz - 1, sx + 1, WATER + .6, sz + 1, 0xa8a090); stones = WETKIT.mesh(S, SC); stones.visible = false; out.push(stones);
     return out;
   }
@@ -216,7 +218,7 @@ const LEVEL = (() => {
     { shape: 'oak', every: 11, size: [.85, 1.3], solid: .45, p: f => soft(f) && f.water > 9 && f.path > 4 && f.h < 12 ? .3 : 0 },
     { shape: 'pine', every: 9, size: [.8, 1.3], solid: .35, p: f => soft(f) && f.h >= 17 && f.path > 3 ? .35 : 0 },   // pines on the rim
     { shape: 'birch', every: 14, size: [.8, 1.2], solid: .3, p: f => soft(f) && f.water > 5 && f.path > 3 ? .15 : 0 },
-    { shape: 'reeds', every: 1.5, size: [.8, 1.3], p: f => (soft(f) || f.k === KIND.beach) && f.water < 2.5 ? .5 : 0 },
+    { shape: 'cattails', every: 2, size: [.8, 1.2], p: f => (soft(f) || f.k === KIND.beach) && f.water < 2.5 ? .5 : 0 },   // the real cattails
     { shape: 'tallgrass', every: 1.4, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.water < 7 ? .35 : .06 },
     { shape: 'tuft', every: 1.7, size: [.8, 1.4], p: f => soft(f) ? .4 : f.k === KIND.beach ? .1 : 0 },
     { shape: 'flowers', every: 2.6, size: [.8, 1.2], p: f => soft(f) && f.water > 6 ? .2 : 0 },
@@ -228,6 +230,7 @@ const LEVEL = (() => {
   const docks = RAFTS.flatMap(r => [r.a, r.b]).concat([[BELL.x, BELL.z], [70.5, 126.5]]);
   const tweak = sp => sp.solid && (isleE(sp.x, sp.z) < 1.1 || docks.some(([x, z]) => Math.hypot(sp.x - x, sp.z - z) < 5)) ? null : sp;   // keep the isle and the docks clear
   const GREAT = { shape: 'willow', x: 94, y: G[I(94, 78)], z: 78, rot: 1, s: 1.6, solid: .7 };       // the great willow
+  const LILIES = []; for (let k = 0; k < 40; k++) { const x = 26 + h1(k, 3) * 52, z = 172 + h1(3, k) * 42; if (inPoly(x, z, SHALLOWS) && Math.hypot(x - FROG.x, z - FROG.z) > 5) LILIES.push({ shape: 'lilypad', x, y: WATER + .02, z, rot: h1(k, 7) * 6.28, s: (.6 + h1(k, k) * .6) / .467 }); }
   /* ---------------- who and what is here (populate) ----------------
      Coins along the boardwalk and jetty, over the raft lanes (picked up as you ride), on the isles, the buoys, the
      fish ladder steps, the weir walk and the rim. Chests: the weir landing; Willow Isle's (only during the flip,
@@ -258,10 +261,24 @@ const LEVEL = (() => {
       { k: 'thornbug', x: 196, z: 66, patrol: [190, 60, 14, 12] }, { k: 'thornbug', x: 220, z: 89, patrol: [214, 84, 12, 10] },
       { k: 'thornbug', x: 135, z: 232, patrol: [128, 228, 14, 8] }, { k: 'thornbug', x: 14, z: 67, patrol: [8, 60, 12, 14] },
       { k: 'thornbug', x: 148, z: 13, patrol: [140, 8, 16, 10] },
-      { k: 'mosslug', x: 181, z: 89, patrol: [176, 84, 10, 10] }, { k: 'mosslug', x: 219, z: 230, patrol: [214, 226, 10, 8] }
+      { k: 'mosslug', x: 181, z: 89, patrol: [176, 84, 10, 10] }, { k: 'mosslug', x: 219, z: 230, patrol: [214, 226, 10, 8] },
+      { k: 'pondskater', x: 128, z: 112, patrol: [118, 106, 20, 12] }, { k: 'pondskater', x: 48, z: 112, patrol: [40, 104, 16, 16] }   // skating the open mere, by the raft lanes
     ],
     signs: SIGNS,
     torches: [[171, 100.4, DECK_Y], [24.5, 12], [79.5, 125]],
+    // the real wetland pieces: the jetties and boardwalk (sections laid along the decks), mooring posts, the heron and frog statues
+    props: [
+      ...[153, 159, 165, 171].map(x => ({ k: 'makeJetty', x, z: 102.5, y: DECK_Y - 1.716, rot: 90, s: [1.93, 1, 1.058], still: true })),
+      ...[154.67, 160, 165.33].map(x => ({ k: 'makeJetty', x, z: 139.5, y: DECK_Y - 1.716, rot: 90, s: [1.16, 1, .94], still: true })),
+      ...BOARDWALK.slice(1).flatMap((b, k) => { const a = BOARDWALK[k], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / 4), rot = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI;
+        return Array.from({ length: n }, (_, j) => { const t = (j + .5) / n; return { k: 'makeBoardwalk', x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, y: DECK_Y - 1.249, rot, s: [2.1, 1, len / n / 4], still: true }; }); }),
+      ...[[149.3, 99.4], [149.3, 105.6], [151, 137.4], [83.6, 131.2], [30.5, 102.2], [74.5, 82.4]].map(([x, z]) => ({ k: 'makeMooringPost', x, z, y: WATER - .3, rot: 0, still: true })),
+      { k: 'makeHeronStatue', x: HERON.x, z: HERON.z, y: G[I(HERON.x, HERON.z)], rot: 90, s: 1.6, still: true },
+      { k: 'makeFrogStone', x: FROG.x, z: FROG.z, y: WATER - .2, rot: 0, s: 1.4, still: true }
+    ],
+    // the teacher's initials, scratched in the bell room (only there in the flip, as in the reflection)
+    notes: [{ x: BELFRY.x + 3, z: BELFRY.z + 2.5, y: BELFRY.y + BELFRY.floor * BELFRY.s, r: 3, when: () => flip > 0,
+      text: 'Scratched into the bell-room wall: two small initials and a tiny compass rose. Your teacher stood here once.' }],
     npcs: [{ name: 'Fennimore', look: 'frog', x: 158, z: 100.7, face: 180, lines: [
       'Ribbit! You must be the little mapmaker. Stand still on a raft and it\'ll carry you across.',
       'Wait at the far dock and the raft paddles back for you. Clever things, rafts.',
@@ -281,7 +298,7 @@ const LEVEL = (() => {
   const built = {};
   const TYPE = { name: 'Mirrormere', fog: 0xcad8e2, sky: 0xa8d4ee, tint: 0xffffff, base: 'g' };
   function build(room) {
-    const pm = pieces(), mv = movers(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: [GREAT] }); built.plants = pl;
+    const pm = pieces(), mv = movers(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: [GREAT, ...LILIES] }); built.plants = pl;
     const R = LAND.room(L, { solids: pl.solids, id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START,
       exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }], add: [pm, ...mv, ...pl.meshes], grounds: [pm] });
     R.surfAt = surf; R.isWater = isWater;                                                           // rafts are ground wherever they are
@@ -295,12 +312,12 @@ const LEVEL = (() => {
   return {
     id: 'mirrormere', name: 'Mirrormere', subtitle: 'Level 3 · detail',
     room: () => ({ level: 'mirrormere', format: 'pip-room', version: 1, id: 'mirrormere', name: 'Mirrormere', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { update(dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t); MEADOWKIT.tick(pop, Wd, t, dt); moth(dt, Wd, t);
+    update: (dt, Wd) => { update(dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); moth(dt, Wd, t);
       if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
     get built() { return built; },
     get pop() { return pop; }, POP, MOTH,
     get plants() { return built.plants; },
-    VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
+    VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, belfry: { pos: [104, 16, 96], look: [71, 14, 133], fov: 50, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, BUOYS, RAFTS, lift: ride, stair, ring: () => setFlip(true) || (flip = 25),
     surfCell: (x, z) => surf(x, z), isWater, trapAt: (x, z) => LAND.trapAt(L, x, z), trapPatches: () => LAND.trapPatches(L)
   };

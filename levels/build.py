@@ -36,7 +36,13 @@ EXPORTS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'makePip', 'pipPlay', 'ma
            'makeSignpost', 'makeFence', 'makeBounceMushroom', 'makeTorch', 'makeWindmill', 'makeFloraOak', 'makeFloraBirch', 'makeFloraPine',
            # and their materials
            'makeBrambleBakeMat', 'makeFindsMat', 'makeFindsFxMat', 'makeMosslugBakeMat', 'makeGlimmerwingMat', 'makePuffcapBakeMat', 'makeBramblehogMat',
-           'makeRootbackMat', 'makeRelicsMat', 'makeRelicsRingMat', 'makeCharmsMat', 'makeBuildsMat', 'makeBuildsFxMat']
+           'makeRootbackMat', 'makeRelicsMat', 'makeRelicsRingMat', 'makeCharmsMat', 'makeBuildsMat', 'makeBuildsFxMat',
+           # batch 2 (Homestead, Lake), the survey kit and the cove pieces the guide lets Windmill Rise and Mirrormere reuse
+           'makeMapCottage', 'makeAuntVellum', 'makeScarecrow', 'makeStoneWell', 'makeLaundryLine', 'makeTurnipPatch', 'makeHaystack',
+           'makeWheelbarrow', 'makeDrawbridge', 'makeSunkenBelfry', 'makeWillow', 'makeCattails', 'makeLilyPad', 'makeMooringPost',
+           'makeLogRaft', 'makeBellBuoy', 'makeHeronStatue', 'makeFrogStone', 'makeBoardwalk', 'makePondskater', 'makeFennimore',
+           'makeSurveyPin', 'makeSurveyTripod', 'makeMapCorner', 'makeRolledMap', 'makeInkBottle', 'makeMapBoard', 'makeSpyglass',
+           'makeJetty', 'makeConchPost', 'makeDriftwood']
 for name in EXPORTS:
     if not re.search(r'(function|const|let|class)\s+' + name + r'\b', models + m.group(0)):
         fail('could not find ' + name)

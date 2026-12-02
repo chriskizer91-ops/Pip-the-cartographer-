@@ -160,3 +160,17 @@ Retested: route **94.9 s**, 0 trap squares; Fennimore talks; the weir chest open
 bell: isle chest and shield appear, stair to 32.5 m, shield found, both hide again after 25 s; the
 Glimmerwing flees toward the hidden chest. Phone: 177,000 to 218,000 triangles, 48 to 65 draws. Pictures:
 `screens/real-phone.png` (the Mosslug, a wide view with the forest), `real-glimmerwing.png`.
+
+## Real models, batch 2 (Dec 2, 2026)
+
+- **The belfry** is the real Sunken Belfry at 2.8 times: 34 m to the finial, as Christopher asked for. The sunk one leans with its
+  water line on the mere; the whole one (window glowing) stands on the islet in the flip, door facing the stair.
+- **The bell** is now the real bell buoy, just off the islet's north-east corner: hit it and it rings, the whole belfry's bell
+  swings, and the flip starts. The stair goes to the bell room (23 m), where the Thistle Shield waits and the teacher's initials are
+  scratched in the wall (story doc section 8; only there during the flip).
+- Real log rafts (deepened so they sit in the water), jetties and boardwalk sections laid along the decks, six mooring posts, the
+  heron statue, the frog stone, lily pads in the shallows, willows (the great willow 11 m) and cattails along the water.
+- **Fennimore** is the real frog fisher on the jetty.
+- Two **Pondskaters** skate the open mere by the raft lanes.
+
+Numbers: route 94.9 s, traps 0, phone 49 to 85 draws and 180k to 235k triangles, whole-level top view 147 draws.
