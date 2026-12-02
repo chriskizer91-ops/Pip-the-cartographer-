@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
+SHARED = ('coin-art.js', 'pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 

@@ -48,7 +48,9 @@ const FINDS = (() => {
       coins(points) {
         const proto = PIECES.MAKE.coin(), src = proto.children[0];
         const inst = new THREE.InstancedMesh(src.geometry, src.material, points.length); inst.frustumCulled = false;
-        const list = points.map(([x, z, y]) => { const o = new THREE.Object3D(); o.position.set(x, at(x, z, y), z); o.userData.y0 = o.position.y; return { k: 'coin', m: o, hidden: false, got: false, noAdd: true }; });
+        const list = points.map(([x, z, y]) => { const o = new THREE.Object3D(); o.position.set(x, at(x, z, y), z); o.userData.y0 = o.position.y;
+          o.rotation.y = (x * .9 + z * .55) % (Math.PI * 2);   // each coin starts at its own turn, so a trail ripples and some faces always show
+          return { k: 'coin', m: o, hidden: false, got: false, noAdd: true }; });
         items.push(...list); add.push(inst); coinSet = { inst, list }; return list.length;
       },
       chest(x, z, o = {}) { const m = place('makeTreasureChest', x, z, o); m.visible = !o.hidden; chests.push({ m, holds: o.holds || 'coins10', hidden: !!o.hidden }); return m; },
