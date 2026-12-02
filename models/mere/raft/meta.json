@@ -1,0 +1,30 @@
+{
+ "key": "raft",
+ "label": "Log raft with pole",
+ "make": "makeLogRaft",
+ "acts": [],
+ "note": "Five lashed logs with cut, ringed ends, two rope-bound cross-sticks and a punting pole leaning back over the deck.",
+ "dense": 1859328,
+ "doc": "makeLogRaft(): five 0.56 m logs, 3.0 m long (along z, cut ends to +z) and 2.8 m across, bottoms at y = 0, centred on the origin; two cross-sticks with rope and four lashings; pieces raft (still) and pole (its own pivot at the foot: parts.pole, the level can lift it); floor = flat log tops { y 0.56, w 2.79, d 3.00 }; no one-shots",
+ "rig": {
+  "floor": {
+   "y": 0.5574,
+   "w": 2.787,
+   "d": 3.0
+  },
+  "poleFoot": [
+   0.8361,
+   0.4535,
+   1.4507
+  ],
+  "poleTip": [
+   0.8361,
+   2.0846,
+   -0.8327
+  ],
+  "poleHalf": 0.0508,
+  "w": 3.027,
+  "d": 3.0,
+  "h": 2.126
+ }
+}

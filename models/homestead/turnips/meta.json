@@ -1,0 +1,50 @@
+{
+ "key": "turnips",
+ "label": "Turnip patch",
+ "make": "makeTurnipPatch",
+ "acts": [],
+ "note": "A square stone-bordered bed of dark soil with six pink-and-cream turnips in two rows; their leaves sway lightly in the wind.",
+ "dense": 1049334,
+ "doc": "makeTurnipPatch(): 2.0 x 2.0 m bed, 0.83 m to the leaf tips, centred, facing +z; parts bed (still) and leaves (sway); userData.setWind(0..2), userData.turnips (feet); no floor; no one-shots",
+ "rig": {
+  "size": [
+   2.0,
+   0.835,
+   2.0
+  ],
+  "border": 0.221,
+  "soil": 0.161,
+  "turnips": [
+   [
+    -0.5491,
+    0.1611,
+    0.6102
+   ],
+   [
+    -0.0106,
+    0.1611,
+    0.6102
+   ],
+   [
+    0.5223,
+    0.1611,
+    0.6102
+   ],
+   [
+    -0.593,
+    0.1611,
+    -0.42
+   ],
+   [
+    -0.0116,
+    0.1611,
+    -0.42
+   ],
+   [
+    0.5699,
+    0.1611,
+    -0.42
+   ]
+  ]
+ }
+}

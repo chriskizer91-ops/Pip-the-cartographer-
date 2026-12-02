@@ -1,0 +1,82 @@
+{
+ "tris": {
+  "whole": 2466,
+  "sunk": 1480
+ },
+ "per_piece": {
+  "whole": 1532,
+  "bell": 236,
+  "wplant": 698,
+  "sunk": 1052,
+  "splant": 428
+ },
+ "dense": 2811605,
+ "dense_per_state": {
+  "whole": 1579957,
+  "sunk": 1231648
+ },
+ "iou": {
+  "sf": 0.841,
+  "ss": 0.868,
+  "wf": 0.902,
+  "ws": 0.883
+ },
+ "tex_kb": 415,
+ "parts": [
+  "whole (still body of the whole tower)",
+  "bell (pivot rig.bell, swings about z)",
+  "wplant (vines, hibiscus, grass; double-sided, sway)",
+  "sunk (still body of the sunk tower + its four boulders)",
+  "splant (vines, hibiscus; double-sided, sway)"
+ ],
+ "floor": null,
+ "acts": [
+  "ring"
+ ],
+ "lean_deg": {
+  "sideways": 12.0,
+  "back": 15.3,
+  "turn": -7.9,
+  "total": 19.3
+ },
+ "waterline_y": 1.578,
+ "size_m": {
+  "whole": {
+   "lo": [
+    -4.0535,
+    0.0,
+    -3.1874
+   ],
+   "hi": [
+    3.9569,
+    12.06,
+    2.7872
+   ]
+  },
+  "sunk": {
+   "lo": [
+    -3.9003,
+    0.0,
+    -3.7203
+   ],
+   "hi": [
+    4.2294,
+    10.4446,
+    2.3274
+   ]
+  }
+ },
+ "mismatches": [
+  "Size: kept the drawing's proportions with the card's 12 m height (ground to finial tip). The tower is not square: the side drawing shows it 0.75 times as deep as the front shows it wide, so the base is 4.6 m wide and 3.5 m deep (the card's 5 m wide is only reached with the rocks).",
+  "The two sunk drawings are drawn stockier than the whole tower (wider body, smaller door and window, and a looking-down angle of about 16 degrees where the whole drawings are almost level). Both states use ONE tower so the reflection lines up, so the sunk outline overlaps less (0.84 front, 0.87 side); the door, window and flower were pinned to where the sunk front drawing shows them (about 10 px off).",
+  "The sunk tower is turned 8 degrees about its own axis as well as leaning (that is how the front drawing shows a strip of the right side and the side drawing a strip of the back).",
+  "The broken top is built from whole stone blocks in courses; how high each corner stands was read off both sunk drawings. The tallest (front-left) pillar is one course taller than the whole tower's belfry walls to reach the drawn height, with three arch stones reaching over the opening; the drawn ragged top has more, smaller broken stones.",
+  "The lake is not part of the model. Under the waterline the sunk walls and rocks are painted from the stones just above the water (a little darker); in the comparison picture that part is tinted blue.",
+  "Hidden sides: the -x side mirrors the painted +x side, the back takes the +x side's stones squeezed to the back's width, the roof, ledges, belfry walls and rafters mirror their fronts. On the sunk tower these copies keep their height above the water so the moss band follows the lake.",
+  "The belfry floor and the inside walls are never seen in the drawings; they are the nearest painted stone, darkened.",
+  "The rocks are chunky faceted boulders painted only from the drawn rocks; the sunk drawings disagree a little on where the right-hand rocks stand, so in the front view they sit a bit off.",
+  "The hibiscus is a five-petal flower painted from inside the drawn flower (pink petals and the yellow centre only) with a ring of leaves round it; it faces half front, half side, so it looks a little narrower than drawn in each view. The two drawings put it 0.5 m apart in height; it sits between.",
+  "The vine leaves are placed where the whole drawings show leaves (about one leaf per drawn leaf); they are simple folded leaves, not the exact drawn leaf shapes. The sunk tower uses the same leaf places.",
+  "No floor for Pip on either state (the card asks for none)."
+ ]
+}

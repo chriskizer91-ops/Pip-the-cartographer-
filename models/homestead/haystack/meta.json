@@ -1,0 +1,14 @@
+{
+ "key": "haystack",
+ "label": "Haystack",
+ "make": "makeHaystack",
+ "acts": [],
+ "note": "A round straw stack in two shingled layers, tied round the neck with a rope band, a spiky straw crown and loose straw at its foot.",
+ "dense": 1269240,
+ "doc": "makeHaystack(): 2.0 m tall, 2.8 m across the stack (3.0 m with the loose straw), centred on the origin; one still piece (stack); no floor; no one-shots",
+ "rig": {
+  "height": 2.0,
+  "radius": 1.38,
+  "width": 2.98
+ }
+}

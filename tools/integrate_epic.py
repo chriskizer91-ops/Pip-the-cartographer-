@@ -28,7 +28,8 @@ old_b = "info.target = c.y; info.dist = Math.max(1.6, h * 2.6); info.budget = h 
 app = app.replace(old_b, "info.target = c.y; info.dist = Math.max(1.6, h * 2.6); info.budget = it.budget || (h > 3 ? 1000 : 900);")
 # centre group items side to side too (leaning palms, bridges and lifts reach off their own origin)
 old_c = "{ const b0 = new THREE.Box3().setFromObject(obj); obj.position.y = .06 - b0.min.y; }"
-app = app.replace(old_c, "{ const b0 = new THREE.Box3().setFromObject(obj), c0 = b0.getCenter(new V3()); obj.position.set(-c0.x, .06 - b0.min.y, -c0.z); }")
+app = app.replace("obj.position.set(-c0.x, .06 - b0.min.y, -c0.z); }", "obj.position.set(-c0.x, it.sunk ? .06 : .06 - b0.min.y, -c0.z); }")
+app = app.replace(old_c, "{ const b0 = new THREE.Box3().setFromObject(obj), c0 = b0.getCenter(new V3()); obj.position.set(-c0.x, it.sunk ? .06 : .06 - b0.min.y, -c0.z); }")
 # group items with a walk cycle show the Walk button too
 old = "document.getElementById('walkBtn').hidden = !(MODELS[m] && MODELS[m].walk);"
 new = "document.getElementById('walkBtn').hidden = !(MODELS[m] && (MODELS[m].walk || (MODELS[m].group && MODELS[m].group[MODELS[m].pick || 0].walk)));"

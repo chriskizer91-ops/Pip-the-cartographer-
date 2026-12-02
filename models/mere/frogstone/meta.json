@@ -1,0 +1,13 @@
+{
+ "key": "frogstone",
+ "label": "Frog standing stone",
+ "make": "makeFrogStone",
+ "acts": [],
+ "note": "A mossy carved stone frog with big round eyes and a carved smile, boulders at its feet, leaves and a pink hibiscus; the leaves sway a little.",
+ "dense": 2470966,
+ "doc": "makeFrogStone(): 2.0 m tall to the eye tops, 2.71 m wide with the leaves, 1.81 m deep; pieces stone (frog and boulders) and plants (leaves and flower, two-sided, wind sway); no floor, no one-shots",
+ "rig": {
+  "r": 1.476,
+  "h": 1.977
+ }
+}
