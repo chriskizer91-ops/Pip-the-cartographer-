@@ -75,6 +75,12 @@ const LAND = (() => {
      moving he stays on (he holds the rail). It is never a safe spot to come back to. */
   function mover(L, o) { const mv = { x: 0, z: 0, y: 0, r: 1, moving: false, ...o, px: null, pz: null, rider: false }; L.movers.push(mv); return mv; }
   const moverAt = (L, x, z) => { for (const mv of L.movers) if (Math.hypot(x - mv.x, z - mv.z) < mv.r) return mv; return null; };
+  /* what Pip's feet are on, for footsteps (shared/sound.js): a moving floor or a deck is wood, water is wading,
+     otherwise the square's kind: sand and beach are sand, the cobbled yard is stone, everything grassy is grass.
+     A level can answer for itself with groundAt in its room object (a stone bridge drawn as a deck, say). */
+  const STEP_OF = ['grass', 'grass', 'sand', 'grass', 'stone', 'sand', 'grass'];   // by KIND: rock, grass, sand, bank, yard, beach, ledge
+  function groundAt(L, x, z) { if (moverAt(L, x, z)) return 'wood'; const i = I(L, clamp(Math.floor(x), 0, L.W - 1), clamp(Math.floor(z), 0, L.D - 1));
+    return L.DECK[i] ? 'wood' : L.WET[i] ? 'wade' : STEP_OF[L.KD[i]] || 'grass'; }
   // squares a moving floor covers part of are not water for walking (so Pip can step on and off it)
   const moverCell = (L, x, z) => { for (const mv of L.movers) if (Math.hypot(clamp(mv.x, x, x + 1) - mv.x, clamp(mv.z, z, z + 1) - mv.z) < mv.r) return mv; return null; };
   // a way across that is not land (a ferry): the squares in rect a and rect b ([x0, z0, x1, z1]) reach each other, for the trap check
@@ -338,6 +344,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
       wetAt: (x, z) => !moverAt(L, x, z) && isWater(L, Math.floor(x), Math.floor(z)),
       wetCell: (x, z) => !moverCell(L, x, z) && isWater(L, x, z),
       onMover: (x, z) => !!moverAt(L, x, z), trapAt: (x, z) => trapAt(L, x, z), levelAt: () => 0,
+      groundAt: (x, z) => (o.groundAt && o.groundAt(x, z)) || groundAt(L, x, z), sounds: o.sounds || [], bed: o.bed,
       id: o.id, name: o.name, journey: o.journey, walls, size: [L.W, L.D], type: o.type, start: st,
       tris: ROOM.countTris(g), chunks };
   }

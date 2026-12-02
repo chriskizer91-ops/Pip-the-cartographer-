@@ -134,7 +134,7 @@ const PLAY = (() => {
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
       done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
-      W.done = done; hud(); return W;
+      W.done = done; hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); return W;
     }
     /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
        The camera keeps the test room's angle. On a screen narrower than the test room's (3:4), it backs
@@ -228,7 +228,7 @@ const PLAY = (() => {
         if (!W.air || W.coyote > 0) { W.vy = JUMP_V; W.airJumps = 1; W.takeY = W.py; W.flip = undefined; }   // off the ground (or just off a ledge)
         else if (W.airJumps > 0) { W.airJumps--; W.vy = Math.max(W.vy, AIR_V); W.flip = 0; }                 // the one extra jump in the air, with a flip
         else return false;
-        W.air = true; W.coyote = 0; W.airT = 0; MODELS.pipPlay(pip, 'jump'); return true;
+        W.air = true; W.coyote = 0; W.airT = 0; MODELS.pipPlay(pip, 'jump'); SND('jump'); return true;
       }
       if (what === 'dash' || what === 'dashAttack') {
         // a burst of speed the way the stick points (or the way he faces), on the ground or once in the air.
@@ -243,7 +243,7 @@ const PLAY = (() => {
         W.dashT = DASH_T; W.dashCd = DASH_CD; W.target = null; W.flip = undefined;
         if (W.air) { W.airDash--; W.vy = 0; }                                       // in the air it goes level, no drop, no rise
         W.dashAtk = what === 'dashAttack'; W.dashId++;
-        if (W.dashAtk) { MODELS.pipPlay(pip, 'attack'); W.hitAt = undefined; }
+        if (W.dashAtk) { MODELS.pipPlay(pip, 'attack'); W.hitAt = undefined; SND('swing'); }
         else if (act !== 'jump') u.act = null;
         return true;
       }
@@ -251,14 +251,14 @@ const PLAY = (() => {
         if (W.air || (act && !hop && !hitDone)) return false;                       // no roll in the air
         if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);                            // roll the way the stick points, else the way he faces
         W.rollV = THREE.MathUtils.clamp(Math.hypot(W.vel.x, W.vel.z), ROLL_V, RUN); // out of a run the roll keeps the run's speed
-        MODELS.pipPlay(pip, 'roll'); return true;
+        MODELS.pipPlay(pip, 'roll'); SND('roll'); return true;
       }
       if (what === 'attack') {
         if (act && !hop) return false;
         if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);
         // on the move it is a lunge: he keeps most of his speed, straight ahead, and slides to a stop as the sword lands
         if (!W.air) { const s = Math.min(RUN, Math.hypot(W.vel.x, W.vel.z)) * LUNGE; W.vel.set(Math.sin(pip.rotation.y) * s, 0, Math.cos(pip.rotation.y) * s); }
-        W.target = null; MODELS.pipPlay(pip, 'attack'); W.hitAt = HIT_T; return true;
+        W.target = null; MODELS.pipPlay(pip, 'attack'); W.hitAt = HIT_T; SND('swing'); return true;
       }
       return false;
     }
@@ -275,6 +275,8 @@ const PLAY = (() => {
     const roll = () => press('roll'), jump = () => press('jump'), dash = () => press('dash');
     const hud = () => onHud?.({ hearts: W.hearts, coins: W.coins, found: W.found.slice() });
     const say = (m, who) => onMsg?.(m, who);   // who: the speaker's name, shown above the line (lines never start with it)
+    // sounds (shared/sound.js): a moment by name from audio/sounds.json; nothing happens on a page without sound
+    const SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
     /* walls: a square is solid if it holds a wall that is still standing */
     /* a square blocks the way if a wall still stands on it, if it is water, or if its ground is higher
        than the feet can climb. Water only blocks on the ground: in the air (`over`) Pip may cross it. */
@@ -306,7 +308,7 @@ const PLAY = (() => {
     const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.' };
     function popBack(why = 'trap') {
       if (!W || W.pop) return false; const to = safeSpot(); if (!to) return false;
-      W.pop = { t: 0, to: { x: to.x, y: to.y, z: to.z }, why, moved: false }; W.target = null; W.knock = null; wish = null;
+      W.pop = { t: 0, to: { x: to.x, y: to.y, z: to.z }, why, moved: false }; W.target = null; W.knock = null; wish = null; if (why === 'water') SND('splash');
       if (!W.told[why]) { W.told[why] = true; say(POP_SAY[why]); }   // explained once per room, then it is only the blink
       return true;
     }
@@ -315,15 +317,15 @@ const PLAY = (() => {
     let folkBudget = 32, folkUsed = 0; const DRAW_CAP = 76;
     const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
     function hurt(from) {
-      if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt'); W.vel.set(0, 0, 0);
+      if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt'); W.vel.set(0, 0, 0); SND('hurt');
       const k = new V3().subVectors(W.pip.position, from).setY(0); if (k.lengthSq() < 1e-4) k.set(0, 0, 1); W.knock = k.normalize().multiplyScalar(5);
       if (W.hearts <= 0) { W.hearts = 0; W.respawn = .6; say('Ouch! Pip gets back up where he came in'); }
       hud();
     }
     function give(k) {
-      if (k === 'coins' || k === 'coins10') { const n = k === 'coins' ? 5 : 10; W.coins += n; say(n + ' coins!'); }
-      else if (k === 'coin') { W.coins++; }
-      else { W.found.push(k); say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
+      if (k === 'coins' || k === 'coins10') { const n = k === 'coins' ? 5 : 10; W.coins += n; say(n + ' coins!'); SND('find', { k }); }
+      else if (k === 'coin') { W.coins++; SND('coin'); }
+      else { SND('find', { k }); W.found.push(k); say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
     }
     function spawnMarker(p) {
@@ -399,7 +401,15 @@ const PLAY = (() => {
         W.coyote = Math.max(0, W.coyote - dt); W.airT += dt;
         const g = W.dashT > 0 ? 0 : GRAV;                                                                // an air dash goes level
         W.py += W.vy * dt - .5 * g * dt * dt; W.vy -= g * dt;                                            // the same jump height at any frame rate
-        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { W.air = false; W.vy = 0; W.airJumps = 1; W.airDash = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
+        // squash: coming down onto a foe's back bounces Pip up off it (the museum's 8.5 m/s), and beats a small foe.
+        // A hard shell (Snapclaw) takes no harm: a clink, and he still bounces off.
+        if (W.vy < -1) for (const f of W.foes) { const fm = f.m; if (!fm.visible || f.poof !== undefined || f.squashed > 0) continue;
+          const top = fm.position.y + (f.top || 1.1) * (fm.scale.y || 1), h = W.py - fm.position.y;
+          if (Math.hypot(pip.position.x - fm.position.x, pip.position.z - fm.position.z) < .95 * Math.max(1, fm.scale.x) && h > .25 && W.py <= top + .15) {
+            W.vy = 8.5; W.py = Math.max(W.py, top); W.airJumps = 1; W.takeY = W.py; f.squashed = .3; f.flash = .2;
+            if (f.guard) { SND('clink'); fm.userData.play?.('hurt'); } else { SND('squash'); fm.userData.play?.('hurt'); f.hits = 0; f.poof = .35; SND('foe_poof'); }
+            break; } }
+        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { SND('land', { vy: W.vy }); W.air = false; W.vy = 0; W.airJumps = 1; W.airDash = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
         else if (!u.act && W.airT > .2) MODELS.pipPlay(pip, 'jump');                                     // a long drop uses the jump's falling pose
         if (W.lastSafe && W.py < W.lastSafe.y - FALL_OUT) popBack('fall');
       }
@@ -408,7 +418,7 @@ const PLAY = (() => {
       for (const b of W.bounces) {
         b.t = Math.max(0, b.t - dt); const sq = b.m.userData.squash; if (sq) sq.scale.y = 1 - Math.sin(Math.min(1, b.t / .3) * Math.PI) * .35;
         // a bounce mushroom throws him as high as before; that throw uses up the extra jump, so a mushroom never reaches higher than it did
-        if (!W.air && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
+        if (!W.air && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; SND('bounce'); if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
       }
       // touching down on water, or where the level says there is no way out, sends him back
       if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
@@ -424,7 +434,7 @@ const PLAY = (() => {
       W.running = spd > WALK + .5;
       pip.position.y = W.py;
       W.shadow.position.set(pip.position.x, g0 + .04, pip.position.z); W.shadow.scale.setScalar(THREE.MathUtils.clamp(1 - (W.py - g0) / 8, .5, 1));   // smaller the higher he is
-      for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; const tx = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines[0] : sg.text; if (tx) say('The sign says: “' + tx + '”'); }
+      for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; const tx = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines[0] : sg.text; if (tx) { say('The sign says: “' + tx + '”'); SND('sign'); } }
       for (const sp of W.spinners) sp.rotation.z += dt * 1.1;
       for (const f of W.flames) f.scale.set(1 + Math.sin(t * 17) * .08, 1 + Math.sin(t * 23 + 1) * .15, 1 + Math.sin(t * 19) * .08);
       W.water.offset.set(t * .025, Math.sin(t * .6) * .04);
@@ -446,20 +456,21 @@ const PLAY = (() => {
       // treasure: hidden things appear when Pip comes close; walking over a coin or a findable picks it up
       for (const it of W.items) {
         if (it.got) continue; const d = Math.hypot(pip.position.x - it.m.position.x, pip.position.z - it.m.position.z);
-        if (it.hidden && !it.m.visible && d < 2.6) { it.m.visible = true; it.pop = 0; say('Something was hidden here!'); }
+        if (it.hidden && !it.m.visible && d < 2.6) { it.m.visible = true; it.pop = 0; say('Something was hidden here!'); SND('sign'); }
         if (it.pop !== undefined) { it.pop = Math.min(1, it.pop + dt * 3); it.m.scale.setScalar(sm(it.pop)); if (it.pop >= 1) it.pop = undefined; }
         it.m.rotation.y += dt * 2.2; it.m.position.y = it.m.userData.y0 + Math.sin(t * 3 + it.m.position.x) * .06;
         if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; W.done.items.push(W.items.indexOf(it)); give(it.k); }
       }
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
-        if (c.hidden && !c.m.visible && d < 2.6) { c.m.visible = true; say('A hidden chest!'); }
+        if (c.hidden && !c.m.visible && d < 2.6) { c.m.visible = true; say('A hidden chest!'); SND('sign'); }
         if (!c.m.userData.hinge) { if (c.m.visible) c.m.userData.anim?.(c.m, t, false, dt); }   // the real chest (makeTreasureChest) opens itself
         else if (c.opened && c.open < 1) { c.open = Math.min(1, c.open + dt * 2.5); c.m.userData.hinge.rotation.x = -1.9 * sm(c.open); c.m.userData.glow.visible = c.open < 1; c.m.userData.glow.scale.setScalar(1 + c.open); }
       }
       // spike traps: down for a while, a little shake, then up for one second
       for (const tr of W.traps) {
         const ph = (t + tr.phase) % 3, want = ph > 1.75 && ph < 2.75 ? 1 : 0;
+        if (want && !tr.was && Math.hypot(pip.position.x - tr.x, pip.position.z - tr.z) < 8) SND('spikes'); tr.was = want;
         tr.up = THREE.MathUtils.lerp(tr.up, want, Math.min(1, dt * (want ? 18 : 6)));
         tr.m.userData.spikes.position.y = -.48 + tr.up * .48 + (ph > 1.35 && ph < 1.75 ? Math.sin(t * 60) * .02 + .06 : 0);
         if (tr.up > .6 && Math.abs(pip.position.x - tr.x) < .62 && Math.abs(pip.position.z - tr.z) < .62 && W.py - tr.m.position.y < .5 && pip.userData.act !== 'roll' && !(W.dashT > 0)) hurt(new V3(tr.x, 0, tr.z));   // jumped clear over, or rolling: no hurt
@@ -499,8 +510,8 @@ const PLAY = (() => {
         let bm = false, face = null;
         if (f.brain) { if (bug.visible && !f.vel && f.poof === undefined) bm = f.brain(f, dt, { t, pip, W, toPip, dp, near, hurt, say, turnTo }); }   // a foe with its own way of acting (Snapclaw)
         else if (!bug.visible || f.vel) { /* stunned or gone */ }
-        else if (dp < 6 && near) { face = toPip; if (dp > 2.4) { bug.position.addScaledVector(toPip.clone().normalize(), 1.4 * dt); bm = true; } }
-        else { f.wait -= dt; const gv = new V3().subVectors(f.goal, bug.position).setY(0);
+        else if (dp < 6 && near) { face = toPip; if (!f.chasing) { f.chasing = true; SND('foe_alert'); } if (dp > 2.4) { bug.position.addScaledVector(toPip.clone().normalize(), 1.4 * dt); bm = true; } }
+        else { f.chasing = false; f.wait -= dt; const gv = new V3().subVectors(f.goal, bug.position).setY(0);
           if (gv.length() < .3) { if (f.wait <= 0) { f.goal.set(px + .8 + Math.random() * (pw - 1.6), 0, pz + .8 + Math.random() * (pd - 1.6)); f.wait = 1.5 + Math.random() * 2; } }
           else { bug.position.addScaledVector(gv.normalize(), 1.1 * dt); face = gv; bm = true; } }
         if (face) turnTo(bug, face, Math.min(1, dt * 5));
@@ -510,7 +521,7 @@ const PLAY = (() => {
         if (Math.abs(W.surfAt(bug.position.x, bug.position.z) - W.surfAt(ox, oz)) > .6 || (W.wetAt ? W.wetAt(bug.position.x, bug.position.z) : W.isWater(Math.floor(bug.position.x), Math.floor(bug.position.z)))) {
           bug.position.x = ox; bug.position.z = oz; f.goal.set(ox, 0, oz); if (f.vel) f.vel = null; }
         bug.position.y += (W.surfAt(bug.position.x, bug.position.z) - bug.position.y) * Math.min(1, dt * 10);
-        f.flash = Math.max(0, (f.flash || 0) - dt);
+        f.flash = Math.max(0, (f.flash || 0) - dt); if (f.squashed > 0) f.squashed -= dt;
         if (f.mat) f.mat.emissive.setRGB(f.flash > 0 ? .9 : 0, f.flash > 0 ? .25 : 0, f.flash > 0 ? .1 : 0); else bug.userData.setFlash?.(f.flash > 0 ? 1 : 0);   // baked models flash themselves
         if (f.poof !== undefined) { f.poof -= dt; bug.scale.setScalar(Math.max(.01, ROOM.FOES[f.k].scale * f.poof / .35)); if (f.poof <= 0) { f.poof = undefined; bug.visible = false; f.respawn = 4; MODELS.pipPlay(pip, 'victory'); } }
         if (f.respawn !== undefined) { f.respawn -= dt; if (f.respawn <= 0) { f.respawn = undefined; bug.position.copy(f.home); f.goal.copy(f.home); bug.scale.setScalar(ROOM.FOES[f.k].scale); bug.visible = true; f.reset?.(f); } }
@@ -526,7 +537,7 @@ const PLAY = (() => {
         const st = n.when && typeof J !== 'undefined' ? J.linesFor(n) : { key: 'first', lines: n.lines || [] };
         if (st.key !== n.stKey) { n.stKey = st.key; n.next = 0; }
         if (dn < (n.talk || 2.8) && Math.abs(W.py - m.position.y) < 2 && t - (n.said ?? -99) > (n.gap || 6) && st.lines.length) {
-          n.said = t; const k = n.next || 0; n.next = (k + 1) % st.lines.length; say(st.lines[k], n.name);
+          n.said = t; const k = n.next || 0; n.next = (k + 1) % st.lines.length; say(st.lines[k], n.name); SND('sign', { gain: .8 });
           if (n.id && typeof J !== 'undefined') J.met(n.id);
           if (n.gives && st.key === 'first' && k === st.lines.length - 1 && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) setTimeout(() => give(n.gives), 2200);   // handed over after the last first-time line
           const act = k === 0 && n.hello ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (act) u2.play?.(act); }
@@ -534,25 +545,25 @@ const PLAY = (() => {
         if (drawn(m)) u2.anim?.(m, t, !!n.moving, dt);
       }
       // a foe with a hard front (Snapclaw's stone shell) shrugs off a hit from in front: a clink and a little push back for Pip
-      function guarded(f, d) { if (!f.guard?.(f, d)) return false; f.hurt = 0; W.knock = d.clone().setY(0).normalize().multiplyScalar(-4); f.m.userData.play?.('hurt');
+      function guarded(f, d) { if (!f.guard?.(f, d)) return false; f.hurt = 0; SND('clink'); W.knock = d.clone().setY(0).normalize().multiplyScalar(-4); f.m.userData.play?.('hurt');
         if (!W.told.guard) { W.told.guard = true; say(f.guardSay || 'Clink! Too hard from the front. Get behind it!'); } return true; }
       // sword hits: knockback, flash, three hits and it poofs
       // a dash attack hits every foe it passes, once each: a strong hit (it counts as two) that knocks them well back
       if (W.dashAtk && W.dashT > 0) for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
-        if (f.m.visible && f.poof === undefined && f.dashHit !== W.dashId && d.length() < 2.2 && Math.abs(f.m.position.y - W.py) < 3) { f.dashHit = W.dashId; if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(11); f.flash = .2; f.hits += 2; if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
+        if (f.m.visible && f.poof === undefined && f.dashHit !== W.dashId && d.length() < 2.2 && Math.abs(f.m.position.y - W.py) < 3) { f.dashHit = W.dashId; if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(11); f.flash = .2; f.hits += 2; SND('sword_hit'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; SND('foe_poof'); } } }
       if (W.hitAt !== undefined) { W.hitAt -= dt; if (W.hitAt <= 0) { W.hitAt = undefined;
         const fwd = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
         for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
-          if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; f.m.userData.play?.('hurt'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
+          if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; f.m.userData.play?.('hurt'); SND('sword_hit'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; SND('foe_poof'); } } }
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
-          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); give(c.holds); } }
+          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); } }
         // things a swing works: a crank, a conch to blow, the X to dig (W.hits: { x, y, z, r, hit() })
         for (const h of W.hits || []) { const d = new V3(h.x - pip.position.x, 0, h.z - pip.position.z);
           if (!h.off && d.length() < (h.r || 1.9) && (d.length() < .6 || d.normalize().dot(fwd) > .25) && Math.abs((h.y ?? W.py) - W.py) < (h.dy || 2.5)) h.hit({ say, give, W }); }
         // three swings break a cracked wall and open the way
         for (const k of W.cracks) { if (!k.m.parent || k.crumble !== undefined) continue; const d = new V3((k.cx ?? k.x + .5) - pip.position.x, 0, (k.cz ?? k.z + .5) - pip.position.z);
-          if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25;
+          if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25; SND(k.hits >= 3 ? 'wall_break' : 'clink');
             if (k.hits >= 3) { k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); k.m.userData.play?.('break');
               if (!W.saidSecret) { W.saidSecret = true; say(k.m.userData.play ? 'The cracked boulder breaks apart. Something was behind it!' : 'The cracked wall broke. A secret way!'); } } } } } }
       for (const k of W.cracks) {
@@ -598,7 +609,7 @@ const PLAY = (() => {
     function tick(now) {
       if (!running) return;
       const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; clockT += dt;
-      step(dt, clockT); renderer.render(scene, camera);
+      step(dt, clockT); if (typeof SOUND !== 'undefined') SOUND.tick(dt, W, camera); renderer.render(scene, camera);
       triAcc += dt; if (triAcc > .5) { triAcc = 0; onTris?.(renderer.info.render.triangles, renderer.info.render.calls); }
       requestAnimationFrame(tick);
     }

@@ -264,7 +264,10 @@ float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, 
       const m = pb.mesh(MODELS.makeMat({ grain: 12 })); m.material.side = THREE.DoubleSide; const ep = exitSpot(room, e, .5); m.position.y = surfAt(room, ep.x, ep.z); g.add(m); return { ...e };
     });
     const pip = MODELS.makePip(); pip.position.set(room.start.x, Math.max(0, surfAt(room, room.start.x, room.start.z)), room.start.z); pip.rotation.y = (180 - room.start.face) * Math.PI / 180; g.add(pip);
-    return { group: g, grounds, occluders, solids, foes, pip, items, chests, traps, cracks, exits, bounces, signs, spinners, flames, water: artTex(ART.tiles.w), surfAt: (x, z) => surfAt(room, x, z), isWater: (x, z) => room.ground[z]?.[x] === 'w', levelAt: (x, z) => levelAt(room, x, z), id: room.id, name: room.name, walls: room.walls.map(r => r.split('')), size: [w, d], type: T, start: room.start, tris: countTris(g) };
+    return { group: g, grounds, occluders, solids, foes, pip, items, chests, traps, cracks, exits, bounces, signs, spinners, flames, water: artTex(ART.tiles.w), surfAt: (x, z) => surfAt(room, x, z), isWater: (x, z) => room.ground[z]?.[x] === 'w',
+      // for footsteps (shared/sound.js): what the square under a point is, and the level's background sound
+      groundAt: (x, z) => ({ c: 'stone', b: 'stone', d: 'sand', p: 'wood', w: 'wade' })[room.ground[Math.floor(z)]?.[Math.floor(x)]] || 'grass',
+      bed: { clover_meadow: 'amb_meadow', mirror_creek: 'amb_creek', amber_woods: 'amb_meadow' }[room.type], levelAt: (x, z) => levelAt(room, x, z), id: room.id, name: room.name, walls: room.walls.map(r => r.split('')), size: [w, d], type: T, start: room.start, tris: countTris(g) };
   }
   return { VERSION, TILE_M, GROUND, TYPES, PROPS, FOES, WALLS, HOLDS, CUT, EDGE, HSTEP, exitSpot, levelAt, setLevel, surfAt, wallAt, setWall, blank, normalize, fitBox, toText, parse, cell, setCell, build, estimate, countTris, trisOf, artTex };
 })();

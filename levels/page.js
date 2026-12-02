@@ -47,5 +47,10 @@
   for (const [id, act] of [['atkBtn', () => game.attack()], ['jumpBtn', () => game.jump()], ['rollBtn', () => game.roll()], ['dashBtn', () => game.dash()]]) {
     const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); act(); }); b.addEventListener('keydown', e => { if (e.key === 'Enter') act(); });
   }
-  window.COVE_TEST = window.LEVEL_TEST = { game, COVE: LEVEL, LEVEL, MODELS, ROOM, LAND, J, get stats() { return { tris, calls, fps }; } };
+  /* the music button: each tap goes 1, 2 … 6, Off (kept on the phone). The first touch anywhere starts the sound. */
+  { const b = $('musBtn'), S = typeof SOUND !== 'undefined' && SOUND.on ? SOUND : null;
+    if (!S) b.hidden = true;
+    else { const show = n => { $('musN').textContent = n ? n : 'off'; b.classList.toggle('off', !n); b.setAttribute('aria-label', n ? 'Music volume ' + n + ' of 6' : 'Music off'); };
+      show(S.level()); S.onLevel = show; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); S.unlock(); S.cycle(); }); } }
+  window.COVE_TEST = window.LEVEL_TEST = { game, COVE: LEVEL, LEVEL, MODELS, ROOM, LAND, J, SOUND: typeof SOUND !== 'undefined' ? SOUND : null, get stats() { return { tris, calls, fps }; } };
 }

@@ -20,6 +20,7 @@ button:focus-visible{outline:3px solid #8ee0c8;outline-offset:2px}
 #view{position:fixed;inset:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;display:block}
 #hud{position:fixed;left:10px;top:calc(10px + var(--st));background:var(--chip);border-radius:999px;padding:6px 14px;display:flex;gap:10px;align-items:center;font-size:17px;font-weight:600}
+#musBtn{position:fixed;left:10px;top:calc(56px + var(--st));border:0;border-radius:999px;background:var(--chip);color:#fff8ec;font-family:inherit;font-size:17px;font-weight:600;line-height:1;min-width:52px;height:40px;padding:0 13px;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;touch-action:manipulation}#musBtn i{font-style:normal;font-size:14px;color:#8ee0c8}#musBtn.off i{color:#fff8ec99}#musBtn[hidden]{display:none}body.still #musBtn{display:none}
 #hearts{display:flex;gap:2px}#hearts svg{width:22px;height:22px;fill:#ffffff30}#hearts svg.on{fill:#ff6a5a}
 #coins::before{content:'';display:inline-block;width:14px;height:14px;border-radius:50%;background:#e0aa22;box-shadow:inset 0 0 0 3px #b8861a;margin-right:5px;vertical-align:-1px}
 #stats{position:fixed;right:10px;top:calc(10px + var(--st));background:var(--chip);border-radius:16px;padding:7px 12px 8px;font-size:13px;line-height:1.4;text-align:right}
@@ -39,11 +40,11 @@ body.still #pad,body.still #hud{display:none}
 </head>
 <body>
 <div id="view"><canvas id="cv" aria-label="Conch Cove. Tap or hold where Pip should walk."></canvas></div>
-<div id="hud"><span id="hearts"></span><span id="coins">0</span></div>
+<div id="hud"><span id="hearts"></span><span id="coins">0</span></div><button id="musBtn" aria-label="Music volume"><span aria-hidden="true">♪</span><i id="musN"></i></button>
 <div id="stats"><span class="name" id="lname"></span><span id="lsub"></span><b id="nTri">0</b> triangles · <b id="nCall">0</b> draws · <b id="nFps">0</b> fps</div>
 <div id="pad"><button id="rollBtn">Roll</button><div class="col"><button id="dashBtn">Dash</button><button id="jumpBtn">Jump</button></div><button id="atkBtn">Attack</button></div>
 <div id="toast" role="status"></div>
-<script>window.__TEX = __TEXJSON__; window.__ROOMART = __ROOMART__;</script>
+<script>window.__TEX = __TEXJSON__; window.__ROOMART = __ROOMART__; window.__SOUNDS = __SOUNDS__;</script>
 <script type="importmap">{"imports":{"three":"__THREEURL__"}}</script>
 <script type="module">
 __APPJS__

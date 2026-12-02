@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js')
+SHARED = ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 
@@ -106,6 +106,31 @@ texj = {k: v for k, v in texall.items() if grp(k) in want}
 s = s.replace('__TEXJSON__', json.dumps(texj))
 print('textures: %s (%d KB of %d KB)' % (' '.join(sorted(want)), len(json.dumps(texj)) // 1024, len(json.dumps(texall)) // 1024))
 s = s.replace('__ROOMART__', json.dumps(art))
+
+# Sounds (shared/sound.js plays them; audio/sounds.json says which file is which moment). The page carries only what
+# this level uses: every effect, step and creature sound, the music, the level's background bed (its `bed: 'amb_…'`,
+# else the one for its journey id), and the placed sounds its code names ('spot_waterfall', …).
+# NOSOUND=1 builds a page without them.
+if os.environ.get('NOSOUND'):
+    s = s.replace('__SOUNDS__', 'null')
+else:
+    sndt = json.load(open(os.path.join(ROOT, 'audio', 'sounds.json')))
+    src_all = level_src + ''.join(kits.values())
+    used = set(re.findall(r"""['"]((?:amb|spot)_\w+)['"]""", src_all))
+    jid = re.search(r"journey: '(\w+)'", level_src)
+    BEDS = {'cove': 'amb_seaside', 'rise': 'amb_hilltop', 'mere': 'amb_creek', 'amber': 'amb_meadow'}
+    if jid and jid.group(1) in BEDS and not any(u.startswith('amb_') for u in re.findall(r"bed:\s*'(\w+)'", level_src)):
+        used.add(BEDS[jid.group(1)])
+    used |= set(re.findall(r"bed:\s*'(\w+)'", level_src))
+    if not any(u.startswith('amb_') for u in used):
+        used.add('amb_meadow')
+    files = {}
+    for e in sndt['sounds']:
+        if e['group'] in ('Sword', 'Moving', 'Steps', 'Treasure', 'Creatures', 'Map') or e['event'] == 'music' or e['event'] in used:
+            for f in e['files']:
+                files[f] = base64.b64encode(open(os.path.join(ROOT, 'audio', f), 'rb').read()).decode()
+    s = s.replace('__SOUNDS__', json.dumps({'table': sndt, 'files': files}))
+    print('sounds: %d files, %d KB (%s)' % (len(files), sum(len(v) for v in files.values()) * 3 // 4 // 1024, ', '.join(sorted(u for u in used))))
 s = s.replace('__THREEURL__', url)
 s = s.replace('__APPJS__', js)
 open(out, 'w').write(s)

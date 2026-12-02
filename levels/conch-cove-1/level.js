@@ -253,7 +253,14 @@ const LEVEL = (() => {
     const R = F.room(), stackSolids = STACKS.map(([x, z]) => [x, z, 1.05]);
     const rm = LAND.room(L, { chunk: 60, solids: [...pl.solids, ...stackSolids], foes: FOLKS.foes, npcs: FOLKS.npcs, journey: 'cove', id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
       items: [...R.items, hornItem], chests: R.chests, cracks: R.cracks, signs: R.signs, hits: R.hits, zones: R.zones, cull: R.cull,
-      add: [pm, ...pl.meshes, ...R.add, horn, COVEKIT.falls(FALLS, ARCH, REACH[0])], grounds: [pm] });
+      add: [pm, ...pl.meshes, ...R.add, horn, COVEKIT.falls(FALLS, ARCH, REACH[0])], grounds: [pm],
+      // sound (shared/sound.js): the sea all round; the Great Arch's waterfall; the wheel splashing and the chimney once the mill runs
+      bed: 'amb_seaside',
+      sounds: [{ k: 'spot_waterfall', x: (FALLS.x0 + FALLS.x1) / 2, y: 34, z: ARCH.z1 + 4, ref: 7, max: 60 },
+               { k: 'spot_waterfall', x: WHEEL.x, y: WHEEL.y, z: WHEEL.z + 1, ref: 2.5, max: 20, gain: .55, on: () => J.has('cove.millRunning') },
+               { k: 'spot_chimney', x: MILLM.x, y: MILL.ridge, z: MILLM.z, ref: 2.5, max: 18, on: () => J.has('cove.millRunning') }],
+      // the stone bridge is a deck to walk on, but it's stone underfoot
+      groundAt: (x, z) => x > BRIDGE.x0 && x < BRIDGE.x1 && z > BRIDGE.z0 && z < BRIDGE.z1 ? 'stone' : null });
     if (lift.mesh) lift.mesh.visible = false;   // the real cage is the lift now; the grey plate stays only as the floor Pip stands on
     return rm;
   }
