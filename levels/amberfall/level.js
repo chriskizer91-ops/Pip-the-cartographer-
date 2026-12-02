@@ -30,6 +30,7 @@ const LEVEL = (() => {
 
   /* ---------------- the plan, in metres ---------------- */
   const SOUTH = 4, MID = 10, NORTH = 22, RAV = 2, CREEK = 1;
+  const SHELL = 6.4;                                                   // Old Rootback's shell top above the ground (the real model, 1.6 times its size): his three stops' secrets sit this high
   const ravC = x => 166 + 6 * Math.sin(x * .02);                       // the ravine's middle line
   const nEdge = x => ravC(x) - 14 + wob(x, 7), sEdge = x => ravC(x) + 14 + wob(x, 8), sWood = x => 290 + wob(x, 3);
   const ravFloor = x => x < 60 ? RAV + (60 - x) / 50 * 8 : x > 270 ? RAV + (x - 270) / 50 * 8 : RAV;   // the ravine's ends slope up to the middle wood
@@ -49,7 +50,7 @@ const LEVEL = (() => {
   // the Great Amber Tree and the trunks of the climb
   const GAT = { x: 150, z: 70, r: 14, floor: NORTH, crownY: 62, deckR: 18 };
   const TR = { x: 162, z: 114, r: 7, ring: 50, top: 58 }, TW = { x: 75, z: 95, r: 7, ring: 56, top: 62 };
-  const TH = { x: 250, z: 100, r: 7, hollow: 30 };                        // the hidden hollow (Rootback's third stop)
+  const TH = { x: 250, z: 100, r: 7, hollow: NORTH + SHELL };            // the hidden hollow (Rootback's third stop)
   // the canopy trunks: rings at these heights
   const C1 = { x: 190, z: 335, r: 7, ring: 26 }, C2 = { x: 178, z: 242, r: 7, ring: 28 }, C3 = { x: 215, z: 192, r: 7, ring: 30 }, C5 = { x: 68, z: 245, r: 7, ring: 28 };
   // giant trunks for the forest (r 6), and burnt stumps in the clearing
@@ -59,22 +60,25 @@ const LEVEL = (() => {
   const TOWER = { x0: 30, x1: 40, z0: 35, z1: 45, floor: NORTH, top: 56 };
   const LIFT = { x0: 33, x1: 37, z0: 45, z1: 48, low: NORTH, high: TOWER.top, speed: 4 };
   const LOG = { x0: 108, x1: 160, z0: 318, z1: 326, floor: SOUTH, top: 10 };
-  const LEDGE = { x0: 230, x1: 252, y: 10 }, HEDGE = { x0: 226, x1: 256 };
+  const LEDGE = { x0: 230, x1: 252, y: RAV + SHELL }, HEDGE = { x0: 226, x1: 256 };
+  const SLEEP = { x: 140, z: 118, yaw: 90 };                              // where Old Rootback sleeps as a hill, across the path to the Great Tree
+  // the beaver pond's way to the lodge: a jetty, a moored log raft, big lily pads to hop
+  const JETTY = { x0: 92.5, x1: 98.6, z0: 328.7, z1: 331.3 }, RAFT = { x: 89.5, z: 330 }, PADS = [[83, 330.8], [77.5, 331.6], [72, 332.4], [66.5, 333.2], [61, 334], [55.5, 334.8], [50, 335.4]];
   const GLADE = { x: C5.x, z: C5.z, R: 16.5, cap: 3.2 };
   const CAPS = Array.from({ length: 12 }, (_, k) => ({ a: k * 30, y: k <= 8 ? MID + 2 + 2 * k : MID + [3, 5, 3][k - 9] }));
   const BURNT = { x0: 262, z0: 238, z1: 290 };
 
   // the bramble maze: 12 x 8 cells of 10 m, walls 2 m thick; the four cells round C2 are its thicket
   const MZ = { x: 118, z: 202, n: 12, m: 8, s: 10 };
-  const RAMPS = [                            // 6 m wide: easy to stay on with a thumbstick
-    [[60.5, 304], [60.5, 286], 4, 10, 6],      // south wood up to the middle wood: west, by the glade
-    [[150.5, 308], [150.5, 288], 4, 10, 6],    // the main ramp, to the maze
-    [[250.5, 308], [250.5, 288], 4, 10, 6],    // east
+  const RAMPS = [                            // 6 to 8 m wide: easy to stay on with a thumbstick
+    [[60.5, 304], [60.5, 286], 4, 10, 8],      // south wood up to the middle wood: west, by the glade
+    [[150.5, 308], [150.5, 288], 4, 10, 8],    // the main ramp, to the maze
+    [[250.5, 308], [250.5, 288], 4, 10, 8],    // east
     [[150.5, 342], [150.5, 327.2], 4, 10, 6],  // the root plate onto the hollow log's back
     [[262, 151], [304, 130], 2, 22, 12],    // Rootback's ramp up the ravine's north wall (walkable too)
     [[182, 128], [220, 152], 22, 2, 12]     // and his ramp down
   ];
-  const PATHS = [[[62, 378], [100, 372], [110, 340], [105, 322]], [[163, 322], [166, 312], [150.5, 308]], [[133, 199], [130, 187]], [[130, 150], [130, 145], [150, 87]],
+  const PATHS = [[[62, 378], [100, 372], [110, 340], [105, 322]], [[163, 322], [166, 312], [150.5, 308]], [[133, 199], [130, 187]], [[130, 150], [130, 145], [SLEEP.x, SLEEP.z], [150, 87]],
     [[238, 267], [314, 265]], [[118, 247], [86, 247]], [[60.5, 286], [60.5, 268]], [[146, 6], [146, 52]]];
   const START = { x: 62, z: 378, face: 0 };
 
@@ -85,7 +89,7 @@ const LEVEL = (() => {
     const zn = zone(cx, cz);
     let h = zn === 'n' ? NORTH : zn === 'r' ? ravFloor(cx) : zn === 'm' ? MID : SOUTH, k = zn === 'r' ? KIND.bank : LITTER;
     if (zn === 'm' && cx > BURNT.x0 && cz > BURNT.z0) k = ASH;
-    if (zn === 'r' && cx > LEDGE.x0 && cx < LEDGE.x1 && cz < nEdge(cx) + 6) { h = LEDGE.y; k = KIND.ledge; }   // the far ledge: 8 m up the north wall
+    if (zn === 'r' && cx > LEDGE.x0 && cx < LEDGE.x1 && cz < nEdge(cx) + 6) { h = LEDGE.y; k = KIND.ledge; }   // the far ledge: 6.4 m up the north wall (a double jump reaches 5.6)
     if (zn === 's' && inPoly(cx, cz, POND)) k = KIND.bank;
     G[i] = h; KD[i] = k;
   });
@@ -165,11 +169,17 @@ const LEVEL = (() => {
   LAND.deck(L, 30, 299, 39, 303, SOUTH + .2);                                                          // a footbridge over the brook
   LAND.deck(L, STREAM_X - 3.5, 139, STREAM_X + 3.5, 142, NORTH + .3);                                  // and over the stream
   for (const x of [176, 226]) LAND.deck(L, x, ravC(x) - 3, x + 4, ravC(x) + 3, RAV - .1);             // ford stones over the creek
+  LAND.deck(L, JETTY.x0, JETTY.z0, JETTY.x1, JETTY.z1, SOUTH);                                          // the beaver pond's jetty
+  LAND.deck(L, RAFT.x - 1.4, RAFT.z - 1.5, RAFT.x + 1.4, RAFT.z + 1.5, POND_Y + .46);                     // the log raft moored at its end
+  for (const [x, z] of PADS) LAND.deck(L, x - 1.2, z - 1.2, x + 1.2, z + 1.2, POND_Y + .17);              // big lily pads, a hop apart, out to the lodge
+  each((x, z, cx, cz, i) => { if ((Math.abs(cx - RAFT.x) < 1.4 && Math.abs(cz - RAFT.z) < 1.5) || PADS.some(([px, pz]) => Math.abs(cx - px) < 1.2 && Math.abs(cz - pz) < 1.2)) SKIP[i] = 1; });   // cut off on purpose, like the lodge
   const blk = (x0, z0, x1, z1) => { for (let z = Math.max(0, Math.floor(z0)); z < Math.min(D, Math.ceil(z1)); z++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, Math.ceil(x1)); x++) WALK[I(x, z)] = BLOCK; };
   const blkR = (cx, cz, r) => { for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (x >= 0 && z >= 0 && x < W && z < D && Math.hypot(x + .5 - cx, z + .5 - cz) < r) WALK[I(x, z)] = BLOCK; };
   for (const t of [GAT, TR, TW, TH, C1, C2, C3, C5, ...TRUNKS]) blkR(t.x, t.z, t.r);
+  // a great root under the lowest branch, so nobody stands below the chest up there (a swing from below would reach it)
+  each((x, z, cx, cz, i) => { const d = Math.hypot(cx - GAT.x, cz - GAT.z), a = Math.atan2(cz - GAT.z, cx - GAT.x) / deg; if (d < GAT.r + 5.5 && Math.abs(a - 50) < 13) WALK[i] = BLOCK; });
   for (const [x, z, r] of STUMPS) blkR(x, z, r);
-  for (const [x0, z0, x1, z1] of WALLS) blk(x0, z0, x1, z1);
+  for (const [x0, z0, x1, z1, sm] of WALLS) if (!sm) blk(x0, z0, x1, z1);                           // (the smashable ones are cracks: solid until broken)
   blk(...THICKET);
   for (const d of DENS) { const [x, z] = cellC(d.c, d.r); blkR(x + d.back[0] * 2, z + d.back[1] * 2, 3); }
   blk(LOG.x0, LOG.z0, LOG.x1, LOG.z0 + 2); blk(LOG.x0, LOG.z1 - 2, LOG.x1, LOG.z1);                  // the hollow log's sides
@@ -186,7 +196,7 @@ const LEVEL = (() => {
   const gatSpiral = UPPER.spiral(U, GAT.x, GAT.z, GAT.r, GAT.r + 3.5, 90, 300, NORTH, 40);
   const gatInner = UPPER.spiral(U, GAT.x, GAT.z, 6, 10, 30, -315, 40, 48);
   sq(GAT, 30, 0, 40, 8, 5.5); sq(GAT, 75, 0, 48, 8, 5.5);            // the doors, and a landing just inside each
-  const BRANCH = { a: ang(GAT, 50, GAT.r - .5), b: ang(GAT, 50, 28.5), y: NORTH + 8 };
+  const BRANCH = { a: ang(GAT, 50, GAT.r - .5), b: ang(GAT, 50, 28.5), y: NORTH + SHELL };
   UPPER.line(U, BRANCH.a, BRANCH.b, BRANCH.y, BRANCH.y, 3);
   UPPER.ring(U, GAT.x, GAT.z, 0, GAT.deckR, GAT.crownY);
   // rings round trunks
@@ -215,52 +225,81 @@ const LEVEL = (() => {
   for (const c of CAPS) { const [x, z] = ang(GLADE, c.a, GLADE.R); UPPER.paint(U, x - 4, z - 4, x + 4, z + 4, (px, pz) => Math.hypot(px - x, pz - z) < GLADE.cap ? c.y : null); }
 
   /* ---------------- Old Rootback: a moving floor ----------------
-     He walks this loop (x, z, the ground under him) at 3 m/s, stopping at three places. At a stop he stands 4 s with
-     his shell 8 m up (step off), then kneels 7 s with it 5 m up (a double jump gets on), then rises and walks on.
-     Stand still near a stop for a second and he hurries there (9 m/s), skipping the others. */
-  const RB = { r: 5.5, legs: 8, path: [
+     The real model (makeRootback), 1.6 times its size: 11 m across, his shell top 6.4 m up, an oak on his back.
+     He starts ASLEEP as a mossy hill across the path to the Great Tree, sunk so his shell is 2.6 m up (one jump).
+     Standing on him with the Conch Horn blows it (amber.rootbackAwake): the hill stands up, and three Bramblehogs are
+     on his shell. He stays put, kneeling, until they're chased off (amber.hogsChased); then he walks over to his round.
+     His round: this loop (x, z, the ground under him) at 3 m/s, stopping at three places. At a stop he stands 4 s with
+     his shell 6.4 m up (step off), then kneels 7 s with it 3.4 m up (a double jump gets on), then walks on. Stand still
+     near a stop for a second and he hurries there (9 m/s), skipping the others. */
+  const RB = { r: 5.5, s: 1.6, path: [
     [241, 157.5, RAV, 'ledge'], [256, 157, RAV], [262, 151, RAV], [304, 130, NORTH], [292, 116, NORTH], [262, 118, NORTH], [236, 114, NORTH],
-    [236.5, 100, NORTH, 'hollow'], [...ang(GAT, 50, 33), NORTH, 'branch'], [188, 110, NORTH], [182, 128, NORTH], [220, 152, RAV], [230, 157, RAV]] };
-  { let s = 0; RB.seg = RB.path.map((p, k) => { const q = RB.path[(k + 1) % RB.path.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); const o = { s, l }; s += l; return o; }); RB.len = s; }
+    [236.5, 100, NORTH, 'hollow'], [...ang(GAT, 50, 33), NORTH, 'branch'], [188, 110, NORTH], [182, 128, NORTH], [220, 152, RAV], [230, 157, RAV]],
+    join: [[SLEEP.x, SLEEP.z], [150, 140], [182, 128]], joinAt: 10 };            // from his bed to his round (which he joins at the top of his ramp down)
+  const polyLen = pts => { let s = 0; const seg = pts.map((p, k) => { const q = pts[(k + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); const o = { s, l }; s += l; return o; }); return { seg, len: s }; };
+  Object.assign(RB, polyLen(RB.path));
   RB.stops = RB.path.map((p, k) => p[3] ? { name: p[3], s: RB.seg[k].s, x: p[0], z: p[1] } : null).filter(Boolean);
-  Object.assign(RB, { s: 0, mode: 'stand', t: 0, kneel: 0, call: -1, at: 0, still: 0, mesh: null, carried: false });
-  function rbAt(s) {
+  const rbAt = s => {
     s = ((s % RB.len) + RB.len) % RB.len; let k = 0; while (k < RB.seg.length - 1 && s >= RB.seg[k + 1].s) k++;
     const p = RB.path[k], q = RB.path[(k + 1) % RB.path.length], t = (s - RB.seg[k].s) / RB.seg[k].l;
     return { x: p[0] + (q[0] - p[0]) * t, z: p[1] + (q[1] - p[1]) * t, g: p[2] + (q[2] - p[2]) * t, yaw: Math.atan2(q[0] - p[0], q[1] - p[1]) };
-  }
-  Object.assign(RB, (({ x, z, g, yaw }) => ({ x, z, y: g + 8, yaw }))(rbAt(0)));
+  };
+  // where he is in the story (from the journey's flags, as the level loads): asleep, grumpy (awake, hogs on his back), or on his round
+  const rbState = () => typeof J === 'undefined' ? 'round' : !J.has('amber.rootbackAwake') ? 'asleep' : !J.has('amber.hogsChased') ? 'grumpy' : 'round';
+  Object.assign(RB, { state: rbState(), mode: 'stand', t: 0, kneel: 0, call: -1, at: 0, still: 0, mesh: null, carried: false, sink: 0, js: 0, moving: false });
+  if (RB.state === 'round') Object.assign(RB, (({ x, z, g, yaw }) => ({ x, z, g, yaw }))(rbAt(0)));
+  else Object.assign(RB, { x: SLEEP.x, z: SLEEP.z, g: NORTH, yaw: SLEEP.yaw * deg, sink: RB.state === 'asleep' ? 3.8 : 3, mode: 'bed' });
+  RB.y = RB.g + SHELL - RB.sink - 3 * RB.kneel;
+  // his oak, on his back behind his right shoulder (the model's oak, 1.6 times): solid on the shell
+  const OAK = { x: 1.6, z: -2.9, r: 1.7 };
+  const oakAt = () => { const c = Math.cos(RB.yaw), s = Math.sin(RB.yaw); return [RB.x + OAK.x * c + OAK.z * s, RB.z - OAK.x * s + OAK.z * c]; };
   U.movers.push({ at(x, z, y) {
     const d = Math.hypot(x - RB.x, z - RB.z); if (d > RB.r) return null;
-    if (d < 1.4 && y < RB.y + 5) return { h: RB.y + 6, wall: true };           // the oak's trunk on his back
+    const [ox, oz] = oakAt(); if (Math.hypot(x - ox, z - oz) < OAK.r && y < RB.y + 5) return { h: RB.y + 6, wall: true };   // the oak's trunk
     if (y < RB.y - .5) return { h: RB.y, wall: true };                          // his body, under the shell
     return { h: RB.y };
   } });
+  const say0 = () => {}; let sayFn = say0;                                       // the toast, once a zone has handed it over
   function rootback(dt, Wd) {
     const p = Wd.pip.position, onRB = !Wd.air && !Wd.pop && Math.hypot(p.x - RB.x, p.z - RB.z) < RB.r && Math.abs(Wd.py - RB.y) < .8;
-    // calling: Pip standing still on the ground by a stop he isn't at
-    const sp = Math.hypot(Wd.vel.x, Wd.vel.z), near = RB.stops.findIndex(st => Math.hypot(p.x - st.x, p.z - st.z) < 10);
-    RB.still = !onRB && !Wd.air && sp < .3 && near >= 0 ? RB.still + dt : 0;
-    if (RB.still > 1 && RB.call < 0 && !(RB.mode !== 'walk' && RB.at === near)) { RB.call = near; if (RB.mode === 'stand' || RB.mode === 'kneel') { RB.mode = 'rise'; RB.t = 0; } }
-    const before = { x: RB.x, z: RB.z, yaw: RB.yaw };
-    if (RB.mode === 'walk') {
-      const v = RB.call >= 0 ? 9 : 3, s0 = RB.s, s1 = s0 + v * dt;
-      let hit = -1; RB.stops.forEach((st, k) => { if (hit >= 0 || (RB.call >= 0 && RB.call !== k)) return; for (const off of [0, RB.len]) if (st.s + off > s0 + 1e-6 && st.s + off <= s1) hit = k; });
-      if (hit >= 0) { RB.s = RB.stops[hit].s; RB.mode = 'stand'; RB.t = 0; RB.at = hit; RB.call = -1; } else RB.s = s1 % RB.len;
+    const before = { x: RB.x, z: RB.z, yaw: RB.yaw }; RB.moving = false;
+    if (RB.mode === 'bed') {                                                     // asleep or grumpy: in his bed
+      const want = RB.state === 'asleep' ? 3.8 : 3; RB.sink += Math.max(-dt * 1.4, Math.min(dt * 1.4, want - RB.sink));   // he stands up slowly
+      if (RB.state === 'round') { RB.mode = 'join'; RB.js = 0; }
+    } else if (RB.mode === 'join') {                                             // walking from his bed to his round
+      RB.sink = Math.max(0, RB.sink - dt * 1.5); const J2 = polyLen(RB.join.slice()), jl = J2.len - J2.seg[J2.seg.length - 1].l;
+      RB.js += 3 * dt; let k = 0; while (k < RB.join.length - 2 && RB.js >= J2.seg[k + 1].s) k++;
+      const a = RB.join[k], b = RB.join[k + 1], t = Math.min(1, (RB.js - J2.seg[k].s) / J2.seg[k].l);
+      RB.x = a[0] + (b[0] - a[0]) * t; RB.z = a[1] + (b[1] - a[1]) * t; RB.g = NORTH; RB.moving = true;
+      RB.yaw += Math.atan2(Math.sin(Math.atan2(b[0] - a[0], b[1] - a[1]) - RB.yaw), Math.cos(Math.atan2(b[0] - a[0], b[1] - a[1]) - RB.yaw)) * Math.min(1, dt * 2);
+      if (RB.js >= jl) { RB.mode = 'walk'; RB.s = RB.seg[RB.joinAt].s; }
     } else {
-      RB.t += dt;
-      if (RB.mode === 'stand' && RB.t > 4) { RB.mode = 'kneel'; RB.t = 0; }
-      else if (RB.mode === 'kneel') { RB.kneel = Math.min(1, RB.t / 1.5); if (RB.t > 7) { RB.mode = 'rise'; RB.t = 0; } }
-      else if (RB.mode === 'rise') { RB.kneel = Math.max(0, RB.kneel - dt / 1.5); if (RB.kneel <= 0) RB.mode = 'walk'; }
+      // calling: Pip standing still on the ground by a stop he isn't at
+      const sp = Math.hypot(Wd.vel.x, Wd.vel.z), near = RB.stops.findIndex(st => Math.hypot(p.x - st.x, p.z - st.z) < 10);
+      RB.still = !onRB && !Wd.air && sp < .3 && near >= 0 ? RB.still + dt : 0;
+      if (RB.still > 1 && RB.call < 0 && !(RB.mode !== 'walk' && RB.at === near)) { RB.call = near; if (RB.mode === 'stand' || RB.mode === 'kneel') { RB.mode = 'rise'; RB.t = 0; } }
+      if (RB.mode === 'walk') {
+        const v = RB.call >= 0 ? 9 : 3, s0 = RB.s, s1 = s0 + v * dt;
+        let hit = -1; RB.stops.forEach((st, k) => { if (hit >= 0 || (RB.call >= 0 && RB.call !== k)) return; for (const off of [0, RB.len]) if (st.s + off > s0 + 1e-6 && st.s + off <= s1) hit = k; });
+        if (hit >= 0) { RB.s = RB.stops[hit].s; RB.mode = 'stand'; RB.t = 0; RB.at = hit; RB.call = -1; } else RB.s = s1 % RB.len;
+        RB.moving = true;
+      } else {
+        RB.t += dt;
+        if (RB.mode === 'stand' && RB.t > 4) { RB.mode = 'kneel'; RB.t = 0; }
+        else if (RB.mode === 'kneel') { RB.kneel = Math.min(1, RB.t / 1.5); if (RB.t > 7) { RB.mode = 'rise'; RB.t = 0; } }
+        else if (RB.mode === 'rise') { RB.kneel = Math.max(0, RB.kneel - dt / 1.5); if (RB.kneel <= 0) RB.mode = 'walk'; }
+      }
+      const a = rbAt(RB.s); RB.x = a.x; RB.z = a.z; RB.g = a.g;
+      if (RB.mode === 'walk') RB.yaw += Math.atan2(Math.sin(a.yaw - RB.yaw), Math.cos(a.yaw - RB.yaw)) * Math.min(1, dt * 2);   // he turns as he walks
     }
-    const a = rbAt(RB.s); RB.x = a.x; RB.z = a.z; RB.y = a.g + 8 - 3 * RB.kneel;
-    if (RB.mode === 'walk') RB.yaw += Math.atan2(Math.sin(a.yaw - RB.yaw), Math.cos(a.yaw - RB.yaw)) * Math.min(1, dt * 2);   // he turns as he walks
+    RB.y = RB.g + SHELL - RB.sink - 3 * RB.kneel;
     const dy = RB.yaw - before.yaw, moved = dy !== 0 || RB.x !== before.x || RB.z !== before.z;
     // carry Pip: move him with the shell, and turn him with it (a tap-to-walk is cancelled only while the shell moves)
     if (onRB && moved) { const ox = p.x - before.x, oz = p.z - before.z, c = Math.cos(-dy), s = Math.sin(-dy);
       p.x = RB.x + ox * c - oz * s; p.z = RB.z + ox * s + oz * c; Wd.pip.rotation.y += dy; Wd.target = null; }
     RB.carried = onRB;
-    if (RB.mesh) { RB.mesh.position.set(RB.x, RB.y, RB.z); RB.mesh.rotation.y = RB.yaw; }
+    if (RB.mesh) { const m = RB.mesh; m.position.set(RB.x, RB.y - SHELL, RB.z); m.rotation.y = RB.yaw; m.userData.headWant = RB.state === 'asleep' ? 1 : 0;
+      m.userData.anim?.(m, LAND.TIME.value, RB.moving, dt); }
   }
 
   /* ---------------- no dead ends ---------------- */
@@ -272,7 +311,7 @@ const LEVEL = (() => {
   const angTo = (o, p) => Math.atan2(p.z - o.z, p.x - o.x) / deg;
   const arcS = (o, r, a0, a1) => arc(o, r, a0, a0 + (((a1 - a0) % 360 + 540) % 360 - 180));   // the short way round
   const ROUTE = [[START.x, START.z], [100, 372], [110, 340], [105, 322], [163, 322], [166, 312], [150.5, 308], [150.5, 288],
-    ...MPATH.map(([c, r]) => cellC(c, r)), [133, 199], [130, 187], [130, 152], [130, 145],
+    ...MPATH.map(([c, r]) => cellC(c, r)), [133, 199], [130, 187], [130, 152], [130, 145], [127, 125], [133, 104],   // round the sleeping hill
     ang(GAT, 90, 15.75), ...arc(GAT, 15.75, 90, 386), ang(GAT, 28, 12), ang(GAT, 28, 8), ...arc(GAT, 8, 28, -282), ang(GAT, 76, 12), BRIDGES[0].a, BRIDGES[0].b,
     ...arc(TR, 8.75, angTo(TR, GAT), angTo(TR, TW) - (angTo(TR, TW) > angTo(TR, GAT) ? 360 : 0)), BRIDGES[1].a, BRIDGES[1].b,
     ...arc(TW, 8.75, angTo(TW, TR), angTo(TW, GAT)), BRIDGES[2].a, BRIDGES[2].b, [GAT.x, GAT.z]];
@@ -280,7 +319,8 @@ const LEVEL = (() => {
   const ROUTE_CANOPY = [[START.x, START.z], [100, 372], [125, 350], ang(C1, 90, 8.75), ...arc(C1, 8.75, 90, 780), ...arc(C1, 8.75, 60, angTo(C1, C2) + 360), BRIDGES[3].a, BRIDGES[3].b,
     ...arcS(C2, 8.75, angTo(C2, C1), angTo(C2, C3)), BRIDGES[4].a, BRIDGES[4].b, ...arcS(C3, 8.75, angTo(C3, C2), angTo(C3, TR)), BRIDGES[5].a, BRIDGES[5].b,
     ...arcS(TR, 8.75, angTo(TR, C3), angTo(TR, TW)), BRIDGES[1].a];
-  const CONCHS = [], PINS = [[GAT.x, GAT.crownY, GAT.z], [...BRANCH.b.slice(0, 1), BRANCH.y, BRANCH.b[1]], [241, LEDGE.y, nEdge(241) + 2], [35, TOWER.top, 40], [...ang(C5, -90, 8.75).slice(0, 1), C5.ring, ang(C5, -90, 8.75)[1]], [134, LOG.top, 322]];
+  // the three survey pins, on high places: the far ledge in the ravine (Rootback's first stop), the lookout's top, the crown deck
+  const PINS = [[241, LEDGE.y, nEdge(241) + 2.2], [35, TOWER.top, 40], [150, GAT.crownY, 58]];
 
   /* ---------------- the grey boxes ---------------- */
   const gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
@@ -312,10 +352,9 @@ const LEVEL = (() => {
     K.obox(at(...LOGB.a), LOGB.a, LOGB.b, 2.4, LOGB.h0 + .05, LOGB.h1 + .05, .2, K.C.moss);
     K.prism(at(...LOGB.a), LOGB.a[0], LOGB.a[1] + 4, 5, 3.5, MID - 1, MID + 3, 8, K.C.barkD);
     // the maze
-    for (const [x0, z0, x1, z1, sm] of WALLS) K.brambleWall(at(x0, z0), x0, z0, x1, z1, MID, sm);
+    for (const [x0, z0, x1, z1, sm] of WALLS) if (!sm) K.brambleWall(at(x0, z0), x0, z0, x1, z1, MID, false);   // (the smashable ones are their own meshes: cracks)
     K.box(at(THICKET[0], THICKET[1]), ...[THICKET[0], MID, THICKET[1], THICKET[2], MID + 3.4, THICKET[3]], K.C.bramble);
-    for (const d of DENS) { const [x, z] = cellC(d.c, d.r); K.den(at(x, z), x + d.back[0] * 2, z + d.back[1] * 2, MID, Math.atan2(-d.back[1], -d.back[0])); K.chest(at(x, z), x - d.back[0] * 1.5, MID, z - d.back[1] * 1.5); }
-    for (const s of SMASH) if (!s.two || SMASH.find(t => t.two) === s) { const [x, z] = cellC(s.c, s.r); K.chest(at(x, z), x, MID, z); }
+    for (const d of DENS) { const [x, z] = cellC(d.c, d.r); K.den(at(x, z), x + d.back[0] * 2, z + d.back[1] * 2, MID, Math.atan2(-d.back[1], -d.back[0])); }
     each((x, z, cx, cz, i) => { if (zone(cx, cz) === 'n' && cx > HEDGE.x0 && cx < HEDGE.x1 && Math.floor(cz) === Math.floor(nEdge(cx) - 4) && x % 2 === 0) K.brambleWall(at(cx, cz), x, z, x + 2, z + 4, NORTH, false); });
     // the glade
     CAPS.forEach((c, k) => { const [x, z] = ang(GLADE, c.a, GLADE.R); K.mushroom(at(x, z), x, z, MID, c.y, GLADE.cap, k % 3 === 2 ? 0xe0a040 : K.C.cap); });
@@ -323,49 +362,178 @@ const LEVEL = (() => {
     // the south wood: pond, dam, lodge, logs, brook bridge, the hollow log
     K.dam(at(DAM.x0, DAM.z0), DAM.x0, DAM.x1, DAM.z0 + .5, DAM.z1 - .5, DAM.y);
     K.deck(at(NOTCH.x0, DAM.z0), NOTCH.x0 - 1, DAM.z0 - 1, NOTCH.x1 + 1, DAM.z1 + 1, DAM.y + .2);
-    K.lodge(at(LODGE.x, LODGE.z), LODGE.x, LODGE.z, LODGE.y - 1, LODGE.r + .5);
+    K.lodge(at(LODGE.x, LODGE.z), LODGE.x + 2.5, LODGE.z + 2.5, LODGE.y - 1, LODGE.r - 1.5);   // (the lodge mound sits back, so the chest has room in front)
     for (const [x, z] of LOGS) K.obox(at(x, z), [x - 1.5, z], [x + 1.5, z], 3, 3.2, 3.2, 1.2, K.C.bark);
     K.deck(at(30, 299), 30, 299, 39, 303, SOUTH + .2); K.deck(at(STREAM_X, 139), STREAM_X - 3.5, 139, STREAM_X + 3.5, 142, NORTH + .3);
     for (const x of [176, 226]) K.stones(at(x, ravC(x)), x, ravC(x) - 3, x + 4, ravC(x) + 3, RAV - .1);
     K.hollowLog(at(LOG.x0, LOG.z0), LOG);
-    K.chest(at(134, 322), 134, SOUTH, 322);
     // the lookout and its lift
-    K.lookout(at(TOWER.x0, TOWER.z0), TOWER); COVEKIT.liftTower(at(LIFT.x0, LIFT.z0), lift);
+    K.lookout(at(TOWER.x0, TOWER.z0), TOWER);
     // the burnt clearing's gate, leaf piles (the biggest under the middle bridge: secret 2), the falling acorn's root (secret 4)
     K.burntGate(at(316, 265), 317, 260, 270, MID);
     const mid = [(BRIDGES[1].a[0] + BRIDGES[1].b[0]) / 2, (BRIDGES[1].a[1] + BRIDGES[1].b[1]) / 2];
     K.leafPile(at(...mid), mid[0], mid[1], NORTH, 5.5);
     for (const [x, z] of [[78, 352], [205, 300], [230, 372], [60, 214], [250, 228], [100, 160 - 50], [200, 60], [280, 100], [40, 85], [120, 30], [180, 160 - 4]]) K.leafPile(at(x, z), x, z, gAt(x, z), 2.2 + LAND.h1(x, z) * 1.5);
     K.box(at(204, 58), 203, NORTH, 54, 207, NORTH + .8, 62, 0x6a4028);                                                     // the root the acorn rolls to
-    for (const [x, y, z] of PINS) K.pin(at(x, z), x, y, z);
-    K.chest(at(244.5, 100), 244.5, TH.hollow, 100); K.chest(at(...BRANCH.b), BRANCH.b[0] - 1, BRANCH.y, BRANCH.b[1] - 1); K.chest(at(LODGE.x, LODGE.z), LODGE.x, LODGE.y + 2.8, LODGE.z);
+    K.obox(at(GAT.x, GAT.z), ang(GAT, 50, GAT.r - 1), ang(GAT, 50, GAT.r + 5.5), 6, NORTH + 3.5, NORTH + .3, 4.5, 0x7a3624);   // the great root under the branch
+    K.nest(at(GAT.x, GAT.z), GAT.x, GAT.crownY, GAT.z);   // the Glimmerwing nest on the crown deck
     return S.meshes();
   }
+  const FEATHER = ['make', 'Gale', 'Feather'].join('');
   const TYPE = { name: 'Amberfall', fog: 0xe9cfa4, sky: 0xf4dcae, tint: 0xffffff, base: 'g' };
+
+  /* ---------------- filling it (claude/pip-populate-brief.md, Level 4; shared/finds.js, shared/folk.js) ---------------- */
+  // foes never patrol under a walkway (the game reads a foe's ground without knowing its layer): this checks a patrol box
+  const freeBox = (x, z, r) => { for (let zz = Math.floor(z - r - 1); zz <= z + r + 1; zz++) for (let xx = Math.floor(x - r - 1); xx <= x + r + 1; xx++) if (U.ups.has(I(clamp(xx, 0, W - 1), clamp(zz, 0, D - 1)))) return false; return true; };
+  const THORNBUGS = [[205, 365, 5], [250, 352, 5], [284, 258, 4], [294, 270, 4], [47, 62, 5], [72, 25, 5], [232, 62, 5], [275, 82, 5], [82, 205, 5]];   // dry forest floor, the ash, by the lookout
+  const PUFFS = [60, 150, 240, 330].map(a => [...ang(GLADE, a, 25), 2]);                                // among the small mushrooms round the glade
+  // Bramblehogs: one at each den, and two more in the maze's quieter dead ends (none under the canopy bridges)
+  const HOGS = (() => { const out = DENS.map(d => { const [x, z] = cellC(d.c, d.r); return [x - d.back[0] * 2.4, z - d.back[1] * 2.4, 3.6]; });   // in front of its den (the den mound is solid)
+    for (let c = 0; c < MZ.n && out.length < 4; c++) for (let r = 0; r < MZ.m && out.length < 4; r++) { const [x, z] = cellC(c, r);
+      if (inMaze(c, r) && !onPath.has(c + ',' + r) && !DENS.some(d => d.c === c && d.r === r) && !SMASH.some(q => q.c === c && q.r === r) && DIRS.filter(([dc, dr]) => open(c, r, dc, dr)).length === 1 && freeBox(x, z, 3.6)) out.push([x, z, 3.6]); }
+    return out; })();
+  // where the smashable walls are (WALLS entries marked smash), and what waits behind them
+  const SMASHW = WALLS.filter(w => w[4]);
+  const SINGLES = SMASH.filter(q => !q.two), DOUBLE = SMASH.find(q => q.two);
+  const pocket = [...SINGLES.slice(0, 2), ...(DOUBLE ? [DOUBLE] : [])].map(q => cellC(q.c, q.r));   // a chest behind two single walls and behind the double; the third single hides coins
+  const MID2 = [(BRIDGES[1].a[0] + BRIDGES[1].b[0]) / 2, (BRIDGES[1].a[1] + BRIDGES[1].b[1]) / 2];
+  const LEAFCHEST = (() => { const dx = BRIDGES[1].b[0] - BRIDGES[1].a[0], dz = BRIDGES[1].b[1] - BRIDGES[1].a[1], l = Math.hypot(dx, dz); return [MID2[0] + dz / l * 3.5, MID2[1] - dx / l * 3.5]; })();   // in the big leaf pile, off to the side of the bridge above
+  const LIFTM = { x: 34.84, z: 49.64, s: 1.5 };                                // the bucket lift cage (its post south of the cage, away from the tower)
+  const SIGNS = [[68, 372, 0, "Heron's Weir. Down to Mirrormere."], [309, 259, -90, 'The bramble gate. Bramblewick lies beyond.'],
+    [156, 12, 180, 'Galecrest, up on the wind. Only a feather could ride it.'], [41, 51, 0, "Ranger's lookout. Survey from the top."]];
+  const BOUNCES = [45, 135, 225, 315].map(a => ang(GLADE, a, 12.2));
+  const INK = { x: 288, z: 262 };
+  // the coins: trails that lead along the way and up, rings on the high places, a few at every dead end
+  const onB = (b, n) => Array.from({ length: n }, (_, k) => { const t = (k + .5) / n; return [b.a[0] + (b.b[0] - b.a[0]) * t, b.a[1] + (b.b[1] - b.a[1]) * t, b.hAt(t)]; });
+  const onArc = (o, r, a0, a1, n, hf) => Array.from({ length: n }, (_, k) => { const a = a0 + (a1 - a0) * (k + .5) / n, [x, z] = ang(o, a, r); return [x, z, hf(a)]; });
+  const at3 = (pts, y) => pts.map(([x, z]) => [x, z, y]);
+  const COINS = [
+    ...FINDS.trail([[62, 373], [100, 369], [110, 342], [105, 326]], 3.2),                                   // from the weir, along the pond, to the hollow log
+    ...at3(FINDS.trail([[111, 322], [157, 322]], 6), SOUTH), ...at3(FINDS.trail([[112, 320.5], [146, 320.5]], 6.8), LOG.top),   // through the log, and along its back
+    ...FINDS.trail([[150.5, 306], [150.5, 291]], 2.6),                                                       // up the ramp to the maze
+    ...MPATH.map(([c, r]) => cellC(c, r)),                                                                   // through the maze
+    ...onB(LOGB, 10),                                                                                         // over the fallen log
+    ...FINDS.trail([[130, 145], [127, 125], [133, 104], [150, 88]], 4),                                       // to the Great Tree
+    ...onArc(GAT, 15.75, 96, 384, 11, a => gatSpiral((a - 90) / 300)),                                       // up its fungus spiral
+    ...onArc(GAT, 8, 24, -276, 7, a => gatInner((30 - a) / 315)),                                            // round the hollow inside
+    ...onB(BRIDGES[0], 5), ...onB(BRIDGES[1], 12), ...onB(BRIDGES[2], 8),                                     // the three bridges
+    ...onArc(GAT, 14.5, 0, 360, 10, () => GAT.crownY),                                                       // round the crown deck
+    ...onArc(C1, 8.75, 100, 770, 23, a => c1Spiral((a - 90) / 690)),                                         // up the south wood's stair tree
+    ...onB(BRIDGES[3], 10), ...onB(BRIDGES[4], 6), ...onB(BRIDGES[5], 12), ...onB(BRIDGES[6], 12),           // the canopy bridges
+    ...CAPS.slice(0, 9).map(c => [...ang(GLADE, c.a, GLADE.R), c.y]),                                        // a coin on each cap of the stair
+    ...onArc({ x: 35, z: 40 }, 3, 0, 360, 8, () => TOWER.top),                                               // the lookout's top
+    ...at3(FINDS.trail([[234, nEdge(234) + 2.5], [249, nEdge(249) + 2.5]], 5), LEDGE.y),                      // Rootback's stops: the far ledge,
+    ...[21, 24, 27].map(r => [...ang(GAT, 50, r), BRANCH.y]),                                                 //   the lowest branch,
+    ...[98.8, 100, 101.2].map(z => [242.2, z, TH.hollow]),                                                    //   the hidden hollow
+    ...at3(FINDS.ring(LODGE.x, LODGE.z + 2, 2.4, 4), LODGE.y), ...FINDS.ring(306, 265, 1.4, 4),               // dead ends: the lodge, the bramble gate
+    ...(SINGLES[2] ? at3(FINDS.ring(...cellC(SINGLES[2].c, SINGLES[2].r), 1.6, 4), MID) : [])                  // behind the third smashable wall
+  ];
   const built = {};
   function build(room) {
-    const pm = pieces();
-    RB.mesh = FORESTKIT.rootback(RB); RB.mesh.position.set(RB.x, RB.y, RB.z); RB.mesh.rotation.y = RB.yaw;
+    const pm = pieces(), F = FINDS.start(L);
+    // plants: the forest's own rules, kept off the route and the paths, round placed things, and from under the low walkways
+    const CLEAR = [...PINS.map(([x, , z]) => [x, z, 3]), [SLEEP.x, SLEEP.z, 8], [GLADE.x, GLADE.z, 21], [INK.x, INK.z, 4], ...SIGNS.map(([x, z]) => [x, z, 2.5]), [LIFTM.x, LIFTM.z, 5],
+      [(JETTY.x0 + JETTY.x1) / 2, 330, 5], ...HOGS.map(([x, z]) => [x, z, 3]), [LEAFCHEST[0], LEAFCHEST[1], 6], [136, 120, 9]];
+    const skip0 = SKIP.slice();
+    for (const [i, a] of U.ups) if (a[0] < G[i] + 9) SKIP[i] = 1;                                     // nothing grows up through a low walkway
+    const pl = PLANTS.build(L, PLANTS.scatter(L, FORESTKIT.plantRules({ litter: LITTER, ash: ASH }), { route: [...ROUTE, 'x', ...PATHS.flatMap(p => ['x', ...p])], clear: CLEAR }));
+    SKIP.set(skip0); built.plants = pl;
+    built.coins = F.coins(COINS);
+    // Old Rootback: the real model; his bed's zone (snoring, or the horn); the X where he slept
+    RB.mesh = MODELS.makeRootback(); RB.mesh.scale.setScalar(RB.s); RB.mesh.userData.headIn = RB.state === 'asleep' ? 1 : 0;
+    const shellHogs = [[-2.1, 1.4], [1.4, 2.2], [-1.4, -2]].map(([lx, lz]) => {
+      const c = Math.cos(RB.yaw), s = Math.sin(RB.yaw), x = SLEEP.x + lx * c + lz * s, z = SLEEP.z - lx * s + lz * c, f = FORESTKIT.hog(L, x, z, { r: 1.5 });
+      f.shell = true; f.m.visible = RB.state === 'grumpy'; return f; });
+    built.shellHogs = shellHogs;
+    const wake = say => {
+      if (J.has('amber.rootbackAwake')) return; J.set('amber.rootbackAwake'); RB.state = 'grumpy'; RB.mesh.userData.headWant = 0; RB.mesh.userData.play?.('stomp');
+      say('The hill stands up! Old Rootback is awake, and grumpy.');
+      setTimeout(() => { for (const f of shellHogs) { f.m.visible = true; f.m.position.x = f.home.x; f.m.position.z = f.home.z; } say('Bramblehogs are nesting in his oak. Chase them off!'); }, 2800);
+    };
+    F.zone(SLEEP.x, null, SLEEP.z, 14, ({ say }) => { sayFn = say; });                                 // (keeps the toast handy for the chase)
+    F.zone(SLEEP.x, NORTH + SHELL - 3.8, SLEEP.z, 4.6, ({ say }) => {
+      sayFn = say; if (RB.state !== 'asleep') return;
+      if (!J.has('item.conch_horn')) { say('This hill is snoring. Something loud might wake it.'); return; }
+      say('Hooo! Pip blows the Conch Horn.'); setTimeout(() => wake(say), 1400); });
+    F.dig('amber', SLEEP.x + 1, SLEEP.z);
+    // the lookout: the bucket lift cage, the teacher's mark on the rail, its sign
+    const cage = F.model('makeBucketLift', LIFTM.x, LIFTM.z, { y: LIFT.low, rot: -90, s: LIFTM.s });
+    cage.userData.setTop?.((LIFT.high - LIFT.low + 4.5) / LIFTM.s); built.cage = cage;
+    F.clue('amber', 'makeSurveyTripod', 31.6, 36.6, { y: TOWER.top, rot: 0, toast: 'Carved in the rail: your teacher\'s survey mark, an arrow pointing north.' });
+    for (const [x, z, rot, t] of SIGNS) F.sign(x, z, rot, t);
+    // the three survey pins and the Gale Feather in the Glimmerwing nest at the crown
+    PINS.forEach(([x, y, z], n) => F.pin('amber', n + 1, x, z, { y }));
+    // (made by a name build.py's texture tracer doesn't follow: it would pull in five groups the feather never reads; its own, charms, is listed below)
+    const feather = F.model(FEATHER, GAT.x, GAT.z, { y: GAT.crownY + .9, always: true }); feather.userData.y0 = feather.position.y;
+    const featherItem = { k: 'gale_feather', m: feather, hidden: false, got: J.has('item.gale_feather'), noAdd: true }; feather.visible = !featherItem.got;
+    built.glim = [0, 1, 2].map(k => F.model('makeGlimmerwing', GAT.x + 10, GAT.z, { y: GAT.crownY + 3, always: true }));
+    // the beaver pond: the jetty, its mooring post, the log raft, big lily pads out to the lodge, a willow on each shore
+    F.prop('makeJetty', (JETTY.x0 + JETTY.x1) / 2, (JETTY.z0 + JETTY.z1) / 2, { y: SOUTH - 1.716, rot: 90 });
+    F.prop('makeMooringPost', 92.6, 328.2, { y: POND_Y - .7 }); F.prop('makeLogRaft', RAFT.x, RAFT.z, { y: POND_Y - .1, rot: 90 });
+    for (const [x, z] of PADS) F.prop('makeLilyPad', x, z, { y: POND_Y, s: 3, rot: x * 37 });
+    for (const [x, z] of [[72, 304], [24, 374]]) F.prop('makeWillow', x, z, { rot: x * 5 });
+    // the glade's bounce mushrooms; the ink puddle in the burnt clearing
+    const bouncers = BOUNCES.map(([x, z]) => { const m = F.model('makeBounceMushroom', x, z, { s: 1.4 }); m.userData.squash = m.userData.capPivot; return { m, x, z, y: MID, t: 0 }; });
+    F.model('makeInkBlot', INK.x, INK.z, { s: 3.2, rot: 20 });
+    let inkSaid = false; F.zone(INK.x, MID, INK.z, 3, ({ say }) => { if (!inkSaid) { inkSaid = true; say("An ink puddle, on no map at all. Pip doesn't like the look of it."); } });
+    // the chests (eight, one hidden) and the secrets
+    F.chest(134, 320.9, { y: SOUTH, rot: 0 });                                    // behind: inside the hollow log
+    F.chest(LODGE.x - 1.5, LODGE.z + 2.5, { y: LODGE.y, rot: 180 });              // up a hop: on the beaver lodge, over the lily pads
+    for (const [x, z] of pocket) F.chest(x, z, { y: MID, rot: 0 });               // broken open: behind the maze's smashable walls (three)
+    F.chest(245, 100, { y: TH.hollow, rot: 90 });                                 // up high: the hidden hollow (Rootback's stop)
+    F.chest(...ang(GAT, 50, 16.5), { y: BRANCH.y, rot: -40 });                    // up high: on the lowest branch (Rootback's stop)
+    F.chest(LEAFCHEST[0], LEAFCHEST[1], { y: NORTH, rot: 30, hidden: true });     // hidden: in the big leaf pile under the middle bridge
+    const cracks = SMASHW.map(([x0, z0, x1, z1]) => FORESTKIT.crackWall(x0, z0, x1, z1, MID));
+    F.model('makeSparkleRing', LEAFCHEST[0], LEAFCHEST[1] + 2, { y: NORTH + .02 });
+    for (const [x0, z0, x1, z1] of SMASHW.slice(0, 2)) F.model('makeSparkleRing', (x0 + x1) / 2 + 1.6, (z0 + z1) / 2 + 1.6, { y: MID + .02 });
+    // the foes
+    const foes = [...THORNBUGS.filter(([x, z, r]) => freeBox(x, z, r)).map(([x, z, r]) => FOLK.foe(L, 'thornbug2', x, z, { r })),
+      ...HOGS.map(([x, z, r]) => FORESTKIT.hog(L, x, z, { r })), ...PUFFS.filter(([x, z, r]) => freeBox(x, z, r)).map(([x, z, r]) => FORESTKIT.puff(L, x, z, { r })), ...shellHogs];
+    built.foes = foes; built.F = F; built.featherItem = featherItem;
     const sh = FORESTKIT.shafts([[120, 250, MID, 70, 1.6], [60, 330, SOUTH, 62, 2], [205, 120, NORTH, 80, 1.8], [100, 70, NORTH, 76, 1.5], [270, 300, SOUTH, 60, 1.6], [180, 290, MID, 66, 1.2], [40, 160, NORTH, 70, 1.4], [260, 200, MID, 64, 1.5]]);
-    const fallsZ = Math.floor(nEdge(FALLS_X)) + .05;
-    const falls = FORESTKIT.fallSheet(FALLS_X - 2.4, FALLS_X + 2.4, fallsZ, NORTH - 1, CREEK);
-    const R = LAND.room(L, { id: 'amberfall', name: 'Amberfall', type: TYPE, start: room.start || START, exits: EXITS, add: [...pm, RB.mesh, sh, falls], grounds: [...pm, RB.mesh] });
+    const falls = FORESTKIT.fallSheet(FALLS_X - 2.4, FALLS_X + 2.4, Math.floor(nEdge(FALLS_X)) + .05, NORTH - 1, CREEK);
+    const RR = F.room();
+    const R = LAND.room(L, { id: 'amberfall', name: 'Amberfall', type: TYPE, start: room.start || START, exits: EXITS, journey: 'amber', foes, chunk: 96,
+      solids: [...pl.solids, [72, 304, .9], [24, 374, .9]], items: [...RR.items, featherItem], chests: RR.chests, cracks: [...RR.cracks, ...cracks], signs: RR.signs, hits: RR.hits, zones: RR.zones, cull: RR.cull,
+      add: [...pm, ...pl.meshes, ...RR.add, RB.mesh, sh, falls], grounds: [...pm, RB.mesh] });
+    R.bounces.push(...bouncers);
+    if (lift.mesh) lift.mesh.visible = false;                                    // the real cage is the lift; the grey plate stays only as the floor Pip stands on
     built.R = R;
     return UPPER.plug(U, R);
   }
   LAND.register('amberfall', build);
+
+  /* every frame: the layers, the lift, Rootback, the hogs on his back, the Glimmerwings, and what Pip can pick up.
+     (Picking up goes by distance on the ground only, so a coin on a bridge would come to Pip walking under it: things
+     more than 2.6 m above or below him are set aside for the frame, and spun and bobbed here instead.) */
   function update(dt, Wd) {
     UPPER.update(U, Wd);
     LAND.update(L, dt, Wd);
-    if (Wd) rootback(dt, Wd);
+    if (!Wd) return;
+    for (const it of Wd.items) if (it.__far) { it.got = false; it.__far = false; }
+    PLANTS.update(LAND.TIME.value); FINDS.update(LAND.TIME.value, dt);
+    rootback(dt, Wd);
+    if (built.cage) built.cage.userData.setLift?.(Math.max(0, (lift.y - LIFT.low) / LIFTM.s - .35));
+    // the Bramblehogs on Rootback's shell: once chased off they stay gone; the last one sends him on his round
+    const hogs = built.shellHogs || [];
+    if (RB.state === 'grumpy' && hogs.length) {
+      for (const f of hogs) if (!f.m.visible && f.respawn !== undefined) { f.respawn = undefined; f.chased = true; }
+      if (hogs.every(f => f.chased)) { J.set('amber.hogsChased'); RB.state = 'round'; sayFn("Old Rootback rumbles happily. Stand still by a stop and he'll come for you."); }
+    } else for (const f of hogs) if (RB.state !== 'grumpy' && f.m.visible && !f.chased) { f.m.visible = false; f.respawn = undefined; }
+    // the Glimmerwings circle the crown
+    (built.glim || []).forEach((m, k) => { const t = LAND.TIME.value * .25 + k * 2.1, r = 11 + 2 * Math.sin(t * 1.7 + k); m.position.set(GAT.x + Math.cos(t) * r, GAT.crownY + 3 + Math.sin(t * 2.3 + k) * 1.2, GAT.z + Math.sin(t) * r); m.rotation.y = -t; });
+    const py = Wd.py;
+    for (const it of Wd.items) if (!it.got && Math.abs(it.m.userData.y0 - py) > 2.6) { it.got = true; it.__far = true; it.m.rotation.y += dt * 2.2; }
   }
   return {
-    id: 'amberfall', name: 'Amberfall', subtitle: 'Level 4 · grey-box',
+    id: 'amberfall', name: 'Amberfall', subtitle: 'Level 4 · filled', journey: 'amber',
+    textures: ['thornbug', 'flora', 'finds', 'builds', 'charms', 'puffcapmesh'],   // groups made by shared code (Thornbugs, the instanced rocks, chests and boulders, signposts), the Gale Feather's, and the Puffcap's mesh data (the tracer misses it); levels/build.py finds the rest
     room: () => ({ level: 'amberfall', format: 'pip-room', version: 1, id: 'amberfall', name: 'Amberfall', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update,
+    get plants() { return built.plants; }, get built() { return built; },
     VIEWS: { postcard: { pos: [52, 46, 150], look: [120, 54, 92], fov: 55, hazeNear: 160, hazeFar: 700 },
       top: { pos: [160, 300, 196], look: [160, 0, 192], fov: 84, up: [0, 0, -1], hazeNear: 600, hazeFar: 1400 } },
-    L, U, W, D, G, WALK: TRAPS.show, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, ROUTE_CANOPY, START, CONCHS, PINS, RB, MPATH, DENS, SMASH, BRIDGES, lift, upNodes: TRAPS.upNodes,
+    L, U, W, D, G, WALK: TRAPS.show, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, ROUTE_CANOPY, START, PINS, RB, SLEEP, MPATH, DENS, SMASH, BRIDGES, COINS, HOGS, THORNBUGS, PUFFS, lift, upNodes: TRAPS.upNodes,
     surfCell: (x, z) => UPPER.surf(U, x, z), isWater: (x, z) => UPPER.isWater(U, x, z), trapAt: (x, z) => UPPER.trapAt(U, x, z), trapPatches: () => LAND.trapPatches(L)
   };
 })();

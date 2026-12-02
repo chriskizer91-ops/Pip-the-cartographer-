@@ -93,7 +93,16 @@ const UPPER = (() => {
     return !!U.trapG[l.i];
   }
   // the room play.js plays asks these
-  function plug(U, R) { R.surfAt = (x, z) => surf(U, x, z); R.isWater = (x, z) => isWater(U, x, z); R.trapAt = (x, z) => trapAt(U, x, z); return R; }
+  // water at an exact point (for landing and the safe spot), and on a moving floor of ours (never a safe spot to come back to)
+  function wetAt(U, x, z) { const l = layerAt(U, x, z); return l.kind === 'land' && LAND.isWater(U.L, Math.floor(x), Math.floor(z)); }
+  const onMover = (U, x, z) => U.movers.some(m => m.at(x, z, yOf(U)));
+  // the room play.js plays asks these (wetAt, wetCell and onMover are what shared/play.js asks since the populate brief's part 1)
+  function plug(U, R) {
+    const mv = R.onMover;
+    Object.assign(R, { surfAt: (x, z) => surf(U, x, z), isWater: (x, z) => isWater(U, x, z), wetCell: (x, z) => isWater(U, x, z), wetAt: (x, z) => wetAt(U, x, z),
+      onMover: (x, z) => onMover(U, x, z) || !!(mv && mv(x, z)), trapAt: (x, z) => trapAt(U, x, z) });
+    return R;
+  }
 
   /* every frame: remember the world (for Pip's height), and fix the safe return. play.js picks the spot to pop back
      to before it knows about layers, so a spot on a bridge looked wrong to it; here the same choice is made again,
@@ -155,5 +164,5 @@ const UPPER = (() => {
     for (let j = 0; j < upSq.length; j++) { const i = upSq[j]; show[i] = Math.max(show[i], upH[j]); if (BK[N + j]) L.BACK[i] = 1; else if (!U.skip.has(i)) { U.trapU[j] = 1; L.TRAP[i] = 1; } }
     return { show, upNodes: upSq.length };
   }
-  return { create, add, paint, ring, line, spiral, layerAt, surf, isWater, trapAt, plug, update, traps };
+  return { create, add, paint, ring, line, spiral, layerAt, surf, isWater, wetAt, trapAt, plug, update, traps };
 })();

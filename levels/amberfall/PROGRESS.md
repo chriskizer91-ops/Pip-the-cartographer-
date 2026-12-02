@@ -130,8 +130,121 @@ Also: the ground ramps are 6 m wide (were 3.2), and the fallen log over the ravi
   Jumping from the floor onto a spiral step, hopping mushroom caps 3 → 4 → 5, Rootback's ride: all work.
 - Trap squares: 0. Pictures: `screens/day1b-*.png`.
 
+## Day 2. Filled (Dec 2, 2026)
+
+From `claude/pip-populate-brief.md` (part 3, Level 4), `claude/pip-story.md` and `claude/pip-level-guide.md`, after
+merging `origin/epic-levels` (part 1: every model, journey flags, plants as real models, `shared/finds.js`).
+Lantern Deep stays grey-box until the hub writes its story section.
+
+**After the merge.** Two fixes so the layers still worked with the new shared code:
+- shared/play.js now asks `wetAt` (water at a point), `wetCell` (a square) and `onMover`. UPPER answers them
+  layer by layer, otherwise the fallen log over the creek was a wall.
+- The forest ramps are 8 m wide.
+
+**Old Rootback, by the story.** He is the real model (`makeRootback`), 1.6 times its size: 11 m across, his shell
+top 6.4 m up. So his three stops' secrets (the far ledge, the lowest branch, the hidden hollow) are now 6.4 m up,
+still out of a double jump's reach (5.6 m).
+- **Asleep** (no flags): a mossy hill across the path to the Great Tree, sunk so his shell is 2.6 m up (one jump).
+  Standing on him without the horn: "This hill is snoring. Something loud might wake it."
+- **With the Conch Horn**, standing on him blows it: "Hooo! Pip blows the Conch Horn." Then `amber.rootbackAwake`:
+  "The hill stands up! Old Rootback is awake, and grumpy." He stomps; three Bramblehogs appear on his shell:
+  "Bramblehogs are nesting in his oak. Chase them off!" He stays kneeling (3.4 m: a double jump gets back on).
+- **Chased off** (`amber.hogsChased`): "Old Rootback rumbles happily. Stand still by a stop and he'll come for
+  you." He walks from his bed to his round, and the round works as before (ride, stops, calling).
+- **The X** is dug where he slept, once the three pins are planted.
+
+**Placed** (real models wherever they exist):
+- **The lookout:** the bucket lift cage is its pulley lift. The teacher's clue is the surveyor's tripod at its rail
+  (`clue.amber`).
+- **The beaver pond:** jetty, mooring post, a moored log raft, then seven big lily pads a hop apart out to the lodge
+  (a chest). A willow on each shore.
+- **Signposts:** four, worded as the brief says (weir, bramble gate, updraft, lookout).
+- **The burnt clearing:** the ink puddle (`makeInkBlot`, 3.2 times size), with its toast.
+- **The glade:** four bounce mushrooms.
+- **The crown:** the Gale Feather in a grey nest, with three Glimmerwings circling.
+- **Survey pins:** three: the far ledge (Rootback's stop), the lookout's top, the crown deck.
+- **Plants (real models, `FORESTKIT.plantRules`):** 97 oaks, 60 birches, 520 fern clumps, 59 cattail clumps by
+  the water, plus grass tufts, boulders and rocks. Nothing grows up through a low walkway. Nothing green on the ash.
+- **Still grey** (the `amberwood` models aren't built): the Great Tree, the trunks and crowns, fungus steps, rope
+  bridges, bramble walls and dens, leaf piles, the hollow log, the lodge and dam, the lookout tower, the nest.
+
+**Treasure and secrets.**
+- 243 coins: trails along the way and up every climb, rings on the high places, a few at the dead ends.
+- 8 chests, one hidden. Each holds a 10-coin bundle until the heart model exists:
+  - inside the hollow log
+  - on the beaver lodge
+  - three behind the maze's smashable walls
+  - in the hidden hollow
+  - on the lowest branch
+  - hidden in the big leaf pile under the middle bridge
+- 5 smashable bramble walls: three singles and the double, as cracks that need three swings each.
+- Sparkle rings by the leaf pile and two smashable walls.
+- Secrets of all four kinds:
+  - hidden: the leaf-pile chest
+  - broken open: the bramble walls
+  - up high: the branch, the hollow, the ledge, the lookout, the crown
+  - behind or under: the log's chest, the lodge
+
+**Foes** (two new kinds, as a 10-times level may have):
+- 9 Thornbugs on the dry floor, the ash and by the lookout.
+- 7 Bramblehogs: four in the maze by the dens and dead ends, three on Rootback's shell.
+  - New brain (`FORESTKIT.hog`): it bristles, curls up and rolls at Pip (a heart), then uncurls and rests.
+  - Rolled up, a swing clinks off it ("Hit it while it rests").
+- 4 Puffcaps round the glade (new brain, `FORESTKIT.puff`): it keeps about 3.6 m off, turns and lobs a spore that
+  lands where Pip stood.
+- None patrols under a walkway (checked as the level loads; see Asks).
+
+**Numbers.**
+- Route walk 212.2 s, no STUCK. It goes round the sleeping hill.
+- Running with sloppy steering (35°, 24 fps): main route 153.4 s and canopy route 126.8 s, both with no falls.
+- Trap squares 0.
+- Fill test (`fill.py` with the spyglass, horn and Rootback on his round), everything works:
+  - the clue, the ink puddle, all three pins, the X and the map fragment, the Gale Feather
+  - a bramble wall breaks on the third swing, a chest gives 10 coins
+  - walking under the middle bridge picks up none of its coins; walking along it does
+- Story test (`story.py`): asleep → horn → grumpy with three hogs → chased → his round, every toast as written.
+- Foes: a Puffcap's spore and a Bramblehog's roll each take a heart.
+- Triangles drawn at once:
+  - play views: 140,000 to 580,000; the most is the laptop view from the burnt clearing looking across the whole level
+  - zoomed right out on the phone: 237,000 to 500,000
+- Draw calls in play views: 34 to 79. The top-down overview (a test view only) is 686,000 and 128.
+- Page 7.2 MB, of which textures 6.1 MB. That's over the brief's 3 to 4 MB, because this level has four creatures
+  with their own textures (Rootback, Bramblehog, Glimmerwing, Puffcap: 1.6 MB together).
+- Frame rate on the test machine (software graphics): 20 to 52.
+- Pictures:
+  - `screens/fill-*.png`
+  - the continuity sheet: `screens/fill-continuity-sheet.png` (Rootback in each state with his toasts, the four
+    signs, every story line)
+
+**Two pages.**
+- The published page starts a fresh journey.
+- A playtest copy (https://claude.ai/artifact/3eNevTJGJqvo8whNwDta7q) starts with the Conch Horn and the
+  spyglass, so Rootback, the pins and the X can be played on the phone without the earlier levels (each page keeps
+  its own save).
+
+**Asks (Day 2).**
+1. **Picking things up and swinging at chests ignore height** (shared/play.js): a coin on a bridge is picked up by
+   walking under it, and a chest on a branch opens from a swing on the floor below.
+   - Amberfall works round it: things more than 2.6 m above or below Pip are set aside each frame, and the high
+     chests sit where nobody can stand beneath.
+   - A height check in play.js would fix both, for every level with walkways.
+2. **Foes read the ground by Pip's layer**: `surfAt(x, z)` has no height, so a foe under a walkway would climb onto
+   it while Pip is up there. Amberfall keeps every patrol out from under walkways. `surfAt(x, z, y)` would fix it
+   (the same as Ask 3 of Day 1).
+3. **The texture tracer** in levels/build.py:
+   - it misses the Puffcap's mesh data (`puffcapmesh`), so the level lists it
+   - it follows `makeGaleFeather` into five groups the feather never reads (covefolk, relics, coveworks, palms,
+     flora), so the level makes the feather by a name the tracer doesn't see, and lists `charms`
+4. **Models:**
+   - `amberwood` (the Great Tree, trunks, fungus steps, rope bridges, bramble walls, leaf piles, the hollow log)
+   - Old Rootback's walkable shell top (the guide's 3.3 item 5): Pip stands at 6.4 m, but the dome drops toward
+     its rim, so near the edge he floats a little
+   - the heart model, for the heart container in one chest
+5. **The Bramblehog charge breaking bramble walls** (the plan's puzzle): for now Pip's blade breaks them.
+6. **A ranger?** The brief says no talking character yet. If Christopher wants one (a beaver at the dam), it needs
+   a picture and a model first.
+7. No new journey flags: `amber.rootbackAwake` and `amber.hogsChased` are the ones in the brief's table.
+
 **Next.**
-1. Christopher plays it on his phone again.
-2. Then the Lantern Deep grey-box (Level 5).
-3. Then detail and plants on both: merge `origin/epic-levels`, follow `levels/DETAIL.md`, plant rules from his K7
-   giant-forest kit (amber oaks, giant ferns, shelf fungus, leaf piles, fallen logs, brambles, mushrooms).
+1. Christopher plays the filled level (the playtest copy has the horn and spyglass).
+2. Lantern Deep (Level 5) stays grey-box until its story section is written.

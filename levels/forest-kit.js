@@ -4,7 +4,7 @@
    beaver dam and lodge, the ranger's lookout, the burnt gate, leaf piles, light shafts, and Old Rootback.
    Blocks and prisms at the right size, in their colour family, until the model builder's models arrive.
 
-   Pieces draw into sinks, one per 96 m area (FORESTKIT.sinks()), so only the areas in view are drawn.
+   Pieces draw into sinks, one per 144 m area (FORESTKIT.sinks()), so only the areas in view are drawn.
    Textures are laid in world space, [tile, metres per tile], as in cove-kit.js. */
 const FORESTKIT = (() => {
   const { quadT, boxT, geo, mat, TILE } = LAND;
@@ -16,10 +16,10 @@ const FORESTKIT = (() => {
     moss: 0x7c9a48, shell: 0x8a9a5a, leg: 0x7a4a2c, skin: 0x9a9a7a, oak: 0x9cc040, ash: 0x3a3430, char: 0x2e2622,
     stone: 0xb8b0a4, sticks: 0x8a6a44, leaf: [0xf0a040, 0xe07030, 0xf6c050], tower: 0xc8a07a, roof: 0xa86a48, door: 0x3a2418, brass: 0xe0aa3a
   };
-  /* ---------------- sinks: one per 96 m area ---------------- */
-  function sinks() {
+  /* ---------------- sinks: one per area (144 m: few draws in a wide view) ---------------- */
+  function sinks(area = 144) {
     const m = new Map();
-    const at = (x, z) => { const k = Math.floor(x / 96) + ',' + Math.floor(z / 96); let s = m.get(k); if (!s) m.set(k, s = { P: [], C: [], T: [] }); return s; };
+    const at = (x, z) => { const k = Math.floor(x / area) + ',' + Math.floor(z / area); let s = m.get(k); if (!s) m.set(k, s = { P: [], C: [], T: [] }); return s; };
     const meshes = () => [...m.values()].filter(s => s.P.length).map(s => new THREE.Mesh(geo(s.P, s.C, s.T), mat({ grain: 3, tex: true })));
     return { at, meshes, all: m };
   }
@@ -236,7 +236,95 @@ const FORESTKIT = (() => {
     box(s, .2, .01, .6, 1.1, 1.3, .8, 0x4a2a18);                                                     // the tiny door in the oak (secret 1)
     return new THREE.Mesh(geo(s.P, s.C, s.T), mat({ grain: 3, tex: true }));
   }
-  const pin = (s, x, y, z) => COVEKIT.pin(s, x, y, z);
-  return { C, sinks, box, quad, prism, annulus, obox, crown, trunk, ringDeck, ropeBridge, fungusSteps, greatTree, innerRamp, branch, brambleWall, den, mushroom,
-    hollowLog, leafPile, chest, stump, lookout, burntGate, dam, lodge, stones, deck, shafts, fallSheet, rootback, pin };
+
+  /* ---------------- the forest's foes (claude/pip-populate-brief.md, Level 4) ----------------
+     Real models (src/app.js); brains in the shape shared/play.js runs (as FOLK.snapclaw's).
+     FORESTKIT.hog(L, x, z, { r })    Bramblehog: wanders; when Pip comes close it bristles (telegraph), curls into
+                                      a prickly ball and rolls at him, then uncurls and rests. Rolled up, a swing
+                                      just clinks off it: hit it while it rests.
+     FORESTKIT.puff(L, x, z, { r })   Puffcap: keeps about 3.6 m from Pip (where its spore lands), turns to him and
+                                      lobs a spore; Pip is hurt if he's still standing where it comes down. */
+  const V3 = () => new THREE.Vector3();
+  let kinds = false;
+  function foeKinds() { if (kinds) return; kinds = true;
+    Object.assign(ROOM.FOES, { bramblehog: { name: 'Bramblehog', make: MODELS.makeBramblehog, scale: 1, reach: 1.2 }, puffcap: { name: 'Puffcap', make: MODELS.makePuffcap, scale: 1, reach: 1.2 } }); }
+  // wander inside the patrol box, as play.js does for a Thornbug (returns whether it moved)
+  function wander(f, dt, c, speed) {
+    const m = f.m, [px, pz, pw, pd] = f.patrol; f.wait -= dt;
+    const gx = f.goal.x - m.position.x, gz = f.goal.z - m.position.z, gl = Math.hypot(gx, gz);
+    if (gl < .3) { if (f.wait <= 0) { f.goal.set(px + .6 + Math.random() * Math.max(0, pw - 1.2), 0, pz + .6 + Math.random() * Math.max(0, pd - 1.2)); f.wait = 1.5 + Math.random() * 2; } return false; }
+    const v = new THREE.Vector3(gx / gl, 0, gz / gl); c.turnTo(m, v, Math.min(1, dt * 5)); m.position.addScaledVector(v, speed * dt); return true;
+  }
+  const ROLL = 7, ROLL_T = 1.1;
+  function hogBrain(f, dt, c) {
+    const m = f.m, u = m.userData, level = Math.abs(c.W.py - m.position.y) < 2; f.T += dt; f.cd = Math.max(0, f.cd - dt);
+    if (f.st === 'tele') { c.turnTo(m, c.toPip, Math.min(1, dt * 6)); if (f.T > .7) { f.st = 'roll'; f.T = 0; f.dir = c.toPip.clone().setY(0).normalize(); u.play?.('roll'); } return false; }
+    if (f.st === 'roll') {
+      m.position.addScaledVector(f.dir, ROLL * dt);
+      if (c.dp < 1.3 && level && !(c.W.dashT > 0) && c.pip.userData.act !== 'roll') { c.hurt(m.position); f.T = ROLL_T; }
+      if (f.T >= ROLL_T) { f.st = 'rest'; f.T = 0; u.play?.('uncurl'); }
+      return true;
+    }
+    if (f.st === 'rest') { if (f.T > 1.4) { f.st = 'walk'; f.T = 0; } return false; }
+    if (c.near && c.dp < 7 && c.dp > 1.5 && level && f.cd <= 0 && f.m.visible) { f.st = 'tele'; f.T = 0; f.cd = 3.2; u.play?.('telegraph'); return false; }
+    return wander(f, dt, c, 1.2);
+  }
+  function hog(L, x, z, o = {}) {
+    foeKinds(); const f = FOLK.foe(L, 'bramblehog', x, z, { r: o.r ?? 4 });
+    Object.assign(f, { st: 'walk', T: 0, cd: 0, brain: hogBrain, guardSay: "Ouch! It's all prickles when it's rolled up. Hit it while it rests." });
+    f.guard = f => f.st === 'roll' || f.st === 'tele';
+    f.reset = f => { f.st = 'walk'; f.T = 0; f.m.userData.play?.('uncurl'); };
+    return f;
+  }
+  const SPORE = 3.6, SPORE_T = 1.05;   // the spore lands 3.6 m in front of the cap, about a second after it leaves
+  function puffBrain(f, dt, c) {
+    const m = f.m, u = m.userData, level = Math.abs(c.W.py - m.position.y) < 1.6; f.cd = Math.max(0, f.cd - dt);
+    if (f.lob !== undefined) {
+      f.lob += dt;
+      if (!f.landed && f.lob > .36 + SPORE_T) { f.landed = true; const p = c.pip.position;
+        if (Math.hypot(p.x - f.spot.x, p.z - f.spot.z) < 1.4 && Math.abs(c.W.py - f.spot.y) < 1.5 && !(c.W.dashT > 0) && c.pip.userData.act !== 'roll') c.hurt(f.spot); }
+      if (f.lob > 1.6) f.lob = undefined;
+      return false;
+    }
+    if (c.near && c.dp < 7 && level) {
+      c.turnTo(m, c.toPip, Math.min(1, dt * 4));
+      const fw = new THREE.Vector3(Math.sin(m.rotation.y), 0, Math.cos(m.rotation.y)), aim = fw.dot(c.toPip.clone().setY(0).normalize());
+      if (c.dp > 2.6 && c.dp < 4.8 && aim > .94 && f.cd <= 0) { u.play?.('lob'); f.lob = 0; f.landed = false; f.cd = 2.6;
+        f.spot = m.position.clone().addScaledVector(fw, SPORE); return false; }
+      const away = c.dp < 2.6 ? -1 : c.dp > 4.8 ? 1 : 0;   // waddle to where its spore lands on him
+      if (away) { m.position.addScaledVector(c.toPip.clone().setY(0).normalize(), away * .9 * dt); return true; }
+      return false;
+    }
+    return wander(f, dt, c, .7);
+  }
+  function puff(L, x, z, o = {}) {
+    foeKinds(); const f = FOLK.foe(L, 'puffcap', x, z, { r: o.r ?? 3 });
+    Object.assign(f, { cd: 1 + Math.random(), lob: undefined, brain: puffBrain });
+    f.reset = f => { f.lob = undefined; };
+    return f;
+  }
+  // a smashable bramble wall (a crack: solid until three swings), drawn as its own mesh so it can go
+  function crackWall(x0, z0, x1, z1, floor) {
+    const s = { P: [], C: [], T: [] }; brambleWall(s, x0, z0, x1, z1, floor, true);
+    const m = new THREE.Mesh(geo(s.P, s.C, s.T), mat({ grain: 3, tex: true })), cells = [];
+    for (let z = Math.floor(z0); z < Math.ceil(z1); z++) for (let x = Math.floor(x0); x < Math.ceil(x1); x++) cells.push([x, z]);
+    return { cells, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, m, r: Math.max(x1 - x0, z1 - z0) / 2 + 1.6 };
+  }
+  // the Glimmerwing nest on the crown deck: a ring of twigs and down
+  function nest(s, x, y, z) { prism(s, x, z, 1.9, 1.5, y, y + .5, 9, C.sticks); prism(s, x, z, 1.4, 1.1, y + .1, y + .35, 9, 0xf0e6d0); }
+  /* the forest's plant rules (shared/plants.js): real models where they exist. k: { litter, ash } (the level's ground kinds) */
+  function plantRules(k) {
+    const K = LAND.KIND, soft = f => f.k === k.litter || f.k === K.bank || f.k === K.grass;
+    return [
+      { shape: 'model:makeFloraOak', every: 13, size: [1.3, 2], solid: .35, p: f => !soft(f) || f.rim || f.path < 4 ? 0 : .24 },
+      { shape: 'model:makeFloraBirch', every: 15, size: [1.2, 1.8], solid: .3, p: f => !soft(f) || f.rim || f.path < 4 ? 0 : f.water < 8 ? .35 : .14 },
+      { shape: 'model:makeFernClump', every: 4.2, size: [.9, 1.6], p: f => !soft(f) ? 0 : f.cliff < 2 ? .45 : f.edge < 1.5 ? .25 : .08 },
+      { shape: 'tuft', every: 2.6, size: [.6, 1.1], p: f => f.k === k.ash ? 0 : !soft(f) ? .02 : .08 },
+      { shape: 'model:makeCattails', every: 3, size: [.9, 1.3], p: f => soft(f) && f.water < 1.6 ? .5 : 0 },
+      { shape: 'boulder', every: 11, size: [.8, 1.5], solid: .8, p: f => f.rim ? 0 : f.cliff < 2 ? .3 : f.k === k.ash ? .15 : .03 },
+      { shape: 'rock', every: 5, size: [.7, 1.4], p: f => f.k === k.ash ? .25 : f.rim ? .05 : f.cliff < 3 ? .15 : .03 }
+    ];
+  }
+  return { hog, puff, crackWall, nest, plantRules, C, sinks, box, quad, prism, annulus, obox, crown, trunk, ringDeck, ropeBridge, fungusSteps, greatTree, innerRamp, branch, brambleWall, den, mushroom,
+    hollowLog, leafPile, chest, stump, lookout, burntGate, dam, lodge, stones, deck, shafts, fallSheet, rootback };
 })();
