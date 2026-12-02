@@ -156,6 +156,12 @@ const UPPER = (() => {
       }
       for (const a of bottom) for (const b of top) { edge(a, b); edge(b, a); }
     }
+    // a way across that is not land or a lift (a ride on rails, a run of stepping stones to jump): LAND.link's two rects reach each other, layers included
+    for (const [ra, rb] of L.links) {
+      const cells = r => { const out = []; for (let z = r[1]; z < r[3]; z++) for (let x = r[0]; x < r[2]; x++) { if (x < 0 || z < 0 || x >= W || z >= D) continue; const i = z * W + x;
+        if (standG(i)) out.push(i); const f = U.first.get(i); if (f !== undefined) U.ups.get(i).forEach((h, j) => out.push(f + j)); } return out; };
+      const A = cells(ra), B = cells(rb); for (const a of A) for (const b of B) { edge(a, b); edge(b, a); }
+    }
     const BK = new Uint8Array(M), s0 = Math.floor(start.z) * W + Math.floor(start.x), q = [s0]; BK[s0] = 1;
     for (let h = 0; h < q.length; h++) { const b = q[h]; for (const a of rev[b] || []) if (!BK[a]) { BK[a] = 1; q.push(a); } }
     U.trapG = new Uint8Array(N); U.trapU = new Uint8Array(upSq.length); L.TRAP.fill(0); L.BACK.fill(0);
