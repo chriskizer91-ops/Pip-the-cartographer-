@@ -126,7 +126,7 @@ const PLANTS = (() => {
   }
 
   /* ---------------- drawing them: merged per area (one draw each), real models instanced ---------------- */
-  const AREA = 96;
+  const AREA = 96, MODEL_AREA = 144;   // real models are merged over bigger areas: each area is a few draws (one per material)
   function build(L, spots, { area = AREA } = {}) {
     make(); useReal();
     const groups = new Map(), solids = [], counts = {}; let tris = 0;
@@ -134,11 +134,13 @@ const PLANTS = (() => {
     for (const sp of spots) {
       counts[sp.shape] = (counts[sp.shape] || 0) + 1;
       if (sp.solid) solids.push([sp.x, sp.z, sp.solid * sp.s]);
+      if (sp.shape.startsWith('model:')) { const key = 'model:|' + Math.floor(sp.x / MODEL_AREA) + ',' + Math.floor(sp.z / MODEL_AREA); (groups.get(key) || groups.set(key, []).get(key)).push(sp); continue; }
       if (REAL[sp.shape]) { (groups.get('real:' + sp.shape) || groups.set('real:' + sp.shape, []).get('real:' + sp.shape)).push(sp); continue; }
       const key = Math.floor(sp.x / area) + ',' + Math.floor(sp.z / area); (groups.get(key) || groups.set(key, []).get(key)).push(sp);
     }
     const meshes = [], m = LAND.mat({ sway: true, side: THREE.DoubleSide, grain: 4, amt: .12 });
     for (const [key, list] of groups) {
+      if (key.startsWith('model:')) { const r = mergeModels(list); meshes.push(...r.meshes); tris += r.tris; continue; }
       if (key.startsWith('real:')) {
         const R = REAL[key.slice(5)], inst = new THREE.InstancedMesh(R.geo, R.mat, list.length);
         list.forEach((sp, j) => { inst.setMatrixAt(j, m4.compose(v.set(sp.x, sp.y, sp.z), q4.setFromEuler(e.set(0, sp.rot, 0)), sc.setScalar(sp.s))); });
@@ -160,6 +162,83 @@ const PLANTS = (() => {
     }
     return { meshes, solids, tris, counts };
   }
+  /* ---------------- real models planted in bulk: shape 'model:makeCoconutPalm' ----------------
+     Any model in src/ (the Palms group, the Flora trees, …). One is made as a pattern; every planting in a 96 m area
+     is then merged into one mesh per material (so an area of palms is 2 draws: palms and coconuts), keeping the
+     model's own baked material and its sway. Two things are added to that material, without touching src/:
+       - each planting keeps its own sway timing (its shader timed the sway from the model's position; merged, it reads
+         the planting's root from a per-corner attribute instead), and
+       - the see-through tube between the camera and Pip, like the land, so a palm never hides him.
+     PLANTS.update(t) runs the pattern's own anim each frame, which drives the sway. Moving parts (dropping coconuts)
+     stay still once merged. */
+  const MODEL = {}, CANON = {};
+  function modelPattern(name) {
+    if (MODEL[name]) return MODEL[name];
+    if (typeof MODELS === 'undefined' || !MODELS[name]) throw new Error('plants: no model ' + name + ' (a rule asked for model:' + name + ')');
+    const root = MODELS[name](); root.updateMatrixWorld(true);
+    const parts = []; let tris = 0;
+    root.traverseVisible(o => { if (!o.isMesh || Array.isArray(o.material)) return;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+      const u = o.material.userData.u || {}, c = canon(o.material);
+      parts.push({ geo: g, mat: c, sway: u.uSway ? u.uSway.value : 1, swayF: u.uSwayF ? u.uSwayF.value : 1 });
+      tris += g.attributes.position.count / 3; });
+    return (MODEL[name] = { root, parts, tris });
+  }
+  // one shared material for every model drawn the same way (same texture, same shader, same light): the Palms group's
+  // palms, ferns, bananas, grass and flowers all become one. Each model's sway strength and speed are carried per corner.
+  function canon(mat) {
+    const u = mat.userData.u, uv = k => { const x = u && u[k] && u[k].value; return x && x.getHexString ? x.getHexString() : x; };
+    const key = [mat.type, mat.customProgramCacheKey.call(mat), mat.map ? mat.map.uuid : '', mat.side, mat.transparent, uv('uLit'), uv('uTint'), uv('uGlow')].join('|');
+    if (CANON[key]) return CANON[key];
+    const c = new mat.constructor(); c.copy(mat);
+    const cu = {}; if (u) for (const k in u) cu[k] = { value: u[k].value && u[k].value.clone ? u[k].value.clone() : u[k].value };
+    if (cu.uSway) cu.uSway.value = 1; if (cu.uFade) cu.uFade.value = 1; c.userData = { u: cu };
+    const ob = mat.onBeforeCompile;
+    c.onBeforeCompile = (sh, r) => {
+      ob.call(mat, sh, r); Object.assign(sh.uniforms, cu, ROOM.CUT);   // this material's own uniforms, not the pattern's
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoot; attribute float aSwayF; varying vec3 vCutP;')
+        .replace(/modelMatrix \* vec4\(\s*0\.0*\s*,\s*0\.0*\s*,\s*0\.0*\s*,\s*1\.0*\s*\)/g, 'vec4(aRoot, 1.)')   // each planting sways in its own time
+        .replace(/uTime \* uSwayF/g, 'uTime * aSwayF')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvCutP = (modelMatrix * vec4(transformed, 1.)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vCutP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
+float cutBay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
+float cutTube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+{ float f = cutTube(vCutP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, cutTube(vCutP, uCamP, uFoeP)); if (f > 0. && cutBay(gl_FragCoord.xy) > 1. - .72 * f) discard; }`);
+    };
+    const ck = mat.customProgramCacheKey.call(mat); c.customProgramCacheKey = () => ck + '|planted';
+    return (CANON[key] = c);
+  }
+  // all the model plantings of one area, one mesh per shared material
+  function mergeModels(list) {
+    const byMat = new Map(), meshes = []; let tris = 0;
+    for (const sp of list) { const M = modelPattern(sp.shape.slice(6)); tris += M.tris; for (const part of M.parts) (byMat.get(part.mat) || byMat.set(part.mat, []).get(part.mat)).push([part, sp]); }
+    const m4 = new THREE.Matrix4(), nm = new THREE.Matrix3(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V(), sc = new V(), tv = new V();
+    for (const [mat, items] of byMat) {
+      const size = {}; let n = 0;
+      for (const [part] of items) { n += part.geo.attributes.position.count; for (const a in part.geo.attributes) size[a] = part.geo.attributes[a].itemSize; }
+      const arr = {}; for (const a in size) arr[a] = new Float32Array(n * size[a]);
+      const root = new Float32Array(n * 3), swf = new Float32Array(n); let o = 0;
+      for (const [part, sp] of items) {
+        const g = part.geo, c = g.attributes.position.count;
+        m4.compose(v.set(sp.x, sp.y, sp.z), q.setFromEuler(e.set(0, sp.rot, 0)), sc.setScalar(sp.s)); nm.getNormalMatrix(m4);
+        for (const a in size) { const src = g.attributes[a], is = size[a], dst = arr[a]; if (!src) continue;
+          for (let j = 0; j < c; j++) {
+            if (a === 'position' || a === 'normal') { tv.fromBufferAttribute(src, j); if (a === 'position') tv.applyMatrix4(m4); else tv.applyMatrix3(nm).normalize(); dst.set([tv.x, tv.y, tv.z], (o + j) * 3); }
+            else if (a === 'sway') dst[o + j] = src.getX(j) * part.sway * Math.min(1.5, sp.s);   // the model's sway strength, carried per corner
+            else for (let k = 0; k < is; k++) dst[(o + j) * is + k] = src.array[j * is + k];
+          } }
+        for (let j = 0; j < c; j++) { root.set([sp.x, sp.y, sp.z], (o + j) * 3); swf[o + j] = part.swayF; }
+        o += c;
+      }
+      const out = new THREE.BufferGeometry(); for (const a in size) out.setAttribute(a, new THREE.BufferAttribute(arr[a], size[a]));
+      out.setAttribute('aRoot', new THREE.BufferAttribute(root, 3)); out.setAttribute('aSwayF', new THREE.BufferAttribute(swf, 1)); out.computeBoundingSphere();
+      meshes.push(new THREE.Mesh(out, mat));
+    }
+    return { meshes, tris };
+  }
   // the real models from src/, drawn instanced with their own baked materials (filled in on first use)
   const REAL = {};
   function useReal() {
@@ -170,6 +249,7 @@ const PLANTS = (() => {
     }
     REAL.mat = mat;
   }
-  function update(t) { LAND.TIME.value = t; if (REAL.mat) REAL.mat.userData.u.uTime.value = t; }
+  function update(t) { LAND.TIME.value = t; if (REAL.mat) REAL.mat.userData.u.uTime.value = t;
+    for (const k in CANON) { const u = CANON[k].userData.u; if (u.uTime) u.uTime.value = t; } }
   return { SHAPES, make, scatter, build, useReal, update, distTo };
 })();

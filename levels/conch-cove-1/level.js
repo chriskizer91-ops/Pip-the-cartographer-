@@ -143,12 +143,13 @@ const LEVEL = (() => {
   const built = {};
   function build(room) {
     const pm = pieces(), pl = COVEKIT.plants(L, ROUTE); built.plants = pl;
-    return LAND.room(L, { solids: pl.solids, foes: FOLKS.foes, npcs: FOLKS.npcs, id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
+    return LAND.room(L, { solids: pl.solids, foes: FOLKS.foes, npcs: FOLKS.npcs, journey: 'cove', id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
       add: [pm, ...pl.meshes, COVEKIT.falls(FALLS, ARCH, REACH[0]), COVEKIT.wheel({ ...WHEEL })], grounds: [pm] });
   }
   LAND.register('conch-cove-1', build);
   return {
     id: 'conch-cove-1', name: 'Conch Cove Extended', subtitle: 'Level 1 · folk',
+    textures: ['thornbug', 'flora'],   // groups made by shared code (the foes, the instanced rocks); levels/build.py finds the rest
     room: () => ({ level: 'conch-cove-1', format: 'pip-room', version: 1, id: 'conch-cove-1', name: 'Conch Cove Extended', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); },
     get plants() { return built.plants; },

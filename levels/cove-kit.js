@@ -91,17 +91,21 @@ const COVEKIT = (() => {
      given the facts about the square (f.k kind, f.water / f.path / f.cliff / f.edge metres to water, the sandy path,
      the foot of a cliff, a drop; f.rim = a canyon ledge). Big plants are solid, and none grow on paths or the route. */
   const K = KIND, soft = f => f.k !== K.yard;
+  // the model builder's Palms group, planted by rule (shared/plants.js merges them per area); sizes are times the model's
+  // own size (coconut palm 6 m, leaning palm 6 m, young palm 2.5 m, banana 2.5 m, fern 1.2 m, hibiscus 1.5 m)
   const PLANT_RULES = [
-    { shape: 'palm', every: 7, size: [.85, 1.3], solid: .45, p: f => !soft(f) || f.rim ? 0 : f.k === K.beach ? .55 : f.water < 10 ? .55 : f.edge < 3 ? .3 : .1 },
-    { shape: 'palmLean', every: 8, size: [.9, 1.25], solid: .45, lean: 'water', p: f => soft(f) && !f.rim && f.water < 5 ? .6 : 0 },
-    { shape: 'palmYoung', every: 8, size: [.8, 1.3], solid: .35, p: f => !soft(f) ? 0 : f.rim ? .1 : f.water < 12 ? .2 : .07 },
-    { shape: 'banana', every: 6, size: [.8, 1.3], solid: .3, p: f => !soft(f) ? 0 : f.rim ? .12 : f.cliff < 2.5 ? .45 : .02 },
-    { shape: 'fern', every: 2.6, size: [.7, 1.4], p: f => !soft(f) ? 0 : f.cliff < 2 ? .55 : f.rim ? .2 : f.edge < 1.5 ? .3 : .05 },
-    { shape: 'hibiscus', every: 5, size: [.8, 1.3], solid: .45, p: f => !soft(f) || f.rim ? 0 : f.path > 1.5 && f.path < 5 ? .4 : .04 },
-    { shape: 'tuft', every: 1.7, size: [.7, 1.4], p: f => !soft(f) ? .05 : f.k === K.beach ? .08 : f.rim ? .1 : .42 },
-    { shape: 'shells', every: 3.5, size: [.8, 1.3], p: f => f.k === K.beach && f.water < 8 ? .25 : 0 },
-    { shape: 'coconuts', every: 9, size: [.8, 1.2], p: f => soft(f) && !f.rim && f.water < 10 ? .15 : 0 },
-    { shape: 'driftwood', every: 12, size: [.8, 1.3], p: f => f.k === K.beach && f.water < 5 ? .4 : 0 },
+    { shape: 'model:makeCoconutPalm', every: 7, size: [1.15, 1.5], solid: .3, p: f => !soft(f) || f.rim ? 0 : f.k === K.beach ? .55 : f.water < 10 ? .55 : f.edge < 3 ? .3 : .1 },
+    { shape: 'model:makeLeaningPalm', every: 8, size: [1, 1.3], solid: .3, lean: 'water', p: f => soft(f) && !f.rim && f.water < 5 ? .6 : 0 },
+    { shape: 'model:makeYoungPalm', every: 8, size: [1, 1.5], solid: .3, p: f => !soft(f) ? 0 : f.rim ? .1 : f.water < 12 ? .2 : .07 },
+    { shape: 'model:makeBananaPlant', every: 6, size: [.9, 1.3], solid: .3, p: f => !soft(f) ? 0 : f.rim ? .12 : f.cliff < 2.5 ? .45 : .02 },
+    { shape: 'model:makeFernClump', every: 3.2, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.cliff < 2 ? .55 : f.rim ? .2 : f.edge < 1.5 ? .3 : .05 },
+    { shape: 'model:makeHibiscusBush', every: 5, size: [.8, 1.2], solid: .45, p: f => !soft(f) || f.rim ? 0 : f.path > 1.5 && f.path < 5 ? .4 : .04 },
+    { shape: 'model:makeHibiscusFlower', every: 4, size: [.8, 1.3], p: f => !soft(f) || f.rim ? 0 : f.path > 1.2 && f.path < 4 ? .14 : .01 },
+    { shape: 'tuft', every: 1.7, size: [.7, 1.4], p: f => !soft(f) ? .05 : f.k === K.beach ? .03 : f.rim ? .1 : .42 },
+    { shape: 'model:makeBeachGrass', every: 3, size: [.8, 1.4], p: f => f.k === K.beach ? (f.water < 3 ? .05 : .3) : 0 },
+    { shape: 'model:makeShellCluster', every: 4, size: [.8, 1.3], p: f => f.k === K.beach && f.water < 8 ? .2 : 0 },
+    { shape: 'model:makeCoconutPile', every: 9, size: [.9, 1.2], p: f => soft(f) && !f.rim && f.water < 10 ? .15 : 0 },
+    { shape: 'model:makeDriftwood', every: 12, size: [.8, 1.2], p: f => f.k === K.beach && f.water < 5 ? .4 : 0 },
     { shape: 'boulder', every: 10, size: [.7, 1.4], solid: .8, p: f => f.rim ? 0 : f.cliff < 2 ? .25 : f.k === K.beach ? .1 : .01 },
     { shape: 'rock', every: 5, size: [.7, 1.5], p: f => f.rim ? .03 : f.cliff < 3 ? .15 : .03 }
   ];
@@ -114,24 +118,28 @@ const COVEKIT = (() => {
      the bridge, and Shellback the ferry turtle across the lagoon to Hermit's Strand.
      at: { odo: [x, z, lookX, lookZ], bramble: [...], thornbugs: [[x, z, r], ...], snapclaws: [[x, z, faceDeg], ...],
            ferry: { a, b, via, landA, landB } }. Call it after LAND.walk/deck/lift and before LAND.traps. */
-  const LINES = {
-    odo: ["Odo: Ahoy there, little mapmaker! Odo's the name. I grind the cove's flour.",
-          "Odo: My wheel's been still since the sluice jammed. The crank is up on the west ledge, past the Thornbugs.",
-          "Odo: Mind the sandstone blocks on the terraces. One of them has legs!"],
-    bramble: ["Bramble: Oof, my paws. It's a long walk from Bramblewick.",
-              "Bramble: My shop's back home, past the bridge nobody can lower. Come and visit when it's down!"],
-    ferry: ["Shellback: Hop on my shell, little fox. I'll paddle you over to Hermit's Strand.",
-            "Shellback: Hold tight to the rail!"]
+  // the cast's lines (the toast shows the name, so lines never start with it); a level can pass its own entries in
+  // at.cast to add flags (when, showIf, hideIf, gives: see shared/journey.js)
+  const CAST = {
+    odo: { id: 'odo', name: 'Odo', hello: 'wave',
+      lines: ["Ahoy there, little mapmaker! Odo's the name. I grind the cove's flour.",
+              "My wheel's been still since the sluice jammed. The crank is up on the west ledge, past the Thornbugs.",
+              "Mind the sandstone blocks on the terraces. One of them has legs!"] },
+    bramble: { id: 'bramble', name: 'Bramble', hello: 'wave', r: .9,
+      lines: ["Oof, my paws. It's a long walk from Bramblewick.",
+              "My shop's back home, past the bridge nobody can lower. Come and visit when it's down!"] },
+    ferry: { id: 'shellback', name: 'Shellback',
+      lines: ["Hop on my shell, little fox. Shellback will paddle you over to Hermit's Strand.", "Hold tight to the rail!"] }
   };
   function folk(L, at) {
-    const foes = [], npcs = [];
+    const foes = [], npcs = [], cast = { odo: { ...CAST.odo, ...(at.cast?.odo || {}) }, bramble: { ...CAST.bramble, ...(at.cast?.bramble || {}) }, ferry: { ...CAST.ferry, ...(at.cast?.ferry || {}) } };
     for (const [x, z, r] of at.thornbugs) foes.push(FOLK.foe(L, 'thornbug2', x, z, { r }));
     for (const [x, z, face = 0] of at.snapclaws) foes.push(FOLK.snapclaw(L, x, z, { face: face * Math.PI / 180 }));
-    npcs.push(FOLK.npc(L, MODELS.makeOdo, at.odo[0], at.odo[1], { lookAt: at.odo.slice(2), lines: LINES.odo, hello: 'wave' }));
-    npcs.push(FOLK.npc(L, MODELS.makeBramble, at.bramble[0], at.bramble[1], { lookAt: at.bramble.slice(2), lines: LINES.bramble, hello: 'wave', r: .9 }));
-    npcs.push(FOLK.ferry(L, { ...at.ferry, water: 0, lines: LINES.ferry }));
-    return { foes, npcs };
+    npcs.push(FOLK.npc(L, MODELS.makeOdo, at.odo[0], at.odo[1], { lookAt: at.odo.slice(2), ...cast.odo }));
+    npcs.push(FOLK.npc(L, MODELS.makeBramble, at.bramble[0], at.bramble[1], { lookAt: at.bramble.slice(2), ...cast.bramble }));
+    npcs.push(FOLK.ferry(L, { ...at.ferry, water: 0, ...cast.ferry }));
+    return { foes, npcs: npcs.filter(Boolean) };
   }
 
-  return { folk, LINES, plants, PLANT_RULES, sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
+  return { folk, CAST, plants, PLANT_RULES, sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
 })();

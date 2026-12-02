@@ -274,7 +274,7 @@ const PLAY = (() => {
     }
     const roll = () => press('roll'), jump = () => press('jump'), dash = () => press('dash');
     const hud = () => onHud?.({ hearts: W.hearts, coins: W.coins, found: W.found.slice() });
-    const say = m => onMsg?.(m);
+    const say = (m, who) => onMsg?.(m, who);   // who: the speaker's name, shown above the line (lines never start with it)
     /* walls: a square is solid if it holds a wall that is still standing */
     /* a square blocks the way if a wall still stands on it, if it is water, or if its ground is higher
        than the feet can climb. Water only blocks on the ground: in the air (`over`) Pip may cross it. */
@@ -323,7 +323,7 @@ const PLAY = (() => {
     function give(k) {
       if (k === 'coins') { W.coins += 5; say('5 coins!'); }
       else if (k === 'coin') { W.coins++; }
-      else { W.found.push(k); say('Found the ' + NAMES[k] + '!'); MODELS.pipPlay(W.pip, 'victory'); }
+      else { W.found.push(k); say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
     }
     function spawnMarker(p) {
@@ -424,7 +424,7 @@ const PLAY = (() => {
       W.running = spd > WALK + .5;
       pip.position.y = W.py;
       W.shadow.position.set(pip.position.x, g0 + .04, pip.position.z); W.shadow.scale.setScalar(THREE.MathUtils.clamp(1 - (W.py - g0) / 8, .5, 1));   // smaller the higher he is
-      for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; say('The sign says: “' + sg.text + '”'); }
+      for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; const tx = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines[0] : sg.text; if (tx) say('The sign says: “' + tx + '”'); }
       for (const sp of W.spinners) sp.rotation.z += dt * 1.1;
       for (const f of W.flames) f.scale.set(1 + Math.sin(t * 17) * .08, 1 + Math.sin(t * 23 + 1) * .15, 1 + Math.sin(t * 19) * .08);
       W.water.offset.set(t * .025, Math.sin(t * .6) * .04);
@@ -518,8 +518,14 @@ const PLAY = (() => {
         const m = n.m, dx = pip.position.x - m.position.x, dz = pip.position.z - m.position.z, dn = Math.hypot(dx, dz), u2 = m.userData;
         if (n.still) { /* it keeps its own heading (Shellback) */ }
         else if (dn < (n.look || 6) && Math.abs(W.py - m.position.y) < 3) turnTo(m, new V3(dx, 0, dz), Math.min(1, dt * 3)); else if (n.face !== undefined) turnTo(m, new V3(Math.sin(n.face), 0, Math.cos(n.face)), Math.min(1, dt * 1.5));
-        if (dn < (n.talk || 2.8) && Math.abs(W.py - m.position.y) < 2 && t - (n.said ?? -99) > (n.gap || 6) && n.lines?.length) {
-          n.said = t; const k = n.next || 0; n.next = (k + 1) % n.lines.length; say(n.lines[k]); const act = k === 0 && n.hello ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (act) u2.play?.(act); }
+        // which lines: the journey's flags pick them (shared/journey.js); a change of state starts again from its first line
+        const st = n.when && typeof J !== 'undefined' ? J.linesFor(n) : { key: 'first', lines: n.lines || [] };
+        if (st.key !== n.stKey) { n.stKey = st.key; n.next = 0; }
+        if (dn < (n.talk || 2.8) && Math.abs(W.py - m.position.y) < 2 && t - (n.said ?? -99) > (n.gap || 6) && st.lines.length) {
+          n.said = t; const k = n.next || 0; n.next = (k + 1) % st.lines.length; say(st.lines[k], n.name);
+          if (n.id && typeof J !== 'undefined') J.met(n.id);
+          if (n.gives && st.key === 'first' && k === st.lines.length - 1 && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) setTimeout(() => give(n.gives), 2200);   // handed over after the last first-time line
+          const act = k === 0 && n.hello ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (act) u2.play?.(act); }
         n.tick?.(n, dt, t, dn, W);
         if (drawn(m)) u2.anim?.(m, t, !!n.moving, dt);
       }
@@ -536,7 +542,7 @@ const PLAY = (() => {
           if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; f.m.userData.play?.('hurt'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
-          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); give(c.holds); } }
+          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); give(c.holds); } }
         // three swings break a cracked wall and open the way
         for (const k of W.cracks) { if (!k.m.parent) continue; const d = new V3(k.x + .5 - pip.position.x, 0, k.z + .5 - pip.position.z);
           if (d.length() < 1.9 && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25;

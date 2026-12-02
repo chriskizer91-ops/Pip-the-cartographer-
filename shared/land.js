@@ -322,7 +322,7 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
       wetAt: (x, z) => !moverAt(L, x, z) && isWater(L, Math.floor(x), Math.floor(z)),
       wetCell: (x, z) => !moverCell(L, x, z) && isWater(L, x, z),
       onMover: (x, z) => !!moverAt(L, x, z), trapAt: (x, z) => trapAt(L, x, z), levelAt: () => 0,
-      id: o.id, name: o.name, walls: Array.from({ length: L.D }, () => Array(L.W).fill('.')), size: [L.W, L.D], type: o.type, start: st,
+      id: o.id, name: o.name, journey: o.journey, walls: Array.from({ length: L.D }, () => Array(L.W).fill('.')), size: [L.W, L.D], type: o.type, start: st,
       tris: ROOM.countTris(g), chunks };
   }
   /* every frame: the lifts */

@@ -133,6 +133,7 @@ const LEVEL = (() => {
   LAND.register('conch-cove', build);
   return {
     id: 'conch-cove', name: 'Conch Cove', subtitle: 'Level 0 · folk',
+    textures: ['thornbug', 'flora'],   // groups made by shared code (the foes, the instanced rocks); levels/build.py finds the rest
     room: () => ({ level: 'conch-cove', format: 'pip-room', version: 1, id: 'conch-cove', name: 'Conch Cove', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); },
     get plants() { return built.plants; },

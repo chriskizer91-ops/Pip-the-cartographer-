@@ -5,7 +5,10 @@
      FOLK.snapclaw(L, x, z, { face, r })          Snapclaw: a hermit crab that sits as a plain sandstone block until Pip
                                                   comes close, then pops out, scuttles sideways and pinches. Its stone
                                                   front shrugs off hits: get round behind it (a roll or a dash).
-     FOLK.npc(L, make, x, z, { lookAt, lines })   someone to talk to: turns to Pip and says a line at a time
+     FOLK.npc(L, make, x, z, { id, name, lookAt, lines, when, gives, showIf, hideIf })
+                                                  someone to talk to: turns to Pip and says a line at a time; which
+                                                  lines, and whether they are here at all, come from the journey's flags
+                                                  (shared/journey.js). make: a function or a name ('makeOdo').
      FOLK.ferry(L, { a, b, via, water, landA, landB, lines })
                                                   Shellback: waits at dock a; Pip steps onto his shell and he swims the
                                                   path to dock b. If Pip waits at the other dock, he comes to fetch him.
@@ -75,10 +78,14 @@ const FOLK = (() => {
   }
 
   /* ---------- people ---------- */
+  // o: { id, name, lines, when, gives, showIf, hideIf (shared/journey.js), lookAt or face, hello, r, talk, look, gap }.
+  // Returns null if the journey says they're not here (checked as the level loads, so nobody vanishes mid-talk).
   function npc(L, make, x, z, o = {}) {
+    if (typeof J !== 'undefined' && !J.here(o)) return null;
+    if (typeof make === 'string') make = MODELS[make];
     const m = make(); m.position.set(x, o.y ?? at(L, x, z), z);
     const face = o.lookAt ? yawTo(x, z, o.lookAt[0], o.lookAt[1]) : (o.face || 0); m.rotation.y = face;
-    return { m, face, lines: o.lines || [], r: o.r ?? .7, talk: o.talk, look: o.look, hello: o.hello, gap: o.gap, still: o.still };
+    return { m, face, id: o.id, name: o.name, lines: o.lines || [], when: o.when, gives: o.gives, r: o.r ?? .7, talk: o.talk, look: o.look, hello: o.hello, gap: o.gap, still: o.still };
   }
 
   /* ---------- Shellback the ferry ---------- */
@@ -92,7 +99,7 @@ const FOLK = (() => {
     m.position.set(o.a[0], water - WATERLINE, o.a[1]); m.rotation.y = o.faceA ?? yawTo(o.a[0], o.a[1], pts[1].x, pts[1].z);
     const box = ([x, z], s = 3) => [Math.floor(x - s), Math.floor(z - s), Math.ceil(x + s), Math.ceil(z + s)];
     LAND.link(L, box(o.landA), box(o.landB));
-    const n = { m, ferry: F, still: true, talkAct: null, r: 0, talk: 3.2, look: 0, gap: 12, lines: o.lines || [], tick: ferryTick };
+    const n = { m, ferry: F, still: true, talkAct: null, r: 0, talk: 3.2, look: 0, gap: 12, id: o.id, name: o.name, lines: o.lines || [], when: o.when, tick: ferryTick };
     place(n, 0); return n;
   }
   function place(n, t) { const F = n.ferry, m = n.m; m.position.y = F.water - WATERLINE + Math.sin(t * 1.3) * .05; F.mv.x = m.position.x; F.mv.z = m.position.z; F.mv.y = m.position.y + DECK; }

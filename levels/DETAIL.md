@@ -47,7 +47,8 @@ Status: **done** (in the shared code; use it), **building** (on Conch Cove now),
 | Flowing water, foam edges, waterfall spray and mist | planned | | |
 | Plants and clutter in bulk (palms, banana, ferns, hibiscus, tufts, coconuts, shells, driftwood, boulders, rocks), swaying | **done** | `shared/plants.js`; cove rules in `levels/cove-kit.js` | See "Plants" below |
 | Creatures and characters: foes, Snapclaw, people who talk, a ferry Pip rides, moving floors | **done** | `shared/folk.js`, hooks in `shared/play.js` and `shared/land.js`; the cove's cast in `levels/cove-kit.js` | See "Creatures and folk" below |
-| Real models swapped in for grey boxes | **building** (characters are in; the cove buildings and palms are next) | `levels/build.py` reads the model builder's groups | Add a group to `EPIC` in `levels/build.py` |
+| Real models swapped in for grey boxes | **building** (characters and palms are in; the cove buildings are next) | every model in `src/app.js` is `MODELS.makeX` | See "Shared pieces for filling levels" below |
+| The journey: flags between levels, lines by flag, items, chests | **done** | `shared/journey.js` | See "Shared pieces for filling levels" below |
 
 ## Land detail (done Dec 1, 2026)
 
@@ -128,9 +129,7 @@ unchanged (24 to 53). Budget: 200,000 to 600,000.
 ## Creatures and folk (done Dec 1, 2026)
 
 `shared/folk.js` makes the creatures and characters; `shared/play.js` plays them. Models are the real baked ones:
-Thornbug and Bramble from `src/`, and the model builder's Cove folk (Odo, Snapclaw, Shellback), which
-`levels/build.py` reads straight from the `epic-models` branch (it never copies or edits `models/`). To use
-another finished group, add it to `EPIC` in `levels/build.py` with its make functions.
+Thornbug and Bramble, and the model builder's Cove folk (Odo, Snapclaw, Shellback), all from `src/app.js`.
 
 - **`FOLK.foe(L, 'thornbug2', x, z, { r })`:** wanders a box r metres each way, chases Pip when he's close.
   Three sword hits (a dash attack counts as two) and it poofs, then comes back 4 s later.
@@ -168,7 +167,56 @@ another finished group, add it to `EPIC` in `levels/build.py` with its make func
 - **Tests:** `levels/tests/folk.py` proves the crab, the talking and the ferry; `folkshots.py` takes the
   pictures; `viewcost.py` measures a view with and without the characters.
 
+## Shared pieces for filling levels (done Dec 2, 2026; claude/pip-populate-brief.md part 1)
+
+Merge `epic-levels` into your branch to get these. `epic-levels` has `main` merged in, so every finished model
+(batches 1 and 2) is in `src/app.js`.
+
+- **Every model, no list to edit.** `levels/build.py` exports every `make…` function and every `…_LIST` in the
+  model section of `src/app.js` as `MODELS.makeX`. If any level, kit or shared file names a model that doesn't
+  exist (`MODELS.makeX`, `'model:makeX'`, `make: 'makeX'`), the build stops and names it.
+- **Only the textures a level uses.** A page now carries only the texture groups its models need:
+  - Pip's always.
+  - The models named in `level.js` and in the kits `level.js` uses (`COVEKIT` → `cove-kit.js`). The build
+    follows each model's code down to the textures it reads.
+  - Any groups listed in the level: `textures: ['thornbug', 'flora']` next to `name` and `subtitle`. List
+    the groups of models that shared code makes for you: foes (`thornbug`, `mosslug`, …) and the instanced
+    `boulder` / `rock` / `bush` plants (`flora`).
+  - A model whose group is missing stops with a clear message the moment it's made ("This level page has no
+    texture …"), so a test run catches it.
+  - The build prints the groups and the size. Conch Cove Extended: 2.8 MB of textures (of 8.3 MB); the page
+    is 3.8 MB, down from 6.9.
+- **Real models as plants.** A plant rule can name any model: `{ shape: 'model:makeCoconutPalm', every: 7,
+  size: [1.15, 1.5], solid: .3, p: ... }`. `size` is times the model's own size.
+  - Merged in 144 m areas, **one mesh per material**. Models drawn the same way share it (the whole Palms
+    group is one material), so an area of palms, ferns, bananas, grass and flowers is two or three draws.
+  - Each planting sways on its own timing with the model's own sway, and the see-through tube between camera
+    and Pip works on them like the land.
+  - The cove's rules (`COVEKIT.PLANT_RULES`) now use all 11 Palms models. The old code-made shapes still work
+    (`palm`, `fern`, `tuft`, …); `tuft` stays as the cheap 6-triangle grass.
+  - Cost on Conch Cove Extended: 267,000 plant triangles in 21 meshes. From Pip's camera, 380,000 to 430,000
+    triangles and 46 to 61 draws; the postcard is 564,000 and 73.
+- **The journey: `shared/journey.js`** (global `J`). The game remembers between levels:
+  - `J.set('cove.millRunning')`, `J.has(...)`, `J.add('pins.rise')`, `J.get(...)`, `J.on(name, fn)`.
+  - Saved on the phone; if saving fails, the game still runs.
+  - **Automatic:** a key item given sets `item.<key>`; a character's first line sets `met.<id>`; a chest opened
+    sets `chest.<level>.<n>` (pass `journey: 'cove'` etc. to `LAND.room`).
+  - For your level code to call: `J.pin(level)`, `J.fragment(level)`, `J.clue(level)`.
+  - **Characters** (`FOLK.npc(L, 'makeOdo', x, z, { id, name, lookAt, lines, when, gives, showIf, hideIf })`):
+    - their lines come from `when` (first true wins) or `lines`;
+    - `gives` hands over an item after the last first-time line;
+    - `showIf` / `hideIf` decide at load whether they're there.
+    - The toast shows `name` in bold above the line, so lines never start with the name.
+  - **Signs** take `when` too.
+  - **Conditions:** `'flag'`, `'!flag'`, `'pins.rise>=3'`, or a list (all must be true).
+  - **Test pages set flags from the address and save nothing:** `index.html?flags=item.conch_horn,pins.rise=3`.
+    `?flags=` alone is "nothing done yet". Tests reach it as `LEVEL_TEST.J`.
+  - **Item names:** `spyglass` (Surveyor's Spyglass) and `conch_horn` (Conch Horn) are in `PIECES.ITEMS`, drawn with
+    `makeSpyglass` / `makeConchHorn`.
+  - Proof: `levels/tests/journey.py`.
+
 ## Change log
+- **Dec 2, 2026:** shared pieces for filling levels: main merged, every model exported, per-level textures, real models as plants, `shared/journey.js`.
 - **Dec 1, 2026 (night):** creatures and folk done: shared/folk.js, Snapclaw, talking characters, Shellback's ferry, moving floors, the model builder's Cove folk read into the build.
 
 - **Dec 1, 2026 (evening):** plants done: shared/plants.js, the cove's planting rules.
