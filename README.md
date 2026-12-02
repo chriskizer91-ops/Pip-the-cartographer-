@@ -6,7 +6,7 @@ All the pictures are Christopher's, made in his own image-generation sessions. A
 
 ## Where things stand (Dec 1, 2026)
 
-The **model viewer** (`viewer/index.html`) is the first piece. It shows the game's look and lets you test it. As of Dec 1 it holds every finished model: the Clover Hill set plus epic batch 1 for Conch Cove (35 models in four tabs). Every tab and every one-shot was clicked through in headless Chrome with no script errors; pictures of each epic tab are in `docs/screens/viewer_epic_<group>.png`. It is published at the same link as before.
+The **model viewer** (`viewer/index.html`) is the first piece. It shows the game's look and lets you test it. As of Dec 1 it holds every finished model: the Clover Hill set, epic batch 1 for Conch Cove (35 models in four tabs) and batch 2 for Windmill Rise and Mirrormere (Homestead 9, Lake 12, and the 22 m windmill with boards Pip rides). 86 models in all. Every tab and every one-shot was clicked through in headless Chrome with no script errors; pictures of each epic tab are in `docs/screens/viewer_epic_<group>.png`. It is published at the same link as before.
 
 | Tab | What it is | Triangles |
 |---|---|---|

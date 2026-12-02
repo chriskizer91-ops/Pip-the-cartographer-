@@ -5573,6 +5573,8 @@ function setMode(m) {
       info.acts = mv.length ? mv : null; }
     else current = info.make(); stage.add(bigGround); stage.add(disc); stage.add(current);
     orbit.dist = info.dist; orbit.target.set(0, info.target, 0);
+    // big models (the 22 m windmill, the watermill): keep the fog and the zoom-out limit beyond the camera, so they aren't fogged green
+    orbit.max = Math.max(22, info.dist * 1.6); scene.fog = new THREE.Fog(FOG, Math.max(18, info.dist * 1.2), Math.max(70, info.dist * 4));
   }
   camera.updateProjectionMatrix();
   document.getElementById('walkBtn').hidden = !(MODELS[m] && (MODELS[m].walk || (MODELS[m].group && MODELS[m].group[MODELS[m].pick || 0].walk)));
@@ -5610,7 +5612,7 @@ canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointer
 canvas.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (mode === 'scene') return;
-  if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); orbit.dist = THREE.MathUtils.clamp(dist0 * pinch0 / Math.max(1, d), 2.5, 22); return; }
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); orbit.dist = THREE.MathUtils.clamp(dist0 * pinch0 / Math.max(1, d), 2.5, orbit.max || 22); return; }
   orbit.yaw -= (e.clientX - prev[0]) * .01; orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (e.clientY - prev[1]) * .006, -.15, 1.3);
 });
 const endPtr = e => {
@@ -5622,7 +5624,7 @@ const endPtr = e => {
   downAt = null;
 };
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
-canvas.addEventListener('wheel', e => { if (mode !== 'scene') { e.preventDefault(); orbit.dist = THREE.MathUtils.clamp(orbit.dist * (1 + e.deltaY * .001), 2.5, 22); } }, { passive: false });
+canvas.addEventListener('wheel', e => { if (mode !== 'scene') { e.preventDefault(); orbit.dist = THREE.MathUtils.clamp(orbit.dist * (1 + e.deltaY * .001), 2.5, orbit.max || 22); } }, { passive: false });
 
 let marker = null;
 function spawnMarker(p) {
