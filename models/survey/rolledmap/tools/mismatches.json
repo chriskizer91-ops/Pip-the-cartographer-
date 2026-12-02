@@ -1,0 +1,11 @@
+[
+ "Tails: in the drawing they hang straight down past the roll's foot. On the drawing's low camera that is only possible if they reach out along the ground toward the viewer, so the model's tails hang down the roll's front and then lie on the ground for about 0.24 m (shortened from the ~0.45 m the drawing implies, so they don't look like long streamers from other sides). From the front they still read as ribbons trailing on the ground.",
+ "Because of that, the camera fit settled at pitch 17 deg (the other K0 props sit near 13-14 deg) so the shortened tails still reach their drawn tips; the roll's outline still matches (overlap 0.92).",
+ "Spiral end: a shallow 8-triangle cone dipping into the roll; the spiral rings themselves are painted from the drawing, not stepped geometry. On the 128 tile they read, but blockier than drawn.",
+ "The far end is not in the drawing: it carries a mirrored copy of the drawn spiral.",
+ "Ribbon band: one 8-sided sleeve standing about 7 mm proud of the paper; the drawn double wrap (two strips side by side) is only painted on.",
+ "The hidden back of the roll is filled from the drawn front turned round the roll, so the map patches and red border lines repeat around it.",
+ "Knot: an 18-triangle faceted ball at the drawn size; in the game's light it looks a little darker and flatter than the bright drawn knot.",
+ "The drawn roll is slightly fatter at its far (right) end; the model is a straight 8-sided tube, so the top edge there is a few pixels low.",
+ "Texture is soft: the 128 tile gives under 100 texels per metre, so the drawing's fine mottled paper and ribbon grain become small blocks."
+]

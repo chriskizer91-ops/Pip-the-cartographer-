@@ -1,0 +1,114 @@
+/* ======================= __GU__: __TITLE__
+   Every model here was fitted to Christopher's reference art (__ART__), sculpted dense (__DENSE__ triangles for the group),
+   painted from the art and baked onto these faceted game shapes and ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (255 = none, 55 = full), raised by each material's uGlow.
+   Built one model at a time (models/__G__/<model>/), then packed together by tools/epic/pack.py.
+   Needs: THREE, window.__TEX (keys __G___atlas, __G___mesh, __G___rig), tex(key). Everything faces +z, base at y = 0, 1 unit = 1 m.
+   Pieces are named '<model>.<piece>'. Each make<Thing>() returns a THREE.Group with
+   userData = { tris, pieces, parts, anim(root, t, moving, dt), play(name), setFlash(v), setFade(v), floor? }.
+   userData.pose (set by the proof scripts) freezes a frame: { t, still, act, at, ... }.
+__MODELDOC__
+======================= */
+let __GU___ATLAS = null, __GU___P = null, __GU___RIG = null;
+function __G__Init() {
+  if (__GU___P) return;
+  __GU___ATLAS = tex('__G___atlas', 1); __GU___ATLAS.wrapS = __GU___ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  __GU___RIG = JSON.parse(window.__TEX.__G___rig); __GU___P = __G__ReadMesh();
+}
+function __G__Rig(model) { __G__Init(); return __GU___RIG.models[model]; }
+function __G__ReadMesh() {
+  const T = window.__TEX, s = atob(T.__G___mesh.slice(T.__G___mesh.indexOf(',') + 1)), a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), Q = __GU___RIG.posq, out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    const ln = dv.getUint16(o, true); o += 2; let name = ''; for (let i = 0; i < ln; i++) name += String.fromCharCode(a[o + i]); o += ln;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), fl = a[o + 8], fx = fl & 1, sw = fl & 2; o += 9;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (fx) { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // per-vertex brightness (additive light pieces)
+    const g = new THREE.BufferGeometry();
+    if (sw) { const w = new Float32Array(nv); for (let i = 0; i < nv; i++) w[i] = a[o + i] / 255; o += nv; g.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }   // sway weight (tips 1, roots 0)
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets the viewer's "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos, fx: !!fx };
+  }
+  return out;
+}
+const __G__Tris = names => { __G__Init(); return names.reduce((s, n) => s + __GU___P[n].tris, 0); };
+const __G__Names = model => { __G__Init(); return Object.keys(__GU___P).filter(n => n.startsWith(model + '.')); };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha.
+// opt.sway (metres): wind sway for pieces stored with a per-vertex sway weight (plants, cloth, ropes, like the trees);
+// drive it with mat.userData.u.uTime.value = <group>T(root, t) in anim(); uSway scales it (0 = still).
+function make__GC__Mat(opt = {}) {
+  __G__Init();
+  const m = new THREE.MeshLambertMaterial({ map: __GU___ATLAS, flatShading: true, side: opt.side ?? THREE.FrontSide });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) },
+    uTime: { value: 0 }, uSway: { value: opt.sway ?? 0 }, uSwayF: { value: opt.swayFreq ?? 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (opt.sway !== undefined) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway, uSwayF;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = modelMatrix * vec4(0., 0., 0., 1.); float ph = wo.x * .37 + wo.z * .53 + position.y * .4, k = sway * uSway, tt = uTime * uSwayF;
+  transformed.x += k * (sin(tt * 1.15 + ph) + .33 * sin(tt * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .64 * sin(tt * .93 + ph * .8 + 2.);
+  transformed.y -= k * .15 * (1. + sin(tt * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => '__G__Bake' + (opt.side === THREE.DoubleSide ? '2' : '') + (opt.sway !== undefined ? 's' : '');
+  return m;
+}
+// additive light (flames, glints, water sheets): colour = atlas texel x per-vertex brightness x uAmt
+function make__GC__FxMat(amt = 1) {
+  __G__Init();
+  const m = new THREE.MeshBasicMaterial({ map: __GU___ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => '__G__Fx';
+  return m;
+}
+// a mesh for one baked piece ('<model>.<piece>'); the geometry is shared, so clone it first if you will edit its vertices
+function __G__Mesh(name, mat) { __G__Init(); const p = __GU___P[name]; if (!p) throw new Error('__G__: no piece ' + name); return new THREE.Mesh(p.geo, mat); }
+// a pivot group at a rig point, holding one piece re-centred on that point (so rotating the group turns the piece about the pivot)
+function __G__Pivot(name, mat, at) {
+  const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); const m = __G__Mesh(name, mat); m.position.set(-at[0], -at[1], -at[2]); g.add(m); g.userData.mesh = m; return g;
+}
+function __G__Common(root, mats, fx = []) {
+  Object.assign(root.userData, {
+    setFade: v => { for (const m of mats.concat(fx)) m.userData.u.uFade.value = v; },
+    setFlash: v => { for (const m of mats) m.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } });
+}
+// one-shots: play(name) calls __G__Start(root, name); anim() calls __G__Act(root, dt, { name: seconds, ... }) which returns
+// { name, at } (seconds since the one-shot started) or null when idle. A frozen pose { act, at } overrides it for the proof frames.
+function __G__Start(root, name) { root.userData.act = name; root.userData.actT = 0; }
+function __G__Act(root, dt, len) {
+  const u = root.userData, Q = u.pose;
+  if (Q) return Q.act ? { name: Q.act, at: Q.at ?? 0 } : null;
+  if (!u.act) return null;
+  u.actT = (u.actT || 0) + (dt || 0);
+  if (u.actT >= (len[u.act] ?? 1)) { u.act = null; u.actT = 0; return null; }
+  return { name: u.act, at: u.actT };
+}
+// the clock a model should use: the frozen pose time if any, else the scene time
+const __G__T = (root, t) => { const Q = root.userData.pose; return Q && Q.t !== undefined ? Q.t : t; };

@@ -1,0 +1,22 @@
+{
+ "key": "banana",
+ "label": "Banana plant",
+ "make": "makeBananaPlant",
+ "acts": [],
+ "note": "A 2.5 m banana plant: a clump of stalks with six broad leaves (yellow midribs, torn panels) that sway in the wind.",
+ "dense": 1923668,
+ "doc": "makeBananaPlant(opts): 2.5 m tall banana plant, clump foot at the origin; one piece, plant (stalk clump + 6 leaves, leaves sway); no floor; no one-shots; opts { mat, sway }",
+ "rig": {
+  "crown": [
+   0.0103,
+   0.6693,
+   0.0
+  ],
+  "clumpR": 0.344,
+  "footR": 0.391,
+  "canopy": {
+   "y": 1.309,
+   "r": 1.704
+  }
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "key": "lilypad",
+ "label": "Lily pad with flower",
+ "make": "makeLilyPad",
+ "acts": [],
+ "note": "A 1 m faceted lily pad with a notch and a pink water-lily; Pip can stand on its flat top.",
+ "dense": 676245,
+ "doc": "makeLilyPad(opts): 1 m round lily pad (6 cm thick, wedge notch to the front-left) with a pink water-lily (0.4 m tall); one still piece \"pad\", 40 triangles; floor { y: 0.06, r: 0.47 } (the flat pad top); no one-shots; opts { mat }",
+ "rig": {
+  "r": 0.51,
+  "h": 0.397,
+  "flower": [
+   0.075,
+   -0.163
+  ],
+  "floor": {
+   "y": 0.058,
+   "r": 0.467
+  }
+ }
+}

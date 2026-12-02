@@ -1,0 +1,10 @@
+[
+ "Triangles: 246 (aim 250). Posts, planks and cleat are plain boxes; the drawn timbers have bevelled edges and carved grooves that are only painted on.",
+ "Camera: the fit wanted an almost flat view (pitch kept at the 8 degree lower limit); the drawing is a slightly perspective view, so the stone feet sit a few pixels low against the drawn ones and the left cap sits a little left of the drawn cap.",
+ "Planks: five even planks; the drawn ones are uneven, with stepped and staggered ends (the top plank is split in two, the bottom one drops lower in the middle). Only the two top planks' left ends sticking out past the left post are modelled.",
+ "Map: a flat sheet following the drawn torn outline; the drawn curled corners and the thin shadow under its edge are only painted. The map colours are a little softer and blurrier than the art (about 115 texels across on the 256 tile).",
+ "Studs: six-sided low pyramids, so up close they read as faceted gold points rather than the round domes in the drawing.",
+ "Ropes: two square-section turns per post; the twisted strands are only painted, and the turns look straighter and blockier than the drawn puffy rope.",
+ "Stones: eight-sided tapered blocks; the drawn feet have more irregular facets.",
+ "The back of the board and the far sides of the posts are not drawn: they are filled from the front (mirrored and moved to planks the map does not cover), so they are blurrier and have some dark smudges in the middle of the board's back."
+]

@@ -1,0 +1,10 @@
+[
+ "Size: the card said about 0.5 m long; matched to Pip's paw (the drawn paw is about as thick as the teal wrap, the game Pip's paw is ~0.26 m) it came out 0.80 m closed, 1.07 m fully extended. Next to the game Pip at the I1 angle it looks right; if the lead wants 0.5 m, scale the group by 0.62 (no rebuild).",
+ "The end view's star: the drawing shows the star cap as big as the whole objective rim, which the side view cannot have (the eyepiece is only half that wide). The star sits on the eyepiece's end face at the eyepiece's size (teal disc, gold eight-point star with ridged points); seen from the end the model shows gold rim - gold barrel - thin teal ring - gold eyepiece rim - teal + star, smaller in the middle than drawn.",
+ "The three-quarter drawing is not a true projection (the lens face is drawn almost face-on while the tube keeps nearly its full length); the fitted camera turns the glass 42 deg, so the model's rim face looks narrower and the lens a bit more oval than drawn.",
+ "Detail is coarser than the drawing: the 256 tile gives ~158 texels per metre against the drawing's ~370 px per metre, so the brass shading, the lens's little square facets and the X stitches are blockier.",
+ "The lens is 12 flat facets rising to a low point (not the many small square facets the drawing paints on it - those are painted on, not modelled).",
+ "The back (-z) side and the top/bottom of the tube are not drawn: they are filled from the drawn front turned about the tube's axis; the wrap's back is plain teal (no stitches).",
+ "The inner draw tube (only seen when extended) is not in the art at all; it is painted with the drawn draw tube's brass.",
+ "Pip holding it: the game Pip's arm (0.47 m shoulder to paw) is much shorter than the drawn Pip's, so he cannot hold it to his eye by the grip - in the proof the glass is placed as drawn (eyepiece at his eye) and the paw falls 0.55 m short (mostly in depth; from the picture's angle it looks right). The game will need its own 'look' pose."
+]

@@ -1,0 +1,43 @@
+{
+ "key": "watermill",
+ "label": "Watermill",
+ "make": "makeWatermill",
+ "acts": [
+  "open",
+  "close"
+ ],
+ "note": "The mill from your H1 sheet: the wheel turns under its falling water, the windows and porch lantern glow, the front door opens, and Pip can stand on the little balcony on the ridge.",
+ "dense": 2401486,
+ "doc": "makeWatermill(): 11.7 x 12.6 m footprint, 8.3 m to the ridge (rooster 10.2 m); pieces body, wheel (userData.wheelSpeed, 0.6 rad/s), door (hinge), vane, water (separate sheets, setWater); floor = ridge balcony {y 8.20, w, d, x, z}; one-shots open, close",
+ "rig": {
+  "wheel": [
+   4.125,
+   2.35,
+   -2.105
+  ],
+  "door": [
+   -1.97,
+   1.4,
+   2.945
+  ],
+  "vane": [
+   -0.4,
+   9.3,
+   0.825
+  ],
+  "floor": {
+   "y": 8.2,
+   "w": 2.86,
+   "d": 2.58,
+   "x": -0.4,
+   "z": 0.815
+  },
+  "ridge": 8.32,
+  "size": [
+   11.7,
+   10.4432,
+   12.65
+  ],
+  "wheelR": 2.6
+ }
+}

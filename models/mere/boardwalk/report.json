@@ -1,0 +1,36 @@
+{
+ "tris": 192,
+ "dense": 1685184,
+ "iou": {
+  "three_quarter": 0.916
+ },
+ "tex_kb": 48,
+ "pieces": {
+  "walk": 192
+ },
+ "per_part": {
+  "deck": 12,
+  "posts": 60,
+  "blocks": 60,
+  "bolts": 24,
+  "stones": 36
+ },
+ "parts": [
+  "walk (one still piece: deck, 6 stilts, 6 clamp blocks, 6 bolts, 12 stones)"
+ ],
+ "floor": {
+  "y": 1.2492,
+  "w": 1.244,
+  "d": 4.0
+ },
+ "acts": [],
+ "mismatches": [
+  "The deck is one flat slab (the floor must be flat and the aim is 200 triangles): the plank boards, the dark gaps between them and their nail heads are painted from the drawing, not cut. The drawing's planks are slightly uneven in height and stand a little proud of each other; here they are all level.",
+  "Size: the card's 4 m was kept for the deck length and the drawing's proportions for everything else, so the deck is 1.52 m wide (1.24 m clear between the stilt caps, which is the floor width given to Pip) and its top is 1.25 m above the stilt feet; stilt caps reach 1.57 m.",
+  "Tiling: each section keeps the drawing's three stilt pairs, with the end pairs close to the deck ends, so where two sections meet there are two stilt pairs side by side, 0.69 m apart centre to centre (the other stilt pairs are 1.5-1.8 m apart; the middle pair sits 0.17 m off centre, as drawn). The planks meet flush with no seam.",
+  "The drawing has a little perspective (the far stilts look shorter than the near ones); the model's stilts are all the same height, so the far stilt caps stand a few pixels taller than drawn and the near feet a few pixels short.",
+  "Stones: two 3-D stones per stilt, placed where the drawing shows each stilt's two biggest stones; the smaller pebbles and the moss stay painted. The far-side stilts (mostly hidden in the drawing) got their opposite stilt's stones, turned round.",
+  "The art shows one side. The deck's far side and back end, and the stilts' and clamp blocks' far faces, are the drawn near faces turned round; the deck and block undersides take the nearest drawn wood colour. A few small patches of the deck top that the stilt caps hide in the drawing are filled with blended neighbouring plank colour.",
+  "The 256 tile gives about 34 texels per metre against the drawing's ~120 px per metre, so wood grain and nail heads look blocky up close; they read fine at game distance."
+ ]
+}

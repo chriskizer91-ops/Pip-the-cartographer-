@@ -1,0 +1,10 @@
+[
+ "The drawing is not a true projection: its back-left post top sits at the deck's back corner, but its stone is drawn much lower, under the middle of the deck. No flat-ground jetty can do both, so the game's back-left post stands at the back corner (nudged about 40 cm right and 15 cm back of a true rectangle to sit under its drawn top) and its stone is hidden behind the deck from the drawn angle; the small grey block drawn under the deck is the main outline gap.",
+ "Because of that, the four posts are not a perfect rectangle: the back-left post stands a little inward and its front face bites about 15 cm into the back plank's end, as the drawing places it. The front-right post likewise overlaps the ends of the first two planks (they butt into it), as drawn.",
+ "Post heights follow the drawing and differ a little (1.98 to 2.33 m to the top; the deck top is 1.72 m), so the posts stand 0.27 to 0.62 m above the planks; the back posts are the taller ones, as drawn.",
+ "The hidden back-left stone and rope are coloured from the front-right ones (the drawing only shows them as dark scraps in the deck's shadow). Other hidden sides (post backs, plank undersides and far ends, stone backs) are filled from mirrored or turned copies of the drawn faces, since only one view exists.",
+ "Texture detail is coarser than the art: the jetty is big for one 256 tile (about 23 texels per metre against the drawing's ~60 px per metre), so wood grain, the knots on the posts and the rope strands are softer; the grooves between planks read as thin dark lines rather than crisp cuts.",
+ "Rope lashings are two square-section turns per post (4 corners each, to stay inside 300 triangles), so they are boxier than the round drawn turns, and the groove between the two turns is shallow.",
+ "Plank ends: the drawn ends are only slightly staggered; the fitted offsets are within 7 cm, so the stagger is subtle. The narrow fifth plank is kept as drawn.",
+ "In the game's light the planks look a little brighter and yellower than the drawing's orange, and the pale top rim of each stone reads whiter than drawn."
+]

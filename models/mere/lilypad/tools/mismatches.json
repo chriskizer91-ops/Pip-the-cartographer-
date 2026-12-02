@@ -1,0 +1,9 @@
+[
+ "The drawn petals are broad, rounded ovals; at 40 triangles each petal is ONE flat triangle, so the flower reads as a pointed pink star (6 outer + 5 inner petals) rather than the drawing's soft layered lotus. The flower's own outline overlap is about 0.7; the whole model's is 0.95.",
+ "The yellow stamens are drawn as a cluster of little upright columns; here they are a flat painted pentagon (3 triangles) inside the cup, so from the side it looks like a flat orange-yellow disc.",
+ "Small gaps between the single-triangle petals show the pad (dark green) through the flower, mostly at the front and back; the drawing has none.",
+ "The drawn pad has about 16 rim facets; the game pad has 8 (plus the notch), so its edge is a coarser polygon.",
+ "The sheet's other drawings use a camera about 15 deg down, but a round 1 m pad only matches this drawing's ellipse at about 32 deg down, so I fitted 32 deg for this one (kept the pad round and 1 m across, as the card asks).",
+ "Hidden parts are not drawn: the back of the pad wall is the drawn front wall turned 180 deg; the pad top under the flower and the petal backs take their own part's colours from the drawing. There is no underside (it floats on water).",
+ "The tile is 128 x 128, so the pad gets about 65 texels across its 1 m width; the drawing's speckle pattern is softened."
+]

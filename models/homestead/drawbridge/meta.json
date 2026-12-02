@@ -1,0 +1,56 @@
+{
+ "key": "drawbridge",
+ "label": "Drawbridge",
+ "make": "makeDrawbridge",
+ "acts": [
+  "lower",
+  "raise"
+ ],
+ "note": "Two stone towers with orange banners and a plank drawbridge on iron chains; lower swings the deck down flat to walk on, raise hauls it back up.",
+ "dense": 1534947,
+ "doc": "makeDrawbridge(): 9.2 m wide, 3.7 m tall towers, 7.4 m deep with the deck down (deck 3.6 x 5.6 m); parts base (towers, banners, plants: still, sway), deck (hinge pivot: userData.setDeck(0..1), 0 = up 28 deg as drawn, 1 = down) and chain (28 instanced links); floor = the deck top when fully down; one-shots lower / raise (2.5 s)",
+ "rig": {
+  "hinge": [
+   0.0,
+   0.0,
+   -1.8998
+  ],
+  "up": 0.4973,
+  "ringL": [
+   -2.0631,
+   2.5146,
+   -1.7731
+  ],
+  "ringR": [
+   1.8862,
+   2.5146,
+   -1.7731
+  ],
+  "tipL": [
+   -1.6193,
+   0.3032,
+   3.5072
+  ],
+  "tipR": [
+   1.6193,
+   0.3032,
+   3.5072
+  ],
+  "link": {
+   "n": 9,
+   "ll": 0.58,
+   "lw": 0.26,
+   "wire": 0.07,
+   "TW": 1.2
+  },
+  "pitch": 0.43999999999999995,
+  "nlinks": 14,
+  "floor": {
+   "y": 0.379,
+   "w": 3.579,
+   "d": 5.577,
+   "x": 0,
+   "z": 0.889
+  }
+ }
+}

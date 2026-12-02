@@ -1,0 +1,9 @@
+[
+ "Size: the card says 1 m. The block is 1.0 m along its longer side (z) and 0.89 m along the other (x); the drawing's two sides are not quite equal once the camera is fitted (yaw 42 deg). It is 0.44 m tall, the drawing's proportions.",
+ "Snapclaw does NOT match in shape or size: its tucked block (made earlier, read-only here) is about 1.2 m wide and about 0.85 m tall (this block: 0.89 x 1.0 m, 0.44 m tall), so roughly twice as tall, with a bumpier, slanted top. Colours match well (mean colour in the drawn view: block 230,159,70 against Snapclaw 235,169,76; from above 249,204,111 against 250,204,108), but side by side the crab's block is clearly the bigger, taller rock. Fixing that needs the Snapclaw model changed (or the blocks Snapclaw hides among scaled up), which is outside this job.",
+ "The drawn pale rim along the top edges is painted on, not cut: the fit found the top bevel only a few millimetres deep, so the game top is one flat 8-sided face (the floor).",
+ "Only one drawing exists, so the two back sides are copies: the -x side is a mirrored copy of the drawn right (+x) side, which the drawing shades darker, so the block has two darker opposite sides wherever it is turned; the -z side is a copy of the drawn left side.",
+ "The drawing's own light and shade is painted into the colours (like every kit prop), so in the game the shaded right side is shaded twice and reads a little darker and browner than drawn.",
+ "Texture detail is softer than the art: one 128 tile gives about 67 texels per metre against the drawing's ~160 px per metre, so the small blotches and the thin facet lines are blurrier. The drawn facet lines are painted, so a few of them do not meet the model's real facet edges.",
+ "The floor box { w 0.79, d 0.89 } is the top's full width and depth; the top's four corners are cut about 4 cm, so Pip could stand a few centimetres past the stone right at a corner."
+]

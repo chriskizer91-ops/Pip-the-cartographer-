@@ -1,0 +1,22 @@
+{
+ "key": "stepblock",
+ "label": "Sandstone stepping block",
+ "make": "makeStepBlock",
+ "acts": [],
+ "note": "A squat faceted sandstone block about 1 m across; Pip can stand on its flat top. Snapclaw hides among these.",
+ "dense": 1156390,
+ "doc": "makeStepBlock(): 0.89 m wide (x), 1.00 m deep (z), 0.44 m tall faceted sandstone block; one still piece (block); floor { y 0.44, w 0.79, d 0.89 } on the origin; no one-shots",
+ "rig": {
+  "floor": {
+   "y": 0.4407,
+   "w": 0.7935,
+   "d": 0.8882
+  },
+  "size": [
+   0.8934,
+   0.4407,
+   1.0
+  ],
+  "ridge": 0.2163
+ }
+}

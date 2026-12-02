@@ -1,0 +1,22 @@
+{
+ "key": "coconutpalm",
+ "label": "Coconut palm",
+ "make": "makeCoconutPalm",
+ "acts": [],
+ "note": "A 6 m coconut palm: ringed trunk, nine saw-toothed fronds that sway in the wind, and three coconuts under the crown.",
+ "dense": 1570414,
+ "doc": "makeCoconutPalm(opts): 6.0 m tall palm, foot at the origin; pieces palm (trunk + fronds, fronds sway) and nuts (3 coconuts on a pivot at the crown); no floor; no one-shots; opts { mat, nmat, sway }",
+ "rig": {
+  "crown": [
+   0.0984,
+   4.8572,
+   0.0
+  ],
+  "trunkR": 0.488,
+  "footR": 0.833,
+  "canopy": {
+   "y": 4.587,
+   "r": 2.637
+  }
+ }
+}

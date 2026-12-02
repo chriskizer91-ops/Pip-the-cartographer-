@@ -1,0 +1,42 @@
+{
+ "key": "coconutpile",
+ "label": "Coconut pile",
+ "make": "makeCoconutPile",
+ "acts": [],
+ "note": "A little pile of three faceted coconuts, each with its three dark eyes: two on the ground and one resting on top behind them.",
+ "dense": 404688,
+ "doc": "makeCoconutPile(opts): 0.8 m wide, 0.64 m tall pile of 3 coconuts centred on the origin; one still piece (pile); no floor; no one-shots; opts { mat }",
+ "rig": {
+  "size": [
+   0.8,
+   0.644,
+   0.696
+  ],
+  "nuts": [
+   {
+    "c": [
+     0.0193,
+     0.4345,
+     -0.1369
+    ],
+    "r": 0.226
+   },
+   {
+    "c": [
+     -0.1892,
+     0.2051,
+     0.1141
+    ],
+    "r": 0.22
+   },
+   {
+    "c": [
+     0.18,
+     0.2118,
+     0.1449
+    ],
+    "r": 0.231
+   }
+  ]
+ }
+}

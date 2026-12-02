@@ -1,0 +1,28 @@
+{
+ "key": "tripod",
+ "label": "Surveyor's tripod",
+ "make": "makeSurveyTripod",
+ "acts": [],
+ "note": "Wooden tripod with brass fittings; the brass-and-wood spyglass with its blue lens turns and tilts on the head (setAim).",
+ "dense": 1443386,
+ "doc": "makeSurveyTripod(): 1.7 m tall wooden tripod (three legs, two braces, brass cap, clamps, collars and feet) with a 1.1 m spyglass; parts stand (still), yoke (brass post + pivot knob, turns with the yaw) and glass (spyglass + lens, yaw and pitch about the knob's axis); userData.setAim(yaw, pitch) in radians from the drawn pose (pitch + = objective up, limits -0.6..0.6); no floor; no one-shots",
+ "rig": {
+  "pivot": [
+   0.0,
+   1.2619,
+   0.0
+  ],
+  "boss": [
+   -0.6113,
+   0.0,
+   0.7914
+  ],
+  "dir": [
+   0.7616,
+   0.2719,
+   0.5883
+  ],
+  "headTop": 1.0895,
+  "capR": 0.2112
+ }
+}

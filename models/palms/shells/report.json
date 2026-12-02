@@ -1,0 +1,35 @@
+{
+ "tris": 80,
+ "dense": 357870,
+ "iou": {
+  "three_quarter": 0.904
+ },
+ "tex_kb": 12,
+ "pieces": {
+  "cluster": 80
+ },
+ "per_part": {
+  "big": 26,
+  "conch": 24,
+  "pink": 15,
+  "cream": 15
+ },
+ "parts": [
+  "cluster"
+ ],
+ "size": [
+  0.6,
+  0.248,
+  0.565
+ ],
+ "floor": null,
+ "acts": [],
+ "mismatches": [
+  "Only one view of the shells exists. The big scallop's flat back is its painted front turned half a turn; the conch's hidden side is its front turned round its own axis (so its stripes go round it). From behind they are plausible, not drawn.",
+  "The two small scallops are single open cups (one sheet, double-sided material) to stay at 80 triangles: from the side they are thin, and from behind you see the outside pattern again where a real shell would show a plain inside.",
+  "The conch is a 6-sided spindle (24 triangles): its stepped spire whorls and the dip on its right edge are painted on, not modelled, so its top and right outline are a little straighter than drawn.",
+  "The big scallop's rounded hinge 'ears' are a flat 2-triangle square, and its rim is 6 straight segments, so its outline is a bit more angular than the drawing (overall outline overlap 0.90).",
+  "The drawing does not show how deep each shell sits. Each rests on the ground where its lowest drawn point says (K1 sheet's 15 degree camera), so from the side the big scallop stands about 0.35 m behind the three front shells and the cluster reads as more spread out than a tight pile.",
+  "On the 128 tile the stripes are about 150 texels per metre against the drawing's ~450 px per metre, so stripe edges are blockier; under the game's lights the colours come out a little paler than the drawing."
+ ]
+}

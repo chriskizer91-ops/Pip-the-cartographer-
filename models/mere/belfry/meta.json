@@ -1,0 +1,50 @@
+{
+ "key": "belfry",
+ "label": "The sunken belfry",
+ "make": "makeSunkenBelfry",
+ "acts": [
+  "ring"
+ ],
+ "note": "Your H3 belfry in two states: makeSunkenBelfry({state:'whole'}) with its swinging bell and glowing round window, and {state:'sunk'}, the broken tower leaning in the lake.",
+ "dense": 2811605,
+ "doc": "makeSunkenBelfry({ state: 'whole' | 'sunk' }): whole 12 m tall, base 4.6 x 3.5 m (pieces whole, bell on pivot rig.bell, wplant; one-shot ring; window glows); sunk: broken top, leaning 19 deg, lowest corner at y = 0, lake surface at y = rig.water = 1.58 m (pieces sunk, splant); no floor",
+ "rig": {
+  "bell": [
+   0.0,
+   8.15,
+   0.0
+  ],
+  "water": 1.578,
+  "lift": 0.882,
+  "leanDeg": {
+   "sideways": 12.0,
+   "back": 15.3,
+   "turn": -7.9,
+   "total": 19.3
+  },
+  "whole": {
+   "lo": [
+    -4.0535,
+    0.0,
+    -3.1874
+   ],
+   "hi": [
+    3.9569,
+    12.06,
+    2.7872
+   ]
+  },
+  "sunk": {
+   "lo": [
+    -3.9003,
+    0.0,
+    -3.7203
+   ],
+   "hi": [
+    4.2294,
+    10.4446,
+    2.3274
+   ]
+  }
+ }
+}

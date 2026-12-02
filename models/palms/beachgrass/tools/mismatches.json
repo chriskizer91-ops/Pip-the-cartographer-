@@ -1,0 +1,9 @@
+[
+ "Only one view of the grass exists. The back and sides are made up to match it: blades lean forward or back by up to 24 cm and the bent ones are turned partly out of the picture plane, so the tuft has some body from the side, but from straight left or right it still looks thinner and more see-through than from the front, and from the back you see the plain backs of the wide blades.",
+ "The drawing shows about 13 to 15 blades packed tightly with a centre crease on each. The game has 13 blades of 2 or 3 flat triangles each; the five short straight ones have a fold at the foot, the eight longer ones bend once instead. The crease and the light/dark halves of each drawn blade show only in the paint, not in the shape.",
+ "The outline matches at 0.87. The model's tips are slightly blunter, the gaps between the upper-left blades are partly filled, and the small blade poking up just left of centre at the top (the second-tallest tip) is a little short.",
+ "The drawn blades are smooth curves. The game blades bend once, so the drooping blades at the far left and far right have one sharp kink instead of a gentle arc.",
+ "Texture detail is coarser than the art: the 128 tile gives about 92 texels per metre against the drawing's ~240 px per metre, so the yellow/green stripes along the blades are stair-stepped up close (fine at game distance).",
+ "The camera pitch (15 degrees) is taken from the palms on the same sheet; the grass itself has no ground mark to measure it from.",
+ "The wind sway is gentle (5 cm at a blade tip), so the four sway frames look almost the same in still pictures."
+]

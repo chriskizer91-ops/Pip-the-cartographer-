@@ -2082,7 +2082,7 @@ const FLORA_LIST = [
 
 /* ======================= BUILDS: Fence, Signpost, Bounce Mushroom, Torch, Windmill (built things for Pip's world).
    Fitted to the user's environment kit sheet (B; one three-quarter drawing each, the camera worked out from each object's own edges),
-   sculpted dense (1.9 million triangles for the group), painted from the art and baked back onto these faceted game shapes and ONE
+   sculpted dense (2.3 million triangles for the group), painted from the art and baked back onto these faceted game shapes and ONE
    shared atlas (nearest filtering). The atlas alpha is a glow mask (the torch's fire bed, the windmill's lit window glass); a swatch
    strip under the atlas holds the flame colours read from the drawn fire, used by the torch's additive flame tongues.
    Paste after the other model code in app.js. Needs: THREE, TEX (window.__TEX with builds_atlas, builds_mesh, builds_rig), tex(key).
@@ -2095,8 +2095,15 @@ const FLORA_LIST = [
    makeBounceMushroom(): 1.06 tall. The cap is its own part on a pivot at the stem top (userData.capPivot).
      play('bounce') = the cap squashes down and springs back with a wobble (0.5 s); userData.bouncing is true while it plays.
    makeTorch(): 2.0 tall to the flame tips. anim = the flames flicker and sway (additive), the fire bed's glow flickers with them.
-   makeWindmill(): 5.57 tall to the finial, 6.0 to the top of the sails. The hub and sails are one rigid part (userData.sails) that turns
-     slowly in anim(); userData.sailSpeed (radians per second, default 0.35; 0 stops it). The lit windows glow softly.
+   makeWindmill(): 22.0 tall to the finial (4x the first build, baked into the mesh; 1 mm position steps); the sail tips reach 22.0 too.
+     The hub and sails turn slowly in anim() (userData.sails; userData.sailSpeed, radians per second, default 0.35; 0 stops it; pose.sail
+     sets the turn). Each sail is its own piece on its own pivot inside the hub (userData.parts.sail0..3). Each sail carries a level
+     board on a pin 6.08 out along its arm (userData.parts.board0..3, child of that sail's pivot): 2.30 wide x 1.80 deep x 0.12 thick,
+     a 0.50 rail along each side, counter-rotated every frame so it stays level at every sail angle, wholly in front of the sails, hub
+     and shaft (it never touches them, the balcony or another board over a full turn). userData.boards = [{ part, y 0.06, w 2.30,
+     d 1.80, x 0, z 2.10 }] in the board pivot's own level frame; the board top runs from 8.1 up (sail down) to 20.3 (sail up).
+     The balcony rings the tower on the timber band: userData.floor = { y 7.51, r 8.40, rIn 5.54 } (ring), rail top 8.87. The hub
+     stands 9.52 in front of the tower axis on a wooden windshaft. The lit windows glow softly.
    setFlash(0..1) = hit tint (same as the creatures), setFade(0..1) = dithered fade. ======================= */
 let BUILDS_ATLAS = null, BUILDS_PARTS = null, BUILDS_RIG = null;
 const BUILDS_FX = ['tflame'];
@@ -2110,9 +2117,9 @@ function buildsReadMesh() {
   const dv = new DataView(a.buffer), n = dv.getUint32(4, true), out = {}, Q = BUILDS_RIG.posq; let o = 8;
   for (let k = 0; k < n; k++) {
     let name = ''; for (let i = 0; i < 8; i++) if (a[o + i]) name += String.fromCharCode(a[o + i]); o += 8;
-    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true); o += 8;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), Qg = (BUILDS_RIG.posqG && BUILDS_RIG.posqG[name]) || Q; o += 8;
     const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
-    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Qg;   // windmill pieces: 1 mm steps (it is 22 m tall)
     for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
     for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
     const col = new Uint8Array(nv * 3).fill(255);
@@ -2232,20 +2239,36 @@ function buildsAnimTorch(root, t) {
   u.fmat.userData.u.uAmt.value = .8 * fl; u.mat.userData.u.uGlow.value = .7 + .5 * (fl - .8);
 }
 /* ---------------- Windmill ---------------- */
+// 4x its first size (22 m to the finial), baked into the mesh. Pieces: mill (tower, roof, door, windows, ivy, rocks, the balcony),
+// mhub (hub + windshaft), msail0..3 (each sail, in its own frame: arm along +y from the hub axis, sail plane x-y, front +z) and
+// mboard0..3 (the level boards). Hierarchy: root > sails (hub group, turns) > sail pivot k (its angle on the hub) > board pivot k (the
+// pin on the sail's front face, out along the arm). anim() counter-rotates every board pivot so its world turn about the hub axis is
+// 0: the boards stay level like Ferris-wheel seats at every sail angle, and sit wholly in front of the sails, hub and shaft.
+// userData.boards[k] = { part: board pivot k, y, w, d, x, z }: the board top, a box in that board pivot's own always-level frame.
+// userData.floor = { y, r, rIn }: the balcony deck, a ring between rIn (the tower wall) and r (inside the rail).
 function makeWindmill() {
   buildsInit();
-  const R = BUILDS_RIG, P = BUILDS_PARTS, root = new THREE.Group(), mat = makeBuildsMat({ glow: .55, tint: [.45, .25, .02] });
+  const R = BUILDS_RIG, M = R.mill, P = BUILDS_PARTS, root = new THREE.Group(), mat = makeBuildsMat({ glow: .55, tint: [.45, .25, .02] });
   root.add(new THREE.Mesh(P.mill.geo, mat));
-  const sails = new THREE.Group(); sails.position.set(...R.hub); root.add(sails); sails.add(new THREE.Mesh(P.msail.geo, mat));
-  root.userData = { sails, mat, sailSpeed: .35, sailAng: 0, tris: P.mill.tris + P.msail.tris, pieces: 2,
+  const sails = new THREE.Group(); sails.position.set(...R.hub); root.add(sails); sails.add(new THREE.Mesh(P.mhub.geo, mat));
+  const parts = { sails }, B = M.board, boards = [], sailPivots = [], boardPivots = [];
+  for (let k = 0; k < 4; k++) {
+    const piv = new THREE.Group(); piv.rotation.z = -M.gameAng[k]; sails.add(piv); piv.add(new THREE.Mesh(P['msail' + k].geo, mat));
+    const bp = new THREE.Group(); bp.position.set(...M.pin); piv.add(bp); bp.add(new THREE.Mesh(P['mboard' + k].geo, mat));
+    parts['sail' + k] = piv; parts['board' + k] = bp; sailPivots.push(piv); boardPivots.push(bp);
+    boards.push({ part: bp, y: B.y, w: B.w, d: B.d, x: B.x, z: B.z });
+  }
+  const level = () => { for (let k = 0; k < 4; k++) boardPivots[k].rotation.z = -(sails.rotation.z + sailPivots[k].rotation.z); };
+  root.userData = { sails, parts, boards, floor: { y: M.floor.y, r: M.floor.r, rIn: M.floor.rIn }, mat, sailSpeed: .35, sailAng: 0,
+    tris: buildsTris(['mill', 'mhub', 'msail0', 'msail1', 'msail2', 'msail3', 'mboard0', 'mboard1', 'mboard2', 'mboard3']), pieces: 10,
     anim: (m, t, moving, dt) => {
       const u = root.userData, Q = u.pose, tt = Q && Q.t !== undefined ? Q.t : t;
       if (Q && Q.sail !== undefined) u.sailAng = Q.sail; else u.sailAng += (dt || 0) * u.sailSpeed;
-      sails.rotation.z = u.sailAng;   // turns anticlockwise as seen from the front
+      sails.rotation.z = u.sailAng; level();   // turns anticlockwise as seen from the front (the right-hand sails rise); boards stay level
       u.mat.userData.u.uGlow.value = Q && Q.still ? .55 : .5 + .06 * Math.sin(tt * 1.3) + .03 * Math.sin(tt * 4.1 + 2);   // a soft, slow lamp flicker
     },
     play: () => {} };
-  buildsCommon(root, [mat]); return root;
+  level(); buildsCommon(root, [mat]); return root;
 }
 const BUILDS_LIST = [
   { key: 'fence', label: 'Fence', make: makeFence, get tris() { buildsInit(); return buildsTris(['fpostL', 'fpostR', 'frails']); }, acts: [],
@@ -2256,10 +2279,3137 @@ const BUILDS_LIST = [
     note: 'Fitted to your stemmed mushroom (sheet B), painted from the art; each cream spot is its own raised patch, placed once. Bounce squashes the cap and springs it back.' },
   { key: 'torch', label: 'Torch', make: makeTorch, get tris() { buildsInit(); return buildsTris(['torch', 'tflame']); }, acts: [],
     note: 'Fitted to your torch drawing, painted from the art. The flames are their own glowing tongues in the drawn fire colours, flickering.' },
-  { key: 'windmill', label: 'Windmill', make: makeWindmill, get tris() { buildsInit(); return buildsTris(['mill', 'msail']); }, acts: [],
-    note: 'Fitted to your windmill drawing, sculpted dense, painted from the art and baked onto this game model. The sails turn slowly; the lit windows glow.' }
+  { key: 'windmill', label: 'Windmill', make: makeWindmill, get tris() { buildsInit(); return buildsTris(['mill', 'mhub', 'msail0', 'msail1', 'msail2', 'msail3', 'mboard0', 'mboard1', 'mboard2', 'mboard3']); }, acts: [],
+    note: 'Fitted to your windmill drawing, sculpted dense, painted from the art and baked onto this game model. The sails turn slowly; the lit windows glow. 22 m tall. Each sail carries a level board Pip can ride (it stays flat like a Ferris-wheel seat), and a balcony rings the tower on the timber band (not in the drawing: plain timber painted from the drawn band and sails).' }
 ];
 
+/* <<EPIC covefolk>> */
+/* ======================= COVEFOLK: Conch Cove folk: Odo the otter miller, Snapclaw the sandstone hermit crab, Shellback the ferry turtle
+   Every model here was fitted to Christopher's reference art (the C1, C2 and C3 sheets), sculpted dense (6,540,750 triangles for the group),
+   painted from the art and baked onto these faceted game shapes and ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (255 = none, 55 = full), raised by each material's uGlow.
+   Built one model at a time (models/covefolk/<model>/), then packed together by tools/epic/pack.py.
+   Needs: THREE, window.__TEX (keys covefolk_atlas, covefolk_mesh, covefolk_rig), tex(key). Everything faces +z, base at y = 0, 1 unit = 1 m.
+   Pieces are named '<model>.<piece>'. Each make<Thing>() returns a THREE.Group with
+   userData = { tris, pieces, parts, anim(root, t, moving, dt), play(name), setFlash(v), setFade(v), floor? }.
+   userData.pose (set by the proof scripts) freezes a frame: { t, still, act, at, ... }.
+   makeOdo(): otter miller NPC, 2.7 m to the hat top; parts body, head, hat, armL (holds the sack rope), armR, legL, legR, tail, sack, flag (hidden except in its one-shot); no floor; one-shots wave, talk, nod, flag
+   makeSnapclaw(): shell block 1.2 m wide, 1.34 m tall standing; pieces shell, gap, body, eyes, claws + pincer fingers, 8 legs; no floor; one-shots popout, pinch, hurt; walk = sideways scuttle; userData.setTucked(bool)
+   makeShellback(): ferry turtle, 3.5 m nose to tail, deck top 1.29 m above the belly; parts body (shell, deck, rail, mast, crate, blanket, straps), head, ffll, fflr, rfll, rflr, lamp (swings, glass glows), pennant (flutters); floor { y 1.29, r 0.82, part body }; waterline 0.91; one-shots dive, surface
+======================= */
+let COVEFOLK_ATLAS = null, COVEFOLK_P = null, COVEFOLK_RIG = null;
+function covefolkInit() {
+  if (COVEFOLK_P) return;
+  COVEFOLK_ATLAS = tex('covefolk_atlas', 1); COVEFOLK_ATLAS.wrapS = COVEFOLK_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  COVEFOLK_RIG = JSON.parse(window.__TEX.covefolk_rig); COVEFOLK_P = covefolkReadMesh();
+}
+function covefolkRig(model) { covefolkInit(); return COVEFOLK_RIG.models[model]; }
+function covefolkReadMesh() {
+  const T = window.__TEX, s = atob(T.covefolk_mesh.slice(T.covefolk_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), Q = COVEFOLK_RIG.posq, out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    const ln = dv.getUint16(o, true); o += 2; let name = ''; for (let i = 0; i < ln; i++) name += String.fromCharCode(a[o + i]); o += ln;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), fl = a[o + 8], fx = fl & 1, sw = fl & 2; o += 9;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (fx) { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // per-vertex brightness (additive light pieces)
+    const g = new THREE.BufferGeometry();
+    if (sw) { const w = new Float32Array(nv); for (let i = 0; i < nv; i++) w[i] = a[o + i] / 255; o += nv; g.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }   // sway weight (tips 1, roots 0)
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets the viewer's "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos, fx: !!fx };
+  }
+  return out;
+}
+const covefolkTris = names => { covefolkInit(); return names.reduce((s, n) => s + COVEFOLK_P[n].tris, 0); };
+const covefolkNames = model => { covefolkInit(); return Object.keys(COVEFOLK_P).filter(n => n.startsWith(model + '.')); };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha.
+// opt.sway (metres): wind sway for pieces stored with a per-vertex sway weight (plants, cloth, ropes, like the trees);
+// drive it with mat.userData.u.uTime.value = <group>T(root, t) in anim(); uSway scales it (0 = still).
+function makeCovefolkMat(opt = {}) {
+  covefolkInit();
+  const m = new THREE.MeshLambertMaterial({ map: COVEFOLK_ATLAS, flatShading: true, side: opt.side ?? THREE.FrontSide });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) },
+    uTime: { value: 0 }, uSway: { value: opt.sway ?? 0 }, uSwayF: { value: opt.swayFreq ?? 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (opt.sway !== undefined) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway, uSwayF;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = modelMatrix * vec4(0., 0., 0., 1.); float ph = wo.x * .37 + wo.z * .53 + position.y * .4, k = sway * uSway, tt = uTime * uSwayF;
+  transformed.x += k * (sin(tt * 1.15 + ph) + .33 * sin(tt * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .64 * sin(tt * .93 + ph * .8 + 2.);
+  transformed.y -= k * .15 * (1. + sin(tt * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'covefolkBake' + (opt.side === THREE.DoubleSide ? '2' : '') + (opt.sway !== undefined ? 's' : '');
+  return m;
+}
+// additive light (flames, glints, water sheets): colour = atlas texel x per-vertex brightness x uAmt
+function makeCovefolkFxMat(amt = 1) {
+  covefolkInit();
+  const m = new THREE.MeshBasicMaterial({ map: COVEFOLK_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'covefolkFx';
+  return m;
+}
+// a mesh for one baked piece ('<model>.<piece>'); the geometry is shared, so clone it first if you will edit its vertices
+function covefolkMesh(name, mat) { covefolkInit(); const p = COVEFOLK_P[name]; if (!p) throw new Error('covefolk: no piece ' + name); return new THREE.Mesh(p.geo, mat); }
+// a pivot group at a rig point, holding one piece re-centred on that point (so rotating the group turns the piece about the pivot)
+function covefolkPivot(name, mat, at) {
+  const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); const m = covefolkMesh(name, mat); m.position.set(-at[0], -at[1], -at[2]); g.add(m); g.userData.mesh = m; return g;
+}
+function covefolkCommon(root, mats, fx = []) {
+  Object.assign(root.userData, {
+    setFade: v => { for (const m of mats.concat(fx)) m.userData.u.uFade.value = v; },
+    setFlash: v => { for (const m of mats) m.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } });
+}
+// one-shots: play(name) calls covefolkStart(root, name); anim() calls covefolkAct(root, dt, { name: seconds, ... }) which returns
+// { name, at } (seconds since the one-shot started) or null when idle. A frozen pose { act, at } overrides it for the proof frames.
+function covefolkStart(root, name) { root.userData.act = name; root.userData.actT = 0; }
+function covefolkAct(root, dt, len) {
+  const u = root.userData, Q = u.pose;
+  if (Q) return Q.act ? { name: Q.act, at: Q.at ?? 0 } : null;
+  if (!u.act) return null;
+  u.actT = (u.actT || 0) + (dt || 0);
+  if (u.actT >= (len[u.act] ?? 1)) { u.act = null; u.actT = 0; return null; }
+  return { name: u.act, at: u.actT };
+}
+// the clock a model should use: the frozen pose time if any, else the scene time
+const covefolkT = (root, t) => { const Q = root.userData.pose; return Q && Q.t !== undefined ? Q.t : t; };
+
+/* ---------------- Odo the otter miller ---------------- */
+// Odo the otter miller (NPC). Pieces: body (shirt, vest, apron, bow, button), head (ears), hat (straw hat + band), arml (holds the
+// sack's rope at his shoulder), armr (free arm), legl / legr, tail, sack (flour sack + rope), flag (stick + red pennant, from the survey
+// pin in the K0 kit sheet; hidden except during the 'flag' one-shot). Pivots come from covefolkRig('odo').pivots.
+// Moves: idle (breathing, a slow sway, tail and hat drift), walk (moving = true: an otter waddle, the sack and hat bounce, the tail
+// swishes), one-shots play('wave' | 'talk' | 'nod' | 'flag'). Frozen frames: userData.pose = { t, still, act, at, moving }.
+const COVEFOLK_ODO_ACTS = { wave: 2.2, talk: 2.6, nod: 1.0, flag: 3.0 };
+const covefolkOdoQ = new THREE.Quaternion(), covefolkOdoZ = new THREE.Vector3(0, 0, 1);
+const covefolkOdoE = s => { s = Math.min(1, Math.max(0, s)); return s * s * (3 - 2 * s); };
+// envelope: 0 -> 1 over `a` seconds, holds, 1 -> 0 over the last `b` seconds of `len`
+const covefolkOdoEnv = (at, len, a, b) => covefolkOdoE(at / a) * covefolkOdoE((len - at) / b);
+function makeOdo() {
+  covefolkInit();
+  const R = covefolkRig('odo'), PV = R.pivots, mat = makeCovefolkMat({ lit: .3 }), cloth = makeCovefolkMat({ lit: .3, side: THREE.DoubleSide });
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const piv = (piece, key, parent, m = mat) => {
+    const g = covefolkPivot('odo.' + piece, m, PV[key]);
+    if (parent) { const p = PV[parent.userData.key]; g.position.set(PV[key][0] - p[0], PV[key][1] - p[1], PV[key][2] - p[2]); }
+    g.userData.key = key; g.userData.rest = g.position.clone(); (parent || rig).add(g); return g;
+  };
+  const body = piv('body', 'body'), legL = piv('legl', 'legL'), legR = piv('legr', 'legR');
+  const head = piv('head', 'head', body), hat = piv('hat', 'hat', head), armL = piv('arml', 'armL', body), armR = piv('armr', 'armR', body);
+  const sack = piv('sack', 'sack', body), tail = piv('tail', 'tail', body);
+  // the flag rides in the right fist: its pivot is a child of the arm, so it turns with it (anim keeps the stick upright)
+  const flagAt = PV.flag, ar = PV.armR, flag = covefolkPivot('odo.flag', cloth, flagAt);
+  flag.position.set(flagAt[0] - ar[0], flagAt[1] - ar[1], flagAt[2] - ar[2]); flag.userData.rest = flag.position.clone(); armR.add(flag); flag.visible = false;
+  const parts = { body, head, hat, armL, armR, legL, legR, sack, tail, flag };
+  const names = covefolkNames('odo');
+  root.userData = {
+    parts, rig, mat, tris: covefolkTris(names), trisFlag: covefolkTris(['odo.flag']), pieces: names.length,
+    blend: 0, walkT: 0, swing: 0, swingV: 0, hatY: 0, hatV: 0,
+    anim: covefolkOdoAnim, play(name) { if (COVEFOLK_ODO_ACTS[name]) covefolkStart(root, name); }
+  };
+  covefolkCommon(root, [mat, cloth]);
+  covefolkOdoAnim(root, 0, false, 0);
+  return root;
+}
+function covefolkOdoAnim(root, t, moving, dt) {
+  const u = root.userData, P = u.parts, Q = u.pose, still = !!(Q && Q.still), tt = covefolkT(root, t);
+  if (Q) moving = !!Q.moving;
+  const k = Q ? (moving ? 1 : 0) : (u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, (dt || 0) * 6))), id = 1 - k;
+  if (Q) u.walkT = tt * 6.6; else u.walkT += (dt || 0) * 6.6 * k;          // about one step every 0.48 s
+  const w = u.walkT, s = Math.sin(w), c = Math.cos(w), br = still ? 0 : Math.sin(tt * 1.8), sw = still ? 0 : 1;
+  const A = covefolkAct(root, dt, COVEFOLK_ODO_ACTS), act = A ? A.name : null, at = A ? A.at : 0;
+  // ---- channels (all 0 = the pose as sculpted)
+  let bodyY = (Math.abs(c) * .05 * k + br * .006 * id) * sw, bodyRz = (s * .07 * k + Math.sin(tt * 1.1) * .015 * id) * sw, bodyRx = .04 * k * sw, bodyRy = 0;
+  let hx = .025 * br * id, hy = Math.sin(tt * .6) * .08 * id * sw, hz = (-s * .05 * k + Math.sin(tt * .9) * .02 * id) * sw;
+  let rR = [s * .38 * k * sw, 0, (-.05 * k + .02 * br) * sw], rL = [(-s * .1 * k + br * .02) * sw, 0, 0];
+  let tailRy = (Math.sin(tt * 1.3) * .12 * id + Math.sin(w) * .28 * k) * sw, tailRx = (Math.sin(tt * 1.7) * .03 + c * .06 * k) * sw;
+  let flagShow = 0, flagWag = 0, hatX = 0;
+  if (act === 'wave') {
+    const e = covefolkOdoEnv(at, COVEFOLK_ODO_ACTS.wave, .35, .4), wv = Math.sin((at - .35) * 9);
+    rR = [rR[0] * (1 - e) - .35 * e, 0, rR[2] * (1 - e) + (-1.9 + .28 * wv) * e]; hz += .08 * e; bodyRz += .03 * e;
+  } else if (act === 'talk') {
+    const e = covefolkOdoEnv(at, COVEFOLK_ODO_ACTS.talk, .25, .35), tn = Math.sin(at * 7.3) * .5 + Math.sin(at * 4.1 + 1) * .5;
+    hx += e * (.07 * tn + .04); hy += e * .1 * Math.sin(at * 1.7); hz += e * .04 * Math.sin(at * 2.9);
+    rR = [rR[0] - e * (.9 + .15 * Math.sin(at * 5.1)), 0, rR[2] - e * (.25 + .08 * Math.sin(at * 3.3))]; bodyRy = e * .06 * Math.sin(at * 1.3);
+  } else if (act === 'nod') {
+    const e = covefolkOdoEnv(at, COVEFOLK_ODO_ACTS.nod, .1, .15); hx += e * .3 * Math.max(0, Math.sin(at * 2 * Math.PI * 2 - .4)); hatX = -e * .06 * Math.sin(at * 12.6 - 1.2);
+  } else if (act === 'flag') {
+    // the flag pops into his right fist, he lifts it high and waves it side to side (Pip has blown the first conch)
+    const L = COVEFOLK_ODO_ACTS.flag, e = covefolkOdoEnv(at, L, .45, .5), wv = Math.sin((at - .4) * 8.5);
+    flagShow = covefolkOdoEnv(at, L, .2, .25); flagWag = (wv * .3 + .35) * e;    // leans out past the hat brim
+    rR = [rR[0] * (1 - e) - .35 * e, 0, rR[2] * (1 - e) + (-1.75 + .16 * wv) * e]; hz += .07 * e; hx -= .1 * e; bodyRz += .03 * e; bodyY += Math.abs(wv) * .02 * e;
+    tailRy += wv * .2 * e;
+  }
+  // ---- the sack and hat ride along with a little lag (a damped spring driven by the body's bob and sway); frozen frames use the drive
+  const drive = -bodyRz * 2 + Math.sin(tt * 1.5) * .01 * sw, hdrive = -Math.abs(c) * .05 * k;
+  if (Q) { u.swing = drive * .6; u.hatY = hdrive * .5; }
+  else { const d = Math.min(dt || 0, .05);
+    u.swingV += ((drive - u.swing) * 30 - u.swingV * 3.5) * d; u.swing += u.swingV * d;
+    u.hatV += ((hdrive - u.hatY) * 60 - u.hatV * 6) * d; u.hatY += u.hatV * d; }
+  // ---- apply
+  u.rig.position.y = bodyY; P.body.rotation.set(bodyRx, bodyRy, bodyRz);
+  const bs = 1 + br * .01 * id; P.body.scale.set(1 + (bs - 1) * .5, bs, 1 + (bs - 1) * .5);
+  P.head.rotation.set(hx, hy, hz);
+  P.hat.position.y = P.hat.userData.rest.y + u.hatY * .6; P.hat.rotation.set(hatX + u.hatY * .8 + (still ? 0 : Math.sin(tt * 1.2) * .01), 0, -hz * .3 + u.swing * .15);
+  P.armR.rotation.set(rR[0], rR[1], rR[2]); P.armL.rotation.set(rL[0], rL[1], rL[2]);
+  P.legL.rotation.set(s * .45 * k * sw, 0, 0); P.legR.rotation.set(-s * .45 * k * sw, 0, 0);
+  P.legL.position.y = P.legL.userData.rest.y + Math.max(0, s) * .05 * k * sw - bodyY; P.legR.position.y = P.legR.userData.rest.y + Math.max(0, -s) * .05 * k * sw - bodyY;
+  const sr = P.sack.userData.rest; P.sack.position.set(sr.x, sr.y - Math.abs(Math.sin(w - .5)) * .04 * k * sw, sr.z);
+  P.sack.rotation.set(Math.cos(2 * w - .6) * .06 * k * sw, 0, u.swing * .5);
+  P.tail.rotation.set(tailRx, tailRy, 0);
+  // the flag: hidden unless its one-shot runs; while shown the stick stays upright in the raised fist and wags
+  P.flag.visible = flagShow > .01; P.flag.scale.setScalar(Math.max(.001, flagShow));
+  P.flag.quaternion.copy(P.armR.quaternion).invert().multiply(covefolkOdoQ.setFromAxisAngle(covefolkOdoZ, flagWag));
+}
+
+/* ---------------- Snapclaw, sandstone hermit crab (foe) ---------------- */
+// Snapclaw, sandstone hermit crab (foe). makeSnapclaw() -> THREE.Group; base y = 0, faces +z, the crab's own left = +x, 1 unit = 1 m.
+// The block is 1.2 m wide and 1.34 m tall standing. Tucked (userData.setTucked(true), the default is out): legs, claws, eyes and the dark
+// opening under the lip are pulled inside and the block rests flat on its bottom face on the ground, so only a plain sandstone block shows.
+// moving = true: sideways scuttle (the game moves it along x; the legs step in two alternating sets of four).
+// One-shots: play('popout') (tucked -> out, 0.9 s), play('pinch') (both claws up, two snaps, 0.75 s), play('hurt') (0.5 s); setFlash(v).
+// userData.pose (proof frames): { t, still, moving, act, at, tucked, flash }.
+const covefolkSnapclawActs = { popout: .9, pinch: .75, hurt: .5 };
+const covefolkSnapclawGaitA = ['l0', 'r1', 'l2', 'r3'];     // legs that step together (the other four step half a cycle later)
+function makeSnapclaw() {
+  covefolkInit();
+  const R = covefolkRig('snapclaw'), P = R.piv, mat = makeCovefolkMat(), root = new THREE.Group();
+  const shell = new THREE.Group(); root.add(shell);
+  shell.add(covefolkMesh('snapclaw.shell', mat));
+  const gap = covefolkMesh('snapclaw.gap', mat); shell.add(gap);
+  // the crab: a core group at a point inside the block, so scaling it pulls everything in
+  const C = R.core, core = new THREE.Group(); core.position.set(C[0], C[1], C[2]); root.add(core);
+  const crab = new THREE.Group(); crab.position.set(-C[0], -C[1], -C[2]); core.add(crab);
+  const body = covefolkPivot('snapclaw.body', mat, P.body); crab.add(body);
+  const parts = { shell, core, body }, legs = [];
+  for (const s of ['l', 'r']) {
+    const sx = s === 'l' ? 1 : -1;
+    const eye = covefolkPivot('snapclaw.eye' + s, mat, P['eye' + s]); crab.add(eye); parts['eye' + s] = eye;
+    const claw = covefolkPivot('snapclaw.claw' + s, mat, P['claw' + s]); crab.add(claw); parts['claw' + s] = claw;
+    const pin = covefolkPivot('snapclaw.pinch' + s, mat, P['pinch' + s]); pin.position.sub(claw.position); claw.add(pin); parts['pinch' + s] = pin;
+    for (let k = 0; k < 4; k++) {
+      const lg = covefolkPivot('snapclaw.leg' + s + k, mat, P['leg' + s + k]); crab.add(lg); parts['leg' + s + k] = lg;
+      legs.push({ g: lg, sx, ph: covefolkSnapclawGaitA.includes(s + k) ? 0 : Math.PI, k });
+    }
+  }
+  const names = covefolkNames('snapclaw');
+  root.userData = { tris: covefolkTris(names), pieces: names.length, parts, legs, mat, gap, crab, tucked: false, walkT: 0, blend: 0,
+    anim: covefolkSnapclawAnim,
+    play: name => { if (!covefolkSnapclawActs[name]) return; if (name === 'popout') root.userData.tucked = false; covefolkStart(root, name); },
+    setTucked: v => { const u = root.userData; u.tucked = !!v; u.act = null; u.actT = 0; covefolkSnapclawAnim(root, 0, false, 0); } };
+  covefolkCommon(root, [mat]);
+  covefolkSnapclawAnim(root, 0, false, 0);
+  return root;
+}
+function covefolkSnapclawAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = covefolkT(root, t), still = !!(Q && Q.still), p = u.parts, R = covefolkRig('snapclaw');
+  const a = covefolkAct(root, dt, covefolkSnapclawActs), at = a ? a.at : 0;
+  const tucked = Q && Q.tucked !== undefined ? Q.tucked : u.tucked;
+  const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  // walk: gait phase only runs while walking
+  const SPEED = Math.PI * 2 * 2.6;
+  if (Q) { u.blend = Q.moving ? 1 : 0; u.walkT = (Q.walk ?? tt) * SPEED; }
+  else { u.blend += ((moving ? 1 : 0) - u.blend) * Math.min(1, (dt || 0) * 8); u.walkT += (dt || 0) * SPEED * u.blend; }
+  const k = tucked ? 0 : u.blend, w = u.walkT, idle = still ? 0 : 1 - k;
+  if (Q && Q.flash !== undefined) u.mat.userData.u.uFlash.value = Q.flash;      // proof frames only: the hit flash
+  // out: 0 = tucked in .. 1 = standing; during popout the block lifts first, then the legs and claws unfold, the eyes pop last
+  let oS = 1, oC = 1, oE = 1, hop = 0;
+  if (tucked) oS = oC = oE = 0;
+  else if (a && a.name === 'popout') {
+    const s = at / covefolkSnapclawActs.popout;
+    oS = sm(s / .45); oC = sm((s - .15) / .55); oE = Math.min(1.15, sm((s - .55) / .3) * (1 + .15 * Math.sin(Math.PI * Math.min(1, Math.max(0, (s - .7) / .3)))));
+    hop = Math.sin(Math.PI * Math.min(1, s / .5)) * .07;
+  }
+  const T = R.tuck;
+  // one-shot channels
+  let raise = 0, snap = 0, hk = 0;
+  if (a && a.name === 'pinch') { const s = at / covefolkSnapclawActs.pinch; raise = Math.sin(Math.PI * Math.min(1, s)); snap = raise * Math.max(0, Math.sin(s * Math.PI * 2 * 2.5)) * 1.4; }
+  if (a && a.name === 'hurt') { const s = at / covefolkSnapclawActs.hurt; hk = Math.sin(Math.PI * Math.min(1, s)) * (1 - .5 * s); }
+  // block
+  p.shell.rotation.set(T.rx * (1 - oS) - .14 * hk, 0, Math.sin(w) * .035 * k);
+  p.shell.position.set(0, T.dy * (1 - oS) + hop + Math.abs(Math.sin(w)) * .025 * k + .07 * hk, 0);
+  // crab inside it
+  const show = oC > .001 || oE > .001;
+  u.crab.visible = show; u.gap.visible = oS > .9 && oC > .35;
+  const cs = .35 + .65 * oC;
+  p.core.scale.set(cs, cs * (1 - .08 * hk), cs);
+  p.core.position.set(R.core[0] + Math.sin(w * 2) * .02 * k, R.core[1] + T.dy * (1 - oS) + hop * .6 + Math.abs(Math.sin(w + .6)) * .02 * k, R.core[2]);
+  p.body.scale.set(1, 1 + Math.sin(tt * 2.1) * .02 * idle, 1);
+  for (const L of u.legs) {
+    const ph = w + L.ph, lift = Math.max(0, Math.sin(ph)) * .38 * k, reach = Math.cos(ph) * .13 * k;
+    const fold = (1 - oC) * 1.1;                       // folded up against the body when pulled in
+    const tw = Math.sin(tt * 1.7 + L.k * 1.3 + (L.sx > 0 ? 0 : 2)) * .02 * idle;
+    L.g.rotation.set(0, Math.sin(ph) * .08 * k * L.sx, L.sx * (lift + fold + .22 * hk + tw) + reach);
+  }
+  for (const s of ['l', 'r']) {
+    const sx = s === 'l' ? 1 : -1, claw = p['claw' + s], pin = p['pinch' + s], eye = p['eye' + s];
+    claw.rotation.set(-.7 * raise + .22 * hk + Math.sin(tt * 1.6 + (sx > 0 ? 0 : 1.1)) * .04 * idle + Math.sin(w * 2) * .05 * k + (1 - oC) * .5, -sx * .18 * raise, sx * .1 * hk);
+    pin.rotation.set(-.55 * snap - .12 * hk, 0, 0);
+    const es = Math.max(.001, oE * (1 - .45 * hk));
+    eye.scale.set(es, es, es);
+    eye.rotation.set(Math.sin(tt * 1.3 + sx) * .06 * idle + Math.sin(w * 2) * .06 * k, Math.sin(tt * .8 + (sx > 0 ? 0 : 2.4)) * .18 * idle, sx * .05 * Math.sin(tt * 1.1) * idle);
+  }
+}
+
+/* ---------------- Shellback the ferry turtle ---------------- */
+// Shellback, the ferry turtle (friendly). Pieces: body (shell, cream body, tail, the plank deck, posts, rope rail, mast + arm, crate,
+// blanket roll, straps and buckles), head, ffll / fflr (front flippers), rfll / rflr (rear flippers), lamp (lantern, swings from the
+// arm end; its glass glows), pennant (flutters: wind sway). Pivots, floor and waterline come from covefolkRig('shellback').
+// The round deck is a flat floor Pip rides on: userData.floor = { y, r, part: 'body' } (it rides on parts.body, which carries the
+// bob, the swim roll and the dive). userData.waterline = where the level puts the water surface while it swims (about mid-shell).
+// Moves: idle in water (slow bob, sculling flippers, the head looks about), swim (moving = true: a slow sea-turtle flipper stroke),
+// one-shots play('dive') (sinks until the deck is just under the waterline, holds, comes back) and play('surface') (rises from that
+// depth with a little bounce and a happy head lift). Frozen frames: userData.pose = { t, still, act, at, moving }.
+const COVEFOLK_SHELLBACK_ACTS = { dive: 4.6, surface: 2.8 };
+const covefolkShellbackE = s => { s = Math.min(1, Math.max(0, s)); return s * s * (3 - 2 * s); };
+function makeShellback() {
+  covefolkInit();
+  const R = covefolkRig('shellback'), PV = R.pivots;
+  const mat = makeCovefolkMat({ lit: .3, glow: .95, tint: [.55, .32, .06] }), flagMat = makeCovefolkMat({ lit: .3, side: THREE.DoubleSide, sway: .045, swayFreq: 2.2 });
+  const root = new THREE.Group();
+  const piv = (piece, key, parent, m = mat) => {
+    const g = covefolkPivot('shellback.' + piece, m, PV[key]);
+    if (parent) { const p = PV[parent.userData.key]; g.position.set(PV[key][0] - p[0], PV[key][1] - p[1], PV[key][2] - p[2]); }
+    g.userData.key = key; g.userData.rest = g.position.clone(); (parent || root).add(g); return g;
+  };
+  const body = piv('body', 'body'), head = piv('head', 'head', body);
+  const ffl = piv('ffll', 'ffll', body), ffr = piv('fflr', 'fflr', body), rfl = piv('rfll', 'rfll', body), rfr = piv('rflr', 'rflr', body);
+  const lamp = piv('lamp', 'lamp', body), pennant = piv('pennant', 'pennant', body, flagMat);
+  const parts = { body, head, ffl, ffr, rfl, rfr, lamp, pennant };
+  const names = covefolkNames('shellback');
+  root.userData = {
+    parts, mat, flagMat, tris: covefolkTris(names), pieces: names.length,
+    floor: { y: R.floor.y, r: R.floor.r, part: 'body' }, waterline: R.waterline, sink: R.deckTop - R.waterline + .06,
+    blend: 0, swimT: 0, sw: 0, swV: 0, sx: 0, sxV: 0,
+    anim: covefolkShellbackAnim, play(name) { if (COVEFOLK_SHELLBACK_ACTS[name]) covefolkStart(root, name); }
+  };
+  covefolkCommon(root, [mat, flagMat]);
+  covefolkShellbackAnim(root, 0, false, 0);
+  return root;
+}
+function covefolkShellbackAnim(root, t, moving, dt) {
+  const u = root.userData, P = u.parts, Q = u.pose, still = !!(Q && Q.still), tt = covefolkT(root, t), sw = still ? 0 : 1;
+  if (Q) moving = !!Q.moving;
+  const k = Q ? (moving ? 1 : 0) : (u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, (dt || 0) * 2.5))), id = 1 - k;
+  if (Q) u.swimT = tt * 2.6; else u.swimT += (dt || 0) * 2.6 * k;          // one stroke every ~2.4 s
+  const w = u.swimT, s = Math.sin(w), c = Math.cos(w);
+  const A = covefolkAct(root, dt, COVEFOLK_SHELLBACK_ACTS), act = A ? A.name : null, at = A ? A.at : 0;
+  // ---- channels (0 = the pose as sculpted)
+  const bob = Math.sin(tt * 1.3) * .035 * id + Math.sin(w * 2 - .6) * .03 * k;
+  let y = bob * sw, rx = (Math.sin(tt * .9) * .012 * id - s * .025 * k) * sw, rz = (Math.sin(tt * .7 + 1) * .02 * id + Math.sin(w + .4) * .012 * k) * sw, ry = 0;
+  // head: looks about slowly when idle, reaches forward when swimming
+  let hy = Math.sin(tt * .45) * .22 * id * sw, hx = (Math.sin(tt * .8 + 2) * .04 * id + (.06 + s * .03) * k) * sw, hz = Math.sin(tt * .6) * .03 * id * sw, hfw = .06 * k;
+  // flippers: front = a slow downstroke sweeping back, then a feathered recovery; rear = small paddles (opposite phase)
+  const fFlap = (Math.sin(tt * 1.1) * .08 * id + (s * .42) * k) * sw, fSweep = (Math.sin(tt * 1.1 - 1.2) * .1 * id + (c * .45) * k) * sw, fTwist = (c * .3 * k) * sw;
+  const rFlap = (Math.sin(tt * 1.1 + 2) * .06 * id + (Math.sin(w + Math.PI) * .2) * k) * sw, rSweep = (Math.sin(tt * 1.1 + 1) * .08 * id + (Math.cos(w + Math.PI) * .25) * k) * sw;
+  let tuck = 0;
+  if (act === 'dive') {
+    // sink until only the deck is just under the waterline, hold, come back
+    const L = COVEFOLK_SHELLBACK_ACTS.dive, e = covefolkShellbackE(at / 1.4) * covefolkShellbackE((L - at) / 1.6);
+    y = y * (1 - e) - u.sink * e + Math.sin(at * 3) * .015 * e; hx += .22 * e; tuck = e; rx += .05 * e * Math.sin(at * 1.5);
+  } else if (act === 'surface') {
+    // comes up from that depth, overshoots a little, settles with a bob; the head lifts and shakes the water off
+    const L = COVEFOLK_SHELLBACK_ACTS.surface, r = covefolkShellbackE(at / 1.1), over = Math.sin(Math.min(1, Math.max(0, (at - .7) / 1.6)) * Math.PI * 2) * Math.exp(-at * .9) * .09;
+    y = y * r - u.sink * (1 - r) + over; const lift = covefolkShellbackE(at / .9) * covefolkShellbackE((L - at) / .8);
+    hx -= .3 * lift; hz += Math.sin(at * 14) * .06 * lift * covefolkShellbackE((at - .9) / .3); tuck = 1 - r; rx -= .05 * lift;
+  }
+  // ---- the lantern swings like a pendulum driven by the body's roll and pitch; frozen frames use the drive itself
+  const dx = -rx * 2.2 + Math.sin(tt * 1.7) * .03 * sw, dz = -rz * 2.2 + Math.sin(tt * 1.3 + .5) * .03 * sw;
+  if (Q) { u.sx = dx; u.sw = dz; }
+  else { const d = Math.min(dt || 0, .05);
+    u.sxV += ((dx - u.sx) * 14 - u.sxV * 1.6) * d; u.sx += u.sxV * d; u.swV += ((dz - u.sw) * 14 - u.swV * 1.6) * d; u.sw += u.swV * d; }
+  // ---- apply
+  const B = P.body, br = B.userData.rest; B.position.set(br.x, br.y + y, br.z); B.rotation.set(rx, ry, rz);
+  const hr = P.head.userData.rest; P.head.position.set(hr.x, hr.y - tuck * .05, hr.z + hfw - tuck * .1); P.head.rotation.set(hx, hy, hz);
+  const fl = (g, sd, flap, sweep, twist) => g.rotation.set(twist * sd * .5 - tuck * .1, sd * (sweep - tuck * .5), sd * (flap + tuck * .25), 'YZX');
+  fl(P.ffl, 1, fFlap, fSweep, fTwist); fl(P.ffr, -1, fFlap, fSweep, fTwist); fl(P.rfl, 1, rFlap, rSweep, 0); fl(P.rfr, -1, rFlap, rSweep, 0);
+  P.lamp.rotation.set(u.sx, 0, u.sw);
+  P.pennant.rotation.set(0, Math.sin(tt * 2.3) * .08 * sw + .12 * k * sw, 0);
+  u.flagMat.userData.u.uTime.value = tt; u.flagMat.userData.u.uSway.value = .045 * (1 + k) * sw;
+  u.mat.userData.u.uGlow.value = .95 + Math.sin(tt * 7.3) * .04 * sw + Math.sin(tt * 11.1) * .03 * sw;
+}
+
+const COVEFOLK_LIST = [
+  { key: "odo", label: "Odo the otter miller", make: makeOdo, get tris() { return covefolkTris(covefolkNames("odo")); }, acts: ["wave", "talk", "nod", "flag"], walk: true, budget: 5000,
+    note: "Odo the otter miller, flour sack on his back; the flag one-shot is for when Pip blows the first conch." },
+  { key: "snapclaw", label: "Snapclaw, sandstone hermit crab (foe)", make: makeSnapclaw, get tris() { return covefolkTris(covefolkNames("snapclaw")); }, acts: ["popout", "pinch", "hurt"], walk: true, budget: 2000,
+    note: "A hermit crab under a sandstone block: tucked in it looks like a plain cove stepping block; it pops out, scuttles sideways and pinches." },
+  { key: "shellback", label: "Shellback the ferry turtle", make: makeShellback, get tris() { return covefolkTris(covefolkNames("shellback")); }, acts: ["dive", "surface"], budget: 4000,
+    note: "Shellback the ferry turtle: Pip rides the round plank deck; swim = slow flipper strokes, dive sinks the deck just under the water and comes back." }
+];
+/* <</EPIC covefolk>> */
+/* <<EPIC coveworks>> */
+/* ======================= COVEWORKS: Conch Cove works: the watermill and the cove structures
+   Every model here was fitted to Christopher's reference art (the H1 watermill sheet and the K2 cove structures kit), sculpted dense (17,243,973 triangles for the group),
+   painted from the art and baked onto these faceted game shapes and ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (255 = none, 55 = full), raised by each material's uGlow.
+   Built one model at a time (models/coveworks/<model>/), then packed together by tools/epic/pack.py.
+   Needs: THREE, window.__TEX (keys coveworks_atlas, coveworks_mesh, coveworks_rig), tex(key). Everything faces +z, base at y = 0, 1 unit = 1 m.
+   Pieces are named '<model>.<piece>'. Each make<Thing>() returns a THREE.Group with
+   userData = { tris, pieces, parts, anim(root, t, moving, dt), play(name), setFlash(v), setFade(v), floor? }.
+   userData.pose (set by the proof scripts) freezes a frame: { t, still, act, at, ... }.
+   makeWatermill(): 11.7 x 12.6 m footprint, 8.3 m to the ridge (rooster 10.2 m); pieces body, wheel (userData.wheelSpeed, 0.6 rad/s), door (hinge), vane, water (separate sheets, setWater); floor = ridge balcony {y 8.20, w, d, x, z}; one-shots open, close
+   makeConchPost(): 3.0 m tall bent timber post on five stones, the arm reaching 1.6 m along +x; parts post (still, grass sways) and conch (chain + shell on a pivot under the arm rope); no floor; one-shot blow
+   makeArchBridge(): 8.2 m long (z) x 4.2 m wide, deck crown 2.48 m, arch 5.8 m wide x 2.0 m high; pieces body, grass (sways); floor = { profile [[z, y] x 11] along the span, w 1.99 (clear width), x }; no one-shots
+   makeJetty(): 6.0 m long (z) wooden jetty, deck 2.59 m wide, top 1.72 m up; four rope-lashed posts on stones; one still piece (jetty); floor { y 1.72, w 2.59, d 5.67 } on the origin; no one-shots
+   makeSluiceGate(): 3.0 m wide sluice (two stepped stone piers, lintel beam, iron posts); parts body (still, grass sways), gate (slides up 0.78 m in its posts: userData.setGate(0..1), 1 = fully up) and wheel (crank wheel on a pivot at the hub, 3 turns over the travel); no floor; one-shots open / close (about 2 s)
+   makeFlume(opt): 4.0 m long (z, ends flush at -2 / +2 so sections tile) x 1.25 m wide, 1.65 m tall; pieces flume, water (setWater), spill (setSpill, +z end; opt.spill false hides it); channel { y 1.34, w 0.48, x -0.06 }; no one-shots
+   makeBucketLift(): 5.8 m tall timber lift (post on a stone footing at +x, beam reaching 4.4 m along -x, pulley axle 4.63 m up), 2 x 2 m slatted cage under the pulley; parts base (still, grass sways), post (stretches), head (beam/brace/strap), pulley (pivot at the axle, turns with the lift), rope (stretches), cage (with ring + slings); userData.setLift(h) raises the cage h m off the ground (0 .. maxLift(), 0.40 m at the drawn top), userData.setTop(y) puts the pulley axle at y m (>= 4.24; the post and rope stretch, the travel grows with it); floor = the cage floor { y 0.35, w 2.0, d 2.0, x -2.09, z -0.11, part: cage }; no one-shots
+   makeBlockStack(): 2.16 m wide (x), 1.82 m deep (z), 1.63 m tall; three still pieces a (left ground block), b (right ground block), c (top block), each about 1 m across (a 0.86 m tall, b 0.92, c 0.64), each its stone and grass cap; tuft tips sway; userData.blocks gives each block centre/yaw/width/top; no one-shots
+   makeStepBlock(): 0.89 m wide (x), 1.00 m deep (z), 0.44 m tall faceted sandstone block; one still piece (block); floor { y 0.44, w 0.79, d 0.89 } on the origin; no one-shots
+   makeGiantClam(): 2.5 m wide, 1.3 m tall shut; parts body (bottom shell, still), lid (top shell on a hinge pivot at the back: userData.setOpen(0..1), 1 = 55 deg up) and pearl (own piece, faint glow); no floor; one-shots open / close
+======================= */
+let COVEWORKS_ATLAS = null, COVEWORKS_P = null, COVEWORKS_RIG = null;
+function coveworksInit() {
+  if (COVEWORKS_P) return;
+  COVEWORKS_ATLAS = tex('coveworks_atlas', 1); COVEWORKS_ATLAS.wrapS = COVEWORKS_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  COVEWORKS_RIG = JSON.parse(window.__TEX.coveworks_rig); COVEWORKS_P = coveworksReadMesh();
+}
+function coveworksRig(model) { coveworksInit(); return COVEWORKS_RIG.models[model]; }
+function coveworksReadMesh() {
+  const T = window.__TEX, s = atob(T.coveworks_mesh.slice(T.coveworks_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), Q = COVEWORKS_RIG.posq, out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    const ln = dv.getUint16(o, true); o += 2; let name = ''; for (let i = 0; i < ln; i++) name += String.fromCharCode(a[o + i]); o += ln;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), fl = a[o + 8], fx = fl & 1, sw = fl & 2; o += 9;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (fx) { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // per-vertex brightness (additive light pieces)
+    const g = new THREE.BufferGeometry();
+    if (sw) { const w = new Float32Array(nv); for (let i = 0; i < nv; i++) w[i] = a[o + i] / 255; o += nv; g.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }   // sway weight (tips 1, roots 0)
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets the viewer's "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos, fx: !!fx };
+  }
+  return out;
+}
+const coveworksTris = names => { coveworksInit(); return names.reduce((s, n) => s + COVEWORKS_P[n].tris, 0); };
+const coveworksNames = model => { coveworksInit(); return Object.keys(COVEWORKS_P).filter(n => n.startsWith(model + '.')); };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha.
+// opt.sway (metres): wind sway for pieces stored with a per-vertex sway weight (plants, cloth, ropes, like the trees);
+// drive it with mat.userData.u.uTime.value = <group>T(root, t) in anim(); uSway scales it (0 = still).
+function makeCoveworksMat(opt = {}) {
+  coveworksInit();
+  const m = new THREE.MeshLambertMaterial({ map: COVEWORKS_ATLAS, flatShading: true, side: opt.side ?? THREE.FrontSide });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) },
+    uTime: { value: 0 }, uSway: { value: opt.sway ?? 0 }, uSwayF: { value: opt.swayFreq ?? 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (opt.sway !== undefined) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway, uSwayF;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = modelMatrix * vec4(0., 0., 0., 1.); float ph = wo.x * .37 + wo.z * .53 + position.y * .4, k = sway * uSway, tt = uTime * uSwayF;
+  transformed.x += k * (sin(tt * 1.15 + ph) + .33 * sin(tt * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .64 * sin(tt * .93 + ph * .8 + 2.);
+  transformed.y -= k * .15 * (1. + sin(tt * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'coveworksBake' + (opt.side === THREE.DoubleSide ? '2' : '') + (opt.sway !== undefined ? 's' : '');
+  return m;
+}
+// additive light (flames, glints, water sheets): colour = atlas texel x per-vertex brightness x uAmt
+function makeCoveworksFxMat(amt = 1) {
+  coveworksInit();
+  const m = new THREE.MeshBasicMaterial({ map: COVEWORKS_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'coveworksFx';
+  return m;
+}
+// a mesh for one baked piece ('<model>.<piece>'); the geometry is shared, so clone it first if you will edit its vertices
+function coveworksMesh(name, mat) { coveworksInit(); const p = COVEWORKS_P[name]; if (!p) throw new Error('coveworks: no piece ' + name); return new THREE.Mesh(p.geo, mat); }
+// a pivot group at a rig point, holding one piece re-centred on that point (so rotating the group turns the piece about the pivot)
+function coveworksPivot(name, mat, at) {
+  const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); const m = coveworksMesh(name, mat); m.position.set(-at[0], -at[1], -at[2]); g.add(m); g.userData.mesh = m; return g;
+}
+function coveworksCommon(root, mats, fx = []) {
+  Object.assign(root.userData, {
+    setFade: v => { for (const m of mats.concat(fx)) m.userData.u.uFade.value = v; },
+    setFlash: v => { for (const m of mats) m.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } });
+}
+// one-shots: play(name) calls coveworksStart(root, name); anim() calls coveworksAct(root, dt, { name: seconds, ... }) which returns
+// { name, at } (seconds since the one-shot started) or null when idle. A frozen pose { act, at } overrides it for the proof frames.
+function coveworksStart(root, name) { root.userData.act = name; root.userData.actT = 0; }
+function coveworksAct(root, dt, len) {
+  const u = root.userData, Q = u.pose;
+  if (Q) return Q.act ? { name: Q.act, at: Q.at ?? 0 } : null;
+  if (!u.act) return null;
+  u.actT = (u.actT || 0) + (dt || 0);
+  if (u.actT >= (len[u.act] ?? 1)) { u.act = null; u.actT = 0; return null; }
+  return { name: u.act, at: u.actT };
+}
+// the clock a model should use: the frozen pose time if any, else the scene time
+const coveworksT = (root, t) => { const Q = root.userData.pose; return Q && Q.t !== undefined ? Q.t : t; };
+
+/* ---------------- Watermill ---------------- */
+// Watermill (H1 sheet). makeWatermill() -> THREE.Group; base y = 0, faces +z (the porch and front door), the waterwheel on the +x side,
+// centred on its footprint, 1 unit = 1 m (8.3 m to the ridge, 10.2 m to the rooster's comb).
+// Pieces: body (house, roofs, chimney, porch, deck, railings, windows, ivy, balcony, flume frame), wheel (turns on its axle along x:
+// userData.wheelSpeed rad/s, default 0.6, the front of the wheel goes down under the falling water), door (hinged on its right edge,
+// play('open') / play('close'), it stays open or shut), vane (the rooster and arrow, wanders slowly about its spindle), water (
+// sheets: the fall from the flume, the fall under the wheel, the foam; userData.setWater(false) hides it). The lit windows and the porch
+// lantern glow (atlas alpha). userData.floor = the balcony on the ridge Pip can stand on: { y, w, d, x, z } (x, z = its centre).
+// userData.pose (proof frames): { t, still, act, at, wheel (angle), door (0 shut .. 1 open), vane (angle), water (bool) }.
+const coveworksWatermillActs = { open: .9, close: .9 };
+const coveworksWatermillEase = s => { s = Math.min(1, Math.max(0, s)); return s * s * (3 - 2 * s); };
+function makeWatermill() {
+  coveworksInit();
+  const R = coveworksRig('watermill'), root = new THREE.Group();
+  const mat = makeCoveworksMat({ glow: .6, tint: [.45, .25, .02] }), vmat = makeCoveworksMat({ side: THREE.DoubleSide });
+  // the water sheets keep the drawn blue and white foam: the baked material, both faces, a little glow (an additive light washed them out
+  // to white on the sand-coloured ground); the level shows or hides them with userData.setWater(on)
+  const wmat = makeCoveworksMat({ side: THREE.DoubleSide, glow: .35, tint: [.05, .12, .2], lit: .2 });
+  root.add(coveworksMesh('watermill.body', mat));
+  const wheel = coveworksPivot('watermill.wheel', mat, R.wheel); root.add(wheel);
+  const door = coveworksPivot('watermill.door', mat, R.door); root.add(door);
+  const vane = coveworksPivot('watermill.vane', vmat, R.vane); root.add(vane);
+  const water = coveworksMesh('watermill.water', wmat); root.add(water);
+  const names = coveworksNames('watermill');
+  root.userData = {
+    tris: coveworksTris(names), pieces: names.length, parts: { wheel, door, vane }, water, mat,
+    wheelSpeed: .6, wheelAng: 0, door: 0, doorFrom: 0, doorTo: 0,
+    floor: { y: R.floor.y, w: R.floor.w, d: R.floor.d, x: R.floor.x, z: R.floor.z },
+    anim: coveworksWatermillAnim,
+    play(name) {
+      const u = root.userData; if (!coveworksWatermillActs[name]) return;
+      u.doorFrom = u.door; u.doorTo = name === 'open' ? 1 : 0; coveworksStart(root, name);
+    },
+    setWater(on) { water.visible = !!on; }
+  };
+  coveworksCommon(root, [mat, vmat, wmat]);
+  coveworksWatermillAnim(root, 0, false, 0);
+  return root;
+}
+function coveworksWatermillAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = coveworksT(root, t), still = !!(Q && Q.still), P = u.parts;
+  // wheel: turns steadily (a frozen frame can set its angle)
+  if (Q && Q.wheel !== undefined) u.wheelAng = Q.wheel; else if (Q) u.wheelAng = still ? 0 : tt * u.wheelSpeed; else u.wheelAng += (dt || 0) * u.wheelSpeed;
+  P.wheel.rotation.x = u.wheelAng;
+  // door: one-shots ease it open (outward, onto the porch) or shut; it keeps its last state
+  const A = coveworksAct(root, dt, coveworksWatermillActs);
+  if (A) {
+    const s = coveworksWatermillEase(A.at / coveworksWatermillActs[A.name]);
+    const from = Q ? (A.name === 'open' ? 0 : 1) : u.doorFrom, to = A.name === 'open' ? 1 : 0;
+    u.door = from + (to - from) * s;
+  } else if (Q && Q.door !== undefined) u.door = Q.door;
+  else if (!Q) u.door = u.doorTo;
+  P.door.rotation.y = u.door * 1.45;
+  // the rooster wanders slowly with the wind
+  P.vane.rotation.y = Q && Q.vane !== undefined ? Q.vane : (still ? 0 : .9 * Math.sin(tt * .11) + .3 * Math.sin(tt * .37 + 1.3));
+  if (Q && Q.water !== undefined) u.water.visible = !!Q.water;
+  // lamp-light flicker of the lit windows and lantern
+  u.mat.userData.u.uGlow.value = still ? .6 : .56 + .05 * Math.sin(tt * 1.7) + .03 * Math.sin(tt * 5.3 + 2);
+}
+
+/* ---------------- Conch post ---------------- */
+// Conch post (K2 cove structures kit, top-left): a bent timber post on a footing of five stones with two grass tufts, three rope turns
+// round its foot and two round the arm, and a pink spiny conch hanging from the arm on three chain links.
+// Pieces: post (still; the grass tips sway in the wind), conch (the chain + shell, on a pivot at the chain's top under the arm rope,
+// coveworksRig('conchpost').pivot). Moves: the conch swings gently on its chain (a slow pendulum, mostly front-to-back, a little
+// along the arm, a slight turn); play('blow') kicks it away (as if Pip just blew it) and lets the swing die away.
+// Frozen frames: userData.pose = { t, still, act, at }. No floor.
+const COVEWORKS_CONCHPOST_ACTS = { blow: 3.6 };
+function makeConchPost() {
+  coveworksInit();
+  const R = coveworksRig('conchpost'), mat = makeCoveworksMat({ lit: .3, sway: .03, swayFreq: 1.3 }), cmat = makeCoveworksMat({ lit: .3 });
+  const root = new THREE.Group(), post = coveworksMesh('conchpost.post', mat), conch = coveworksPivot('conchpost.conch', cmat, R.pivot);
+  root.add(post, conch);
+  const names = coveworksNames('conchpost');
+  root.userData = {
+    parts: { post, conch }, mat, cmat, tris: coveworksTris(names), pieces: names.length, hang: R.pivot,
+    anim: coveworksConchPostAnim, play(name) { if (COVEWORKS_CONCHPOST_ACTS[name]) coveworksStart(root, name); }
+  };
+  coveworksCommon(root, [mat, cmat]);
+  coveworksConchPostAnim(root, 0, false, 0);
+  return root;
+}
+function coveworksConchPostAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = coveworksT(root, t), sw = still ? 0 : 1;
+  const A = coveworksAct(root, dt, COVEWORKS_CONCHPOST_ACTS), W = 3.0;            // pendulum about 1 m long: one swing every ~2 s
+  // idle: a gentle swing, its size drifting slowly like a breeze
+  const gust = .75 + .25 * Math.sin(tt * .37);
+  let rx = Math.sin(tt * W) * .05 * gust * sw, rz = Math.sin(tt * W * .93 + 1.3) * .02 * sw, ry = Math.sin(tt * .8) * .06 * sw;
+  if (A && A.name === 'blow') {
+    // a jolt away from the front (toward -z), then a swing that dies away, with a little spin and a short shiver along the arm
+    const a = A.at, e = Math.exp(-a * 1.05), k = Math.min(1, a / .06);
+    rx += .45 * k * e * Math.cos(a * W - .25);                                  // + = the shell swings back (-z), away from the front
+    rz += .05 * Math.sin(a * 9) * Math.exp(-a * 3);
+    ry += .35 * Math.sin(a * 4.2) * Math.exp(-a * 1.4);
+  }
+  u.parts.conch.rotation.set(rx, ry, rz);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = .03 * sw;
+}
+
+/* ---------------- Stone arch footbridge ---------------- */
+// Stone arch footbridge (K2 sheet, top row middle). makeArchBridge() -> THREE.Group; base y = 0, 1 unit = 1 m, centred on its
+// footprint. The span runs along z (8 m end to end): the stepped stone landing is the +z end, the deck curves up to the crown (2.5 m)
+// over a 5.8 m wide stone arch and down to the right end (-z) with its stone pillar and grassy ledge; the drawn arch face is +x.
+// Pieces: body (arch ring of whole voussoir stones, spandrels, landing, end blocks, timber posts and rails), grass (tufts that sway
+// in the wind). userData.floor = the walking surface along the span: { profile: [[z, y], ...] (landing top, then the deck curve),
+// w (clear width between the railing posts), x (deck centre) }. No one-shots. userData.pose: { t, still } freezes the grass.
+function makeArchBridge() {
+  coveworksInit();
+  const R = coveworksRig('archbridge'), root = new THREE.Group();
+  const mat = makeCoveworksMat({}), gmat = makeCoveworksMat({ sway: .05, swayFreq: .8 });
+  root.add(coveworksMesh('archbridge.body', mat));
+  root.add(coveworksMesh('archbridge.grass', gmat));
+  const names = coveworksNames('archbridge');
+  root.userData = {
+    tris: coveworksTris(names), pieces: names.length, parts: {}, gmat,
+    floor: { profile: R.floor.profile.map(p => p.slice()), w: R.floor.w, x: R.floor.x },
+    anim: coveworksArchBridgeAnim,
+    play(name) { }
+  };
+  coveworksCommon(root, [mat, gmat]);
+  coveworksArchBridgeAnim(root, 0, false, 0);
+  return root;
+}
+function coveworksArchBridgeAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still);
+  u.gmat.userData.u.uTime.value = coveworksT(root, t);
+  u.gmat.userData.u.uSway.value = still ? 0 : .05;
+}
+
+/* ---------------- Wooden jetty ---------------- */
+// Wooden jetty (K2 cove structures kit, top-right): six thick planks laid across a 6 m deck (the fifth plank narrow, as drawn), four
+// square posts lashed with two rope turns just under the deck, each post standing on a blue-grey footing stone.
+// One still piece: jetty. The plank top is a flat floor Pip can walk on: userData.floor = { y, w, d } (centred on the origin,
+// d along z = the jetty's length). The posts poke up through the corners (coveworksRig('jetty').posts / postTops / postHalf).
+// Nothing moves; userData.pose is accepted (frozen frames) but changes nothing.
+function makeJetty() {
+  coveworksInit();
+  const R = coveworksRig('jetty'), mat = makeCoveworksMat({ lit: .3 });
+  const root = new THREE.Group(), body = coveworksMesh('jetty.jetty', mat);
+  root.add(body);
+  const names = coveworksNames('jetty');
+  root.userData = {
+    parts: { body }, mat, tris: coveworksTris(names), pieces: names.length,
+    floor: { y: R.floor.y, w: R.floor.w, d: R.floor.d }, posts: R.posts, postTops: R.postTops, postHalf: R.postHalf,
+    anim: coveworksJettyAnim, play() {}
+  };
+  coveworksCommon(root, [mat]);
+  return root;
+}
+function coveworksJettyAnim(root, t, moving, dt) { root.userData.mat.userData.u.uTime.value = coveworksT(root, t); }
+
+/* ---------------- Sluice gate ---------------- */
+// Sluice gate with crank (K2 cove structures kit, middle row left): a gate of four thick planks with two bolted iron bands, sliding in
+// two iron posts between two stepped stone piers; a timber lintel beam with iron straps and two timber blocks on top, the dark nut block
+// under the beam with the gate's lifting stem, grass on the pier stones, and an iron crank wheel with a wooden grip on the right pier.
+// Pieces: body (still; the grass tips sway in the wind), gate (slides straight up in its posts, behind the beam; its stem rises up
+// through the nut and the hole in the beam's top) and wheel (on a pivot at the hub, coveworksRig('sluice').hub, turning about
+// coveworksRig('sluice').axle). userData.setGate(0..1) sets the gate (0 = shut, 1 = fully up, rig.rise metres); the wheel turns
+// rig.turns times over the full travel. play('open') / play('close') wind it up / down over 2 s (eased) and leave it there.
+// Frozen frames: userData.pose = { t, still, act, at, gate }. No floor.
+const COVEWORKS_SLUICE_ACTS = { open: 2.0, close: 2.0 };
+function makeSluiceGate() {
+  coveworksInit();
+  const R = coveworksRig('sluice'), mat = makeCoveworksMat({ lit: .3, sway: .025, swayFreq: 1.2 }), gmat = makeCoveworksMat({ lit: .3 });
+  const root = new THREE.Group(), body = coveworksMesh('sluice.body', mat), gate = coveworksMesh('sluice.gate', gmat);
+  const wheel = coveworksPivot('sluice.wheel', gmat, R.hub);
+  root.add(body, gate, wheel);
+  const names = coveworksNames('sluice');
+  const u = root.userData = {
+    parts: { body, gate, wheel }, mat, gmat, tris: coveworksTris(names), pieces: names.length, gate: 0, rise: R.rise, hub: R.hub,
+    axle: new THREE.Vector3(R.axle[0], R.axle[1], R.axle[2]).normalize(), turns: R.turns,
+    setGate(v) { u.gate = Math.max(0, Math.min(1, v)); u.target = null; u.act = null; coveworksSluiceApply(root, u.gate); },
+    anim: coveworksSluiceAnim,
+    play(name) { if (!COVEWORKS_SLUICE_ACTS[name]) return; u.from = u.gate; u.target = name === 'open' ? 1 : 0; coveworksStart(root, name); }
+  };
+  coveworksCommon(root, [mat, gmat]);
+  coveworksSluiceAnim(root, 0, false, 0);
+  return root;
+}
+function coveworksSluiceApply(root, g) {
+  const u = root.userData;
+  u.parts.gate.position.y = u.rise * g;
+  u.parts.wheel.quaternion.setFromAxisAngle(u.axle, -g * u.turns * Math.PI * 2);   // winding up turns the grip over the top, toward the gate
+}
+function coveworksSluiceAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = coveworksT(root, t), sw = Q && Q.still ? 0 : 1;
+  const A = coveworksAct(root, dt, COVEWORKS_SLUICE_ACTS);
+  let g = u.gate;
+  if (A) {
+    const to = A.name === 'open' ? 1 : 0, from = Q ? (Q.gate ?? 1 - to) : (u.from ?? 1 - to);
+    const k = Math.min(1, A.at / COVEWORKS_SLUICE_ACTS[A.name]), e = k * k * (3 - 2 * k);
+    g = from + (to - from) * e;
+  } else if (Q && Q.gate !== undefined) g = Q.gate;
+  else if (u.target !== null && u.target !== undefined) { g = u.target; u.target = null; }     // a one-shot just ended: settle on its end
+  if (!Q) u.gate = g;
+  coveworksSluiceApply(root, g);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = .025 * sw;
+}
+
+/* ---------------- Water flume section ---------------- */
+// Water flume section (K2 cove structures kit, middle row, middle): a 4 m timber trough (two thick side walls on a floor board, open on
+// top) wrapped by four iron U-straps, standing on three splayed trestles (two legs and an X of braces each) on stone footings.
+// makeFlume(opt) -> THREE.Group; base y = 0, the trough runs along z from -2 to +2 m (ends flush, so sections tile end to end with
+// their origins 4 m apart along z; the drawn spill is at the +z end), centred on x = 0.
+// Pieces: flume (still), water (the drawn water surface; userData.setWater(false) hides it when the level runs its own water),
+// spill (the drawn fall off the +z end and its foam; userData.setSpill(false) hides it - show it only on the last section of a run;
+// opt.spill === false starts it hidden). userData.channel = { y (inside floor height), w (inside width), x (its centre), top, water }.
+// opt.sections = n (default 1) builds n sections in a row toward -z (section k's origin at z = -4k), the spill only on the first (+z end).
+// Nothing moves; userData.pose (frozen frames) may carry { water, spill } (booleans).
+function makeFlume(opt = {}) {
+  coveworksInit();
+  const R = coveworksRig('flume'), mat = makeCoveworksMat({ lit: .3 }), wmat = makeCoveworksMat({ side: THREE.DoubleSide, lit: .2 });
+  const root = new THREE.Group(), body = coveworksMesh('flume.flume', mat), water = coveworksMesh('flume.water', wmat), spill = coveworksMesh('flume.spill', wmat);
+  root.add(body, water, spill);
+  spill.visible = opt.spill !== false;
+  const more = [];
+  for (let k = 1; k < (opt.sections || 1); k++) {
+    const b = coveworksMesh('flume.flume', mat), w = coveworksMesh('flume.water', wmat); b.position.z = w.position.z = -R.len * k; root.add(b, w); more.push(w);
+  }
+  const names = coveworksNames('flume');
+  root.userData = {
+    parts: { body, water, spill }, mat, wmat, tris: coveworksTris(names) + (coveworksTris(['flume.flume']) + coveworksTris(['flume.water'])) * more.length, pieces: names.length, more,
+    channel: Object.assign({}, R.channel), len: R.len, ends: [-R.len / 2, R.len / 2], trestles: R.trestles,
+    anim: coveworksFlumeAnim, play() {},
+    setWater(on) { water.visible = !!on; more.forEach(w => { w.visible = !!on; }); }, setSpill(on) { spill.visible = !!on; }
+  };
+  coveworksCommon(root, [mat, wmat]);
+  return root;
+}
+function coveworksFlumeAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose;
+  if (Q && Q.water !== undefined) u.setWater(Q.water);
+  if (Q && Q.spill !== undefined) u.parts.spill.visible = !!Q.spill;
+  u.mat.userData.u.uTime.value = coveworksT(root, t);
+}
+
+/* ---------------- Bucket lift cage ---------------- */
+// Bucket lift cage (K2 cove structures kit, middle row right): a square timber post on a two-block stone footing with grass, a beam
+// reaching out along -x with a brace and an iron cap, an iron strap holding a big wooden pulley (two flanges round a groove), the
+// braided rope down from the groove to an iron ring, and four sling ropes from the ring to the corners of a slatted timber cage
+// (bottom tray, four corner posts, top rails, a slat in each side, iron corner plates, bolts).
+// Pieces: base (still; the grass tips sway), post (its lower length stretches with setTop), head (beam, brace, cap, strap: moves
+// up / down with setTop), pulley (on a pivot at its axle, coveworksRig('bucketlift').axle; turns as the cage moves), rope (stretched
+// between the ring and the groove), cage (with ring and slings; rides up and down with setLift).
+// userData.setLift(h): raises the cage h metres off the ground (0 = resting on the ground; clamped to 0 .. userData.maxLift(), which
+// keeps the ring under the groove). userData.setTop(y): puts the pulley's axle at height y (metres above the base; the drawn height
+// is rig.axle[1], at least rig.minTop) - the post stretches, the head and pulley move with it, the rope stretches, and the lift's
+// travel grows by the same amount. The cage floor is a floor: userData.floor = { y, w, d, x, z, part: 'cage' } (x, z = its centre;
+// it rides on parts.cage). No one-shots. Frozen frames: userData.pose = { t, still, lift, top }.
+function makeBucketLift() {
+  coveworksInit();
+  const R = coveworksRig('bucketlift'), mat = makeCoveworksMat({ lit: .3, sway: .03, swayFreq: 1.2 }), cmat = makeCoveworksMat({ lit: .3 });
+  const root = new THREE.Group(), base = coveworksMesh('bucketlift.base', mat);
+  const post = coveworksMesh('bucketlift.post', cmat); post.geometry = post.geometry.clone();
+  const rope = coveworksMesh('bucketlift.rope', cmat); rope.geometry = rope.geometry.clone();
+  const head = new THREE.Group(); head.add(coveworksMesh('bucketlift.head', cmat));
+  const pulley = coveworksPivot('bucketlift.pulley', cmat, R.axle); head.add(pulley);
+  const cage = new THREE.Group(); cage.add(coveworksMesh('bucketlift.cage', cmat));
+  root.add(base, post, head, rope, cage);
+  const names = coveworksNames('bucketlift');
+  const u = root.userData = {
+    parts: { base, post, head, pulley, rope, cage }, mat, cmat, tris: coveworksTris(names), pieces: names.length,
+    lift: 0, top: R.axle[1], axle: R.axle, groove: R.groove,
+    postY: Float32Array.from(post.geometry.attributes.position.array), ropeY: Float32Array.from(rope.geometry.attributes.position.array),
+    floor: { y: R.floor.y, w: R.floor.w, d: R.floor.d, x: R.floor.x, z: R.floor.z, part: 'cage' },
+    maxLift() { return Math.max(0, R.maxLift + (u.top - R.axle[1])); },
+    setLift(h) { u.lift = Math.max(0, Math.min(u.maxLift(), h)); coveworksBucketLiftApply(root, u.lift, u.top); },
+    setTop(y) { u.top = Math.max(R.minTop, y); u.lift = Math.min(u.lift, u.maxLift()); coveworksBucketLiftApply(root, u.lift, u.top); },
+    anim: coveworksBucketLiftAnim, play() {}
+  };
+  coveworksCommon(root, [mat, cmat]);
+  coveworksBucketLiftAnim(root, 0, false, 0);
+  return root;
+}
+function coveworksBucketLiftApply(root, lift, top) {
+  const u = root.userData, R = coveworksRig('bucketlift'), dy = top - R.axle[1];
+  u.parts.head.position.y = dy;
+  u.parts.cage.position.y = lift;
+  u.parts.pulley.rotation.z = -lift / u.groove;                 // the rope's free side rises with the cage: the sheave rolls with it
+  // post: the part above postCut (where the brace meets it) moves with the head; below it, the post stretches from its foot
+  const pp = u.parts.post.geometry.attributes.position, P0 = u.postY, y0 = R.postFoot, yc = R.postCut;
+  for (let i = 0; i < pp.count; i++) {
+    const y = P0[i * 3 + 1]; pp.array[i * 3 + 1] = y >= yc - 1e-3 ? y + dy : y + dy * Math.max(0, (y - y0) / (yc - y0));
+  }
+  pp.needsUpdate = true; u.parts.post.geometry.computeBoundingSphere();
+  // rope: its bottom ring rides with the cage, everything from the groove up (the bend over the sheave) with the head
+  const rp = u.parts.rope.geometry.attributes.position, Q0 = u.ropeY, mid = (R.ropeBot + R.ropeTop) / 2;
+  for (let i = 0; i < rp.count; i++) { const y = Q0[i * 3 + 1]; rp.array[i * 3 + 1] = y < mid ? y + lift : y + dy; }
+  rp.needsUpdate = true; u.parts.rope.geometry.computeBoundingSphere();
+}
+function coveworksBucketLiftAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = coveworksT(root, t), sw = Q && Q.still ? 0 : 1;
+  if (Q && (Q.lift !== undefined || Q.top !== undefined)) {
+    const top = Q.top ?? u.top, lim = Math.max(0, coveworksRig('bucketlift').maxLift + (top - u.axle[1]));
+    coveworksBucketLiftApply(root, Math.max(0, Math.min(lim, Q.lift ?? u.lift)), top);
+  } else coveworksBucketLiftApply(root, u.lift, u.top);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = .03 * sw;
+}
+
+/* ---------------- Sandstone block stack (3, grass caps) ---------------- */
+// Sandstone block stack (K2 cove structures kit, bottom row, first): three faceted sandstone blocks about 1 m across, each with a grass
+// cap (flat top, a skirt, a ring of hanging faceted tufts and a few upward tufts on the rim). Two blocks stand on the ground (a left,
+// b right) and the third (c) rests on both. Each block is its own still piece (root.userData.parts.a / .b / .c) so a level can reuse
+// or rearrange them; userData.blocks gives each one's centre, yaw, width and top height. The tuft tips sway in the wind.
+// userData.pose is accepted (frozen frames: t sets the wind clock; still = no sway).
+function makeBlockStack() {
+  coveworksInit();
+  const R = coveworksRig('blockstack'), mat = makeCoveworksMat({ lit: .3, sway: .025, swayFreq: 1.2 });
+  const root = new THREE.Group(), parts = {};
+  for (const k of ['a', 'b', 'c']) { parts[k] = coveworksMesh('blockstack.' + k, mat); root.add(parts[k]); }
+  const names = coveworksNames('blockstack');
+  root.userData = {
+    parts, mat, tris: coveworksTris(names), pieces: names.length, size: R.size, blocks: R.blocks,
+    anim: coveworksBlockStackAnim, play() {}
+  };
+  coveworksCommon(root, [mat]);
+  return root;
+}
+function coveworksBlockStackAnim(root, t, moving, dt) {
+  const u = root.userData, p = u.pose, m = u.mat.userData.u;
+  m.uTime.value = coveworksT(root, p && p.t !== undefined ? p.t : t); m.uSway.value = p && p.still ? 0 : .025;
+}
+
+/* ---------------- Sandstone stepping block ---------------- */
+// Sandstone stepping block (K2 cove structures kit, bottom row, second): a squat faceted sandstone block about 1 m across and 0.44 m
+// tall. Its four sides lean out from the bottom edge to a mid ridge and back in to the top edge, every vertical corner is cut, and
+// each side breaks into the drawn triangle facets. One still piece: block. The top is flat: a floor Pip can stand on,
+// userData.floor = { y, w, d } centred on the origin. Snapclaw (the hiding crab) is painted to look like this block when tucked in.
+// Nothing moves; userData.pose is accepted (frozen frames) but changes nothing.
+function makeStepBlock() {
+  coveworksInit();
+  const R = coveworksRig('stepblock'), mat = makeCoveworksMat({ lit: .3 });
+  const root = new THREE.Group(), body = coveworksMesh('stepblock.block', mat);
+  root.add(body);
+  const names = coveworksNames('stepblock');
+  root.userData = {
+    parts: { body }, mat, tris: coveworksTris(names), pieces: names.length,
+    floor: { y: R.floor.y, w: R.floor.w, d: R.floor.d }, size: R.size,
+    anim: coveworksStepBlockAnim, play() {}
+  };
+  coveworksCommon(root, [mat]);
+  return root;
+}
+function coveworksStepBlockAnim(root, t, moving, dt) { root.userData.mat.userData.u.uTime.value = coveworksT(root, t); }
+
+/* ---------------- Giant clam ---------------- */
+// Giant clam (K2 cove structures kit, bottom row, third and fourth drawings: shut, and open with its pearl): two thick pink shells with
+// radiating ribs (real facets: a ridge at every rim corner, a groove between) and a scalloped cream rim band (18 corners: 9 crests,
+// 9 valleys, the back valley at the hinge); a big faintly glowing pearl rests in the bottom shell's bowl.
+// Pieces: body (the bottom shell, still), lid (the top shell, on a pivot at the hinge at the back, coveworksRig('clam').hinge; stored in
+// its shut pose, a slight gap at the front as drawn) and pearl (its own piece, glowing a little brighter as the lid opens).
+// userData.setOpen(0..1) sets the lid (0 = shut, 1 = open as drawn, rig.open radians up from level); play('open') swings it up over
+// 1.4 s with a small settle, play('close') drops it shut over 0.8 s with a little bump; both leave it there.
+// Frozen frames: userData.pose = { t, still, act, at, open }. No floor.
+const COVEWORKS_CLAM_ACTS = { open: 1.4, close: 0.8 };
+function makeGiantClam() {
+  coveworksInit();
+  const R = coveworksRig('clam'), mat = makeCoveworksMat({ lit: .3 }), pmat = makeCoveworksMat({ lit: .3, glow: .3, tint: [.3, .28, .36] });
+  const root = new THREE.Group(), body = coveworksMesh('clam.body', mat), lid = coveworksPivot('clam.lid', mat, R.hinge), pearl = coveworksMesh('clam.pearl', pmat);
+  root.add(body, lid, pearl);
+  const names = coveworksNames('clam');
+  const u = root.userData = {
+    parts: { body, lid, pearl }, mat, pmat, tris: coveworksTris(names), pieces: names.length, open: 0, hinge: R.hinge, closedAng: R.closed, openAng: R.open,
+    setOpen(v) { u.open = Math.max(0, Math.min(1, v)); u.target = null; u.act = null; coveworksClamApply(root, u.open, 0); },
+    anim: coveworksClamAnim,
+    play(name) { if (!COVEWORKS_CLAM_ACTS[name]) return; u.from = u.open; u.target = name === 'open' ? 1 : 0; coveworksStart(root, name); }
+  };
+  coveworksCommon(root, [mat, pmat]);
+  coveworksClamAnim(root, 0, false, 0);
+  return root;
+}
+function coveworksClamApply(root, k, tt) {
+  const u = root.userData, ang = u.closedAng + (u.openAng - u.closedAng) * k;
+  u.parts.lid.rotation.x = -(ang - u.closedAng);                                   // + angle lifts the front about the hinge at the back
+  u.pmat.userData.u.uGlow.value = .25 + .35 * Math.max(0, Math.min(1, k)) + .06 * Math.sin(tt * 1.7);   // a faint, slow shimmer
+}
+function coveworksClamAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = coveworksT(root, t), sw = Q && Q.still ? 0 : 1;
+  const A = coveworksAct(root, dt, COVEWORKS_CLAM_ACTS);
+  let k = u.open;
+  if (A) {
+    const L = COVEWORKS_CLAM_ACTS[A.name], x = Math.min(1, A.at / L);
+    if (A.name === 'open') {                                // swing up, overshoot a touch, settle
+      const from = Q ? (Q.open ?? 0) : (u.from ?? 0), e = 1 - Math.pow(1 - Math.min(1, x / .75), 3);
+      const settle = x > .75 ? .04 * Math.sin((x - .75) / .25 * Math.PI) : 0;
+      k = from + (1 - from) * e + settle;
+    } else {                                                // drop shut (falls faster at the end), then a small bump as the shells meet
+      const from = Q ? (Q.open ?? 1) : (u.from ?? 1), e = Math.min(1, x / .7), f = e * e;
+      const bump = x > .7 ? .035 * Math.sin((x - .7) / .3 * Math.PI) : 0;
+      k = from * (1 - f) + bump;
+    }
+  } else if (Q && Q.open !== undefined) k = Q.open;
+  else if (u.target !== null && u.target !== undefined) { k = u.target; u.target = null; }   // a one-shot just ended: settle on its end
+  if (!Q) u.open = Math.max(0, Math.min(1, k));
+  coveworksClamApply(root, k, tt * sw);
+}
+
+const COVEWORKS_LIST = [
+  { key: "watermill", label: "Watermill", make: makeWatermill, get tris() { return coveworksTris(coveworksNames("watermill")); }, acts: ["open", "close"], budget: 8000,
+    note: "The mill from your H1 sheet: the wheel turns under its falling water, the windows and porch lantern glow, the front door opens, and Pip can stand on the little balcony on the ridge." },
+  { key: "conchpost", label: "Conch post", make: makeConchPost, get tris() { return coveworksTris(coveworksNames("conchpost")); }, acts: ["blow"], budget: 300,
+    note: "Bent timber post on a stone footing; the pink conch swings on its chain, and blow kicks it into a bigger swing." },
+  { key: "archbridge", label: "Stone arch footbridge", make: makeArchBridge, get tris() { return coveworksTris(coveworksNames("archbridge")); }, acts: [], budget: 1500,
+    note: "The stone footbridge from your K2 kit sheet: Pip can walk over its curved deck between the timber railings; the grass tufts sway." },
+  { key: "jetty", label: "Wooden jetty", make: makeJetty, get tris() { return coveworksTris(coveworksNames("jetty")); }, acts: [], budget: 300,
+    note: "Six thick planks on four rope-lashed posts standing on blue-grey stones; Pip can walk on the flat plank deck." },
+  { key: "sluice", label: "Sluice gate", make: makeSluiceGate, get tris() { return coveworksTris(coveworksNames("sluice")); }, acts: ["open", "close"], budget: 600,
+    note: "Plank gate with iron bands between two stone piers; open winds the crank wheel and slides the gate up, close lowers it." },
+  { key: "flume", label: "Water flume section", make: makeFlume, get tris() { return coveworksTris(coveworksNames("flume")); }, acts: [], budget: 400,
+    note: "A 4 m timber trough on three trestles with iron straps; sections tile end to end, the water and the spill off the end are separate pieces." },
+  { key: "bucketlift", label: "Bucket lift cage", make: makeBucketLift, get tris() { return coveworksTris(coveworksNames("bucketlift")); }, acts: [], budget: 500,
+    note: "Timber gallows post on a stone footing with a big pulley; a slatted cage hangs from the rope (setLift raises it, setTop sets the pulley height for the level)." },
+  { key: "blockstack", label: "Sandstone block stack (3, grass caps)", make: makeBlockStack, get tris() { return coveworksTris(coveworksNames("blockstack")); }, acts: [], budget: 300,
+    note: "Three grass-capped sandstone blocks, two on the ground and one resting on top; each block is its own piece and the grass tufts sway." },
+  { key: "stepblock", label: "Sandstone stepping block", make: makeStepBlock, get tris() { return coveworksTris(coveworksNames("stepblock")); }, acts: [], budget: 100,
+    note: "A squat faceted sandstone block about 1 m across; Pip can stand on its flat top. Snapclaw hides among these." },
+  { key: "clam", label: "Giant clam", make: makeGiantClam, get tris() { return coveworksTris(coveworksNames("clam")); }, acts: ["open", "close"], budget: 600,
+    note: "Ribbed pink giant clam with a scalloped cream rim; open swings the lid up on its back hinge to show the faintly glowing pearl, close drops it shut." }
+];
+/* <</EPIC coveworks>> */
+/* <<EPIC palms>> */
+/* ======================= PALMS: Conch Cove plants: palms, banana, fern, hibiscus, beach grass, coconuts, shells, driftwood
+   Every model here was fitted to Christopher's reference art (the K1 tropical plant kit), sculpted dense (12,634,465 triangles for the group),
+   painted from the art and baked onto these faceted game shapes and ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (255 = none, 55 = full), raised by each material's uGlow.
+   Built one model at a time (models/palms/<model>/), then packed together by tools/epic/pack.py.
+   Needs: THREE, window.__TEX (keys palms_atlas, palms_mesh, palms_rig), tex(key). Everything faces +z, base at y = 0, 1 unit = 1 m.
+   Pieces are named '<model>.<piece>'. Each make<Thing>() returns a THREE.Group with
+   userData = { tris, pieces, parts, anim(root, t, moving, dt), play(name), setFlash(v), setFade(v), floor? }.
+   userData.pose (set by the proof scripts) freezes a frame: { t, still, act, at, ... }.
+   makeCoconutPalm(opts): 6.0 m tall palm, foot at the origin; pieces palm (trunk + fronds, fronds sway) and nuts (3 coconuts on a pivot at the crown); no floor; no one-shots; opts { mat, nmat, sway }
+   makeLeaningPalm(opts): 6.0 m tall palm leaning about 4.8 m toward +x (crown at x 4.8), foot at the origin; pieces palm (trunk + fronds, fronds sway) and nuts (3 coconuts on a pivot at the crown); userData.line = { a, b, w, pts } along the trunk top (pts = the bend); no floor; no one-shots; opts { mat, nmat, sway }
+   makeYoungPalm(opts): 2.5 m tall young palm, foot at the origin; one piece, palm (trunk + 5 fronds, fronds sway); no floor; no one-shots; opts { mat, sway }
+   makeBananaPlant(opts): 2.5 m tall banana plant, clump foot at the origin; one piece, plant (stalk clump + 6 leaves, leaves sway); no floor; no one-shots; opts { mat, sway }
+   makeFernClump(opts): 1.2 m tall fern clump, root at the origin; one piece, fern (9 fronds, gentle sway); no floor; no one-shots; opts { mat, sway }
+   makeHibiscusBush(opts): 1.5 m round leafy bush, foot centre at the origin; one piece, hibiscus (leaves + 5 pink flowers + bud, gentle sway); no floor; no one-shots; opts { mat, sway }
+   makeHibiscusFlower(opts): 0.6 m tall pink hibiscus flower facing the front (+z, tilted 40 deg up), footprint centred at the origin; one piece, flower (5 petals + stamen + 3 leaves, gentle sway); no floor; no one-shots; opts { mat, sway }
+   makeBeachGrass(opts): 0.7 m tall beach grass tuft, foot centred at the origin; one piece, grass (13 blades, wind sway); no floor; no one-shots; opts { mat, sway }
+   makeCoconutPile(opts): 0.8 m wide, 0.64 m tall pile of 3 coconuts centred on the origin; one still piece (pile); no floor; no one-shots; opts { mat }
+   makeShellCluster(opts): 0.6 m wide, 0.25 m tall cluster of 4 shells centred on the origin; one still piece (cluster); no floor; no one-shots; opts { mat }
+   makeDriftwood(opts): 2.4 m wide, 0.84 m tall, 1.3 m deep log centred on its footprint, hollow end at the front left; one still piece (log); no floor; no one-shots; opts { mat }
+======================= */
+let PALMS_ATLAS = null, PALMS_P = null, PALMS_RIG = null;
+function palmsInit() {
+  if (PALMS_P) return;
+  PALMS_ATLAS = tex('palms_atlas', 1); PALMS_ATLAS.wrapS = PALMS_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  PALMS_RIG = JSON.parse(window.__TEX.palms_rig); PALMS_P = palmsReadMesh();
+}
+function palmsRig(model) { palmsInit(); return PALMS_RIG.models[model]; }
+function palmsReadMesh() {
+  const T = window.__TEX, s = atob(T.palms_mesh.slice(T.palms_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), Q = PALMS_RIG.posq, out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    const ln = dv.getUint16(o, true); o += 2; let name = ''; for (let i = 0; i < ln; i++) name += String.fromCharCode(a[o + i]); o += ln;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), fl = a[o + 8], fx = fl & 1, sw = fl & 2; o += 9;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (fx) { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // per-vertex brightness (additive light pieces)
+    const g = new THREE.BufferGeometry();
+    if (sw) { const w = new Float32Array(nv); for (let i = 0; i < nv; i++) w[i] = a[o + i] / 255; o += nv; g.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }   // sway weight (tips 1, roots 0)
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets the viewer's "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos, fx: !!fx };
+  }
+  return out;
+}
+const palmsTris = names => { palmsInit(); return names.reduce((s, n) => s + PALMS_P[n].tris, 0); };
+const palmsNames = model => { palmsInit(); return Object.keys(PALMS_P).filter(n => n.startsWith(model + '.')); };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha.
+// opt.sway (metres): wind sway for pieces stored with a per-vertex sway weight (plants, cloth, ropes, like the trees);
+// drive it with mat.userData.u.uTime.value = <group>T(root, t) in anim(); uSway scales it (0 = still).
+function makePalmsMat(opt = {}) {
+  palmsInit();
+  const m = new THREE.MeshLambertMaterial({ map: PALMS_ATLAS, flatShading: true, side: opt.side ?? THREE.FrontSide });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) },
+    uTime: { value: 0 }, uSway: { value: opt.sway ?? 0 }, uSwayF: { value: opt.swayFreq ?? 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (opt.sway !== undefined) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway, uSwayF;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = modelMatrix * vec4(0., 0., 0., 1.); float ph = wo.x * .37 + wo.z * .53 + position.y * .4, k = sway * uSway, tt = uTime * uSwayF;
+  transformed.x += k * (sin(tt * 1.15 + ph) + .33 * sin(tt * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .64 * sin(tt * .93 + ph * .8 + 2.);
+  transformed.y -= k * .15 * (1. + sin(tt * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'palmsBake' + (opt.side === THREE.DoubleSide ? '2' : '') + (opt.sway !== undefined ? 's' : '');
+  return m;
+}
+// additive light (flames, glints, water sheets): colour = atlas texel x per-vertex brightness x uAmt
+function makePalmsFxMat(amt = 1) {
+  palmsInit();
+  const m = new THREE.MeshBasicMaterial({ map: PALMS_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'palmsFx';
+  return m;
+}
+// a mesh for one baked piece ('<model>.<piece>'); the geometry is shared, so clone it first if you will edit its vertices
+function palmsMesh(name, mat) { palmsInit(); const p = PALMS_P[name]; if (!p) throw new Error('palms: no piece ' + name); return new THREE.Mesh(p.geo, mat); }
+// a pivot group at a rig point, holding one piece re-centred on that point (so rotating the group turns the piece about the pivot)
+function palmsPivot(name, mat, at) {
+  const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); const m = palmsMesh(name, mat); m.position.set(-at[0], -at[1], -at[2]); g.add(m); g.userData.mesh = m; return g;
+}
+function palmsCommon(root, mats, fx = []) {
+  Object.assign(root.userData, {
+    setFade: v => { for (const m of mats.concat(fx)) m.userData.u.uFade.value = v; },
+    setFlash: v => { for (const m of mats) m.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } });
+}
+// one-shots: play(name) calls palmsStart(root, name); anim() calls palmsAct(root, dt, { name: seconds, ... }) which returns
+// { name, at } (seconds since the one-shot started) or null when idle. A frozen pose { act, at } overrides it for the proof frames.
+function palmsStart(root, name) { root.userData.act = name; root.userData.actT = 0; }
+function palmsAct(root, dt, len) {
+  const u = root.userData, Q = u.pose;
+  if (Q) return Q.act ? { name: Q.act, at: Q.at ?? 0 } : null;
+  if (!u.act) return null;
+  u.actT = (u.actT || 0) + (dt || 0);
+  if (u.actT >= (len[u.act] ?? 1)) { u.act = null; u.actT = 0; return null; }
+  return { name: u.act, at: u.actT };
+}
+// the clock a model should use: the frozen pose time if any, else the scene time
+const palmsT = (root, t) => { const Q = root.userData.pose; return Q && Q.t !== undefined ? Q.t : t; };
+
+/* ---------------- Coconut palm ---------------- */
+// Coconut palm (K1 tropical plant kit, top row left): a 6 m palm - a seven-sided ringed trunk with a flared foot, nine saw-toothed
+// fronds (six as drawn, two drooping and one rising at the back) and a cluster of three coconuts under the crown.
+// Pieces: palm (trunk + fronds; every frond vertex carries a sway weight, 0 at the crown .. 1 at the tip; the trunk never moves) and
+// nuts (the three coconuts, on a pivot at the crown, palmsRig('coconutpalm').crown, so the game can hide or drop them).
+// Moves: the fronds sway in the wind (the material's opt.sway, phase taken from the palm's world position so a grove never sways in
+// step); the coconut cluster rocks very slightly with them. No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat, nmat } share materials between many palms (call anim for one of them per frame), { sway } scales the sway.
+// userData.trunkR (trunk radius at chest height, for collision), userData.foot = { r } (flared foot), userData.canopy = { y, r }.
+function makeCoconutPalm(opts = {}) {
+  palmsInit();
+  const R = palmsRig('coconutpalm'), sw = PALMS_COCONUTPALM_SWAY * (opts.sway ?? 1);
+  const mat = opts.mat || makePalmsMat({ lit: .3, sway: sw, swayFreq: .8, side: THREE.DoubleSide }), nmat = opts.nmat || makePalmsMat({ lit: .3 });
+  const root = new THREE.Group(), palm = palmsMesh('coconutpalm.palm', mat), nuts = palmsPivot('coconutpalm.nuts', nmat, R.crown);
+  root.add(palm, nuts);
+  const names = palmsNames('coconutpalm');
+  root.userData = {
+    parts: { palm, nuts }, mat, nmat, sway: sw, tris: palmsTris(names), pieces: names.length,
+    trunkR: R.trunkR, foot: { r: R.footR }, canopy: R.canopy, crown: R.crown,
+    anim: palmsCoconutPalmAnim, play() {}
+  };
+  palmsCommon(root, [mat, nmat]);
+  palmsCoconutPalmAnim(root, 0, false, 0);
+  return root;
+}
+const PALMS_COCONUTPALM_SWAY = .17;          // metres of sway at a frond tip
+function palmsCoconutPalmAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = palmsT(root, t), k = still ? 0 : 1;
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = u.sway * k;
+  const ph = root.position.x * .37 + root.position.z * .53;
+  u.parts.nuts.rotation.set(.025 * k * Math.sin(tt * .74 + ph + 2.), 0, -.03 * k * Math.sin(tt * .92 + ph));
+}
+
+/* ---------------- Leaning palm ---------------- */
+// Leaning palm (K1 tropical plant kit, top row middle): a 6 m palm whose seven-sided ringed trunk rises from a flared foot and bends
+// about 4.8 m out toward +x, nine saw-toothed fronds (seven as drawn, two more at the back) and three coconuts under the crown.
+// Pieces: palm (trunk + fronds; every frond vertex carries a sway weight, 0 at the crown .. 1 at the tip; the trunk never moves) and
+// nuts (the three coconuts, on a pivot at the crown, palmsRig('leaningpalm').crown, so the game can hide or drop them).
+// The trunk keeps one flat face on top of its bend: userData.line = { a, b, w, pts } runs along the middle of that face, from just
+// above the foot (a) to the last ring before the coconuts (b); w = the flat face's width; pts = the bend itself (8 points, a .. b),
+// so Pip can follow the curve rather than the straight chord a -> b (which runs inside the trunk). Model frame, before any rotation.
+// Moves: the fronds sway in the wind (the material's opt.sway, phase from the palm's world position so a grove never sways in step);
+// the coconut cluster rocks very slightly with them. No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat, nmat } share materials between many palms (call anim for one of them per frame), { sway } scales the sway.
+// userData.foot = { r } (flared foot), userData.canopy = { c, y, r }, userData.crown.
+function makeLeaningPalm(opts = {}) {
+  palmsInit();
+  const R = palmsRig('leaningpalm'), sw = PALMS_LEANINGPALM_SWAY * (opts.sway ?? 1);
+  const mat = opts.mat || makePalmsMat({ lit: .3, sway: sw, swayFreq: .8, side: THREE.DoubleSide }), nmat = opts.nmat || makePalmsMat({ lit: .3 });
+  const root = new THREE.Group(), palm = palmsMesh('leaningpalm.palm', mat), nuts = palmsPivot('leaningpalm.nuts', nmat, R.crown);
+  root.add(palm, nuts);
+  const names = palmsNames('leaningpalm'), L = R.line;
+  root.userData = {
+    parts: { palm, nuts }, mat, nmat, sway: sw, tris: palmsTris(names), pieces: names.length,
+    foot: { r: R.footR }, canopy: R.canopy, crown: R.crown,
+    line: { a: L.a.slice(), b: L.b.slice(), w: L.w, pts: L.pts.map(p => p.slice()) },
+    anim: palmsLeaningPalmAnim, play() {}
+  };
+  palmsCommon(root, [mat, nmat]);
+  palmsLeaningPalmAnim(root, 0, false, 0);
+  return root;
+}
+const PALMS_LEANINGPALM_SWAY = .17;          // metres of sway at a frond tip
+function palmsLeaningPalmAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = palmsT(root, t), k = still ? 0 : 1;
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = u.sway * k;
+  const ph = root.position.x * .37 + root.position.z * .53;
+  u.parts.nuts.rotation.set(.025 * k * Math.sin(tt * .74 + ph + 2.), 0, -.03 * k * Math.sin(tt * .92 + ph));
+}
+
+/* ---------------- Young palm ---------------- */
+// Young palm (K1 tropical plant kit, top row right): a 2.5 m palm - a short six-sided stepped trunk on a wide flared foot, capped by
+// a bark knob, and five broad saw-toothed fronds (two drooping at the sides and two rising at the back as drawn, one more rising
+// behind the crown). Planted by the dozen: one piece, 166 triangles, one 128 tile.
+// Piece: palm (trunk + fronds; every frond vertex carries a sway weight, 0 at the crown .. 1 at the tip; the trunk never moves).
+// Moves: the fronds sway in the wind (the material's opt.sway, phase taken from the palm's world position so a grove never sways in
+// step). No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat } shares one material between many palms (call anim for one of them per frame), { sway } scales the sway.
+// userData.trunkR (trunk radius at chest height, for collision), userData.foot = { r } (flared foot), userData.canopy = { y, r }.
+function makeYoungPalm(opts = {}) {
+  palmsInit();
+  const R = palmsRig('youngpalm'), sw = PALMS_YOUNGPALM_SWAY * (opts.sway ?? 1);
+  const mat = opts.mat || makePalmsMat({ lit: .3, sway: sw, swayFreq: 1.0, side: THREE.DoubleSide });
+  const root = new THREE.Group(), palm = palmsMesh('youngpalm.palm', mat);
+  root.add(palm);
+  const names = palmsNames('youngpalm');
+  root.userData = {
+    parts: { palm }, mat, sway: sw, tris: palmsTris(names), pieces: names.length,
+    trunkR: R.trunkR, foot: { r: R.footR }, canopy: R.canopy, crown: R.crown,
+    anim: palmsYoungPalmAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  palmsYoungPalmAnim(root, 0, false, 0);
+  return root;
+}
+const PALMS_YOUNGPALM_SWAY = .09;            // metres of sway at a frond tip
+function palmsYoungPalmAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = palmsT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = still ? 0 : u.sway;
+}
+
+/* ---------------- Banana plant ---------------- */
+// Banana plant (K1 tropical plant kit, middle row first): a 2.5 m banana plant - a six-sided clump of brown / orange stalk sheaths
+// at the foot and six broad banana leaves on yellow stalks (two rising tall at the back, two arching out at the sides, two drooping
+// in front), each folded along its yellow midrib with torn panels hanging either side. Planted by the dozen: one piece,
+// 258 triangles, one 256 tile.
+// Piece: plant (clump + leaves; every leaf vertex carries a sway weight, 0 at the clump .. 1 at the leaf tip; the clump never moves).
+// Moves: the leaves sway in the wind (the material's opt.sway, phase taken from the plant's world position so a grove never sways
+// in step). No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat } shares one material between many plants (call anim for one of them per frame), { sway } scales the sway.
+// userData.clumpR (clump radius, for collision), userData.foot = { r } (clump foot), userData.canopy = { y, r }.
+function makeBananaPlant(opts = {}) {
+  palmsInit();
+  const R = palmsRig('banana'), sw = PALMS_BANANA_SWAY * (opts.sway ?? 1);
+  const mat = opts.mat || makePalmsMat({ lit: .3, sway: sw, swayFreq: .9, side: THREE.DoubleSide });
+  const root = new THREE.Group(), plant = palmsMesh('banana.plant', mat);
+  root.add(plant);
+  const names = palmsNames('banana');
+  root.userData = {
+    parts: { plant }, mat, sway: sw, tris: palmsTris(names), pieces: names.length,
+    clumpR: R.clumpR, foot: { r: R.footR }, canopy: R.canopy, crown: R.crown,
+    anim: palmsBananaAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  palmsBananaAnim(root, 0, false, 0);
+  return root;
+}
+const PALMS_BANANA_SWAY = .1;               // metres of sway at a leaf tip
+function palmsBananaAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = palmsT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = still ? 0 : u.sway;
+}
+
+/* ---------------- Fern clump ---------------- */
+// Fern clump (K1 tropical plant kit, middle row, second): a 1.2 m low clump of nine arching saw-toothed fronds - one tall frond
+// rising at the back, two more rising back-left and back-right, two spreading to each side and three low ones drooping in front.
+// Planted by the dozen: one piece, 120 triangles, one 128 tile.
+// Piece: fern (every frond vertex carries a sway weight, 0 at the root .. 1 at the tip).
+// Moves: gentle wind sway (the material's opt.sway, phase taken from the clump's world position so a bed never sways in step).
+// No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat } shares one material between many clumps (call anim for one of them per frame), { sway } scales the sway.
+// userData.r = clump radius (for collision / spacing), userData.h = height.
+function makeFernClump(opts = {}) {
+  palmsInit();
+  const R = palmsRig('fern'), sw = palmsFernSway * (opts.sway ?? 1);
+  const mat = opts.mat || makePalmsMat({ lit: .3, sway: sw, swayFreq: 1.2, side: THREE.DoubleSide });
+  const root = new THREE.Group(), fern = palmsMesh('fern.fern', mat);
+  root.add(fern);
+  const names = palmsNames('fern');
+  root.userData = {
+    parts: { fern }, mat, sway: sw, tris: palmsTris(names), pieces: names.length,
+    r: R.r, h: R.h, rootPt: R.root,
+    anim: palmsFernAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  palmsFernAnim(root, 0, false, 0);
+  return root;
+}
+const palmsFernSway = .05;                   // metres of sway at a frond tip
+function palmsFernAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = palmsT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = still ? 0 : u.sway;
+}
+
+/* ---------------- Hibiscus bush ---------------- */
+// Hibiscus bush (K1 tropical plant kit, middle row, third): a 1.5 m round, leafy dome of broad pointed green leaves with three open
+// pink hibiscus flowers (five broad petals, a long yellow stamen with an orange-yellow anther tuft) and one pink bud on the front,
+// and two more open flowers on the back. Planted by the dozen: one piece, 296 triangles, one 256 tile.
+// Piece: hibiscus (leafy body + flowers; every vertex carries a sway weight, 0 at the ground .. 1 at the top, so the flowers ride with
+// the leaves under them).
+// Moves: gentle wind sway (the material's opt.sway, phase taken from the bush's world position so a hedge never sways in step).
+// No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat } shares one material between many bushes (call anim for one of them per frame), { sway } scales the sway.
+// userData.r = bush radius (for collision / spacing), userData.h = height, userData.foot = { r } (footprint circle).
+function makeHibiscusBush(opts = {}) {
+  palmsInit();
+  const R = palmsRig('hibiscusbush'), sw = palmsHibiscusbushSway * (opts.sway ?? 1);
+  const mat = opts.mat || makePalmsMat({ lit: .3, sway: sw, swayFreq: 1.0, side: THREE.DoubleSide });
+  const root = new THREE.Group(), hibiscus = palmsMesh('hibiscusbush.hibiscus', mat);
+  root.add(hibiscus);
+  const names = palmsNames('hibiscusbush');
+  root.userData = {
+    parts: { hibiscus }, mat, sway: sw, tris: palmsTris(names), pieces: names.length,
+    r: R.r, h: R.h, foot: { r: R.footR },
+    anim: palmsHibiscusbushAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  palmsHibiscusbushAnim(root, 0, false, 0);
+  return root;
+}
+const palmsHibiscusbushSway = .035;          // metres of sway at the top of the bush
+function palmsHibiscusbushAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = palmsT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = still ? 0 : u.sway;
+}
+
+/* ---------------- Hibiscus flower ---------------- */
+// Hibiscus flower (K1 tropical plant kit, middle row, fourth): one big 0.6 m pink hibiscus flower - five broad pink petals with a
+// dark red heart, a curved yellow stamen with a knobbly head rising toward the viewer, and three green leaves behind (upper right,
+// lower right, lower centre). The flower faces the front (+z), tilted 40 deg up, its lowest leaf tip on the ground.
+// Planted by the dozen: one piece, 60 triangles, one 128 tile.
+// Piece: flower (every vertex carries a sway weight: by height for the petals and stamen, 0 at the base .. ~0.4 at a leaf tip).
+// Moves: gentle wind sway (the material's opt.sway, phase taken from the flower's world position so a bed never sways in step).
+// No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat } shares one material between many flowers (call anim for one of them per frame), { sway } scales the sway.
+// userData.r = footprint radius (for spacing), userData.h = height, userData.centre = the flower's centre (the stamen foot).
+function makeHibiscusFlower(opts = {}) {
+  palmsInit();
+  const R = palmsRig('hibiscusflower'), sw = PALMS_HIBISCUSFLOWER_SWAY * (opts.sway ?? 1);
+  const mat = opts.mat || makePalmsMat({ lit: .3, sway: sw, swayFreq: 1.1, side: THREE.DoubleSide });
+  const root = new THREE.Group(), flower = palmsMesh('hibiscusflower.flower', mat);
+  root.add(flower);
+  const names = palmsNames('hibiscusflower');
+  root.userData = {
+    parts: { flower }, mat, sway: sw, tris: palmsTris(names), pieces: names.length,
+    r: R.r, h: R.h, centre: R.centre,
+    anim: palmsHibiscusFlowerAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  palmsHibiscusFlowerAnim(root, 0, false, 0);
+  return root;
+}
+const PALMS_HIBISCUSFLOWER_SWAY = .025;     // metres of sway at the top of the flower
+function palmsHibiscusFlowerAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = palmsT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = still ? 0 : u.sway;
+}
+
+/* ---------------- Beach grass tuft ---------------- */
+// Beach grass tuft (K1 tropical plant kit, bottom row, first): a 0.7 m tuft of thirteen flat-faceted yellow-green blades fanning out
+// from a small foot - tall blades rising at the back, the outer ones bending out and drooping to each side, short ones in front.
+// Planted by the hundred: one piece, 34 triangles, one 128 tile.
+// Piece: grass (every blade vertex carries a sway weight, 0 at the foot .. 1 at the tip).
+// Moves: wind sway (the material's opt.sway, phase taken from the tuft's world position so a dune of grass never sways in step).
+// No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat } shares one material between many tufts (call anim for one of them per frame), { sway } scales the sway.
+// userData.r = tuft radius (for spacing), userData.h = height.
+function makeBeachGrass(opts = {}) {
+  palmsInit();
+  const R = palmsRig('beachgrass'), sw = palmsBeachgrassSway * (opts.sway ?? 1);
+  const mat = opts.mat || makePalmsMat({ lit: .3, sway: sw, swayFreq: 1.5, side: THREE.DoubleSide });
+  const root = new THREE.Group(), grass = palmsMesh('beachgrass.grass', mat);
+  root.add(grass);
+  const names = palmsNames('beachgrass');
+  root.userData = {
+    parts: { grass }, mat, sway: sw, tris: palmsTris(names), pieces: names.length,
+    r: R.r, h: R.h,
+    anim: palmsBeachgrassAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  palmsBeachgrassAnim(root, 0, false, 0);
+  return root;
+}
+const palmsBeachgrassSway = .05;             // metres of sway at a blade tip
+function palmsBeachgrassAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = palmsT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = still ? 0 : u.sway;
+}
+
+/* ---------------- Coconut pile ---------------- */
+// Coconut pile (K1 tropical plant kit, bottom row second): three faceted coconuts about 0.4 m across, each with its three dark eyes
+// on the top, two side by side on the ground and one resting on them behind; the pile is 0.8 m wide, centred on the origin.
+// One still piece: pile. Nothing moves; userData.pose is accepted (frozen frames) but changes nothing.
+// userData.size = [w, h, d] (metres), userData.nuts = [{ c: [x, y, z], r }] (back, front left, front right) for simple collision.
+// opts: { mat } shares one material between many piles.
+function makeCoconutPile(opts = {}) {
+  palmsInit();
+  const R = palmsRig('coconutpile'), mat = opts.mat || makePalmsMat({ lit: .3 });
+  const root = new THREE.Group(), pile = palmsMesh('coconutpile.pile', mat);
+  root.add(pile);
+  const names = palmsNames('coconutpile');
+  root.userData = {
+    parts: { pile }, mat, tris: palmsTris(names), pieces: names.length, size: R.size, nuts: R.nuts,
+    anim: palmsCoconutPileAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  return root;
+}
+function palmsCoconutPileAnim(root, t, moving, dt) { root.userData.mat.userData.u.uTime.value = palmsT(root, t); }
+
+/* ---------------- Seashell cluster ---------------- */
+// Seashell cluster (K1 tropical plant kit, bottom row third): a big pink-and-cream scallop standing up at the back, an orange-striped
+// spiral conch lying on its side at the front left, a small pink scallop at the right and a small cream scallop at the front; the
+// cluster is about 0.6 m wide, centred on the origin. One still piece: cluster. The two small scallops are open cups, so the
+// material is double-sided. Nothing moves; userData.pose is accepted (frozen frames) but changes nothing.
+// userData.size = [w, h, d] (metres), userData.shells = [{ c: [x, y, z], r }] (big, conch, pink, cream) for simple collision.
+// opts: { mat } shares one material between many clusters.
+function makeShellCluster(opts = {}) {
+  palmsInit();
+  const R = palmsRig('shells'), mat = opts.mat || makePalmsMat({ lit: .3, side: THREE.DoubleSide });
+  const root = new THREE.Group(), cluster = palmsMesh('shells.cluster', mat);
+  root.add(cluster);
+  const names = palmsNames('shells');
+  root.userData = {
+    parts: { cluster }, mat, tris: palmsTris(names), pieces: names.length, size: R.size, shells: R.shells,
+    anim: palmsShellClusterAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  return root;
+}
+function palmsShellClusterAnim(root, t, moving, dt) { root.userData.mat.userData.u.uTime.value = palmsT(root, t); }
+
+/* ---------------- Driftwood log ---------------- */
+// Driftwood log (K1 tropical plant kit, bottom row fourth): a pale, weathered log about 2.4 m across (2.5 m along its slant), lying on
+// the ground with its hollow end at the front left, running back to the right; a long branch runs back to the right with its tip propped
+// up, a thinner branch rises up to the right and a short broken stub sits on top. Moss patches on the lower front, as drawn.
+// One still piece: log. Nothing moves; userData.pose is accepted (frozen frames) but changes nothing.
+// userData.size = [w, h, d] (metres); userData.limbs = { main, upper, rise, stub: { pts: [[x, y, z]...], r: [...] } } (centre lines and
+// radii, for simple collision). opts: { mat } shares one material between many logs.
+function makeDriftwood(opts = {}) {
+  palmsInit();
+  const R = palmsRig('driftwood'), mat = opts.mat || makePalmsMat({ lit: .3 });
+  const root = new THREE.Group(), log = palmsMesh('driftwood.log', mat);
+  root.add(log);
+  const names = palmsNames('driftwood');
+  root.userData = {
+    parts: { log }, mat, tris: palmsTris(names), pieces: names.length, size: R.size, limbs: R.limbs,
+    anim: palmsDriftwoodAnim, play() {}
+  };
+  palmsCommon(root, [mat]);
+  return root;
+}
+function palmsDriftwoodAnim(root, t, moving, dt) { root.userData.mat.userData.u.uTime.value = palmsT(root, t); }
+
+const PALMS_LIST = [
+  { key: "coconutpalm", label: "Coconut palm", make: makeCoconutPalm, get tris() { return palmsTris(palmsNames("coconutpalm")); }, acts: [], budget: 350,
+    note: "A 6 m coconut palm: ringed trunk, nine saw-toothed fronds that sway in the wind, and three coconuts under the crown." },
+  { key: "leaningpalm", label: "Leaning palm", make: makeLeaningPalm, get tris() { return palmsTris(palmsNames("leaningpalm")); }, acts: [], budget: 400,
+    note: "A 6 m palm whose ringed trunk bends about 5 m out; Pip can walk up the flat top of the trunk. Nine saw-toothed fronds sway in the wind; three coconuts hang under the crown." },
+  { key: "youngpalm", label: "Young palm", make: makeYoungPalm, get tris() { return palmsTris(palmsNames("youngpalm")); }, acts: [], budget: 200,
+    note: "A 2.5 m young palm: a short stepped trunk on a wide foot and five broad saw-toothed fronds that sway in the wind." },
+  { key: "banana", label: "Banana plant", make: makeBananaPlant, get tris() { return palmsTris(palmsNames("banana")); }, acts: [], budget: 300,
+    note: "A 2.5 m banana plant: a clump of stalks with six broad leaves (yellow midribs, torn panels) that sway in the wind." },
+  { key: "fern", label: "Fern clump", make: makeFernClump, get tris() { return palmsTris(palmsNames("fern")); }, acts: [], budget: 120,
+    note: "A 1.2 m clump of nine arching saw-toothed fern fronds that sway gently in the wind." },
+  { key: "hibiscusbush", label: "Hibiscus bush", make: makeHibiscusBush, get tris() { return palmsTris(palmsNames("hibiscusbush")); }, acts: [], budget: 300,
+    note: "A 1.5 m round leafy hibiscus bush with big pink flowers and a bud, swaying gently in the wind." },
+  { key: "hibiscusflower", label: "Hibiscus flower", make: makeHibiscusFlower, get tris() { return palmsTris(palmsNames("hibiscusflower")); }, acts: [], budget: 60,
+    note: "A 0.6 m pink hibiscus flower: five big petals, a yellow stamen and three leaves, swaying gently in the wind." },
+  { key: "beachgrass", label: "Beach grass tuft", make: makeBeachGrass, get tris() { return palmsTris(palmsNames("beachgrass")); }, acts: [], budget: 40,
+    note: "A 0.7 m tuft of thirteen faceted yellow-green grass blades that sway in the wind." },
+  { key: "coconutpile", label: "Coconut pile", make: makeCoconutPile, get tris() { return palmsTris(palmsNames("coconutpile")); }, acts: [], budget: 80,
+    note: "A little pile of three faceted coconuts, each with its three dark eyes: two on the ground and one resting on top behind them." },
+  { key: "shells", label: "Seashell cluster", make: makeShellCluster, get tris() { return palmsTris(palmsNames("shells")); }, acts: [], budget: 80,
+    note: "A little cluster of seashells: a big pink-striped scallop standing at the back, an orange spiral conch, a small pink scallop and a small cream one." },
+  { key: "driftwood", label: "Driftwood log", make: makeDriftwood, get tris() { return palmsTris(palmsNames("driftwood")); }, acts: [], budget: 120,
+    note: "A pale, weathered driftwood log lying on the sand: hollow at its front end, with two long branches, a short stub and patches of moss." }
+];
+/* <</EPIC palms>> */
+/* <<EPIC survey>> */
+/* ======================= SURVEY: The cartographer's kit and the four new key items
+   Every model here was fitted to Christopher's reference art (the K0 cartographer's kit and the I1 key items sheet), sculpted dense (11,217,269 triangles for the group),
+   painted from the art and baked onto these faceted game shapes and ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (255 = none, 55 = full), raised by each material's uGlow.
+   Built one model at a time (models/survey/<model>/), then packed together by tools/epic/pack.py.
+   Needs: THREE, window.__TEX (keys survey_atlas, survey_mesh, survey_rig), tex(key). Everything faces +z, base at y = 0, 1 unit = 1 m.
+   Pieces are named '<model>.<piece>'. Each make<Thing>() returns a THREE.Group with
+   userData = { tris, pieces, parts, anim(root, t, moving, dt), play(name), setFlash(v), setFade(v), floor? }.
+   userData.pose (set by the proof scripts) freezes a frame: { t, still, act, at, ... }.
+   makeSurveyPin(): 1.6 m brass pin in a stone cairn with grass, red pennant along +x; parts base (still, grass sways) and pennant (pivot on the pin axis, flutters); no floor; one-shot plant (brass glint)
+   makeSurveyTripod(): 1.7 m tall wooden tripod (three legs, two braces, brass cap, clamps, collars and feet) with a 1.1 m spyglass; parts stand (still), yoke (brass post + pivot knob, turns with the yaw) and glass (spyglass + lens, yaw and pitch about the knob's axis); userData.setAim(yaw, pitch) in radians from the drawn pose (pitch + = objective up, limits -0.6..0.6); no floor; no one-shots
+   makeMapCorner(): 0.6 m torn map corner, map face toward +z, origin at its centre (a pickup: the scene adds spin and bob); pieces map (paper + wax seal) and ribbon (two tails, double sided); the seal glows faintly and pulses slowly; no floor; no one-shots
+   makeRolledMap(): 0.7 m parchment roll lying on the ground along x (spiral end at -x), teal ribbon band, knot and two tails on its +z side; one still piece (map); no floor; no one-shots
+   makeInkBottle(): 0.5 m tall with the quill (bottle about 0.23 m), axis at x = z = 0, base at y = 0, quill leaning toward +x; still pieces bottle and quill (double-sided); no floor; no one-shots
+   makeInkBlot(): about 1 m ink puddle lying flat on the ground (top 1.2 cm up, rounded rim band out to the ground), three small droplets to its right; origin mid-footprint, base y = 0, drawn front toward +z; one still piece ink; no floor; no one-shots
+   makeMapBoard(): 2.0 m wide, 1.86 m tall map board facing +z (two posts on stone feet, plank board, pinned parchment map); one still piece (board); no floor; no one-shots
+   makeSpyglass(): 0.80 m brass spyglass (1.07 m extended); origin = the grip in the middle of the teal wrap (hold it in Pip's paw like the Clover Blade), tube along y with the lens at +y and the eyepiece at -y, X stitches toward +z; pieces body (still), draw1 and draw2 (slide along -y); no floor; one-shots extend, retract
+   makeConchHorn(): 1.12 m pink conch horn; origin = the lip end of the brass mouthpiece (put it at Pip's mouth), horn along +z (bell and spire away from Pip), rope loop hanging below (-y); pieces horn (still) and rope (swings on a pivot between its two brass rings); no floor; one-shot blow (0.7 s swell and shake)
+   makeWindLens(): 0.35 m across the gold rim (0.60 m wing tip to wing tip, 0.45 m tall with the loop); origin = the centre of the lens (pickup / key item), glass facing +z, ring loop at +y; pieces body (rim, loop, wings - still) and curls (the glass, turns slowly about z; its curls glow); no floor; no one-shots
+   makeInkwellQuill(): 0.40 m long (nib point to feather tip); origin = the grip in the middle of the teal collar band (hold it in Pip's paw like the Clover Blade), quill along +y (feather up, nib point at y = -0.106), drawn face and gem toward +z; pieces body (feather, collar, nib - still) and drop (pivot at its top, swells with the pulse); nib point and drop glow, pulsing slowly; no floor; no one-shots
+======================= */
+let SURVEY_ATLAS = null, SURVEY_P = null, SURVEY_RIG = null;
+function surveyInit() {
+  if (SURVEY_P) return;
+  SURVEY_ATLAS = tex('survey_atlas', 1); SURVEY_ATLAS.wrapS = SURVEY_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  SURVEY_RIG = JSON.parse(window.__TEX.survey_rig); SURVEY_P = surveyReadMesh();
+}
+function surveyRig(model) { surveyInit(); return SURVEY_RIG.models[model]; }
+function surveyReadMesh() {
+  const T = window.__TEX, s = atob(T.survey_mesh.slice(T.survey_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), Q = SURVEY_RIG.posq, out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    const ln = dv.getUint16(o, true); o += 2; let name = ''; for (let i = 0; i < ln; i++) name += String.fromCharCode(a[o + i]); o += ln;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), fl = a[o + 8], fx = fl & 1, sw = fl & 2; o += 9;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (fx) { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // per-vertex brightness (additive light pieces)
+    const g = new THREE.BufferGeometry();
+    if (sw) { const w = new Float32Array(nv); for (let i = 0; i < nv; i++) w[i] = a[o + i] / 255; o += nv; g.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }   // sway weight (tips 1, roots 0)
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets the viewer's "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos, fx: !!fx };
+  }
+  return out;
+}
+const surveyTris = names => { surveyInit(); return names.reduce((s, n) => s + SURVEY_P[n].tris, 0); };
+const surveyNames = model => { surveyInit(); return Object.keys(SURVEY_P).filter(n => n.startsWith(model + '.')); };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha.
+// opt.sway (metres): wind sway for pieces stored with a per-vertex sway weight (plants, cloth, ropes, like the trees);
+// drive it with mat.userData.u.uTime.value = <group>T(root, t) in anim(); uSway scales it (0 = still).
+function makeSurveyMat(opt = {}) {
+  surveyInit();
+  const m = new THREE.MeshLambertMaterial({ map: SURVEY_ATLAS, flatShading: true, side: opt.side ?? THREE.FrontSide });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) },
+    uTime: { value: 0 }, uSway: { value: opt.sway ?? 0 }, uSwayF: { value: opt.swayFreq ?? 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (opt.sway !== undefined) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway, uSwayF;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = modelMatrix * vec4(0., 0., 0., 1.); float ph = wo.x * .37 + wo.z * .53 + position.y * .4, k = sway * uSway, tt = uTime * uSwayF;
+  transformed.x += k * (sin(tt * 1.15 + ph) + .33 * sin(tt * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .64 * sin(tt * .93 + ph * .8 + 2.);
+  transformed.y -= k * .15 * (1. + sin(tt * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'surveyBake' + (opt.side === THREE.DoubleSide ? '2' : '') + (opt.sway !== undefined ? 's' : '');
+  return m;
+}
+// additive light (flames, glints, water sheets): colour = atlas texel x per-vertex brightness x uAmt
+function makeSurveyFxMat(amt = 1) {
+  surveyInit();
+  const m = new THREE.MeshBasicMaterial({ map: SURVEY_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'surveyFx';
+  return m;
+}
+// a mesh for one baked piece ('<model>.<piece>'); the geometry is shared, so clone it first if you will edit its vertices
+function surveyMesh(name, mat) { surveyInit(); const p = SURVEY_P[name]; if (!p) throw new Error('survey: no piece ' + name); return new THREE.Mesh(p.geo, mat); }
+// a pivot group at a rig point, holding one piece re-centred on that point (so rotating the group turns the piece about the pivot)
+function surveyPivot(name, mat, at) {
+  const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); const m = surveyMesh(name, mat); m.position.set(-at[0], -at[1], -at[2]); g.add(m); g.userData.mesh = m; return g;
+}
+function surveyCommon(root, mats, fx = []) {
+  Object.assign(root.userData, {
+    setFade: v => { for (const m of mats.concat(fx)) m.userData.u.uFade.value = v; },
+    setFlash: v => { for (const m of mats) m.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } });
+}
+// one-shots: play(name) calls surveyStart(root, name); anim() calls surveyAct(root, dt, { name: seconds, ... }) which returns
+// { name, at } (seconds since the one-shot started) or null when idle. A frozen pose { act, at } overrides it for the proof frames.
+function surveyStart(root, name) { root.userData.act = name; root.userData.actT = 0; }
+function surveyAct(root, dt, len) {
+  const u = root.userData, Q = u.pose;
+  if (Q) return Q.act ? { name: Q.act, at: Q.at ?? 0 } : null;
+  if (!u.act) return null;
+  u.actT = (u.actT || 0) + (dt || 0);
+  if (u.actT >= (len[u.act] ?? 1)) { u.act = null; u.actT = 0; return null; }
+  return { name: u.act, at: u.actT };
+}
+// the clock a model should use: the frozen pose time if any, else the scene time
+const surveyT = (root, t) => { const Q = root.userData.pose; return Q && Q.t !== undefined ? Q.t : t; };
+
+/* ---------------- Survey pin ---------------- */
+// Survey pin (K0 cartographer's kit, top-left): a brass survey pin (faceted knob, two collars, a flange) standing in a cairn of
+// grey-pink stones with two grass tufts, a red swallow-tail pennant flying from the pin along +x. About 1.6 m tall.
+// Pieces: base (pin + stones + grass, still; the grass tips sway in the wind) and pennant (on a pivot at the pin's axis,
+// surveyRig('surveypin').pivot; it flutters: a slow swing about the pin plus a wind ripple that grows toward the tails).
+// play('plant') = a short brass glint (a glow flash on the pin's brass, from the atlas glow mask) and a quick flick of the pennant.
+// Frozen frames: userData.pose = { t, still, act, at }. No floor.
+const SURVEY_SURVEYPIN_ACTS = { plant: 1.1 };
+function makeSurveyPin() {
+  surveyInit();
+  const R = surveyRig('surveypin');
+  const mat = makeSurveyMat({ lit: .3, sway: .025, swayFreq: 1.2, glow: 0, tint: [.55, .4, .1] });
+  const fmat = makeSurveyMat({ lit: .3, sway: .07, swayFreq: 2.2 });
+  const root = new THREE.Group(), base = surveyMesh('surveypin.base', mat), pennant = surveyPivot('surveypin.pennant', fmat, R.pivot);
+  root.add(base, pennant);
+  const names = surveyNames('surveypin');
+  root.userData = {
+    parts: { base, pennant }, mat, fmat, tris: surveyTris(names), pieces: names.length, size: R.height,
+    anim: surveySurveyPinAnim, play(name) { if (SURVEY_SURVEYPIN_ACTS[name]) surveyStart(root, name); }
+  };
+  surveyCommon(root, [mat, fmat]);
+  surveySurveyPinAnim(root, 0, false, 0);
+  return root;
+}
+function surveySurveyPinAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = surveyT(root, t), sw = still ? 0 : 1;
+  const A = surveyAct(root, dt, SURVEY_SURVEYPIN_ACTS);
+  // pennant: swings about the pin (it streams out along +x and waves toward / away from the front)
+  let ry = (Math.sin(tt * 2.1) * .22 + Math.sin(tt * 3.7 + 1.1) * .08) * sw, glow = 0;
+  if (A && A.name === 'plant') {
+    const a = A.at;
+    glow = 1.6 * Math.exp(-Math.pow((a - .12) / .11, 2)) + .5 * Math.exp(-Math.pow((a - .45) / .12, 2));   // a bright glint, then a softer second gleam
+    ry += .35 * Math.sin(a * 11) * Math.exp(-a * 3.2);                                                   // the pennant flicks as the pin is planted
+  }
+  u.parts.pennant.rotation.set(0, ry, 0);
+  u.mat.userData.u.uGlow.value = glow;
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = .025 * sw;
+  u.fmat.userData.u.uTime.value = tt; u.fmat.userData.u.uSway.value = .07 * sw;
+}
+
+/* ---------------- Surveyor's tripod ---------------- */
+// Surveyor's tripod (K0 cartographer's kit, top row middle): three square wooden legs with brass foot ferrules, brass collars and two
+// braces to the back leg, a dark wooden hub under an octagonal brass cap with riveted brass leg clamps; on top a brass post with a
+// round pivot knob carrying a brass-and-wood spyglass (eyepiece, draw tube, rings, bands, octagonal hood) with a blue faceted lens.
+// Pieces: stand (still), yoke (turns about the head's vertical axis) and glass (turns with the yoke and tilts about the knob's axis,
+// surveyRig('tripod').boss, through surveyRig('tripod').pivot). userData.setAim(yaw, pitch): radians from the drawn pose (yaw about
+// the vertical, + = counter-clockwise seen from above; pitch + = objective up), pitch held within -0.6..0.6.
+// Frozen frames: userData.pose = { t, still, aim: [yaw, pitch] }. No floor, no one-shots.
+function makeSurveyTripod() {
+  surveyInit();
+  const R = surveyRig('tripod'), mat = makeSurveyMat({ lit: .3 });
+  const root = new THREE.Group(), stand = surveyMesh('tripod.stand', mat);
+  const head = new THREE.Group(), yoke = surveyMesh('tripod.yoke', mat), glass = surveyPivot('tripod.glass', mat, R.pivot);
+  head.add(yoke, glass); root.add(stand, head);
+  const names = surveyNames('tripod');
+  const u = root.userData = {
+    parts: { stand, head, yoke, glass }, mat, tris: surveyTris(names), pieces: names.length, pivot: R.pivot,
+    boss: new THREE.Vector3(R.boss[0], R.boss[1], R.boss[2]).normalize(), yaw: 0, pitch: 0,
+    setAim(yaw, pitch) { u.yaw = yaw; u.pitch = Math.max(-.6, Math.min(.6, pitch)); surveyTripodApply(root, u.yaw, u.pitch); },
+    anim: surveyTripodAnim, play() {}
+  };
+  surveyCommon(root, [mat]);
+  surveyTripodAnim(root, 0, false, 0);
+  return root;
+}
+function surveyTripodApply(root, yaw, pitch) {
+  const p = root.userData.parts;
+  p.head.rotation.set(0, yaw, 0);                                   // the head's axis is the model's vertical through x = z = 0
+  p.glass.quaternion.setFromAxisAngle(root.userData.boss, pitch);  // about the knob's axis, which turns with the head
+}
+function surveyTripodAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose;
+  if (Q && Q.aim) surveyTripodApply(root, Q.aim[0], Math.max(-.6, Math.min(.6, Q.aim[1])));
+  else surveyTripodApply(root, u.yaw, u.pitch);
+}
+
+/* ---------------- Torn map corner ---------------- */
+// Torn map corner (K0 cartographer's kit, top row right): a torn, slightly curled corner of a parchment map (river, green land, a
+// dashed red route) with a raised red wax seal (a compass star stamped on it) and two red ribbon tails. About 0.6 m across, the map
+// face toward +z, origin at its centre (a pickup: the scene adds the spin and bob).
+// Pieces: map (paper front + plain parchment back + the wax seal; the seal glows faintly from the atlas glow mask) and ribbon (the
+// two tails, drawn double sided). anim = the seal's glow breathes slowly. No one-shots, no floor. Frozen frames: userData.pose = { t, still }.
+function makeMapCorner() {
+  surveyInit();
+  const R = surveyRig('mapcorner');
+  const mat = makeSurveyMat({ lit: .3, glow: .45, tint: [.5, .06, .02] });
+  const rmat = makeSurveyMat({ lit: .3, side: THREE.DoubleSide });
+  const root = new THREE.Group(), map = surveyMesh('mapcorner.map', mat), ribbon = surveyMesh('mapcorner.ribbon', rmat);
+  root.add(map, ribbon);
+  const names = surveyNames('mapcorner');
+  root.userData = {
+    parts: { map, ribbon }, mat, rmat, tris: surveyTris(names), pieces: names.length, size: R.size[0], seal: R.seal,
+    anim: surveyMapCornerAnim, play() {}
+  };
+  surveyCommon(root, [mat, rmat]);
+  surveyMapCornerAnim(root, 0, false, 0);
+  return root;
+}
+function surveyMapCornerAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = surveyT(root, t);
+  // the wax seal glows faintly and breathes slowly (a frozen still frame holds the middle glow)
+  u.mat.userData.u.uGlow.value = still ? .45 : .45 + .25 * Math.sin(tt * 2.2);
+}
+
+/* ---------------- Rolled map ---------------- */
+// Rolled map (K0 cartographer's kit, bottom row first): a 0.7 m parchment roll lying on the ground along x, its spiral end at -x,
+// map patches and red border lines painted from the drawing, tied with a teal ribbon (a band, a faceted knot on its +z side and two
+// swallow-tail tails that hang down the front and lie on the ground). One still piece: 'rolledmap.map'. No floor, no one-shots.
+function makeRolledMap() {
+  surveyInit();
+  const R = surveyRig('rolledmap');
+  const mat = makeSurveyMat({ lit: .3 });
+  const root = new THREE.Group(), map = surveyMesh('rolledmap.map', mat);
+  root.add(map);
+  const names = surveyNames('rolledmap');
+  root.userData = { parts: { map }, mat, tris: surveyTris(names), pieces: names.length, size: R.length, anim() {}, play() {} };
+  surveyCommon(root, [mat]);
+  return root;
+}
+
+/* ---------------- Ink bottle and quill ---------------- */
+// Ink bottle and quill (K0 cartographer's kit, bottom row second): a faceted dark-violet glass ink bottle (8-sided) with a brass
+// neck ring and a dark opening, a cream-and-brown feather quill standing in it, leaning toward +x. About 0.5 m tall with the quill,
+// base at y = 0, bottle axis at x = z = 0. Pieces (both still): 'inkbottle.bottle' and 'inkbottle.quill' (one sheet, drawn on both
+// sides by its own material). No floor, no one-shots.
+function makeInkBottle() {
+  surveyInit();
+  const R = surveyRig('inkbottle');
+  const mat = makeSurveyMat({ lit: .3 });
+  const qmat = makeSurveyMat({ lit: .3, side: THREE.DoubleSide });
+  const root = new THREE.Group(), bottle = surveyMesh('inkbottle.bottle', mat), quill = surveyMesh('inkbottle.quill', qmat);
+  root.add(bottle, quill);
+  const names = surveyNames('inkbottle');
+  root.userData = { parts: { bottle, quill }, mat, qmat, tris: surveyTris(names), pieces: names.length, size: R.height, anim() {}, play() {} };
+  surveyCommon(root, [mat, qmat]);
+  return root;
+}
+
+/* ---------------- Ink blot ---------------- */
+// Ink blot (K0 cartographer's kit, bottom row third): a flat, glossy dark-violet ink puddle (five rounded lobes, its drawn violet and
+// white highlights painted from the art) with a rounded dark rim, and three small droplets lying to its right. About 1 m across,
+// lying on the ground (the top is 1.2 cm up), the drawing's front toward +z, origin in the middle of its footprint, base at y = 0.
+// One still piece: ink (top + rim band + droplets). No glow, no floor, no one-shots. Frozen frames: userData.pose = { t, still }.
+function makeInkBlot() {
+  surveyInit();
+  const R = surveyRig('inkblot');
+  const mat = makeSurveyMat({ lit: .3 });
+  const root = new THREE.Group(), ink = surveyMesh('inkblot.ink', mat);
+  root.add(ink);
+  const names = surveyNames('inkblot');
+  root.userData = {
+    parts: { ink }, mat, tris: surveyTris(names), pieces: names.length, size: R.size, drops: R.drops,
+    anim() {}, play() {}
+  };
+  surveyCommon(root, [mat]);
+  return root;
+}
+
+/* ---------------- Map board ---------------- */
+// Map board on two posts (K0 cartographer's kit, bottom-right): a board of five thick planks between two square posts with brass
+// pyramid caps (the two top planks run on past the left post, a short cleat sits in front of the right post), two teal rope turns
+// lashed round each post at the board's foot, a faceted stone foot under each post, and a parchment map pinned to the board's front
+// with four brass studs (one more stud on the left post, one on the right cleat). About 2 m wide, 1.86 m tall, facing +z.
+// One still piece: board. Nothing moves; userData.pose is accepted (frozen frames) but changes nothing. No floor.
+// surveyRig('mapboard'): posts (x of the two post centres), postHalf, boardY / boardZ (the plank board's extent), mapZ (the map's face).
+function makeMapBoard() {
+  surveyInit();
+  const R = surveyRig('mapboard'), mat = makeSurveyMat({ lit: .3 });
+  const root = new THREE.Group(), body = surveyMesh('mapboard.board', mat);
+  root.add(body);
+  const names = surveyNames('mapboard');
+  root.userData = {
+    parts: { body }, mat, tris: surveyTris(names), pieces: names.length, size: R.width,
+    anim: surveyMapBoardAnim, play() {}
+  };
+  surveyCommon(root, [mat]);
+  return root;
+}
+function surveyMapBoardAnim(root, t, moving, dt) { root.userData.mat.userData.u.uTime.value = surveyT(root, t); }
+
+/* ---------------- Surveyor's spyglass ---------------- */
+// Surveyor's spyglass (I1 key items, row 1: three-quarter, side and end views): a 0.80 m brass spyglass held by Pip - a twelve-sided
+// brass objective rim with a blue faceted lens, a tapered brass barrel, two brass bands round a teal wrap with two X stitches (on its
+// +z side), a tapered brass draw tube and an eyepiece cap whose end carries a gold eight-point star on teal.
+// Frame (like the Clover Blade): origin = the grip (centre of the tube in the middle of the teal wrap, where the paw closes), tube along
+// y, objective (lens) toward +y (y = +0.410), eyepiece toward -y (y = -0.391 closed), the X stitches face +z. Hold it like the blade:
+//   const glass = makeSpyglass(); pip.userData.J.handL.add(glass);   (rotate the group to aim the objective; the hand closes at 0,0,0)
+// Pieces: body (still), draw1 (inner draw tube, hidden inside the body when closed) and draw2 (tapered draw tube + eyepiece + star).
+// play('extend') pulls the eyepiece out (draw2 first, then draw1) to 1.07 m long; play('retract') pushes it back. No floor.
+// Frozen frames: userData.pose = { t, still, act: 'extend' | 'retract', at } or { ext: 0..1 } (0 = closed, 1 = fully out).
+const surveySpyglassActs = { extend: .7, retract: .55 };
+function makeSpyglass() {
+  surveyInit();
+  const R = surveyRig('spyglass'), mat = makeSurveyMat({ lit: .3 });
+  const root = new THREE.Group(), body = surveyMesh('spyglass.body', mat);
+  const draw1 = surveyMesh('spyglass.draw1', mat), draw2 = surveyMesh('spyglass.draw2', mat);
+  root.add(body, draw1, draw2);
+  const names = surveyNames('spyglass');
+  const u = root.userData = {
+    parts: { body, draw1, draw2 }, mat, tris: surveyTris(names), pieces: names.length, length: R.length, ext: 0, open: 0,
+    anim: surveySpyglassAnim,
+    play(name) {
+      if (name === 'extend' && u.open < 1) { u.from = u.ext; u.open = 1; surveyStart(root, name); }
+      else if (name === 'retract' && u.open > 0) { u.from = u.ext; u.open = 0; surveyStart(root, name); }
+    }
+  };
+  surveyCommon(root, [mat]);
+  surveySpyglassAnim(root, 0, false, 0);
+  return root;
+}
+const surveySpyglassEase = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+function surveySpyglassAnim(root, t, moving, dt) {
+  const u = root.userData, R = surveyRig('spyglass'), Q = u.pose, A = surveyAct(root, dt, surveySpyglassActs);
+  let e = u.open;
+  if (Q && Q.ext !== undefined) e = Q.ext;
+  else if (A) {
+    const s = A.at / surveySpyglassActs[A.name], from = Q ? (A.name === 'extend' ? 0 : 1) : (u.from ?? (A.name === 'extend' ? 0 : 1));
+    const to = A.name === 'extend' ? 1 : 0, k = surveySpyglassEase(s);
+    e = from + (to - from) * k;
+  }
+  u.ext = e;
+  // the eyepiece tube comes out of the inner tube first (first half), then pulls the inner tube out of the body (second half)
+  const a = surveySpyglassEase(e * 2), b = surveySpyglassEase(e * 2 - 1);
+  u.parts.draw1.position.y = -R.ext1 * b;
+  u.parts.draw2.position.y = -R.ext1 * b - R.ext2 * a;
+}
+
+/* ---------------- Conch horn ---------------- */
+// Conch horn (I1 key items, row 2: three-quarter, side and end views; the lower-right picture shows Pip blowing it): a 1.12 m pink
+// conch shell with red-and-cream stripes, two spiked shoulders, a stepped spire on top and an open, wavy bell; a brass mouthpiece
+// (lip ring, tube, collar) at the narrow end and a teal rope loop hanging from two brass rings underneath.
+// Frame: origin = the lip end of the brass mouthpiece (where Pip's mouth goes), horn along +z (bell and spire away from Pip when he
+// faces +z), y up, the rope loop hangs at -y. Held to the mouth:
+//   const horn = makeConchHorn(); pip.userData.J.head.add(horn); horn.position.set(0, mouthY, mouthZ);   (bell pointing ahead)
+// Pieces: horn (still) and rope (on a pivot between its two rings; it swings gently, and hard when blown). No floor.
+// play('blow'): 0.7 s - the horn swells out from the mouthpiece (bell end biggest), shakes, the rope swings; the scene adds the sound.
+// Frozen frames: userData.pose = { t, still, act: 'blow', at }.
+const surveyConchhornActs = { blow: .7 };
+function makeConchHorn() {
+  surveyInit();
+  const R = surveyRig('conchhorn'), mat = makeSurveyMat({ lit: .3 });
+  const root = new THREE.Group(), body = new THREE.Group(), horn = surveyMesh('conchhorn.horn', mat);
+  const rope = surveyPivot('conchhorn.rope', mat, R.ropePivot);
+  body.add(horn, rope); root.add(body);
+  const names = surveyNames('conchhorn');
+  const u = root.userData = {
+    parts: { body, horn, rope }, mat, tris: surveyTris(names), pieces: names.length, length: R.length,
+    ropeAxis: new THREE.Vector3(...R.ropeAxis), anim: surveyConchhornAnim,
+    play(name) { if (name === 'blow') surveyStart(root, name); }
+  };
+  surveyCommon(root, [mat]);
+  surveyConchhornAnim(root, 0, false, 0);
+  return root;
+}
+function surveyConchhornAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, A = surveyAct(root, dt, surveyConchhornActs), b = u.parts.body;
+  const tt = surveyT(root, t), still = Q && Q.still;
+  let swell = 0, shake = 0, s = 0;
+  if (A && A.name === 'blow') {
+    s = Math.min(1, A.at / surveyConchhornActs.blow);
+    swell = Math.sin(Math.PI * Math.min(1, s / .55)) * (s < .55 ? 1 : 0) + (s >= .55 ? Math.sin(Math.PI * (s - .55) / .45) * .25 : 0);   // big swell, small rebound
+    shake = Math.sin(Math.PI * s) * (1 - s * .4);
+  }
+  // swell grows the horn out from the mouthpiece (z most: the bell pushes forward); shake = quick wobble about the mouthpiece
+  const k = .14 * swell;
+  b.scale.set(1 + k * .8, 1 + k * .8, 1 + k);
+  const w = shake * .07, f = A ? A.at * 46 : 0;
+  b.rotation.set(w * Math.sin(f), w * .8 * Math.sin(f * 1.3 + 1.1), w * .6 * Math.sin(f * .9 + 2));
+  // rope: gentle idle swing about the line through its two rings, flung out by the blow
+  const ang = (still ? 0 : .12 * Math.sin(tt * 1.7)) + (A ? .55 * Math.sin(Math.PI * s) * Math.sin(A.at * 18) : 0);
+  u.parts.rope.quaternion.setFromAxisAngle(u.ropeAxis, ang);
+}
+
+/* ---------------- Wind Lens ---------------- */
+// Wind Lens (I1 key items, row 3: front, edge and front three-quarter views): a key item / pickup - a round 16-sided gold rim around blue
+// glass painted with pale wind curls, an octagonal gold ring loop on top and three crystal-cut cream-and-teal feathers on each side,
+// swept a little back.
+// Frame: origin = the centre of the lens (pickup: origin at its centre), the glass faces +z, the loop at +y, the wings along x.
+// Pieces: body (rim, loop, wings - still) and curls (the glass disc, front and back): it turns slowly about z (rig.spin rad/s) so the
+// wind curls drift round, and the curls glow (atlas alpha + uGlow on its own material, breathing gently). No one-shots, no floor.
+// Frozen frames: userData.pose = { t, still } (the disc's turn follows t).
+function makeWindLens() {
+  surveyInit();
+  const R = surveyRig('windlens'), mat = makeSurveyMat({ lit: .3 });
+  const gmat = makeSurveyMat({ lit: .3, glow: .55, tint: [.2, .42, .42] });
+  const root = new THREE.Group(), body = surveyMesh('windlens.body', mat), curls = surveyMesh('windlens.curls', gmat);
+  root.add(body, curls);
+  const names = surveyNames('windlens');
+  root.userData = {
+    parts: { body, curls }, mat, glowMat: gmat, tris: surveyTris(names), pieces: names.length, across: R.across,
+    anim: surveyWindLensAnim, play() {}
+  };
+  surveyCommon(root, [mat, gmat]);
+  surveyWindLensAnim(root, 0, false, 0);
+  return root;
+}
+function surveyWindLensAnim(root, t, moving, dt) {
+  const u = root.userData, R = surveyRig('windlens'), T = surveyT(root, t);
+  u.parts.curls.rotation.z = -T * R.spin;                                   // the curls drift round, clockwise seen from the front
+  u.glowMat.userData.u.uGlow.value = .5 + .12 * Math.sin(T * 2.1);           // the glow breathes a little
+}
+
+/* ---------------- Inkwell Quill ---------------- */
+// Inkwell Quill (I1 key items, row 4: front, edge and back views): a cream-and-white crystal-cut feather (one faceted solid, curving
+// to +x at the top), a gold-teal-gold collar with a small teal gem on its front, a gold pen nib whose point glows, and a small drop of
+// golden light hanging just under the nib.
+// Frame (like the Clover Blade): origin = the grip (centre of the teal band on the collar, where Pip's paw closes), quill along +y
+// (feather tip y = +0.294), nib point toward -y (y = -0.106), the drop below it, the feather's drawn face (and the gem) toward +z.
+//   const quill = makeInkwellQuill(); pip.userData.J.handL.add(quill);   (the paw closes at 0,0,0)
+// Pieces: body (feather, collar, nib - still) and drop (on a pivot at its top: it swells a little with the pulse; hide it with
+// root.userData.parts.drop.visible = false if it should not show). The nib's point and the drop glow (atlas alpha + uGlow), pulsing
+// slowly (rig.pulse rad/s, about one breath every 3 s). No one-shots, no floor.
+// Frozen frames: userData.pose = { t, still } (the pulse follows t).
+function makeInkwellQuill() {
+  surveyInit();
+  const R = surveyRig('quill'), mat = makeSurveyMat({ lit: .3, glow: .45, tint: [.45, .3, .03] });
+  const root = new THREE.Group(), body = surveyMesh('quill.body', mat), drop = surveyPivot('quill.drop', mat, R.drop);
+  root.add(body, drop);
+  const names = surveyNames('quill');
+  root.userData = {
+    parts: { body, drop }, mat, tris: surveyTris(names), pieces: names.length, length: R.length,
+    anim: surveyQuillAnim, play() {}
+  };
+  surveyCommon(root, [mat]);
+  surveyQuillAnim(root, 0, false, 0);
+  return root;
+}
+function surveyQuillAnim(root, t, moving, dt) {
+  const u = root.userData, R = surveyRig('quill'), T = surveyT(root, t), p = .5 + .5 * Math.sin(T * R.pulse);
+  u.mat.userData.u.uGlow.value = .05 + .75 * p;                     // the nib's point and the drop breathe slowly
+  u.parts.drop.scale.setScalar(.9 + .18 * p);                       // the drop swells a little with the glow (hangs from its top)
+}
+
+const SURVEY_LIST = [
+  { key: "surveypin", label: "Survey pin", make: makeSurveyPin, get tris() { return surveyTris(surveyNames("surveypin")); }, acts: ["plant"], budget: 300,
+    note: "A brass survey pin in a little cairn of stones; the red pennant flutters, and plant makes the brass glint." },
+  { key: "tripod", label: "Surveyor's tripod", make: makeSurveyTripod, get tris() { return surveyTris(surveyNames("tripod")); }, acts: [], budget: 400,
+    note: "Wooden tripod with brass fittings; the brass-and-wood spyglass with its blue lens turns and tilts on the head (setAim)." },
+  { key: "mapcorner", label: "Torn map corner", make: makeMapCorner, get tris() { return surveyTris(surveyNames("mapcorner")); }, acts: [], budget: 60,
+    note: "A torn, slightly curled corner of a parchment map (river, land and a dashed route) with a red wax seal that glows faintly; a pickup." },
+  { key: "rolledmap", label: "Rolled map", make: makeRolledMap, get tris() { return surveyTris(surveyNames("rolledmap")); }, acts: [], budget: 100,
+    note: "A rolled parchment map with its spiral end, tied with a teal ribbon, knot and two swallow-tail tails." },
+  { key: "inkbottle", label: "Ink bottle and quill", make: makeInkBottle, get tris() { return surveyTris(surveyNames("inkbottle")); }, acts: [], budget: 150,
+    note: "A faceted dark-violet glass ink bottle with a brass neck ring and a cream feather quill standing in it." },
+  { key: "inkblot", label: "Ink blot", make: makeInkBlot, get tris() { return surveyTris(surveyNames("inkblot")); }, acts: [], budget: 60,
+    note: "A flat, glossy dark-violet ink puddle with a rounded rim and three loose droplets, lying on the ground." },
+  { key: "mapboard", label: "Map board", make: makeMapBoard, get tris() { return surveyTris(surveyNames("mapboard")); }, acts: [], budget: 250,
+    note: "A plank board on two brass-capped posts lashed with teal rope, standing on stone feet, with a parchment map pinned to it." },
+  { key: "spyglass", label: "Surveyor's spyglass", make: makeSpyglass, get tris() { return surveyTris(surveyNames("spyglass")); }, acts: ["extend", "retract"], budget: 500,
+    note: "Pip's brass spyglass with a blue lens, teal stitched wrap and a star on the eyepiece; the draw tubes slide out and back." },
+  { key: "conchhorn", label: "Conch horn", make: makeConchHorn, get tris() { return surveyTris(surveyNames("conchhorn")); }, acts: ["blow"], budget: 500,
+    note: "Pip's pink striped conch horn with a brass mouthpiece and a teal rope loop; blowing it makes the shell swell and shake." },
+  { key: "windlens", label: "Wind Lens", make: makeWindLens, get tris() { return surveyTris(surveyNames("windlens")); }, acts: [], budget: 500,
+    note: "A round gold-rimmed lens with a ring loop on top and crystal-feathered wings; the wind curls in the glass glow and drift slowly round." },
+  { key: "quill", label: "Inkwell Quill", make: makeInkwellQuill, get tris() { return surveyTris(surveyNames("quill")); }, acts: [], budget: 400,
+    note: "A cream crystal-cut feather quill with a gold-and-teal collar; the gold nib's point and the little drop under it glow with a slow pulse." }
+];
+/* <</EPIC survey>> */
+/* <<EPIC homestead>> */
+/* ======================= HOMESTEAD: Pip's homestead: the map cottage, farm props, the drawbridge and Aunt Vellum
+   Every model here was fitted to Christopher's reference art (the H2 cottage sheet, the K3 farm kit and the C4 Aunt Vellum sheet), sculpted dense (14,269,062 triangles for the group),
+   painted from the art and baked onto these faceted game shapes and ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (255 = none, 55 = full), raised by each material's uGlow.
+   Built one model at a time (models/homestead/<model>/), then packed together by tools/epic/pack.py.
+   Needs: THREE, window.__TEX (keys homestead_atlas, homestead_mesh, homestead_rig), tex(key). Everything faces +z, base at y = 0, 1 unit = 1 m.
+   Pieces are named '<model>.<piece>'. Each make<Thing>() returns a THREE.Group with
+   userData = { tris, pieces, parts, anim(root, t, moving, dt), play(name), setFlash(v), setFade(v), floor? }.
+   userData.pose (set by the proof scripts) freezes a frame: { t, still, act, at, ... }.
+   makeMapCottage(): round house 7 m across (wall radius 3.5, centred on the origin), 11.6 x 9.2 m with the rack and laundry post, 7.4 m to the chimney top; pieces body, door (hinge, opens outward), glass (additive window pane), plants (double-sided, sway); one-shots open, close; no floor
+   makeScarecrow(): 2.5 m scarecrow on a post, facing +z, pointing arm along +x; parts body (still, straw sways) and arm (pivot at the left shoulder; userData.setPoint(yaw) / pointAt(x, z) aim it); no floor; no one-shots
+   makeStoneWell(): 2.0 m tall stone well (ring 1.36 m across, centred on the origin, windlass along x); parts body (still; leaves and the rope end sway), roller (drum + axle on a pivot on the axle), rope (scales from its top), bucket (moves down); userData.shaft = { r 0.36, y 0.62 } (hollow, dark down to -1.09); setBucket(0..1) lowers the bucket (1 = 0.95 m down); one-shot crank (lowers then raises it, about 3.6 s); no floor
+   makeLaundryLine(): 4.1 m long, 2.8 m tall, line along x, facing +z; parts frame (still, grass sways) and shirt / red / white (each on a pivot at its pegs, swing + flutter); userData.setWind(0..2); no floor; no one-shots
+   makeTurnipPatch(): 2.0 x 2.0 m bed, 0.83 m to the leaf tips, centred, facing +z; parts bed (still) and leaves (sway); userData.setWind(0..2), userData.turnips (feet); no floor; no one-shots
+   makeHaystack(): 2.0 m tall, 2.8 m across the stack (3.0 m with the loose straw), centred on the origin; one still piece (stack); no floor; no one-shots
+   makeWheelbarrow(): 1.5 m long, 0.52 m wide, 0.49 m tall, wheel at +z; pieces body (still) and wheel (pivot at the hub, turns about x: userData.setRoll(angle), userData.radius = 0.201 m); no floor; no one-shots
+   makeDrawbridge(): 9.2 m wide, 3.7 m tall towers, 7.4 m deep with the deck down (deck 3.6 x 5.6 m); parts base (towers, banners, plants: still, sway), deck (hinge pivot: userData.setDeck(0..1), 0 = up 28 deg as drawn, 1 = down) and chain (28 instanced links); floor = the deck top when fully down; one-shots lower / raise (2.5 s)
+   makeAuntVellum(): barn owl NPC, 3.0 m to the head top; parts body, head (+ glasses), shawl, wingL (holds the scroll), wingR, legL, legR, bag, scroll; no floor; walk = waddle; one-shots talk, nod, give
+======================= */
+let HOMESTEAD_ATLAS = null, HOMESTEAD_P = null, HOMESTEAD_RIG = null;
+function homesteadInit() {
+  if (HOMESTEAD_P) return;
+  HOMESTEAD_ATLAS = tex('homestead_atlas', 1); HOMESTEAD_ATLAS.wrapS = HOMESTEAD_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  HOMESTEAD_RIG = JSON.parse(window.__TEX.homestead_rig); HOMESTEAD_P = homesteadReadMesh();
+}
+function homesteadRig(model) { homesteadInit(); return HOMESTEAD_RIG.models[model]; }
+function homesteadReadMesh() {
+  const T = window.__TEX, s = atob(T.homestead_mesh.slice(T.homestead_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), Q = HOMESTEAD_RIG.posq, out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    const ln = dv.getUint16(o, true); o += 2; let name = ''; for (let i = 0; i < ln; i++) name += String.fromCharCode(a[o + i]); o += ln;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), fl = a[o + 8], fx = fl & 1, sw = fl & 2; o += 9;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (fx) { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // per-vertex brightness (additive light pieces)
+    const g = new THREE.BufferGeometry();
+    if (sw) { const w = new Float32Array(nv); for (let i = 0; i < nv; i++) w[i] = a[o + i] / 255; o += nv; g.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }   // sway weight (tips 1, roots 0)
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets the viewer's "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos, fx: !!fx };
+  }
+  return out;
+}
+const homesteadTris = names => { homesteadInit(); return names.reduce((s, n) => s + HOMESTEAD_P[n].tris, 0); };
+const homesteadNames = model => { homesteadInit(); return Object.keys(HOMESTEAD_P).filter(n => n.startsWith(model + '.')); };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha.
+// opt.sway (metres): wind sway for pieces stored with a per-vertex sway weight (plants, cloth, ropes, like the trees);
+// drive it with mat.userData.u.uTime.value = <group>T(root, t) in anim(); uSway scales it (0 = still).
+function makeHomesteadMat(opt = {}) {
+  homesteadInit();
+  const m = new THREE.MeshLambertMaterial({ map: HOMESTEAD_ATLAS, flatShading: true, side: opt.side ?? THREE.FrontSide });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) },
+    uTime: { value: 0 }, uSway: { value: opt.sway ?? 0 }, uSwayF: { value: opt.swayFreq ?? 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (opt.sway !== undefined) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway, uSwayF;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = modelMatrix * vec4(0., 0., 0., 1.); float ph = wo.x * .37 + wo.z * .53 + position.y * .4, k = sway * uSway, tt = uTime * uSwayF;
+  transformed.x += k * (sin(tt * 1.15 + ph) + .33 * sin(tt * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .64 * sin(tt * .93 + ph * .8 + 2.);
+  transformed.y -= k * .15 * (1. + sin(tt * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'homesteadBake' + (opt.side === THREE.DoubleSide ? '2' : '') + (opt.sway !== undefined ? 's' : '');
+  return m;
+}
+// additive light (flames, glints, water sheets): colour = atlas texel x per-vertex brightness x uAmt
+function makeHomesteadFxMat(amt = 1) {
+  homesteadInit();
+  const m = new THREE.MeshBasicMaterial({ map: HOMESTEAD_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'homesteadFx';
+  return m;
+}
+// a mesh for one baked piece ('<model>.<piece>'); the geometry is shared, so clone it first if you will edit its vertices
+function homesteadMesh(name, mat) { homesteadInit(); const p = HOMESTEAD_P[name]; if (!p) throw new Error('homestead: no piece ' + name); return new THREE.Mesh(p.geo, mat); }
+// a pivot group at a rig point, holding one piece re-centred on that point (so rotating the group turns the piece about the pivot)
+function homesteadPivot(name, mat, at) {
+  const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); const m = homesteadMesh(name, mat); m.position.set(-at[0], -at[1], -at[2]); g.add(m); g.userData.mesh = m; return g;
+}
+function homesteadCommon(root, mats, fx = []) {
+  Object.assign(root.userData, {
+    setFade: v => { for (const m of mats.concat(fx)) m.userData.u.uFade.value = v; },
+    setFlash: v => { for (const m of mats) m.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } });
+}
+// one-shots: play(name) calls homesteadStart(root, name); anim() calls homesteadAct(root, dt, { name: seconds, ... }) which returns
+// { name, at } (seconds since the one-shot started) or null when idle. A frozen pose { act, at } overrides it for the proof frames.
+function homesteadStart(root, name) { root.userData.act = name; root.userData.actT = 0; }
+function homesteadAct(root, dt, len) {
+  const u = root.userData, Q = u.pose;
+  if (Q) return Q.act ? { name: Q.act, at: Q.at ?? 0 } : null;
+  if (!u.act) return null;
+  u.actT = (u.actT || 0) + (dt || 0);
+  if (u.actT >= (len[u.act] ?? 1)) { u.act = null; u.actT = 0; return null; }
+  return { name: u.act, at: u.actT };
+}
+// the clock a model should use: the frozen pose time if any, else the scene time
+const homesteadT = (root, t) => { const Q = root.userData.pose; return Q && Q.t !== undefined ? Q.t : t; };
+
+/* ---------------- Pip's map cottage ---------------- */
+// Pip's map cottage (H2 sheet). makeMapCottage() -> THREE.Group; base y = 0, faces +z (the round teal door and the big map window),
+// the round stone house centred on the origin (wall radius 3.5 m), 1 unit = 1 m; the scroll rack stands front-left, the laundry post
+// on the +x side, the leaning chimney at the back right.
+// Pieces: body (walls, thatch, chimney, arches, the room with the map table behind the window, lanterns, rack, post, rope, rocks),
+// door (hinged on its left edge, opens outward: play('open') / play('close'), it stays open or shut), glass (the big window's pane:
+// a faint warm additive glow, the map table shows through it), plants (ferns, hibiscus, ivy and
+// the teal cloth: double-sided, they sway in the wind). The thatch tufts and the rope sway lightly too. The lantern glass and the lamp
+// inside glow fully, the room seen through the big window glows warm (atlas alpha), with a gentle lamp flicker.
+// userData.pose (proof frames): { t, still, act, at, door (0 shut .. 1 open) }.
+const homesteadCottageActs = { open: .9, close: .9 };
+const homesteadCottageEase = s => { s = Math.min(1, Math.max(0, s)); return s * s * (3 - 2 * s); };
+function makeMapCottage() {
+  homesteadInit();
+  const R = homesteadRig('cottage'), root = new THREE.Group();
+  const mat = makeHomesteadMat({ glow: .6, tint: [.45, .25, .02], sway: .08 });
+  const dmat = makeHomesteadMat({ glow: .6, tint: [.45, .25, .02] });
+  const pmat = makeHomesteadMat({ side: THREE.DoubleSide, sway: .1 });
+  root.add(homesteadMesh('cottage.body', mat));
+  root.add(homesteadMesh('cottage.plants', pmat));
+  const gmat = makeHomesteadFxMat(1); const glass = homesteadMesh('cottage.glass', gmat); glass.renderOrder = 2; root.add(glass);
+  const door = homesteadPivot('cottage.door', dmat, R.door); root.add(door);
+  const names = homesteadNames('cottage');
+  root.userData = {
+    tris: homesteadTris(names), pieces: names.length, parts: { door }, mat, dmat, pmat, gmat,
+    door: 0, doorFrom: 0, doorTo: 0,
+    anim: homesteadCottageAnim,
+    play(name) {
+      const u = root.userData; if (!homesteadCottageActs[name]) return;
+      u.doorFrom = u.door; u.doorTo = name === 'open' ? 1 : 0; homesteadStart(root, name);
+    }
+  };
+  homesteadCommon(root, [mat, dmat, pmat], [gmat]);
+  homesteadCottageAnim(root, 0, false, 0);
+  return root;
+}
+function homesteadCottageAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = homesteadT(root, t), still = !!(Q && Q.still), R = homesteadRig('cottage');
+  // wind: ferns, flowers, ivy, cloth (plants) and the thatch tufts and rope (body) sway; a frozen still frame stops them
+  const wt = still ? 0 : tt; u.mat.userData.u.uTime.value = wt; u.pmat.userData.u.uTime.value = wt;
+  u.mat.userData.u.uSway.value = still ? 0 : .08; u.pmat.userData.u.uSway.value = still ? 0 : .1;
+  // door: one-shots ease it open (outward) or shut; it keeps its last state
+  const A = homesteadAct(root, dt, homesteadCottageActs);
+  if (A) {
+    const s = homesteadCottageEase(A.at / homesteadCottageActs[A.name]);
+    const from = Q ? (A.name === 'open' ? 0 : 1) : u.doorFrom, to = A.name === 'open' ? 1 : 0;
+    u.door = from + (to - from) * s;
+  } else if (Q && Q.door !== undefined) u.door = Q.door;
+  else if (!Q) u.door = u.doorTo;
+  u.parts.door.rotation.y = u.door * R.doorOpen;
+  // lamp-light flicker of the lanterns and the lit room
+  const g = still ? .6 : .56 + .05 * Math.sin(tt * 1.7) + .03 * Math.sin(tt * 5.3 + 2);
+  u.mat.userData.u.uGlow.value = g; u.dmat.userData.u.uGlow.value = g; u.gmat.userData.u.uAmt.value = g / .6;
+}
+
+/* ---------------- Scarecrow ---------------- */
+// Scarecrow (K3 farm kit, top row first): a wooden post with a rope at the waist and a straw skirt, a tattered cream shirt with teal
+// hems, a burlap ball head with a stitched smile, a red neckerchief, a tilted straw hat with a teal band and a little feather, a straw
+// tuft for its right hand and a leather glove pointing out along +x on its left arm. About 2.5 m tall, facing +z.
+// Pieces: body (still; the straw skirt, the straw hand and the hat fringe sway in the wind) and arm (sleeve + cuff + glove, on a pivot
+// at the left shoulder, homesteadRig('scarecrow').pivot).
+// userData.setPoint(yaw): turns the pointing arm about the shoulder (radians about +y; 0 = as drawn, out along +x; negative swings the
+// finger toward the front (+z), positive toward the back; kept within -1.4 .. 1.2). userData.pointAt(x, z): the same, aimed at a point
+// in the scarecrow's own frame. The arm eases to its new aim (about half a second). No one-shots, no floor.
+// Frozen frames: userData.pose = { t, still, point } (point = yaw, optional).
+function makeScarecrow() {
+  homesteadInit();
+  const R = homesteadRig('scarecrow');
+  const mat = makeHomesteadMat({ lit: .3, sway: .05, swayFreq: 1.3 }), amat = makeHomesteadMat({ lit: .3 });
+  const root = new THREE.Group(), body = homesteadMesh('scarecrow.body', mat), arm = homesteadPivot('scarecrow.arm', amat, R.pivot);
+  root.add(body, arm);
+  const names = homesteadNames('scarecrow');
+  const clamp = a => Math.max(-1.4, Math.min(1.2, a));
+  root.userData = {
+    parts: { body, arm }, mat, amat, tris: homesteadTris(names), pieces: names.length, size: R.height,
+    aim: 0, aimNow: 0,
+    setPoint(yaw) { root.userData.aim = clamp(+yaw || 0); },
+    pointAt(x, z) { root.userData.aim = clamp(Math.atan2(-(z - R.pivot[2]), x - R.pivot[0])); },
+    anim: homesteadScarecrowAnim, play() {}
+  };
+  homesteadCommon(root, [mat, amat]);
+  homesteadScarecrowAnim(root, 0, false, 0);
+  return root;
+}
+function homesteadScarecrowAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = homesteadT(root, t), sw = still ? 0 : 1;
+  if (Q && Q.point !== undefined) u.aimNow = Q.point;
+  else if (Q) u.aimNow = u.aim;
+  else u.aimNow += (u.aim - u.aimNow) * Math.min(1, (dt || 0) * 6);
+  // the arm: its aim, plus a slow creak in the wind (a little droop and swing about the shoulder)
+  u.parts.arm.rotation.set(Math.sin(tt * .8) * .03 * sw, u.aimNow + Math.sin(tt * .55 + 1) * .03 * sw, Math.sin(tt * 1.1) * .025 * sw);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = .05 * sw;
+}
+
+/* ---------------- Stone well ---------------- */
+// Stone well (K3 farm kit, top row, second): a round ring of stones (open shaft, dark inside), two square posts on the rim with tie
+// beams and knee braces, a two-slope tiled roof, a rope windlass between the posts (rope-wound drum, axle with a thick left stub), the
+// rope down to a staved bucket with two iron hoops and an iron bail, two leafy bushes at the foot and a rope end hanging off the right.
+// makeStoneWell() -> THREE.Group; base y = 0, faces +z, the shaft's axis on x = z = 0, windlass along x, 1 unit = 1 m (2 m tall).
+// Pieces: body (still; the leaves and the hanging rope end sway), roller (on a pivot on its axle, homesteadRig('well').axle, turns
+// about x), rope (on a pivot at its top, stretches down), bucket (moves straight down and up).
+// userData.shaft = { r, y }: the open shaft's inside radius and rim top (Pip can jump down it; it is dark down to rig.shaft.bottom).
+// userData.setBucket(0..1) lowers the bucket (1 = rig.drop metres down, the drum turning to match); play('crank') lowers it into the
+// shaft and winds it back up over 3.6 s. Frozen frames: userData.pose = { t, still, act, at, bucket }. No floor.
+const homesteadWellActs = { crank: 3.6 };
+function makeStoneWell() {
+  homesteadInit();
+  const R = homesteadRig('well'), root = new THREE.Group();
+  const mat = makeHomesteadMat({ lit: .3, sway: .03, swayFreq: 1.1 }), pmat = makeHomesteadMat({ lit: .3 });
+  const body = homesteadMesh('well.body', mat), roller = homesteadPivot('well.roller', pmat, R.axle);
+  const rope = homesteadPivot('well.rope', pmat, R.ropeTop), bucket = homesteadMesh('well.bucket', pmat);
+  root.add(body, roller, rope, bucket);
+  const names = homesteadNames('well');
+  const u = root.userData = {
+    tris: homesteadTris(names), pieces: names.length, parts: { body, roller, rope, bucket }, mat, pmat,
+    shaft: { r: R.shaft.r, y: R.shaft.y }, bucket: 0,
+    setBucket(v) { u.bucket = Math.max(0, Math.min(1, v)); u.act = null; homesteadWellApply(root, u.bucket); },
+    anim: homesteadWellAnim,
+    play(name) { if (homesteadWellActs[name]) homesteadStart(root, name); }
+  };
+  homesteadCommon(root, [mat, pmat]);
+  homesteadWellAnim(root, 0, false, 0);
+  return root;
+}
+function homesteadWellApply(root, b) {
+  const u = root.userData, R = homesteadRig('well'), d = b * R.drop;
+  u.parts.bucket.position.y = -d;
+  u.parts.rope.scale.y = (R.ropeLen + d) / R.ropeLen;
+  u.parts.roller.rotation.x = d / R.drumR;          // the drum's front turns down as the rope pays out
+}
+function homesteadWellAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = homesteadT(root, t), still = !!(Q && Q.still);
+  const A = homesteadAct(root, dt, homesteadWellActs);
+  let b = u.bucket;
+  if (A) {      // crank: down over 1.6 s, a short pause at the bottom, back up over 1.6 s
+    const s = A.at < 1.6 ? A.at / 1.6 : A.at < 2 ? 1 : Math.max(0, 1 - (A.at - 2) / 1.6);
+    b = s * s * (3 - 2 * s);
+  } else if (Q && Q.bucket !== undefined) b = Q.bucket;
+  homesteadWellApply(root, b);
+  u.mat.userData.u.uTime.value = still ? 0 : tt; u.mat.userData.u.uSway.value = still ? 0 : .03;
+}
+
+/* ---------------- Laundry line ---------------- */
+// Laundry line (K3 farm kit, top row third): two square wooden posts with wider caps, leaning a little outward, standing in faceted
+// stones with grass tufts; a sagging rope tied round each post under the cap (frayed ends poking out), six wooden pegs on it, and three
+// cloths: a cream shirt with teal trim, a red cloth with two cream stripes and a plain white cloth. About 4 m end to end and 2.8 m tall,
+// the line along x, facing +z.
+// Pieces: frame (still; the grass tips sway a little) and one piece per cloth ('shirt', 'red', 'white'), each hung on a pivot at its
+// pegs (homesteadRig('laundry').pivots): the cloths swing about the rope and flutter (sway 0 at the pegs, full at the hems).
+// userData.setWind(k): wind strength (0 = calm, 1 = as drawn, up to 2 = gusty). No one-shots, no floor.
+// Frozen frames: userData.pose = { t, still }.
+function makeLaundryLine() {
+  homesteadInit();
+  const R = homesteadRig('laundry');
+  const mat = makeHomesteadMat({ lit: .3, sway: .03, swayFreq: 1.2 });
+  const cmat = makeHomesteadMat({ lit: .3, sway: .07, swayFreq: 1.5, side: THREE.DoubleSide });
+  const root = new THREE.Group(), frame = homesteadMesh('laundry.frame', mat);
+  const cloths = ['shirt', 'red', 'white'].map(n => homesteadPivot('laundry.' + n, cmat, R.pivots[n]));
+  root.add(frame, ...cloths);
+  const names = homesteadNames('laundry');
+  root.userData = {
+    parts: { frame, shirt: cloths[0], red: cloths[1], white: cloths[2] }, mat, cmat, cloths, tris: homesteadTris(names), pieces: names.length,
+    size: R.length, wind: 1,
+    setWind(k) { root.userData.wind = Math.max(0, Math.min(2, +k || 0)); },
+    anim: homesteadLaundryAnim, play() {}
+  };
+  homesteadCommon(root, [mat, cmat]);
+  homesteadLaundryAnim(root, 0, false, 0);
+  return root;
+}
+function homesteadLaundryAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = homesteadT(root, t), w = Q && Q.still ? 0 : u.wind;
+  // each cloth swings about the rope (hem out to the back and front) with its own phase, and twists a touch
+  u.cloths.forEach((c, i) => {
+    const p = i * 2.1;
+    c.rotation.x = w * (.10 * Math.sin(tt * 1.3 + p) + .04 * Math.sin(tt * 2.9 + p * 1.7)) - .04 * w;
+    c.rotation.z = w * .025 * Math.sin(tt * .9 + p + 1);
+  });
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = .03 * w;
+  u.cmat.userData.u.uTime.value = tt; u.cmat.userData.u.uSway.value = .07 * w;
+}
+
+/* ---------------- Turnip patch ---------------- */
+// Turnip patch (K3 farm kit, top row fourth): a 2 x 2 m bed with a stone border about 0.22 m high, dark soil a little below the
+// border top, and six pink-and-cream turnips in two rows of three, each with five leaves. Centred on the origin, facing +z.
+// Pieces: bed (border, soil, turnips; still) and leaves (drawn from both sides; they sway lightly in the wind, more at the tips).
+// userData.size = [w, h, d] (metres), userData.turnips = [[x, y, z], ...] (each turnip's foot on the soil: front row, back row).
+// userData.setWind(k): 0 = calm, 1 = as drawn, up to 2 = gusty. No one-shots, no floor. Frozen frames: userData.pose = { t, still }.
+// opts: { mat, lmat } share materials between many patches.
+function makeTurnipPatch(opts = {}) {
+  homesteadInit();
+  const R = homesteadRig('turnips');
+  const mat = opts.mat || makeHomesteadMat({ lit: .3 });
+  const lmat = opts.lmat || makeHomesteadMat({ lit: .3, sway: .025, swayFreq: 1.4, side: THREE.DoubleSide });
+  const root = new THREE.Group(), bed = homesteadMesh('turnips.bed', mat), leaves = homesteadMesh('turnips.leaves', lmat);
+  root.add(bed, leaves);
+  const names = homesteadNames('turnips');
+  root.userData = {
+    parts: { bed, leaves }, mat, lmat, tris: homesteadTris(names), pieces: names.length, size: R.size, turnips: R.turnips, wind: 1,
+    setWind(k) { root.userData.wind = Math.max(0, Math.min(2, +k || 0)); },
+    anim: homesteadTurnipPatchAnim, play() {}
+  };
+  homesteadCommon(root, [mat, lmat]);
+  homesteadTurnipPatchAnim(root, 0, false, 0);
+  return root;
+}
+function homesteadTurnipPatchAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = homesteadT(root, t), w = Q && Q.still ? 0 : u.wind;
+  u.mat.userData.u.uTime.value = tt;
+  u.lmat.userData.u.uTime.value = tt; u.lmat.userData.u.uSway.value = .025 * w;
+}
+
+/* ---------------- Haystack ---------------- */
+// Haystack (K3 farm kit, middle row left): a round straw stack shingled in two layers of pointed straw bundles, tied round its neck
+// with a rope band, a spiky straw crown above the rope and three loose straw clumps at its foot.
+// makeHaystack() -> THREE.Group; base y = 0, faces +z, the stack's axis on x = z = 0, 1 unit = 1 m (2.0 m tall, about 2.8 m across).
+// One still piece ('stack'). No floor (the top is a spiky crown), no one-shots. Frozen frames: userData.pose = { t, still }.
+function makeHaystack() {
+  homesteadInit();
+  const R = homesteadRig('haystack');
+  const mat = makeHomesteadMat({ lit: .3 });
+  const root = new THREE.Group(), stack = homesteadMesh('haystack.stack', mat);
+  root.add(stack);
+  const names = homesteadNames('haystack');
+  root.userData = {
+    parts: { stack }, mat, tris: homesteadTris(names), pieces: names.length, size: R.height, radius: R.radius,
+    anim: homesteadHaystackAnim, play() {}
+  };
+  homesteadCommon(root, [mat]);
+  homesteadHaystackAnim(root, 0, false, 0);
+  return root;
+}
+function homesteadHaystackAnim(root, t, moving, dt) {
+  root.userData.mat.userData.u.uTime.value = homesteadT(root, t);
+}
+
+/* ---------------- Wheelbarrow ---------------- */
+// Wheelbarrow (K3 farm kit, middle row right): a flared plank tray with a thick bolted top rim on two straight rails, a handle on
+// the back end of each rail with an iron band, two raked legs with a low brace and a back strut each, and a spoked wheel (iron tyre
+// on a wooden rim, six spokes, iron hub) on its axle between the rails' front ends.
+// makeWheelbarrow() -> THREE.Group; base y = 0, wheel at the front (+z), handles at the back (-z), footprint centred, 1 unit = 1 m
+// (1.5 m long). Pieces: body (still) and wheel (on a pivot at the hub, homesteadRig('wheelbarrow').hub, turning about the x axle).
+// userData.setRoll(angle) sets the wheel's turn in radians (positive = rolling forward, +z); userData.radius is the tyre radius, so a
+// level moving the barrow d metres forward calls setRoll(roll + d / radius). Frozen frames: userData.pose = { t, still, roll }.
+// No floor, no one-shots.
+function makeWheelbarrow() {
+  homesteadInit();
+  const R = homesteadRig('wheelbarrow');
+  const mat = makeHomesteadMat({ lit: .3 });
+  const root = new THREE.Group(), body = homesteadMesh('wheelbarrow.body', mat), wheel = homesteadPivot('wheelbarrow.wheel', mat, R.hub);
+  root.add(body, wheel);
+  const names = homesteadNames('wheelbarrow');
+  const u = root.userData = {
+    parts: { body, wheel }, mat, tris: homesteadTris(names), pieces: names.length, size: R.length, radius: R.radius, hub: R.hub, roll: 0,
+    setRoll(a) { u.roll = a; wheel.rotation.x = a; },
+    anim: homesteadWheelbarrowAnim, play() {}
+  };
+  homesteadCommon(root, [mat]);
+  homesteadWheelbarrowAnim(root, 0, false, 0);
+  return root;
+}
+function homesteadWheelbarrowAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose;
+  u.parts.wheel.rotation.x = Q && Q.roll !== undefined ? Q.roll : u.roll;
+  u.mat.userData.u.uTime.value = homesteadT(root, t);
+}
+
+/* ---------------- Drawbridge ---------------- */
+// Drawbridge (K3 farm kit, bottom row: raised on the left, lowered on the right): two square stone towers with wider caps and a raised
+// top block, a low stone step in front of each, a wooden plate with an iron ring near each tower's inner edge, a wooden rod with an
+// orange swallowtail banner near each outer edge, a leafy bush with a pink flower at the left foot and grass tufts; a plank deck
+// between them, its underside a framed panel with two diagonal braces and iron caps on the tip, hinged at the towers' front.
+// Pieces: base (still; the banner tails and leaves sway a little), deck (on a pivot at its hinge, homesteadRig('drawbridge').hinge,
+// stored lowered) and link (ONE flat open chain link; an InstancedMesh puts rig.nlinks copies on each chain, every other one turned,
+// along the straight line from the deck's tip corner to the tower's ring; links that would pass the ring are hidden, as if the chain
+// were wound into the tower).
+// userData.setDeck(k): 0 = up (the raised drawing's angle, rig.up radians), 1 = down (flat on the ground). play('lower') / play('raise')
+// swing it over 2.5 s (lower ends with a small bump as it lands). userData.floor = { y, w, d, x, z } while the deck is fully down
+// (null otherwise). Frozen frames: userData.pose = { t, still, act, at, deck }.
+const HOMESTEAD_DRAWBRIDGE_ACTS = { lower: 2.5, raise: 2.5 };
+function makeDrawbridge() {
+  homesteadInit();
+  const R = homesteadRig('drawbridge');
+  const mat = makeHomesteadMat({ lit: .3, sway: .04, swayFreq: 1.1 }), dmat = makeHomesteadMat({ lit: .3 }), cmat = makeHomesteadMat({ lit: .3, side: THREE.DoubleSide });
+  const root = new THREE.Group(), base = homesteadMesh('drawbridge.base', mat), deck = homesteadPivot('drawbridge.deck', dmat, R.hinge);
+  const lm = homesteadMesh('drawbridge.link', cmat), chain = new THREE.InstancedMesh(lm.geometry, cmat, 2 * R.nlinks);
+  chain.frustumCulled = false; chain.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  root.add(base, deck, chain);
+  const names = homesteadNames('drawbridge');
+  const u = root.userData = {
+    parts: { base, deck, chain }, mat, dmat, cmat, pieces: names.length, deck: 1, hinge: R.hinge, upAng: R.up, floor: null,
+    tris: homesteadTris(['drawbridge.base', 'drawbridge.deck']) + homesteadTris(['drawbridge.link']) * 2 * R.nlinks,
+    setDeck(k) { u.deck = Math.max(0, Math.min(1, k)); u.target = null; u.act = null; homesteadDrawbridgeApply(root, u.deck); },
+    anim: homesteadDrawbridgeAnim,
+    play(name) { if (!HOMESTEAD_DRAWBRIDGE_ACTS[name]) return; u.from = u.deck; u.target = name === 'lower' ? 1 : 0; homesteadStart(root, name); }
+  };
+  homesteadCommon(root, [mat, dmat, cmat]);
+  homesteadDrawbridgeAnim(root, 0, false, 0);
+  return root;
+}
+const homesteadDrawbridgeM = new THREE.Matrix4(), homesteadDrawbridgeV = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3());
+function homesteadDrawbridgeApply(root, k) {
+  const u = root.userData, R = homesteadRig('drawbridge'), a = R.up * (1 - k), h = R.hinge, c = Math.cos(a), s = Math.sin(a);
+  u.parts.deck.rotation.x = -a;                                                 // + angle lifts the tip about the hinge
+  u.floor = k > .999 ? { y: R.floor.y, w: R.floor.w, d: R.floor.d, x: R.floor.x, z: R.floor.z } : null;
+  const L = R.link, pitch = R.pitch, M = homesteadDrawbridgeM, [A, B, d, e1, e2, f1] = homesteadDrawbridgeV, f2 = new THREE.Vector3(), cen = new THREE.Vector3();
+  let i = 0;
+  for (const [ring, tip] of [[R.ringL, R.tipL], [R.ringR, R.tipR]]) {
+    const ty = tip[1] - h[1], tz = tip[2] - h[2];
+    B.set(tip[0], h[1] + ty * c + tz * s, h[2] - ty * s + tz * c); A.set(ring[0], ring[1], ring[2]);
+    d.subVectors(A, B); const dist = d.length(); d.multiplyScalar(1 / dist);
+    e1.crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(); e2.crossVectors(e1, d);
+    for (let j = 0; j < R.nlinks; j++, i++) {
+      const at = L.ll / 2 + j * pitch;
+      if (at - L.ll / 2 > dist) { M.makeScale(0, 0, 0); u.parts.chain.setMatrixAt(i, M); continue; }   // wound into the tower
+      const tw = j % 2 ? L.TW : 0, ct = Math.cos(tw), st = Math.sin(tw);
+      f1.copy(e2).multiplyScalar(ct).addScaledVector(e1, st); f2.copy(e2).multiplyScalar(-st).addScaledVector(e1, ct);
+      M.makeBasis(f1, d, f2); cen.copy(B).addScaledVector(d, at); M.setPosition(cen); u.parts.chain.setMatrixAt(i, M);
+    }
+  }
+  u.parts.chain.instanceMatrix.needsUpdate = true;
+}
+function homesteadDrawbridgeAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = homesteadT(root, t), sw = Q && Q.still ? 0 : 1;
+  const A = homesteadAct(root, dt, HOMESTEAD_DRAWBRIDGE_ACTS);
+  let k = u.deck;
+  if (A) {
+    const x = Math.min(1, A.at / HOMESTEAD_DRAWBRIDGE_ACTS[A.name]);
+    if (A.name === 'lower') {                         // eases off the stops, falls a little faster at the end, then a small bump as it lands
+      const from = Q ? (Q.deck ?? 0) : (u.from ?? 0), e = Math.min(1, x / .85), f = e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
+      k = from + (1 - from) * Math.pow(f, 1.15) - (x > .85 ? .035 * Math.sin((x - .85) / .15 * Math.PI) : 0);
+    } else {                                          // chains haul it up steadily, easing in and out
+      const from = Q ? (Q.deck ?? 1) : (u.from ?? 1), f = x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      k = from * (1 - f);
+    }
+  } else if (Q && Q.deck !== undefined) k = Q.deck;
+  else if (u.target !== null && u.target !== undefined) { k = u.target; u.target = null; }   // a one-shot just ended: settle on its end
+  if (!Q) u.deck = Math.max(0, Math.min(1, k));
+  homesteadDrawbridgeApply(root, Math.max(0, Math.min(1, k)));
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = .04 * sw;
+}
+
+/* ---------------- Aunt Vellum, barn owl mapmaker ---------------- */
+// Aunt Vellum, the barn owl mapmaker (NPC). Pieces: body (round owl body, tail feathers, satchel strap), head (beak, gold glasses),
+// shawl (teal cape + fringe + gold brooch; double-sided cloth), wingl (her left wing: the scroll is tucked under it), wingr, legl / legr
+// (feathered legs + boots + gold studs), bag (satchel + stud), scroll (rolled sheet + red cord: the 'give' one-shot lifts it out and holds
+// it out). Pivots come from homesteadRig('vellum').pivots.
+// Moves: idle (breathing, slow head turn, the shawl and bag drift), walk (moving = true: a side-to-side owl waddle, wings flare a little,
+// the shawl and bag swing), one-shots play('talk' | 'nod' | 'give'). Frozen frames: userData.pose = { t, still, act, at, moving }.
+const HOMESTEAD_VELLUM_ACTS = { talk: 2.6, nod: 1.0, give: 3.2 };
+const homesteadVellumE = s => { s = Math.min(1, Math.max(0, s)); return s * s * (3 - 2 * s); };
+// envelope: 0 -> 1 over `a` seconds, holds, 1 -> 0 over the last `b` seconds of `len`
+const homesteadVellumEnv = (at, len, a, b) => homesteadVellumE(at / a) * homesteadVellumE((len - at) / b);
+function makeAuntVellum() {
+  homesteadInit();
+  const R = homesteadRig('vellum'), PV = R.pivots, mat = makeHomesteadMat({ lit: .3 }), cloth = makeHomesteadMat({ lit: .3, side: THREE.DoubleSide });
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const piv = (piece, key, parent, m = mat) => {
+    const g = homesteadPivot('vellum.' + piece, m, PV[key]);
+    if (parent) { const p = PV[parent.userData.key]; g.position.set(PV[key][0] - p[0], PV[key][1] - p[1], PV[key][2] - p[2]); }
+    g.userData.key = key; g.userData.rest = g.position.clone(); (parent || rig).add(g); return g;
+  };
+  const body = piv('body', 'body'), legL = piv('legl', 'legL'), legR = piv('legr', 'legR');
+  const head = piv('head', 'head', body), shawl = piv('shawl', 'shawl', body, cloth);
+  const wingL = piv('wingl', 'wingL', body), wingR = piv('wingr', 'wingR', body);
+  const bag = piv('bag', 'bag', body), scroll = piv('scroll', 'scroll', body);
+  const parts = { body, head, shawl, wingL, wingR, legL, legR, bag, scroll };
+  const names = homesteadNames('vellum');
+  root.userData = {
+    parts, rig, mat, tris: homesteadTris(names), pieces: names.length,
+    blend: 0, walkT: 0, swing: 0, swingV: 0,
+    anim: homesteadVellumAnim, play(name) { if (HOMESTEAD_VELLUM_ACTS[name]) homesteadStart(root, name); }
+  };
+  homesteadCommon(root, [mat, cloth]);
+  homesteadVellumAnim(root, 0, false, 0);
+  return root;
+}
+function homesteadVellumAnim(root, t, moving, dt) {
+  const u = root.userData, P = u.parts, Q = u.pose, still = !!(Q && Q.still), tt = homesteadT(root, t);
+  if (Q) moving = !!Q.moving;
+  const k = Q ? (moving ? 1 : 0) : (u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, (dt || 0) * 6))), id = 1 - k;
+  if (Q) u.walkT = tt * 6.0; else u.walkT += (dt || 0) * 6.0 * k;          // about one short step every 0.52 s
+  const w = u.walkT, s = Math.sin(w), c = Math.cos(w), br = still ? 0 : Math.sin(tt * 1.6), sw = still ? 0 : 1;
+  const A = homesteadAct(root, dt, HOMESTEAD_VELLUM_ACTS), act = A ? A.name : null, at = A ? A.at : 0;
+  // ---- channels (all 0 = the pose as sculpted). The waddle: she rocks onto each foot in turn (body roll), with a small bob
+  let bodyY = (Math.abs(c) * .04 * k + br * .005 * id) * sw, bodyRz = (s * .11 * k + Math.sin(tt * .9) * .012 * id) * sw, bodyRx = .03 * k * sw, bodyRy = s * .05 * k * sw;
+  let hx = .02 * br * id, hy = Math.sin(tt * .5) * .12 * id * sw, hz = (-s * .08 * k + Math.sin(tt * .8) * .02 * id) * sw;
+  let wL = [(-s * .05 * k + br * .01) * sw, 0, (Math.abs(s) * .08 * k + br * .01) * sw], wR = [(s * .05 * k + br * .01) * sw, 0, (-Math.abs(s) * .08 * k - br * .01) * sw];
+  let scP = [0, 0, 0], scR = [0, 0, 0];
+  if (act === 'talk') {
+    const e = homesteadVellumEnv(at, HOMESTEAD_VELLUM_ACTS.talk, .25, .35), tn = Math.sin(at * 7.3) * .5 + Math.sin(at * 4.1 + 1) * .5;
+    hx += e * (.06 * tn + .03); hy += e * .12 * Math.sin(at * 1.7); hz += e * .05 * Math.sin(at * 2.9);
+    wR = [wR[0] - e * (.35 + .12 * Math.sin(at * 5.1)), 0, wR[2] - e * (.35 + .1 * Math.sin(at * 3.3))]; bodyRy += e * .06 * Math.sin(at * 1.3);
+  } else if (act === 'nod') {
+    const e = homesteadVellumEnv(at, HOMESTEAD_VELLUM_ACTS.nod, .1, .15); hx += e * .26 * Math.max(0, Math.sin(at * 2 * Math.PI * 2 - .4));
+  } else if (act === 'give') {
+    // her left wing swings forward and lifts the scroll out of the satchel, holds it out (to Pip), then tucks it back
+    const L = HOMESTEAD_VELLUM_ACTS.give, e = homesteadVellumEnv(at, L, .7, .8), lift = homesteadVellumE((at - .1) / .5) * homesteadVellumE((L - at - .1) / .6);
+    wL = [wL[0] * (1 - e) - .95 * e, 0, wL[2] * (1 - e) + .18 * e];
+    scP = [.04 * e, .34 * lift + .04 * e, .36 * e]; scR = [.32 * e, 0, -.1 * e];
+    hx += .12 * e; hy -= .1 * e; bodyRx += .05 * e;
+  }
+  // ---- the shawl and satchel ride along with a little lag (a damped spring driven by the body's roll); frozen frames use the drive
+  const drive = -bodyRz * 2 + Math.sin(tt * 1.4) * .01 * sw;
+  if (Q) u.swing = drive * .6;
+  else { const d = Math.min(dt || 0, .05); u.swingV += ((drive - u.swing) * 30 - u.swingV * 3.5) * d; u.swing += u.swingV * d; }
+  // ---- apply
+  u.rig.position.y = bodyY; P.body.rotation.set(bodyRx, bodyRy, bodyRz);
+  const bs = 1 + br * .01 * id; P.body.scale.set(1 + (bs - 1) * .5, bs, 1 + (bs - 1) * .5);
+  P.head.rotation.set(hx, hy, hz);
+  P.shawl.rotation.set(-Math.abs(c) * .03 * k * sw, 0, u.swing * .06);
+  P.wingL.rotation.set(wL[0], wL[1], wL[2]); P.wingR.rotation.set(wR[0], wR[1], wR[2]);
+  P.legL.rotation.set(s * .3 * k * sw, 0, 0); P.legR.rotation.set(-s * .3 * k * sw, 0, 0);
+  P.legL.position.y = P.legL.userData.rest.y + Math.max(0, s) * .05 * k * sw - bodyY; P.legR.position.y = P.legR.userData.rest.y + Math.max(0, -s) * .05 * k * sw - bodyY;
+  P.bag.rotation.set(Math.cos(2 * w - .6) * .05 * k * sw, 0, u.swing * .2);
+  const sr = P.scroll.userData.rest; P.scroll.position.set(sr.x + scP[0], sr.y + scP[1], sr.z + scP[2]);
+  P.scroll.rotation.set(scR[0] + wL[0] * .15 * (1 - (act === 'give' ? 1 : 0)), scR[1], scR[2] + u.swing * .1);
+}
+
+const HOMESTEAD_LIST = [
+  { key: "cottage", label: "Pip's map cottage", make: makeMapCottage, get tris() { return homesteadTris(homesteadNames("cottage")); }, acts: ["open", "close"], budget: 5000,
+    note: "Pip's round stone cottage from your H2 sheet: the teal door opens, the big map window glows with the map table inside, the two lanterns glow, and the ferns, flowers, cloth and thatch tufts sway in the wind." },
+  { key: "scarecrow", label: "Scarecrow", make: makeScarecrow, get tris() { return homesteadTris(homesteadNames("scarecrow")); }, acts: [], budget: 300,
+    note: "A straw-hatted scarecrow with a red neckerchief; its gloved arm points (setPoint / pointAt) and its straw sways in the wind." },
+  { key: "well", label: "Stone well", make: makeStoneWell, get tris() { return homesteadTris(homesteadNames("well")); }, acts: ["crank"], sunk: true, budget: 400,
+    note: "Round stone well with a tiled roof and a rope windlass; the shaft is open and dark so Pip can jump down it, and crank lowers the bucket into it and winds it back up." },
+  { key: "laundry", label: "Laundry line", make: makeLaundryLine, get tris() { return homesteadTris(homesteadNames("laundry")); }, acts: [], budget: 200,
+    note: "Two posts in stones with a sagging rope; a shirt, a red cloth and a white cloth pegged on it swing and flutter in the wind." },
+  { key: "turnips", label: "Turnip patch", make: makeTurnipPatch, get tris() { return homesteadTris(homesteadNames("turnips")); }, acts: [], budget: 150,
+    note: "A square stone-bordered bed of dark soil with six pink-and-cream turnips in two rows; their leaves sway lightly in the wind." },
+  { key: "haystack", label: "Haystack", make: makeHaystack, get tris() { return homesteadTris(homesteadNames("haystack")); }, acts: [], budget: 200,
+    note: "A round straw stack in two shingled layers, tied round the neck with a rope band, a spiky straw crown and loose straw at its foot." },
+  { key: "wheelbarrow", label: "Wheelbarrow", make: makeWheelbarrow, get tris() { return homesteadTris(homesteadNames("wheelbarrow")); }, acts: [], budget: 250,
+    note: "A wooden wheelbarrow: flared plank tray on two rails with banded handles, two legs and a spoked iron-tyred wheel that turns on its axle." },
+  { key: "drawbridge", label: "Drawbridge", make: makeDrawbridge, get tris() { return homesteadTris(homesteadNames("drawbridge")); }, acts: ["lower", "raise"], budget: 800,
+    note: "Two stone towers with orange banners and a plank drawbridge on iron chains; lower swings the deck down flat to walk on, raise hauls it back up." },
+  { key: "vellum", label: "Aunt Vellum, barn owl mapmaker", make: makeAuntVellum, get tris() { return homesteadTris(homesteadNames("vellum")); }, acts: ["talk", "nod", "give"], walk: true, budget: 5000,
+    note: "Aunt Vellum the barn owl mapmaker: glasses, teal shawl, satchel and a rolled scroll she hands over in the give one-shot." }
+];
+/* <</EPIC homestead>> */
+/* <<EPIC mere>> */
+/* ======================= MERE: Mirrormere: the Sunken Belfry, the wetland kit, the Pondskater and Fennimore
+   Every model here was fitted to Christopher's reference art (the H3 belfry sheet, the K4 wetland kit and the C5 and C6 sheets), sculpted dense (19,231,096 triangles for the group),
+   painted from the art and baked onto these faceted game shapes and ONE shared atlas (nearest filtering).
+   The atlas alpha is a glow mask (255 = none, 55 = full), raised by each material's uGlow.
+   Built one model at a time (models/mere/<model>/), then packed together by tools/epic/pack.py.
+   Needs: THREE, window.__TEX (keys mere_atlas, mere_mesh, mere_rig), tex(key). Everything faces +z, base at y = 0, 1 unit = 1 m.
+   Pieces are named '<model>.<piece>'. Each make<Thing>() returns a THREE.Group with
+   userData = { tris, pieces, parts, anim(root, t, moving, dt), play(name), setFlash(v), setFade(v), floor? }.
+   userData.pose (set by the proof scripts) freezes a frame: { t, still, act, at, ... }.
+   makeSunkenBelfry({ state: 'whole' | 'sunk' }): whole 12 m tall, base 4.6 x 3.5 m (pieces whole, bell on pivot rig.bell, wplant; one-shot ring; window glows); sunk: broken top, leaning 19 deg, lowest corner at y = 0, lake surface at y = rig.water = 1.58 m (pieces sunk, splant); no floor
+   makeWillow(opts): 7.0 m tall willow, trunk foot at the origin; pieces tree (trunk, boughs, five crowns; fronds sway) and foot (2 bushes, 2 flowers, 2 rocks); no floor; no one-shots; opts { mat, fmat, sway }
+   makeCattails(opts): 1.5 m tall cattail clump, foot centred at the origin; pieces reeds (10 leaves, 3 stems, 3 heads, 3 spikes, wind sway) and stones (5, still); the drawn pool is not included; no floor; no one-shots; opts { mat, sway }
+   makeLilyPad(opts): 1 m round lily pad (6 cm thick, wedge notch to the front-left) with a pink water-lily (0.4 m tall); one still piece "pad", 40 triangles; floor { y: 0.06, r: 0.47 } (the flat pad top); no one-shots; opts { mat }
+   makeMooringPost(): 1.5 m tall square post (0.57 m wide), foot centred at the origin, wide drawn face to +z; one still piece post (timber, two rope turns, trailing rope, knot, frayed tip; the rope runs off toward +x and a little -z, tip about 1.3 m out); no floor; no one-shots
+   makeLogRaft(): five 0.56 m logs, 3.0 m long (along z, cut ends to +z) and 2.8 m across, bottoms at y = 0, centred on the origin; two cross-sticks with rope and four lashings; pieces raft (still) and pole (its own pivot at the foot: parts.pole, the level can lift it); floor = flat log tops { y 0.56, w 2.79, d 3.00 }; no one-shots
+   makeBellBuoy(): 2.0 m from the float's bottom to the ring's top, y = 0 the waterline (0.15 m hangs below), float 1.45 m across; parts body (float, brackets, frame, ring) and bell (on a pivot at the ring's bottom bar), the whole buoy bobs; no floor; one-shot ring
+   makeHeronStatue(): 2.5 m tall stone heron on a two-step plinth (lower step 0.99 x 0.75 m, 0.36 m high; upper step 0.73 x 0.67 m, 0.30 m high), base y = 0, centred on the lower step; pieces stone (one-sided) and leaves (leaves, stems, flowers; double-sided); static, no floor, no one-shots
+   makeFrogStone(): 2.0 m tall to the eye tops, 2.71 m wide with the leaves, 1.81 m deep; pieces stone (frog and boulders) and plants (leaves and flower, two-sided, wind sway); no floor, no one-shots
+   makeBoardwalk(opt): a 4.0 m long, 1.52 m wide plank deck (along z, ends flush at z = -2 / +2, so sections tile with origins 4 m apart), top 1.25 m above the stilt feet (y = 0), centred on x = 0; six stilts in three pairs with clamp blocks, bolts and stones; one still piece; floor = the flat deck top between the stilt caps { y 1.25, w 1.24, d 4.00 }; opt.sections = n builds n sections toward -z; no one-shots
+   makePondskater(): 1.5 m across the feet, 1.85 m front to rear pads, 0.9 m tall; pieces body, eyel, eyer, thigh/shin/pad x 4 legs (fl fr rl rr, two-bone legs solved each frame, pads flat on y = 0 = the water); no floor; moving = skate glide; one-shots bump, hurt
+   makeFennimore(): frog NPC, 2.7 m to the hat top; parts body (+ strap, buckle, buttons), head, hat, armL, armR, legL, legR, bag (creel), rod (on his back; in his right hand for cast and reel), line + bob (bobber and hook, hang from the rod tip); no floor; walk; one-shots cast, reel, talk
+======================= */
+let MERE_ATLAS = null, MERE_P = null, MERE_RIG = null;
+function mereInit() {
+  if (MERE_P) return;
+  MERE_ATLAS = tex('mere_atlas', 1); MERE_ATLAS.wrapS = MERE_ATLAS.wrapT = THREE.ClampToEdgeWrapping;
+  MERE_RIG = JSON.parse(window.__TEX.mere_rig); MERE_P = mereReadMesh();
+}
+function mereRig(model) { mereInit(); return MERE_RIG.models[model]; }
+function mereReadMesh() {
+  const T = window.__TEX, s = atob(T.mere_mesh.slice(T.mere_mesh.indexOf(',') + 1)), a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  const dv = new DataView(a.buffer), n = dv.getUint32(4, true), Q = MERE_RIG.posq, out = {}; let o = 8;
+  for (let k = 0; k < n; k++) {
+    const ln = dv.getUint16(o, true); o += 2; let name = ''; for (let i = 0; i < ln; i++) name += String.fromCharCode(a[o + i]); o += ln;
+    const nv = dv.getUint32(o, true), nt = dv.getUint32(o + 4, true), fl = a[o + 8], fx = fl & 1, sw = fl & 2; o += 9;
+    const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint16Array(nt * 3);
+    for (let i = 0; i < nv * 3; i++, o += 2) pos[i] = dv.getInt16(o, true) / Q;
+    for (let i = 0; i < nv * 2; i++, o += 2) uv[i] = dv.getUint16(o, true) / 65535;
+    for (let i = 0; i < nt * 3; i++, o += 2) idx[i] = dv.getUint16(o, true);
+    const col = new Uint8Array(nv * 3).fill(255);
+    if (fx) { for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = a[o + i]; o += nv; }   // per-vertex brightness (additive light pieces)
+    const g = new THREE.BufferGeometry();
+    if (sw) { const w = new Float32Array(nv); for (let i = 0; i < nv; i++) w[i] = a[o + i] / 255; o += nv; g.setAttribute('sway', new THREE.BufferAttribute(w, 1)); }   // sway weight (tips 1, roots 0)
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));   // also lets the viewer's "Show triangles" find these meshes
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    out[name] = { geo: g, tris: nt, pos, fx: !!fx };
+  }
+  return out;
+}
+const mereTris = names => { mereInit(); return names.reduce((s, n) => s + MERE_P[n].tris, 0); };
+const mereNames = model => { mereInit(); return Object.keys(MERE_P).filter(n => n.startsWith(model + '.')); };
+// Pip's baked look (art shading kept, uLit of the scene light, dithered fade) + hit flash + glow from the atlas alpha.
+// opt.sway (metres): wind sway for pieces stored with a per-vertex sway weight (plants, cloth, ropes, like the trees);
+// drive it with mat.userData.u.uTime.value = <group>T(root, t) in anim(); uSway scales it (0 = still).
+function makeMereMat(opt = {}) {
+  mereInit();
+  const m = new THREE.MeshLambertMaterial({ map: MERE_ATLAS, flatShading: true, side: opt.side ?? THREE.FrontSide });
+  m.userData.u = { uFade: { value: 1 }, uLit: { value: opt.lit ?? .3 }, uFlash: { value: 0 }, uGlow: { value: opt.glow ?? 0 }, uTint: { value: new THREE.Color(...(opt.tint || [.5, .3, .05])) },
+    uTime: { value: 0 }, uSway: { value: opt.sway ?? 0 }, uSwayF: { value: opt.swayFreq ?? 1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    if (opt.sway !== undefined) sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute float sway; uniform float uTime, uSway, uSwayF;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec4 wo = modelMatrix * vec4(0., 0., 0., 1.); float ph = wo.x * .37 + wo.z * .53 + position.y * .4, k = sway * uSway, tt = uTime * uSwayF;
+  transformed.x += k * (sin(tt * 1.15 + ph) + .33 * sin(tt * 2.3 + ph * 1.7 + 1.));
+  transformed.z += k * .64 * sin(tt * .93 + ph * .8 + 2.);
+  transformed.y -= k * .15 * (1. + sin(tt * 1.15 + ph)); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uFade, uLit, uFlash, uGlow; uniform vec3 uTint;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float gm = clamp((1. - sampledDiffuseColor.a) / .784, 0., 1.); diffuseColor.a = 1.;
+if (uFade < .999 && bay(gl_FragCoord.xy) > uFade) discard;`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(diffuseColor.rgb, outgoingLight, uLit);
+outgoingLight += (diffuseColor.rgb * 1.1 + uTint) * gm * uGlow;
+outgoingLight = mix(outgoingLight, vec3(1., .38, .16), uFlash * .6);
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'mereBake' + (opt.side === THREE.DoubleSide ? '2' : '') + (opt.sway !== undefined ? 's' : '');
+  return m;
+}
+// additive light (flames, glints, water sheets): colour = atlas texel x per-vertex brightness x uAmt
+function makeMereFxMat(amt = 1) {
+  mereInit();
+  const m = new THREE.MeshBasicMaterial({ map: MERE_ATLAS, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  m.userData.u = { uFade: { value: 1 }, uAmt: { value: amt } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFade, uAmt;')
+      .replace('#include <opaque_fragment>', 'outgoingLight *= uAmt * uFade; diffuseColor.a = 1.;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'mereFx';
+  return m;
+}
+// a mesh for one baked piece ('<model>.<piece>'); the geometry is shared, so clone it first if you will edit its vertices
+function mereMesh(name, mat) { mereInit(); const p = MERE_P[name]; if (!p) throw new Error('mere: no piece ' + name); return new THREE.Mesh(p.geo, mat); }
+// a pivot group at a rig point, holding one piece re-centred on that point (so rotating the group turns the piece about the pivot)
+function merePivot(name, mat, at) {
+  const g = new THREE.Group(); g.position.set(at[0], at[1], at[2]); const m = mereMesh(name, mat); m.position.set(-at[0], -at[1], -at[2]); g.add(m); g.userData.mesh = m; return g;
+}
+function mereCommon(root, mats, fx = []) {
+  Object.assign(root.userData, {
+    setFade: v => { for (const m of mats.concat(fx)) m.userData.u.uFade.value = v; },
+    setFlash: v => { for (const m of mats) m.userData.u.uFlash.value = Math.max(0, Math.min(1, v)); } });
+}
+// one-shots: play(name) calls mereStart(root, name); anim() calls mereAct(root, dt, { name: seconds, ... }) which returns
+// { name, at } (seconds since the one-shot started) or null when idle. A frozen pose { act, at } overrides it for the proof frames.
+function mereStart(root, name) { root.userData.act = name; root.userData.actT = 0; }
+function mereAct(root, dt, len) {
+  const u = root.userData, Q = u.pose;
+  if (Q) return Q.act ? { name: Q.act, at: Q.at ?? 0 } : null;
+  if (!u.act) return null;
+  u.actT = (u.actT || 0) + (dt || 0);
+  if (u.actT >= (len[u.act] ?? 1)) { u.act = null; u.actT = 0; return null; }
+  return { name: u.act, at: u.actT };
+}
+// the clock a model should use: the frozen pose time if any, else the scene time
+const mereT = (root, t) => { const Q = root.userData.pose; return Q && Q.t !== undefined ? Q.t : t; };
+
+/* ---------------- The sunken belfry ---------------- */
+// The Sunken Belfry (H3 sheet), two states from one make function: makeSunkenBelfry({ state: 'whole' | 'sunk' }) -> THREE.Group.
+// Base y = 0, faces +z (the door and the round window), 1 unit = 1 m, the tower's base centred on the origin. Both states are the same
+// tower (same plinth, shaft, ledge, door and window), so the whole one can be shown upside down as the lake's reflection.
+//  whole: 12 m to the finial; pieces whole (still body), bell (bronze bell, clapper and hanger on a pivot at rig.bell: it stirs in the
+//         wind and play('ring') swings it hard, dying away over 3 s), wplant (vines, hibiscus, grass: double-sided, sway).
+//         The round window glows warm (atlas alpha). No floor.
+//  sunk:  the belfry broken down to ragged stone courses, no roof and no bell, the tower turned and leaning over (rig.leanDeg) and
+//         lifted so its lowest corner rests on y = 0 (the lake bed); four rocks stand round it. The lake is NOT part of the model:
+//         put the water surface at y = rig.water of the model (userData.water). Pieces sunk, splant.
+// userData.pose (proof frames): { t, still, act, at }.
+const mereBelfryActs = { ring: 3.2 };
+function makeSunkenBelfry(opt = {}) {
+  mereInit();
+  const state = opt.state === 'sunk' ? 'sunk' : 'whole', whole = state === 'whole';
+  const R = mereRig('belfry'), root = new THREE.Group();
+  const mat = makeMereMat({ glow: whole ? .75 : 0, tint: [.55, .32, .04] });
+  const pmat = makeMereMat({ side: THREE.DoubleSide, sway: .06 });
+  root.add(mereMesh('belfry.' + state, mat));
+  root.add(mereMesh('belfry.' + (whole ? 'wplant' : 'splant'), pmat));
+  const parts = {};
+  if (whole) { parts.bell = merePivot('belfry.bell', mat, R.bell); root.add(parts.bell); }
+  const mine = whole ? ['whole', 'bell', 'wplant'] : ['sunk', 'splant'];
+  const names = mereNames('belfry').filter(n => mine.includes(n.split('.')[1]));
+  root.userData = {
+    tris: mereTris(names), pieces: names.length, parts, state, mat, pmat, water: whole ? 0 : R.water,
+    anim: mereBelfryAnim,
+    play(name) { if (name === 'ring' && root.userData.state === 'whole') mereStart(root, name); }
+  };
+  mereCommon(root, [mat, pmat]);
+  mereBelfryAnim(root, 0, false, 0);
+  return root;
+}
+function mereBelfryAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = mereT(root, t), still = !!(Q && Q.still);
+  u.pmat.userData.u.uTime.value = still ? 0 : tt; u.pmat.userData.u.uSway.value = still ? 0 : .06;
+  if (u.state !== 'whole') return;
+  u.mat.userData.u.uGlow.value = still ? .75 : .7 + .05 * Math.sin(tt * 1.3) + .02 * Math.sin(tt * 4.1 + 1);
+  // the bell: stirs a little in the wind; 'ring' swings it side to side (about the axle, along z), dying away
+  let a = still ? 0 : .03 * Math.sin(tt * 1.1) + .012 * Math.sin(tt * 2.7 + 1);
+  const A = mereAct(root, dt, mereBelfryActs);
+  if (A && A.name === 'ring') { const s = A.at, k = Math.min(1, s / .25); a += .42 * k * Math.exp(-s * .85) * Math.sin(s * 4.4); }
+  u.parts.bell.rotation.z = a;
+}
+
+/* ---------------- Weeping willow ---------------- */
+// Weeping willow (K4 wetland kit, top row left): a 7 m willow - a twisted, leaning seven-sided trunk with a lobed root foot and five
+// boughs, five drooping crowns (each a low dome cap with a curtain of saw-tipped hanging frond strips, the front ones with a darker
+// inner curtain) and, at its foot, two leafy bushes, two pink flowers (placed once, as drawn) and two rocks.
+// Pieces: tree (trunk, boughs and crowns; every crown vertex carries a sway weight, 0 at the crown top .. 1 at the frond tips; the
+// trunk and boughs never move) and foot (bushes, flowers, rocks; still).
+// Moves: the hanging fronds sway in the wind (the material's opt.sway; phase from the tree's world position, so a row of willows never
+// sways in step). No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat, fmat } share materials between many willows (call anim for one of them per frame), { sway } scales the sway.
+// userData.trunkR (trunk radius at chest height, for collision), userData.foot = { r } (root foot), userData.canopy = { y0, y1, r }.
+function makeWillow(opts = {}) {
+  mereInit();
+  const R = mereRig('willow'), sw = MERE_WILLOW_SWAY * (opts.sway ?? 1);
+  const mat = opts.mat || makeMereMat({ lit: .3, sway: sw, swayFreq: .7, side: THREE.DoubleSide }), fmat = opts.fmat || makeMereMat({ lit: .3, side: THREE.DoubleSide });
+  const root = new THREE.Group(), tree = mereMesh('willow.tree', mat), foot = mereMesh('willow.foot', fmat);
+  root.add(tree, foot);
+  const names = mereNames('willow');
+  root.userData = {
+    parts: { tree, foot }, mat, fmat, sway: sw, tris: mereTris(names), pieces: names.length,
+    trunkR: R.trunkR, foot: { r: R.footR }, canopy: R.canopy,
+    anim: mereWillowAnim, play() {}
+  };
+  mereCommon(root, [mat, fmat]);
+  mereWillowAnim(root, 0, false, 0);
+  return root;
+}
+const MERE_WILLOW_SWAY = .22;          // metres of sway at a frond tip
+function mereWillowAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = mereT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = still ? 0 : u.sway;
+}
+
+/* ---------------- Cattail reeds ---------------- */
+// Cattail reeds (K4 wetland kit, top row, middle): a 1.5 m clump of ten flat-faceted green-yellow leaves fanning out from the foot,
+// three cattails (thin stem, 5-sided orange-brown faceted head, pale spike on top) and five grey stones at the foot.
+// The small blue pool drawn at the foot is not part of the model (set it in the scene if wanted). 100 triangles, one 128 tile.
+// Pieces: reeds (leaves, stems, heads, spikes; every vertex carries a sway weight, 0 at the foot .. 1 at a leaf tip / the heads),
+//         stones (still).
+// Moves: wind sway (the material's opt.sway; phase from the clump's world position so a reed bed never sways in step).
+// No one-shots. Frozen frames: userData.pose = { t, still }.
+// opts: { mat } shares one material between many clumps (call anim for one of them per frame), { sway } scales the sway.
+// userData.r = clump radius (for spacing), userData.h = height.
+function makeCattails(opts = {}) {
+  mereInit();
+  const R = mereRig('cattails'), sw = mereCattailsSway * (opts.sway ?? 1);
+  const mat = opts.mat || makeMereMat({ lit: .3, sway: sw, swayFreq: 1.2, side: THREE.DoubleSide });
+  const root = new THREE.Group(), reeds = mereMesh('cattails.reeds', mat), stones = mereMesh('cattails.stones', mat);
+  root.add(reeds, stones);
+  const names = mereNames('cattails');
+  root.userData = {
+    parts: { reeds, stones }, mat, sway: sw, tris: mereTris(names), pieces: names.length,
+    r: R.r, h: R.h,
+    anim: mereCattailsAnim, play() {}
+  };
+  mereCommon(root, [mat]);
+  mereCattailsAnim(root, 0, false, 0);
+  return root;
+}
+const mereCattailsSway = .07;                // metres of sway at a leaf tip / cattail head
+function mereCattailsAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = mereT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.mat.userData.u.uSway.value = still ? 0 : u.sway;
+}
+
+/* ---------------- Lily pad with flower ---------------- */
+// Lily pad with flower (K4 wetland kit, top row, right): a 1 m round faceted pad, 6 cm thick, with a wedge notch opening to the
+// front-left, and a pink water-lily standing a little behind and right of the pad's middle (six broad outer petals, five upright
+// inner petals, a yellow stamen crown). Used many times: one still piece, 40 triangles, one 128 tile.
+// Floor: the flat pad top (userData.floor = { y, r }, a circle round the pad centre; the flower stands in it).
+// No moves, no one-shots (nothing to freeze: userData.pose is accepted and ignored).
+// opts: { mat } shares one material between many pads.
+// userData.r = pad radius (for spacing), userData.h = height to the tallest petal tip, userData.flower = [x, z] of the flower centre.
+function makeLilyPad(opts = {}) {
+  mereInit();
+  const R = mereRig('lilypad');
+  const mat = opts.mat || makeMereMat({ lit: .3, side: THREE.DoubleSide });   // the petals are single two-sided triangles
+  const root = new THREE.Group(), pad = mereMesh('lilypad.pad', mat);
+  root.add(pad);
+  const names = mereNames('lilypad');
+  root.userData = {
+    parts: { pad }, mat, tris: mereTris(names), pieces: names.length,
+    r: R.r, h: R.h, flower: R.flower,
+    floor: { y: R.floor.y, r: R.floor.r },
+    anim: mereLilyPadAnim, play() {}
+  };
+  mereCommon(root, [mat]);
+  return root;
+}
+function mereLilyPadAnim(root, t, moving, dt) {}
+
+/* ---------------- Mooring post ---------------- */
+// Mooring post (K4 wetland kit, middle row, left): a square 1.5 m timber post with a mossy top and a mossy, pebbled foot, two turns
+// of rope round its middle and the loose end hanging down its right side and lying along the ground to a knot and a frayed tip.
+// 117 triangles, one 128 tile. One still piece: post (post, coil, trail, knot, fray). No moves, no one-shots, no floor.
+// The rope's loose end trails off toward +x and a little back (-z); its tip lies about 1.3 m from the post's centre.
+// Frozen frames: userData.pose = { t, still } (nothing moves). userData.r = footprint radius incl. the trailing rope, userData.h = height.
+function makeMooringPost() {
+  mereInit();
+  const R = mereRig('mooring'), mat = makeMereMat({ lit: .3 });
+  const root = new THREE.Group(), post = mereMesh('mooring.post', mat);
+  root.add(post);
+  const names = mereNames('mooring');
+  root.userData = {
+    parts: { post }, mat, tris: mereTris(names), pieces: names.length, r: R.r, h: R.h,
+    anim: mereMooringAnim, play() {}
+  };
+  mereCommon(root, [mat]);
+  mereMooringAnim(root, 0, false, 0);
+  return root;
+}
+function mereMooringAnim(root, t, moving, dt) {
+  const u = root.userData; u.mat.userData.u.uTime.value = mereT(root, t);
+}
+
+/* ---------------- Log raft with pole ---------------- */
+// Log raft with pole (K4 wetland kit, middle row, middle): five 8-sided logs side by side with cut, ringed ends to the front (+z),
+// two square cross-sticks near the ends, each with a rope lying along it and a rope lashing round the outer log at both ends, and a
+// punting pole whose foot rests on the deck at the front right, leaning straight back over the raft.
+// 260 triangles, one 256 tile. Pieces: raft (still) and pole (its own piece on a pivot at its foot: userData.parts.pole; the level
+// can lift or turn it: set userData.poleLift (metres up) or move / turn parts.pole itself, or hide it).
+// Floor: the flat log tops, userData.floor = { y, w, d }.
+// The cross-sticks, ropes and lashings stand a little above the floor (up to about 0.2 m); there are no one-shots.
+// Frozen frames: userData.pose = { t, still, lift } (lift = pole raised that many metres; nothing moves on its own).
+function makeLogRaft() {
+  mereInit();
+  const R = mereRig('raft'), mat = makeMereMat({ lit: .3 });
+  const root = new THREE.Group(), body = mereMesh('raft.raft', mat), pole = merePivot('raft.pole', mat, R.poleFoot);
+  root.add(body, pole);
+  const names = mereNames('raft');
+  root.userData = {
+    parts: { body, pole }, mat, tris: mereTris(names), pieces: names.length,
+    floor: { y: R.floor.y, w: R.floor.w, d: R.floor.d }, poleFoot: R.poleFoot, poleTip: R.poleTip, poleHalf: R.poleHalf,
+    anim: mereRaftAnim, play() {}
+  };
+  mereCommon(root, [mat]);
+  mereRaftAnim(root, 0, false, 0);
+  return root;
+}
+function mereRaftAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, lift = Q && Q.lift !== undefined ? Q.lift : u.poleLift;
+  u.mat.userData.u.uTime.value = mereT(root, t);
+  if (lift !== undefined) u.parts.pole.position.y = u.poleFoot[1] + lift;
+}
+
+/* ---------------- Bell buoy ---------------- */
+// Bell buoy (K4 wetland kit, middle row, right): a 12-sided float painted in red and cream stripes with moss round its foot, two
+// brass brackets on its top holding a square bent frame up to a ring, and a brass bell hanging from the ring on its link.
+// y = 0 is the waterline: about 0.15 m of the float hangs below it. 2.0 m from the float's bottom to the ring's top.
+// Pieces: body (float, brackets, frame, ring) and bell (link + bell + clapper, on a pivot at the ring's bottom bar, mereRig('buoy').pivot).
+// Moves: the whole buoy bobs gently and rocks a little (an inner group, so the game can still place the root); the bell sways a touch
+// with the rocking. play('ring') swings the bell hard front-to-back (about x, clear of the frame posts) and lets it settle.
+// Frozen frames: userData.pose = { t, still, act, at }. No floor.
+const MERE_BUOY_ACTS = { ring: 3.2 };
+function makeBellBuoy() {
+  mereInit();
+  const R = mereRig('buoy'), mat = makeMereMat({ lit: .3 });
+  const root = new THREE.Group(), bob = new THREE.Group(), body = mereMesh('buoy.body', mat), bell = merePivot('buoy.bell', mat, R.pivot);
+  bob.add(body, bell); root.add(bob);
+  const names = mereNames('buoy');
+  root.userData = {
+    parts: { bob, body, bell }, mat, tris: mereTris(names), pieces: names.length, below: R.below, r: R.r,
+    anim: mereBuoyAnim, play(name) { if (MERE_BUOY_ACTS[name]) mereStart(root, name); }
+  };
+  mereCommon(root, [mat]);
+  mereBuoyAnim(root, 0, false, 0);
+  return root;
+}
+function mereBuoyAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = mereT(root, t), sw = still ? 0 : 1;
+  const A = mereAct(root, dt, MERE_BUOY_ACTS);
+  // gentle bob (about 4 cm) and rock (about 2 degrees), on slow waves that never quite repeat
+  const ry = .04 * Math.sin(tt * 1.3) + .015 * Math.sin(tt * 2.1 + 1.0);
+  const rx = .035 * Math.sin(tt * 1.1 + .4), rz = .03 * Math.sin(tt * .9 + 2.0);
+  u.parts.bob.position.y = ry * sw; u.parts.bob.rotation.set(rx * sw, 0, rz * sw);
+  // the bell lags the rocking a little
+  let bx = -.6 * rx * sw + .04 * Math.sin(tt * 2.4) * sw, bz = -.4 * rz * sw;
+  if (A && A.name === 'ring') {
+    // a hard swing to the front (up to ~55 degrees) that dies away over three seconds, with a small shiver across
+    const a = A.at, k = Math.min(1, a / .08), e = Math.exp(-a * 1.3);
+    bx += .95 * k * e * Math.sin(a * 5.2 + .2);
+    bz += .06 * Math.sin(a * 11) * Math.exp(-a * 2.5);
+  }
+  u.parts.bell.rotation.set(bx, 0, bz);
+  u.mat.userData.u.uTime.value = tt;
+}
+
+/* ---------------- Heron statue ---------------- */
+// Heron statue (K4 wetland kit, bottom row, left): a carved stone heron standing on a two-step stone plinth, with leaf clumps and
+// three pink flowers at the plinth's foot (placed once). 2.5 m from the plinth's bottom to the top of the head; the plinth's wide drawn
+// face looks to +z and the heron faces along the camera's right in the drawing (beak toward +x / -z).
+// 390 triangles, one 256 tile. Pieces: stone (plinth + heron, one-sided) and leaves (leaves, stems, flowers, double-sided).
+// Static: nothing moves and there are no one-shots. No floor (the lower step's ledge is too narrow to stand on).
+// Frozen frames: userData.pose = { t, still } (nothing changes).
+function makeHeronStatue() {
+  mereInit();
+  const mat = makeMereMat({ lit: .3 }), leafMat = makeMereMat({ lit: .3, side: THREE.DoubleSide });
+  const root = new THREE.Group(), stone = mereMesh('heron.stone', mat), leaves = mereMesh('heron.leaves', leafMat);
+  root.add(stone, leaves);
+  const names = mereNames('heron');
+  root.userData = {
+    parts: { stone, leaves }, mat, tris: mereTris(names), pieces: names.length,
+    anim: mereHeronAnim, play() {}
+  };
+  mereCommon(root, [mat, leafMat]);
+  mereHeronAnim(root, 0, false, 0);
+  return root;
+}
+function mereHeronAnim(root, t, moving, dt) {
+  root.userData.mat.userData.u.uTime.value = mereT(root, t);
+}
+
+/* ---------------- Frog standing stone ---------------- */
+// Frog standing stone (K4 wetland kit, bottom row, middle): a 2 m carved stone frog sitting up, big round eyes on top of a wide
+// head with a carved smile, thick front legs and toed feet, mossy all over (moss painted from the art), two boulders at its feet
+// and a dark one behind on the right, green leaves on both sides and one pink hibiscus flower at its left foot.
+// Pieces: stone (frog and boulders, still) and plants (leaves and flower: two-sided cards with a gentle wind sway, 0 at the leaf
+// bases .. 1 at the tips). No one-shots, no floor. Frozen frames: userData.pose = { t, still }.
+// userData.r = footprint radius, userData.h = height.
+const mereFrogStoneSway = .035;              // metres of sway at a leaf tip
+function makeFrogStone() {
+  mereInit();
+  const R = mereRig('frogstone');
+  const mat = makeMereMat({ lit: .3 }), pmat = makeMereMat({ lit: .3, sway: mereFrogStoneSway, swayFreq: 1.1, side: THREE.DoubleSide });
+  const root = new THREE.Group(), stone = mereMesh('frogstone.stone', mat), plants = mereMesh('frogstone.plants', pmat);
+  root.add(stone, plants);
+  const names = mereNames('frogstone');
+  root.userData = {
+    parts: { stone, plants }, mat, pmat, tris: mereTris(names), pieces: names.length, r: R.r, h: R.h,
+    anim: mereFrogStoneAnim, play() {}
+  };
+  mereCommon(root, [mat, pmat]);
+  mereFrogStoneAnim(root, 0, false, 0);
+  return root;
+}
+function mereFrogStoneAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, still = !!(Q && Q.still), tt = mereT(root, t);
+  u.mat.userData.u.uTime.value = tt; u.pmat.userData.u.uTime.value = tt; u.pmat.userData.u.uSway.value = still ? 0 : mereFrogStoneSway;
+}
+
+/* ---------------- Boardwalk on stilts ---------------- */
+// Boardwalk on stilts (K4 wetland kit, bottom row, right): one 4 m section of flat plank deck on six square stilts in three pairs
+// (one each side, standing up through the deck's edge to a cap above it), each stilt with a bolted clamp block on its outer face at
+// the deck's edge and pale stones stuck to its mossy foot.
+// makeBoardwalk(opt) -> THREE.Group; base y = 0 (stilt feet), the deck runs along z from -2 to +2 m (ends flush, so sections tile end to
+// end with their origins 4 m apart along z; the drawn near end is +z), centred on x = 0. 192 triangles per section, one 256 tile.
+// opt.sections = n (default 1) builds n sections in a row toward -z (section k's origin at z = -4k); the floor then covers them all.
+// Floor: the flat deck top, userData.floor = { y, w, d } (d and the centre z grow with sections: floor.z is the run's centre).
+// Nothing moves; there are no one-shots.
+function makeBoardwalk(opt = {}) {
+  mereInit();
+  const R = mereRig('boardwalk'), mat = makeMereMat({ lit: .3 });
+  const root = new THREE.Group(), body = mereMesh('boardwalk.walk', mat), n = Math.max(1, opt.sections | 0 || 1), more = [];
+  root.add(body);
+  for (let k = 1; k < n; k++) { const b = mereMesh('boardwalk.walk', mat); b.position.z = -R.len * k; root.add(b); more.push(b); }
+  const names = mereNames('boardwalk');
+  root.userData = {
+    parts: { body }, mat, more, tris: mereTris(names) * n, pieces: names.length, len: R.len, sections: n,
+    floor: { y: R.floor.y, w: R.floor.w, d: R.floor.d * n, z: -R.len * (n - 1) / 2 }, ends: [-R.len / 2 - R.len * (n - 1), R.len / 2],
+    stilts: R.stilts, anim: mereBoardwalkAnim, play() {}
+  };
+  mereCommon(root, [mat]);
+  return root;
+}
+function mereBoardwalkAnim(root, t, moving, dt) {
+  root.userData.mat.userData.u.uTime.value = mereT(root, t);
+}
+
+/* ---------------- Pondskater, water strider (foe) ---------------- */
+// Pondskater, a teal water strider (foe). makePondskater() -> THREE.Group; feet on y = 0 (the level puts that on the water surface),
+// faces +z, the skater's own left = +x, 1 unit = 1 m. It is 1.5 m across the feet (left to right), 1.85 m from the front pads to the
+// rear pads and 0.9 m tall. Pieces: body (shell, head, crest, cream belly), eyel / eyer, and per leg (fl, fr, rl, rr) thigh, shin and a
+// flat foot pad. The legs are solved every frame (two bones, a real knee): the hip rides on the body, the pad stays flat on the water.
+// moving = true: skate glide (the rear pair, then the front pair push back together; the body surges and glides between pushes).
+// One-shots: play('bump') (a lunge forward that snaps the beak down, 0.8 s), play('hurt') (a jolt back with squinting eyes, 0.55 s);
+// setFlash(v) for the hit flash. userData.pose (proof frames): { t, still, moving, act, at, flash }.
+const merePondskaterActs = { bump: .8, hurt: .55 };
+const merePondskaterLegs = ['fl', 'fr', 'rl', 'rr'];
+const merePondskaterTmp = { h: new THREE.Vector3(), t: new THREE.Vector3(), k: new THREE.Vector3(), d: new THREE.Vector3(), b: new THREE.Vector3(),
+  q: new THREE.Quaternion() };
+function makePondskater() {
+  mereInit();
+  const R = mereRig('pondskater'), mat = makeMereMat({ lit: .3 }), root = new THREE.Group();
+  const V = a => new THREE.Vector3(a[0], a[1], a[2]);
+  const body = merePivot('pondskater.body', mat, R.body); root.add(body);
+  const parts = { body }, legs = [];
+  for (const s of ['l', 'r']) {      // eyes ride on the body (their pivot is the ball's centre)
+    const e = merePivot('pondskater.eye' + s, mat, R.eye[s]); e.position.sub(body.position); body.add(e); parts['eye' + s] = e;
+  }
+  for (const n of merePondskaterLegs) {
+    const L = R.legs[n], H = V(L.h), K = V(L.k), F = V(L.f), T = V(L.t);
+    const thigh = merePivot('pondskater.thigh' + n, mat, L.h), shin = merePivot('pondskater.shin' + n, mat, L.k), pad = merePivot('pondskater.pad' + n, mat, L.f);
+    root.add(thigh, shin, pad); parts['thigh' + n] = thigh; parts['shin' + n] = shin; parts['pad' + n] = pad;
+    const a1 = K.clone().sub(H), a2 = T.clone().sub(K), dHT = T.clone().sub(H);
+    // the knee bends toward this side of the hip-to-pad line (as sculpted)
+    const bend = a1.clone().sub(dHT.clone().multiplyScalar(a1.dot(dHT) / dHT.lengthSq())).normalize();
+    legs.push({ n, H, K, F, T, l1: a1.length(), l2: a2.length(), u1: a1.normalize(), u2: a2.normalize(), bend, thigh, shin, pad,
+      hip: H.clone().sub(body.position), front: n[0] === 'f', sx: n[1] === 'l' ? 1 : -1 });
+  }
+  const names = mereNames('pondskater');
+  root.userData = { tris: mereTris(names), pieces: names.length, parts, legs, mat, blend: 0, walkT: 0, rest: body.position.clone(), m4: new THREE.Matrix4(),
+    anim: merePondskaterAnim, play: name => { if (merePondskaterActs[name]) mereStart(root, name); } };
+  mereCommon(root, [mat]);
+  merePondskaterAnim(root, 0, false, 0);
+  return root;
+}
+function merePondskaterAnim(root, t, moving, dt) {
+  const u = root.userData, Q = u.pose, tt = mereT(root, t), still = !!(Q && Q.still), P = u.parts, B = P.body, X = merePondskaterTmp;
+  const A = mereAct(root, dt, merePondskaterActs), act = A ? A.name : null, at = A ? A.at : 0;
+  const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  if (Q && Q.flash !== undefined) u.mat.userData.u.uFlash.value = Q.flash;      // proof frames only: the hit flash
+  // glide cycle (1.2 s): the rear pair pushes over its first 35 %, the front pair from 50 % to 85 %; each push slides both pads of the
+  // pair 0.24 m back over the water, the recovery slides them forward again; the body surges forward a little on each push
+  const PER = 1.2;
+  if (Q) { u.blend = Q.moving ? 1 : 0; u.walkT = (Q.walk ?? tt) / PER; }
+  else { u.blend += ((moving ? 1 : 0) - u.blend) * Math.min(1, (dt || 0) * 5); u.walkT += (dt || 0) / PER * u.blend; }
+  const k = u.blend, ph = u.walkT - Math.floor(u.walkT), idle = still ? 0 : 1 - k;
+  const stroke = (p0) => { const p = ((ph - p0) % 1 + 1) % 1; return p < .35 ? -.5 + sm(p / .35) : .5 - sm((p - .35) / .65); };   // pad offset -.5 .. .5 (fraction of the stroke)
+  const push = p0 => { const p = ((ph - p0) % 1 + 1) % 1; return p < .35 ? Math.sin(Math.PI * p / .35) : 0; };
+  const surge = (push(0) + push(.5)) * .045 * k;
+  // body channels (metres, radians)
+  let bz = surge + .02 * k, by = (still ? 0 : Math.sin(tt * 1.9) * .012 * idle) - (push(0) + push(.5)) * .02 * k, rx = .05 * k - (push(.5) - push(0)) * .03 * k, ry = 0, rz = 0;
+  let eyeS = 1, slideF = 0, slideR = 0;
+  if (act === 'bump') {           // crouch back a little, then lunge forward and stab the beak down, then settle
+    const s = at / merePondskaterActs.bump;
+    const wind = sm(s / .25) * (1 - sm((s - .25) / .12)), lunge = sm((s - .25) / .15) * (1 - sm((s - .6) / .4));
+    bz += -.06 * wind + .26 * lunge; by += .03 * wind - .1 * lunge; rx += -.08 * wind + .32 * lunge;
+    slideR = .14 * lunge; slideF = .06 * lunge;     // the pads slide along the water a little so the legs keep their reach
+  } else if (act === 'hurt') {    // knocked back and up, tipped tail-down, eyes squint, then settles
+    const s = at / merePondskaterActs.hurt, j = Math.sin(Math.PI * Math.min(1, s / .6)) * (1 - .4 * s);
+    bz -= .1 * j; by += .06 * j; rx -= .22 * j; rz = Math.sin(s * Math.PI * 3) * .08 * (1 - s); eyeS = 1 - .35 * j; slideR = -.05 * j; slideF = -.08 * j;
+  }
+  if (!still) ry += Math.sin(tt * .7) * .05 * idle;
+  B.position.set(u.rest.x, u.rest.y + by, u.rest.z + bz); B.rotation.set(rx, ry, rz); u.m4.makeRotationFromEuler(B.rotation);
+  for (const s of ['l', 'r']) { const e = P['eye' + s]; e.scale.set(1, eyeS, 1); e.rotation.set(0, still ? 0 : Math.sin(tt * 1.1 + (s === 'l' ? 0 : 1.7)) * .25 * idle, 0); }
+  for (const L of u.legs) {
+    // the pad: rest spot + the glide stroke + one-shot slides, always flat on the water (y = 0)
+    const off = (L.front ? stroke(.5) : stroke(0)) * .24 * k + (L.front ? slideF : slideR);
+    const tw = still ? 0 : Math.sin(tt * 1.3 + (L.front ? 0 : 2) + L.sx) * .008 * idle;      // a faint idle shuffle
+    X.t.set(L.T.x + tw, L.T.y, L.T.z + off);
+    // the hip rides on the body
+    X.h.copy(L.hip).applyMatrix4(u.m4).add(B.position);
+    X.d.copy(X.t).sub(X.h); let d = X.d.length(); const reach = (L.l1 + L.l2) * .985;
+    if (d > reach) { X.t.sub(X.h); X.t.y = 0; const hy = L.T.y - X.h.y; const flat = Math.sqrt(Math.max(1e-6, reach * reach - hy * hy)); X.t.setLength(flat); X.t.add(X.h); X.t.y = L.T.y; X.d.copy(X.t).sub(X.h); d = X.d.length(); }
+    d = Math.max(d, Math.abs(L.l1 - L.l2) + 1e-3);
+    const dir = X.d.clone().normalize(), a = (L.l1 * L.l1 - L.l2 * L.l2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L.l1 * L.l1 - a * a));
+    X.b.copy(L.bend).sub(dir.clone().multiplyScalar(L.bend.dot(dir))).normalize();
+    X.k.copy(X.h).addScaledVector(dir, a).addScaledVector(X.b, hh);
+    L.thigh.position.copy(X.h); L.thigh.quaternion.setFromUnitVectors(L.u1, X.d.copy(X.k).sub(X.h).normalize());
+    L.shin.position.copy(X.k); L.shin.quaternion.setFromUnitVectors(L.u2, X.d.copy(X.t).sub(X.k).normalize());
+    L.pad.position.set(L.F.x + (X.t.x - L.T.x), 0, L.F.z + (X.t.z - L.T.z));
+  }
+}
+
+/* ---------------- Fennimore, frog fisherman ---------------- */
+// Fennimore, the frog fisherman (NPC). Pieces: body (torso + patched vest, cross-body strap, brass buckle and buttons), head, hat (yellow
+// rain hat + band), arml / armr, legl / legr (three-toed feet), bag (woven creel basket + brass stud), rod (fishing rod with cord wraps and
+// a brass butt cap: on his back at rest, in his right hand for cast and reel), line (one thin strand) and bob (red-and-white bobber + hook)
+// hanging from the rod's top wrap. Pivots come from mereRig('fennimore').pivots.
+// Moves: idle (breathing, slow head turn, the bobber swings a little), walk (moving = true: a frog waddle, the hat, basket and bobber
+// bounce), one-shots play('cast' | 'reel' | 'talk'). Frozen frames: userData.pose = { t, still, act, at, moving }.
+const MERE_FENNIMORE_ACTS = { cast: 3.6, reel: 3.4, talk: 2.6 };
+const mereFennimoreE = s => { s = Math.min(1, Math.max(0, s)); return s * s * (3 - 2 * s); };
+// envelope: 0 -> 1 over `a` seconds, holds, 1 -> 0 over the last `b` seconds of `len`
+const mereFennimoreEnv = (at, len, a, b) => mereFennimoreE(at / a) * mereFennimoreE((len - at) / b);
+const mereFennimoreLerp = (k, pts) => {      // piecewise-smooth keyframes [[time, value], ...]
+  if (k <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (k <= pts[i][0]) { const [t0, a] = pts[i - 1], [t1, b] = pts[i]; return a + (b - a) * mereFennimoreE((k - t0) / (t1 - t0)); }
+  return pts[pts.length - 1][1];
+};
+const mereFennimoreTmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), d: new THREE.Vector3(), h: new THREE.Vector3(), g: new THREE.Vector3(), q: new THREE.Quaternion(),
+  dn: new THREE.Vector3(0, -1, 0), id: new THREE.Quaternion() };
+function makeFennimore() {
+  mereInit();
+  const R = mereRig('fennimore'), PV = R.pivots, mat = makeMereMat({ lit: .3 });
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const piv = (piece, key, parent) => {
+    const g = merePivot('fennimore.' + piece, mat, PV[key]);
+    if (parent) { const p = PV[parent.userData.key]; g.position.set(PV[key][0] - p[0], PV[key][1] - p[1], PV[key][2] - p[2]); }
+    g.userData.key = key; g.userData.rest = g.position.clone(); (parent || rig).add(g); return g;
+  };
+  const body = piv('body', 'body'), legL = piv('legl', 'legL'), legR = piv('legr', 'legR');
+  const head = piv('head', 'head', body), hat = piv('hat', 'hat', head), armL = piv('arml', 'armL', body), armR = piv('armr', 'armR', body);
+  const bag = piv('bag', 'bag', body), rod = piv('rod', 'rod', body), line = piv('line', 'line', body), bob = piv('bob', 'bob', body);
+  const V3 = (a, b) => new THREE.Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2]), dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+  const rodDir = V3(R.rodT, R.rodB).normalize(), held = d => new THREE.Quaternion().setFromUnitVectors(rodDir, d);
+  const geo = {
+    tip: V3(R.lineAt, PV.rod),                // where the line leaves the rod, in the rod's own frame
+    lineLen: R.lineAt[1] - R.bobTop[1],       // the line's length as sculpted (rest)
+    hand: V3(R.handR, PV.armR),               // right palm, in the right arm's frame (the rod's grip goes here)
+    qUp: held(dir(-.15, .8, -.58)), qFwd: held(dir(-.05, .42, .9)), qReel: held(dir(-.05, .55, .83)),
+    land: new THREE.Vector3(-.3, -.5, 3.4)    // where the cast bobber lands (body frame: about 5 cm above the ground, 3.4 m ahead)
+  };
+  const parts = { body, head, hat, armL, armR, legL, legR, bag, rod, line, bob };
+  const names = mereNames('fennimore');
+  root.userData = {
+    parts, rig, mat, geo, tris: mereTris(names), pieces: names.length,
+    blend: 0, walkT: 0, swing: 0, swingV: 0, hatY: 0, hatV: 0,
+    anim: mereFennimoreAnim, play(name) { if (MERE_FENNIMORE_ACTS[name]) mereStart(root, name); }
+  };
+  mereCommon(root, [mat]);
+  mereFennimoreAnim(root, 0, false, 0);
+  return root;
+}
+function mereFennimoreAnim(root, t, moving, dt) {
+  const u = root.userData, P = u.parts, G = u.geo, Q = u.pose, still = !!(Q && Q.still), tt = mereT(root, t), T = mereFennimoreTmp;
+  if (Q) moving = !!Q.moving;
+  const k = Q ? (moving ? 1 : 0) : (u.blend = THREE.MathUtils.lerp(u.blend, moving ? 1 : 0, Math.min(1, (dt || 0) * 6))), id = 1 - k;
+  if (Q) u.walkT = tt * 6.4; else u.walkT += (dt || 0) * 6.4 * k;          // about one step every 0.49 s
+  const w = u.walkT, s = Math.sin(w), c = Math.cos(w), br = still ? 0 : Math.sin(tt * 1.7), sw = still ? 0 : 1;
+  const A = mereAct(root, dt, MERE_FENNIMORE_ACTS), act = A ? A.name : null, at = A ? A.at : 0;
+  // ---- channels (all 0 = the pose as sculpted). The waddle: he rocks onto each wide foot in turn, with a small bob
+  let bodyY = (Math.abs(c) * .045 * k + br * .006 * id) * sw, bodyRz = (s * .09 * k + Math.sin(tt * .9) * .012 * id) * sw, bodyRx = .03 * k * sw, bodyRy = s * .04 * k * sw;
+  let hx = .02 * br * id, hy = Math.sin(tt * .5) * .1 * id * sw, hz = (-s * .06 * k + Math.sin(tt * .8) * .02 * id) * sw;
+  let rR = [s * .3 * k * sw, 0, (-.04 * k + .015 * br) * sw], rL = [-s * .3 * k * sw, 0, (.04 * k - .015 * br) * sw];
+  let grab = 0, qHeld = G.qFwd, bobMode = 'hang', pay = 0, land = null, flyS = 0;
+  if (act === 'cast') {
+    // he reaches back, swings the rod off his back into his right hand, winds up overhead, casts forward; the bobber flies out and
+    // lands ahead, sits a moment, then he flicks it back and stows the rod again
+    const L = MERE_FENNIMORE_ACTS.cast;
+    grab = mereFennimoreEnv(at, L, .5, .45);
+    rR = [mereFennimoreLerp(at, [[0, 0], [.5, -2.3], [.95, -2.55], [1.22, -1.0], [2.8, -1.05], [3.05, -2.0], [3.6, 0]]), 0,
+          mereFennimoreLerp(at, [[0, 0], [.5, .35], [1.22, .15], [3.0, .2], [3.6, 0]])];
+    const sUp = mereFennimoreLerp(at, [[0, 0], [.95, 0], [1.22, 1], [2.8, 1], [3.05, 0]]);
+    qHeld = T.q.copy(G.qUp).slerp(G.qFwd, sUp);
+    bodyRx += mereFennimoreLerp(at, [[0, 0], [.9, -.08], [1.25, .12], [2.6, .05], [3.6, 0]]); bodyRy += mereFennimoreLerp(at, [[0, 0], [.9, -.15], [1.3, .1], [3.6, 0]]);
+    hx += mereFennimoreLerp(at, [[0, 0], [.9, -.1], [1.3, .12], [2.6, .1], [3.6, 0]]);
+    if (at > 1.15 && at < 1.9) { bobMode = 'fly'; flyS = (at - 1.15) / .75; }
+    else if (at >= 1.9 && at < 2.85) bobMode = 'land';
+    else if (at >= 2.85 && at < 3.25) { bobMode = 'back'; flyS = (at - 2.85) / .4; }
+  } else if (act === 'reel') {
+    // the rod comes forward in his right hand, the line pays out down to the water, then his left hand cranks it back in
+    const L = MERE_FENNIMORE_ACTS.reel;
+    grab = mereFennimoreEnv(at, L, .5, .5); qHeld = G.qReel;
+    rR = [-1.0 * grab, 0, .25 * grab];
+    const crank = mereFennimoreEnv(at - .8, 2.0, .25, .25) * (at > .8 && at < 2.8 ? 1 : 0);
+    rL = [rL[0] * (1 - crank) + (-1.05 + .28 * Math.sin(at * 10)) * crank, 0, rL[2] * (1 - crank) + (-.45 + .12 * Math.cos(at * 10)) * crank];
+    pay = mereFennimoreLerp(at, [[0, 0], [.55, 0], [.95, 1], [1.05, 1], [2.7, 0]]);
+    bodyRx += .06 * grab; hx += .12 * grab;
+  } else if (act === 'talk') {
+    const e = mereFennimoreEnv(at, MERE_FENNIMORE_ACTS.talk, .25, .35), tn = Math.sin(at * 7.3) * .5 + Math.sin(at * 4.1 + 1) * .5;
+    hx += e * (.06 * tn + .03); hy += e * .12 * Math.sin(at * 1.7); hz += e * .05 * Math.sin(at * 2.9);
+    rR = [rR[0] - e * (.85 + .15 * Math.sin(at * 5.1)), 0, rR[2] + e * (.3 + .1 * Math.sin(at * 3.3))]; bodyRy += e * .06 * Math.sin(at * 1.3);
+  }
+  // ---- the hat and basket ride along with a little lag (damped springs driven by the waddle); frozen frames use the drive
+  const drive = -bodyRz * 2 + Math.sin(tt * 1.4) * .01 * sw, hdrive = -Math.abs(c) * .05 * k;
+  if (Q) { u.swing = drive * .6; u.hatY = hdrive * .5; }
+  else { const d = Math.min(dt || 0, .05);
+    u.swingV += ((drive - u.swing) * 30 - u.swingV * 3.5) * d; u.swing += u.swingV * d;
+    u.hatV += ((hdrive - u.hatY) * 60 - u.hatV * 6) * d; u.hatY += u.hatV * d; }
+  // ---- apply
+  u.rig.position.y = bodyY; P.body.rotation.set(bodyRx, bodyRy, bodyRz);
+  const bs = 1 + br * .012 * id; P.body.scale.set(1 + (bs - 1) * .6, bs, 1 + (bs - 1) * .6);
+  P.head.rotation.set(hx, hy, hz);
+  P.hat.position.y = P.hat.userData.rest.y + u.hatY * .6; P.hat.rotation.set(u.hatY * .8 + (still ? 0 : Math.sin(tt * 1.2) * .01), 0, -hz * .3 + u.swing * .12);
+  P.armR.rotation.set(rR[0], rR[1], rR[2]); P.armL.rotation.set(rL[0], rL[1], rL[2]);
+  P.legL.rotation.set(s * .4 * k * sw, 0, 0); P.legR.rotation.set(-s * .4 * k * sw, 0, 0);
+  P.legL.position.y = P.legL.userData.rest.y + Math.max(0, s) * .06 * k * sw - bodyY; P.legR.position.y = P.legR.userData.rest.y + Math.max(0, -s) * .06 * k * sw - bodyY;
+  P.bag.rotation.set(Math.cos(2 * w - .6) * .06 * k * sw, 0, u.swing * .25);
+  // the rod: from its place on his back (grab 0) into the right palm (grab 1), turned to the held direction
+  P.armR.updateMatrix(); T.h.copy(G.hand).applyMatrix4(P.armR.matrix);
+  P.rod.position.copy(P.rod.userData.rest).lerp(T.h, grab);
+  P.rod.position.y += Math.sin(Math.PI * grab) * .55; P.rod.position.z -= Math.sin(Math.PI * grab) * .2;     // lifted up over the shoulder, not through him
+  P.rod.quaternion.copy(T.id).slerp(qHeld, grab);
+  if (grab < .001) P.rod.rotation.set(u.swing * .03, 0, Math.cos(2 * w) * .015 * k * sw);
+  // the line leaves the rod's top wrap and runs straight to the bobber; the bobber hangs below it (or flies out and back during the cast)
+  P.rod.updateMatrix(); T.a.copy(G.tip).applyMatrix4(P.rod.matrix);
+  const sway = still ? 0 : 1, len = G.lineLen + pay * Math.max(0, T.a.y + .48 - G.lineLen);
+  const hang = T.g.set(Math.sin(tt * 1.3 + 1) * .03 * sway + u.swing * .15, -len, Math.sin(tt * .9) * .02 * sway - bodyRx * .5).add(T.a);
+  if (bobMode === 'fly') {
+    const e = mereFennimoreE(flyS); T.b.copy(hang).lerp(G.land, e); T.b.y += Math.sin(Math.PI * Math.min(1, flyS)) * 1.3;
+  } else if (bobMode === 'land') { T.b.copy(G.land); T.b.y += Math.sin(at * 7) * .025; }
+  else if (bobMode === 'back') { const e = mereFennimoreE(flyS); T.b.copy(G.land).lerp(hang, e); T.b.y += Math.sin(Math.PI * flyS) * .6; }
+  else T.b.copy(hang);
+  P.line.position.copy(T.a); T.d.subVectors(T.b, T.a); const L = Math.max(T.d.length(), 1e-4);
+  P.line.quaternion.setFromUnitVectors(T.dn, T.d.divideScalar(L)); P.line.scale.set(1, L / G.lineLen, 1);
+  P.bob.position.copy(T.b); P.bob.rotation.set(0, 0, 0);
+}
+
+const MERE_LIST = [
+  { key: "belfry", label: "The sunken belfry", make: makeSunkenBelfry, get tris() { return mereTris(mereNames("belfry")); }, acts: ["ring"], budget: 6000,
+    note: "Your H3 belfry in two states: makeSunkenBelfry({state:'whole'}) with its swinging bell and glowing round window, and {state:'sunk'}, the broken tower leaning in the lake." },
+  { key: "willow", label: "Weeping willow", make: makeWillow, get tris() { return mereTris(mereNames("willow")); }, acts: [], budget: 900,
+    note: "A 7 m weeping willow: twisted trunk, five drooping crowns of hanging fronds that sway in the wind, and bushes, pink flowers and rocks at its foot." },
+  { key: "cattails", label: "Cattail reeds", make: makeCattails, get tris() { return mereTris(mereNames("cattails")); }, acts: [], budget: 100,
+    note: "A 1.5 m clump of cattails: ten faceted leaves, three orange-brown heads with pale spikes, five stones at the foot; sways in the wind." },
+  { key: "lilypad", label: "Lily pad with flower", make: makeLilyPad, get tris() { return mereTris(mereNames("lilypad")); }, acts: [], budget: 40,
+    note: "A 1 m faceted lily pad with a notch and a pink water-lily; Pip can stand on its flat top." },
+  { key: "mooring", label: "Mooring post", make: makeMooringPost, get tris() { return mereTris(mereNames("mooring")); }, acts: [], budget: 120,
+    note: "A 1.5 m square mooring post with a mossy top and pebbled foot, two rope turns round its middle and the loose end trailing along the ground to a knot and a frayed tip." },
+  { key: "raft", label: "Log raft with pole", make: makeLogRaft, get tris() { return mereTris(mereNames("raft")); }, acts: [], budget: 300,
+    note: "Five lashed logs with cut, ringed ends, two rope-bound cross-sticks and a punting pole leaning back over the deck." },
+  { key: "buoy", label: "Bell buoy", make: makeBellBuoy, get tris() { return mereTris(mereNames("buoy")); }, acts: ["ring"], budget: 250,
+    note: "A red and cream striped float with a mossy foot, a brass frame and ring on top and a brass bell; it bobs on the water, and ring swings the bell hard." },
+  { key: "heron", label: "Heron statue", make: makeHeronStatue, get tris() { return mereTris(mereNames("heron")); }, acts: [], budget: 400,
+    note: "A carved stone heron on a two-step stone plinth, with leaves and three pink flowers at its foot." },
+  { key: "frogstone", label: "Frog standing stone", make: makeFrogStone, get tris() { return mereTris(mereNames("frogstone")); }, acts: [], budget: 300,
+    note: "A mossy carved stone frog with big round eyes and a carved smile, boulders at its feet, leaves and a pink hibiscus; the leaves sway a little." },
+  { key: "boardwalk", label: "Boardwalk on stilts", make: makeBoardwalk, get tris() { return mereTris(mereNames("boardwalk")); }, acts: [], budget: 200,
+    note: "A 4 m plank boardwalk section on six square stilts with bolted clamp blocks and mossy, stone-studded feet; sections tile end to end." },
+  { key: "pondskater", label: "Pondskater, water strider (foe)", make: makePondskater, get tris() { return mereTris(mereNames("pondskater")); }, acts: ["bump", "hurt"], walk: true, budget: 1500,
+    note: "A teal water strider that skates on the pond on four flat foot pads; it glides, lunges to bump Pip and flinches when hit." },
+  { key: "fennimore", label: "Fennimore, frog fisherman", make: makeFennimore, get tris() { return mereTris(mereNames("fennimore")); }, acts: ["cast", "reel", "talk"], walk: true, budget: 4000,
+    note: "Fennimore the frog fisherman: yellow rain hat, patched vest, creel basket, and a rod on his back that he swings off to cast and reel." }
+];
+/* <</EPIC mere>> */
 /* ======================= TREES + PROPS ======================= */
 function makeOak(seed = 4) {
   const b = new B(seed), r = rng(seed);
@@ -2344,6 +5494,12 @@ const MODELS = {
   group1: { label: 'Findables', group: [].concat(FINDS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
   group2: { label: 'Trees & rocks', group: [].concat(FLORA_LIST), target: .4, dist: 3, budget: 1000, note: '' },
   group3: { label: 'Props', group: [].concat(BUILDS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  epic_covefolk: { label: "Cove folk", group: [].concat(COVEFOLK_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  epic_coveworks: { label: "Cove works", group: [].concat(COVEWORKS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  epic_palms: { label: "Palms", group: [].concat(PALMS_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  epic_survey: { label: "Survey kit", group: [].concat(SURVEY_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  epic_homestead: { label: "Homestead", group: [].concat(HOMESTEAD_LIST), target: .4, dist: 3, budget: 1000, note: '' },
+  epic_mere: { label: "Lake", group: [].concat(MERE_LIST), target: .4, dist: 3, budget: 1000, note: '' },
   scene: { label: 'Clover Hill', note: 'Tap the ground to walk, then Attack or Roll. Three sword hits knock the Thornbug out. The camera angle is fixed and follows Pip, trees in the way dither out, and the Thornbug never fades.' }
 };
 let mode = 'pip', current = null, walking = false, wire = false;
@@ -2387,7 +5543,7 @@ function buildWorld() {
   { const bd = makeCrackedBoulder(); bd.position.set(9, 0, 4); g.add(bd); const sc = makeStarCompass({ open: false }); sc.visible = false; sc.position.y = .45; bd.add(sc); finds.push({ o: bd, kind: 'boulder', item: sc, done: false }); solids.push([9, 4, .7]); }
   { const rg = makeSparkleRing(); rg.position.set(-1, 0, 8); g.add(rg); finds.push({ o: rg, kind: 'ring', done: false }); }
   const builds = [];
-  { const wm = makeWindmill(); wm.position.set(-15, 0, -15); wm.rotation.y = .7; g.add(wm); builds.push(wm); solids.push([-15, -15, 2.2]); }
+  { const wm = makeWindmill(); wm.position.set(-15, 0, -15); wm.rotation.y = .7; g.add(wm); builds.push(wm); solids.push([-15, -15, 9]); }
   for (let i = 0; i < 6; i++) { const fc = makeFence(); fc.position.set(-11 + i * 1.6, 0, -9.5); g.add(fc); builds.push(fc); }
   { const sp = makeSignpost(); sp.position.set(1.5, 0, 2.5); sp.rotation.y = -.5; g.add(sp); builds.push(sp); solids.push([1.5, 2.5, .25]); }
   for (const [x, z] of [[-4.6, -2.4], [4, -8.4]]) { const tc = makeTorch(); tc.position.set(x, 0, z); g.add(tc); builds.push(tc); solids.push([x, z, .25]); }
@@ -2409,17 +5565,19 @@ function setMode(m) {
     if (info.group) { info.pick = info.pick || 0; const it = info.group[info.pick]; const obj = it.make();
       current = new THREE.Group(); current.add(obj); current.userData = { tris: obj.userData.tris, pieces: obj.userData.pieces, play: n => obj.userData.play && obj.userData.play(n),
         anim: (r, t, mv, dt) => obj.userData.anim && obj.userData.anim(obj, t, mv, dt) };
-      { const b0 = new THREE.Box3().setFromObject(obj); obj.position.y = .06 - b0.min.y; }
+      { const b0 = new THREE.Box3().setFromObject(obj), c0 = b0.getCenter(new V3()); obj.position.set(-c0.x, it.sunk ? .06 : .06 - b0.min.y, -c0.z); }
       const bb = new THREE.Box3().setFromObject(current), sz = bb.getSize(new V3()), c = bb.getCenter(new V3()), h = Math.max(sz.x, sz.y, sz.z);
-      info.target = c.y; info.dist = Math.max(1.6, h * 2.6); info.budget = h > 3 ? 1000 : 900;
+      info.target = c.y; info.dist = Math.max(1.6, h * 2.6); info.budget = it.budget || (h > 3 ? 1000 : 900);
       info.note = it.note || (it.label + ': sculpted from your sheet, painted from the art and baked onto this game model.');
       const mk = it.key.toLowerCase().replace(/[^a-z]/g, ''); const mv = it.acts || window.__ITEM_MOVES[mk] || [];
       info.acts = mv.length ? mv : null; }
     else current = info.make(); stage.add(bigGround); stage.add(disc); stage.add(current);
     orbit.dist = info.dist; orbit.target.set(0, info.target, 0);
+    // big models (the 22 m windmill, the watermill): keep the fog and the zoom-out limit beyond the camera, so they aren't fogged green
+    orbit.max = Math.max(22, info.dist * 1.6); scene.fog = new THREE.Fog(FOG, Math.max(18, info.dist * 1.2), Math.max(70, info.dist * 4));
   }
   camera.updateProjectionMatrix();
-  document.getElementById('walkBtn').hidden = !(MODELS[m] && MODELS[m].walk);
+  document.getElementById('walkBtn').hidden = !(MODELS[m] && (MODELS[m].walk || (MODELS[m].group && MODELS[m].group[MODELS[m].pick || 0].walk)));
   { let pk = document.getElementById('pickRow'); if (!pk) { pk = document.createElement('div'); pk.className = 'row'; pk.id = 'pickRow'; document.getElementById('tabs').after(pk);
       pk.onclick = e => { const b = e.target.closest('button'); if (!b) return; MODELS[mode].pick = +b.dataset.i; setMode(mode); }; }
     pk.hidden = !(MODELS[m] && MODELS[m].group);
@@ -2454,7 +5612,7 @@ canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointer
 canvas.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (mode === 'scene') return;
-  if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); orbit.dist = THREE.MathUtils.clamp(dist0 * pinch0 / Math.max(1, d), 2.5, 22); return; }
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); orbit.dist = THREE.MathUtils.clamp(dist0 * pinch0 / Math.max(1, d), 2.5, orbit.max || 22); return; }
   orbit.yaw -= (e.clientX - prev[0]) * .01; orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (e.clientY - prev[1]) * .006, -.15, 1.3);
 });
 const endPtr = e => {
@@ -2466,7 +5624,7 @@ const endPtr = e => {
   downAt = null;
 };
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
-canvas.addEventListener('wheel', e => { if (mode !== 'scene') { e.preventDefault(); orbit.dist = THREE.MathUtils.clamp(orbit.dist * (1 + e.deltaY * .001), 2.5, 22); } }, { passive: false });
+canvas.addEventListener('wheel', e => { if (mode !== 'scene') { e.preventDefault(); orbit.dist = THREE.MathUtils.clamp(orbit.dist * (1 + e.deltaY * .001), 2.5, orbit.max || 22); } }, { passive: false });
 
 let marker = null;
 function spawnMarker(p) {

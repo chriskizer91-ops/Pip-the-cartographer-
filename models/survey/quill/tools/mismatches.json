@@ -1,0 +1,9 @@
+[
+ "Detail is coarser than the drawing: the 128 tile gives about 225 texels per metre on the feather (about 300 on the collar and nib) against the drawing's ~600 px per metre, so the feather's facet shading, the bright shaft line, the teal gem and the nib's slit and breather hole come out blocky or smudged (the gem reads as a small teal-green blot).",
+ "The nib's lower half and the drop are painted the drawing's bright yellow and also glow, so at the bright end of the pulse they wash toward pale yellow-white and lose the drawn orange shading; the drawing's soft yellow halo round the nib is not modelled (it is light, not a surface).",
+ "Feather: one faceted solid cut from the front drawing's outline (146 triangles); its facets come from the outline and the shaft, not copied one by one from the drawing's facet lines (the drawn facets are painted on). The very small notch on the right vane's lower edge is smoothed over.",
+ "The three drawings do not quite agree: the front leans the nib a little left, the back view does not; the nib point and the drop were set 6 drawing-pixels to the left (between the two).",
+ "The edge drawing is not a true side view: it shows a good part of the feather's face. It was matched by letting the feather's two vanes sweep back and forward (the feather plane turned about 30 degrees round its shaft from the collar) with a small bend back at the tip, picked by the edge view's outline; the fitted edge camera also looks up about 11 degrees.",
+ "Not drawn, filled in: the collar's top (round the feather root) is the gold of the top ring; the parts of the collar and nib no drawing faces are filled from the drawn sides turned round the quill.",
+ "The drop is placed as drawn, hanging just under the nib without touching it; it is a separate piece (parts.drop) so it can be hidden if it should not show while Pip carries the quill."
+]

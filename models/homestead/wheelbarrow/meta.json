@@ -1,0 +1,20 @@
+{
+ "key": "wheelbarrow",
+ "label": "Wheelbarrow",
+ "make": "makeWheelbarrow",
+ "acts": [],
+ "note": "A wooden wheelbarrow: flared plank tray on two rails with banded handles, two legs and a spoked iron-tyred wheel that turns on its axle.",
+ "dense": 1680129,
+ "doc": "makeWheelbarrow(): 1.5 m long, 0.52 m wide, 0.49 m tall, wheel at +z; pieces body (still) and wheel (pivot at the hub, turns about x: userData.setRoll(angle), userData.radius = 0.201 m); no floor; no one-shots",
+ "rig": {
+  "length": 1.5,
+  "width": 0.521,
+  "height": 0.488,
+  "radius": 0.2014,
+  "hub": [
+   0.0,
+   0.2014,
+   0.5486
+  ]
+ }
+}

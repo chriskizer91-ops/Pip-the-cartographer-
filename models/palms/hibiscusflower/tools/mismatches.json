@@ -1,0 +1,9 @@
+[
+ "Only one view of the flower exists. It is built as a flat, slightly cupped flower facing the front and tilted 40 degrees up (worked out from how squashed the drawn flower is), with the leaves just behind it. From the sides it is a thin tilted sheet resting on its lowest leaf tip, and the back shows the petals' pink from behind (the same paint as the front).",
+ "The stamen head is drawn as a cluster of about eight little yellow knobs. In the game it is one small six-sided yellow 'diamond' with the knobs painted on, so its outline is smoother and a bit more pointed than drawn.",
+ "Each petal has only 3 rim corners, so the rounded drawn petal edges become straight-sided; the petal outline matches the drawing at 0.94 on its own and the whole flower at 0.95.",
+ "The leaves are simple diamonds folded along the midrib (4 triangles each); the drawn leaves have slightly curved sides and a finer vein pattern, which shows only in the paint.",
+ "The leaves' stalk ends are hidden in the drawing; they are tucked in behind the flower's heart so they join the flower from every side.",
+ "Texture detail is coarser than the art: the 128 tile gives about 150 texels per metre against the drawing's ~350 px per metre, so the fine speckles and petal stripes are softer and blockier (fine at game size).",
+ "The wind sway is gentle (2.5 cm at the top of the flower), so the four sway frames look almost the same in still pictures."
+]

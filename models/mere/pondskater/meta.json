@@ -1,0 +1,131 @@
+{
+ "key": "pondskater",
+ "label": "Pondskater, water strider (foe)",
+ "make": "makePondskater",
+ "acts": [
+  "bump",
+  "hurt"
+ ],
+ "note": "A teal water strider that skates on the pond on four flat foot pads; it glides, lunges to bump Pip and flinches when hit.",
+ "dense": 1949550,
+ "doc": "makePondskater(): 1.5 m across the feet, 1.85 m front to rear pads, 0.9 m tall; pieces body, eyel, eyer, thigh/shin/pad x 4 legs (fl fr rl rr, two-bone legs solved each frame, pads flat on y = 0 = the water); no floor; moving = skate glide; one-shots bump, hurt",
+ "rig": {
+  "body": [
+   0.0,
+   0.5196,
+   -0.0693
+  ],
+  "eye": {
+   "l": [
+    0.15,
+    0.6612,
+    0.5727
+   ],
+   "r": [
+    -0.15,
+    0.6612,
+    0.5727
+   ]
+  },
+  "legs": {
+   "fl": {
+    "h": [
+     0.0733,
+     0.5661,
+     0.1636
+    ],
+    "k": [
+     0.4195,
+     0.4483,
+     0.5344
+    ],
+    "f": [
+     0.5969,
+     0.0,
+     0.7876
+    ],
+    "t": [
+     0.5969,
+     0.068,
+     0.7876
+    ]
+   },
+   "fr": {
+    "h": [
+     -0.0733,
+     0.5661,
+     0.1636
+    ],
+    "k": [
+     -0.4195,
+     0.4483,
+     0.5344
+    ],
+    "f": [
+     -0.5969,
+     0.0,
+     0.7876
+    ],
+    "t": [
+     -0.5969,
+     0.068,
+     0.7876
+    ]
+   },
+   "rl": {
+    "h": [
+     0.129,
+     0.5246,
+     -0.0512
+    ],
+    "k": [
+     0.469,
+     0.5433,
+     -0.5461
+    ],
+    "f": [
+     0.6276,
+     0.0,
+     -0.7876
+    ],
+    "t": [
+     0.6276,
+     0.068,
+     -0.7876
+    ]
+   },
+   "rr": {
+    "h": [
+     -0.129,
+     0.5246,
+     -0.0512
+    ],
+    "k": [
+     -0.469,
+     0.5433,
+     -0.5461
+    ],
+    "f": [
+     -0.6276,
+     0.0,
+     -0.7876
+    ],
+    "t": [
+     -0.6276,
+     0.068,
+     -0.7876
+    ]
+   }
+  },
+  "top": 0.901,
+  "span": [
+   1.5285,
+   1.8486
+  ],
+  "pad": [
+   0.1415,
+   0.085
+  ]
+ },
+ "walk": true
+}
