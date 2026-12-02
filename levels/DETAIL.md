@@ -215,7 +215,38 @@ Merge `epic-levels` into your branch to get these. `epic-levels` has `main` merg
     `makeSpyglass` / `makeConchHorn`.
   - Proof: `levels/tests/journey.py`.
 
+## Filling a level: `shared/finds.js` (done Dec 2, 2026)
+
+Everything Level 1 was filled with, as shared code. See the top of `shared/finds.js`, and `levels/conch-cove-1/level.js` (`build`) for a level using all of it.
+
+- `const F = FINDS.start(L)` in `build()`, then:
+  - `F.coins(points)`: all a level's coins are **one draw**. Points come from `FINDS.trail(points, every)` and `FINDS.ring(x, z, r, n)`.
+  - `F.chest(x, z, { holds: 'coins10', hidden, rot })`: the real Treasure Chest. A swing opens it.
+  - `F.boulder(x, z, { s })`: a real Cracked Boulder, solid until three swings. Cut a little alcove into a cliff (set its squares' `G` before `LAND.walk`), put the boulder in its mouth and the chest inside.
+  - `F.sign(x, z, rot, text)`: the real Signpost.
+  - `F.prop(name, x, z, { y, rot, s })`: still models, merged one draw per material, see-through like the plants.
+  - `F.model(name, ...)`: moving models; each is drawn only in the picture and under the draw budget, unless `always`.
+  - `F.pin(level, n, x, z)`: plants with the spyglass and counts `pins.<level>`.
+  - `F.dig(level, x, z)`: the X; it shows at three pins, and a swing digs the Map Fragment.
+  - `F.clue(level, model, x, z, { toast })`: the teacher's clue.
+  - `F.hit(x, y, z, r, fn)` (a swing works it: cranks, conches) and `F.zone(x, y, z, r, enter)` (stepping there does something).
+- Pass `F.room()`'s parts to `LAND.room`: `items, chests, cracks, signs, hits, zones, cull`, and its `add` meshes into `add`.
+- Call `FINDS.update(LAND.TIME.value, dt)` in `update`.
+- **Plants keep clear:** `PLANTS.scatter(L, rules, { route, clear: [[x, z, r], ...] })`, or `COVEKIT.plants(L, route, clear)`.
+- **Draws in wide views:**
+  - A level's water is now one mesh.
+  - A big level can draw its land in bigger pieces with `LAND.room(L, { chunk: 60, ... })`: fewer draws, a few more triangles drawn.
+  - Code plants are merged over 144 m areas like the real ones.
+  - Moving models share the characters' draw budget, under 76 in all.
+- **Tests:**
+  - `tests/fill.py`: the boulders, the chain, the loft, the hidden chest, the pins, the X.
+  - `tests/fillshots.py`: pictures by scene or character, with `PAGE='index.html?flags=...'` for any journey state.
+  - `tests/drawparts.py`: where a view's draws go.
+  - `tests/errors.py`: why a page didn't start.
+  - `tests/run.sh` now passes `PAGE` through.
+
 ## Change log
+- **Dec 2, 2026 (later):** `shared/finds.js`; Conch Cove Extended filled; water one mesh; land piece size per level; plants keep clear of placed things.
 - **Dec 2, 2026:** shared pieces for filling levels: main merged, every model exported, per-level textures, real models as plants, `shared/journey.js`.
 - **Dec 1, 2026 (night):** creatures and folk done: shared/folk.js, Snapclaw, talking characters, Shellback's ferry, moving floors, the model builder's Cove folk read into the build.
 

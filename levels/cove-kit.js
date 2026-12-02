@@ -98,7 +98,7 @@ const COVEKIT = (() => {
     { shape: 'model:makeLeaningPalm', every: 8, size: [1, 1.3], solid: .3, lean: 'water', p: f => soft(f) && !f.rim && f.water < 5 ? .6 : 0 },
     { shape: 'model:makeYoungPalm', every: 8, size: [1, 1.5], solid: .3, p: f => !soft(f) ? 0 : f.rim ? .1 : f.water < 12 ? .2 : .07 },
     { shape: 'model:makeBananaPlant', every: 6, size: [.9, 1.3], solid: .3, p: f => !soft(f) ? 0 : f.rim ? .12 : f.cliff < 2.5 ? .45 : .02 },
-    { shape: 'model:makeFernClump', every: 3.2, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.cliff < 2 ? .55 : f.rim ? .2 : f.edge < 1.5 ? .3 : .05 },
+    { shape: 'model:makeFernClump', every: 3.8, size: [.8, 1.3], p: f => !soft(f) ? 0 : f.cliff < 2 ? .55 : f.rim ? .2 : f.edge < 1.5 ? .3 : .05 },
     { shape: 'model:makeHibiscusBush', every: 5, size: [.8, 1.2], solid: .45, p: f => !soft(f) || f.rim ? 0 : f.path > 1.5 && f.path < 5 ? .4 : .04 },
     { shape: 'model:makeHibiscusFlower', every: 4, size: [.8, 1.3], p: f => !soft(f) || f.rim ? 0 : f.path > 1.2 && f.path < 4 ? .14 : .01 },
     { shape: 'tuft', every: 1.7, size: [.7, 1.4], p: f => !soft(f) ? .05 : f.k === K.beach ? .03 : f.rim ? .1 : .42 },
@@ -110,7 +110,7 @@ const COVEKIT = (() => {
     { shape: 'rock', every: 5, size: [.7, 1.5], p: f => f.rim ? .03 : f.cliff < 3 ? .15 : .03 }
   ];
   // grow the cove's plants on a level's land, keeping clear of its route: returns { meshes, solids, tris, counts }
-  const plants = (L, route) => PLANTS.build(L, PLANTS.scatter(L, PLANT_RULES, { route }));
+  const plants = (L, route, clear) => PLANTS.build(L, PLANTS.scatter(L, PLANT_RULES, { route, clear }));   // clear: [[x, z, r]] spots to keep free
 
   /* ---------------- the folk of the cove (shared/folk.js) ----------------
      Who lives here, as the level plan says: Thornbugs on the terraces, Snapclaw crabs that sit as sandstone blocks

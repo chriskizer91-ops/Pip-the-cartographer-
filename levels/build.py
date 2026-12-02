@@ -44,7 +44,7 @@ for name in HELPERS:
 fpos = [(x.start(), x.group(1)) for x in re.finditer(r'^(?:async )?function (\w+)\s*\(', models, re.M)]
 BODY = {n: models[p:(fpos[i + 1][0] if i + 1 < len(fpos) else len(models))] for i, (p, n) in enumerate(fpos)}
 CALLS = {n: set(re.findall(r'\b(\w+)\s*\(', b)) & set(BODY) - {n} for n, b in BODY.items()}
-READS = {n: set(re.findall(r"(?:\btex\(|\bTEX\.|__TEX\.|\bTEX\[)\s*['\"]?([a-z]+)", b)) for n, b in BODY.items()}
+READS = {n: set(re.findall(r"(?:\btex\(\s*['\"]|\bTEX\.|__TEX\.|\bTEX\[\s*['\"])([a-z]+)", b)) for n, b in BODY.items()}
 def groups_of(names):
     seen, todo, out = set(), [n for n in names if n in BODY], set()
     while todo:
@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js')
+SHARED = ('pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 

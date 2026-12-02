@@ -132,8 +132,8 @@ const PLAY = (() => {
       // put back what this journey already changed here
       const done = S.done[W.id] ||= { items: [], chests: [], cracks: [] };
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
-      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } });
-      done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); W.walls[k.z][k.x] = '.'; } });
+      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
+      done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
       W.done = done; hud(); return W;
     }
     /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
@@ -312,7 +312,7 @@ const PLAY = (() => {
     }
     const NAMES = PIECES.ITEMS;
     const folkView = new THREE.Frustum(), folkBall = new THREE.Sphere(new V3(), 2.6), tmpM = new THREE.Matrix4();
-    let folkBudget = 32, folkUsed = 0; const DRAW_CAP = 78;
+    let folkBudget = 32, folkUsed = 0; const DRAW_CAP = 76;
     const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
     function hurt(from) {
       if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt'); W.vel.set(0, 0, 0);
@@ -321,7 +321,7 @@ const PLAY = (() => {
       hud();
     }
     function give(k) {
-      if (k === 'coins') { W.coins += 5; say('5 coins!'); }
+      if (k === 'coins' || k === 'coins10') { const n = k === 'coins' ? 5 : 10; W.coins += n; say(n + ' coins!'); }
       else if (k === 'coin') { W.coins++; }
       else { W.found.push(k); say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
@@ -440,6 +440,9 @@ const PLAY = (() => {
           break;
         }
       }
+      // places that do something when Pip steps there: a survey pin, the teacher's clue, a toast on a sleeping hill
+      for (const zn of W.zones || []) { const inside = !zn.off && Math.hypot(pip.position.x - zn.x, pip.position.z - zn.z) < (zn.r || 1.5) && Math.abs((zn.y ?? W.py) - W.py) < (zn.dy || 1.6);
+        if (inside && !zn.in) zn.enter?.({ say, give, W }); else if (!inside && zn.in) zn.leave?.({ say, give, W }); zn.in = inside; }
       // treasure: hidden things appear when Pip comes close; walking over a coin or a findable picks it up
       for (const it of W.items) {
         if (it.got) continue; const d = Math.hypot(pip.position.x - it.m.position.x, pip.position.z - it.m.position.z);
@@ -451,7 +454,8 @@ const PLAY = (() => {
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
         if (c.hidden && !c.m.visible && d < 2.6) { c.m.visible = true; say('A hidden chest!'); }
-        if (c.opened && c.open < 1) { c.open = Math.min(1, c.open + dt * 2.5); c.m.userData.hinge.rotation.x = -1.9 * sm(c.open); c.m.userData.glow.visible = c.open < 1; c.m.userData.glow.scale.setScalar(1 + c.open); }
+        if (!c.m.userData.hinge) { if (c.m.visible) c.m.userData.anim?.(c.m, t, false, dt); }   // the real chest (makeTreasureChest) opens itself
+        else if (c.opened && c.open < 1) { c.open = Math.min(1, c.open + dt * 2.5); c.m.userData.hinge.rotation.x = -1.9 * sm(c.open); c.m.userData.glow.visible = c.open < 1; c.m.userData.glow.scale.setScalar(1 + c.open); }
       }
       // spike traps: down for a while, a little shake, then up for one second
       for (const tr of W.traps) {
@@ -479,7 +483,7 @@ const PLAY = (() => {
       //  (only the ones inside the picture count: the rest are skipped anyway)
       scene.onBeforeRender = (r, sc, cam) => { const far = Math.min(sc.fog ? sc.fog.far + 4 : 1e9, FOLK_FAR); let used = 0;
         cam.updateMatrixWorld(); folkView.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-        const all = [...W.foes.filter(f => f.m.visible).map(f => f.m), ...(W.npcs || []).map(n => n.m)].map(m => [cam.position.distanceTo(m.position), m]).sort((a, b) => a[0] - b[0]);
+        const all = [...W.foes.filter(f => f.m.visible).map(f => f.m), ...(W.npcs || []).map(n => n.m), ...(W.cull || []).filter(m => m.visible && m.parent), ...W.chests.filter(c => c.m.visible && !c.m.userData.hinge).map(c => c.m), ...W.cracks.filter(k => k.m.parent && k.m.userData.play).map(k => k.m)].map(m => [cam.position.distanceTo(m.position), m]).sort((a, b) => a[0] - b[0]);
         for (const [d, m] of all) { const n = m.userData.draws ??= (() => { let k = 0; m.traverse(o => { if (o.isMesh) k++; }); return k; })();
           folkBall.center.copy(m.position).y += 1.2;
           const on = d < far && folkView.intersectsSphere(folkBall) && used + n <= folkBudget; if (on) used += n;
@@ -542,14 +546,18 @@ const PLAY = (() => {
           if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; f.m.userData.play?.('hurt'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; } } }
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
-          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); give(c.holds); } }
+          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); give(c.holds); } }
+        // things a swing works: a crank, a conch to blow, the X to dig (W.hits: { x, y, z, r, hit() })
+        for (const h of W.hits || []) { const d = new V3(h.x - pip.position.x, 0, h.z - pip.position.z);
+          if (!h.off && d.length() < (h.r || 1.9) && (d.length() < .6 || d.normalize().dot(fwd) > .25) && Math.abs((h.y ?? W.py) - W.py) < (h.dy || 2.5)) h.hit({ say, give, W }); }
         // three swings break a cracked wall and open the way
-        for (const k of W.cracks) { if (!k.m.parent) continue; const d = new V3(k.x + .5 - pip.position.x, 0, k.z + .5 - pip.position.z);
-          if (d.length() < 1.9 && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25;
-            if (k.hits >= 3) { k.crumble = .4; W.walls[k.z][k.x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); if (!W.saidSecret) { W.saidSecret = true; say('The cracked wall broke. A secret way!'); } } } } } }
+        for (const k of W.cracks) { if (!k.m.parent || k.crumble !== undefined) continue; const d = new V3((k.cx ?? k.x + .5) - pip.position.x, 0, (k.cz ?? k.z + .5) - pip.position.z);
+          if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25;
+            if (k.hits >= 3) { k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); k.m.userData.play?.('break');
+              if (!W.saidSecret) { W.saidSecret = true; say(k.m.userData.play ? 'The cracked boulder breaks apart. Something was behind it!' : 'The cracked wall broke. A secret way!'); } } } } } }
       for (const k of W.cracks) {
-        if (k.shake > 0) { k.shake -= dt; k.m.position.x = Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
-        if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
+        if (k.shake > 0) { k.shake -= dt; k.m.position.x = (k.cx ?? 0) + Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
+        if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; if (k.m.userData.play) k.m.userData.anim?.(k.m, t, false, dt); else k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
       }
       // follow camera, turned and zoomed by the player; on arrival it first swoops down from straight above, like the map coming to life
       // (a hop barely lifts the camera; a climb or a long fall is followed)

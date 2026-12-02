@@ -85,9 +85,10 @@ const PIECES = (() => {
   const real = (name, stand) => () => { if (typeof MODELS !== 'undefined' && MODELS[name]) { const g = new THREE.Group(), m = MODELS[name](); g.add(m); g.userData = { tris: m.userData.tris || 0, spin: true, model: m }; return g; } return stand(); };
   Object.assign(MAKE, {
     spyglass: real('makeSpyglass', () => item(b => { b.add(new THREE.CylinderGeometry(.08, .12, .7, 6), C.gold, { rot: [0, 0, Math.PI / 2], pos: [0, .5, 0] }); })),
+    map_fragment: real('makeMapCorner', () => item(b => { b.add(new THREE.BoxGeometry(.5, .4, .03), 0xf2e2b8, { pos: [0, .5, 0] }); })),
     conch_horn: real('makeConchHorn', () => item(b => { b.add(new THREE.ConeGeometry(.22, .6, 6), 0xf4b8c0, { rot: [0, 0, Math.PI / 2], pos: [0, .5, 0] }); }))
   });
-  const ITEMS = { coin: 'Coin', ember_acorn: 'Ember Acorn', gale_feather: 'Gale Feather', glowcap_lantern: 'Glowcap Lantern', thistle_shield: 'Thistle Shield', star_compass: 'Star Compass', spyglass: 'Surveyor\'s Spyglass', conch_horn: 'Conch Horn' };
+  const ITEMS = { coin: 'Coin', ember_acorn: 'Ember Acorn', gale_feather: 'Gale Feather', glowcap_lantern: 'Glowcap Lantern', thistle_shield: 'Thistle Shield', star_compass: 'Star Compass', spyglass: 'Surveyor\'s Spyglass', conch_horn: 'Conch Horn', map_fragment: 'Map Fragment' };
   const TRIS = {}; const tris = k => (TRIS[k] ??= MAKE[k]().userData.tris);
   return { MAKE, ITEMS, tris, glowMat };
 })();

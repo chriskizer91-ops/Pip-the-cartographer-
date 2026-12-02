@@ -297,12 +297,18 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
      o: { id, name, type: { name, fog, sky, tint }, start: { x, z, face }, exits, add: [meshes], grounds: [meshes] } */
   function room(L, o) {
     const g = new THREE.Group(), grounds = [], landM = mat({ tex: true }), waterM = mat({ transparent: true, opacity: .86, cut: false, amt: .06, tex: true });
-    let chunks = 0;
-    for (let Z = 0; Z < L.D; Z += CHUNK) for (let X = 0; X < L.W; X += CHUNK) {
-      const c = chunkGeo(L, X, Z, Math.min(L.W, X + CHUNK), Math.min(L.D, Z + CHUNK)); chunks++;
+    let chunks = 0; const waters = [];
+    const CK = o.chunk || CHUNK;   // a level may draw its land in bigger pieces: fewer draws in wide views, a little less skipped out of view
+    for (let Z = 0; Z < L.D; Z += CK) for (let X = 0; X < L.W; X += CK) {
+      const c = chunkGeo(L, X, Z, Math.min(L.W, X + CK), Math.min(L.D, Z + CK)); chunks++;
       if (c.land) { const m = new THREE.Mesh(c.land, landM); g.add(m); grounds.push(m); }
-      if (c.water) { const m = new THREE.Mesh(c.water, waterM); g.add(m); grounds.push(m); }
+      if (c.water) waters.push(c.water);
     }
+    // all the water is one mesh (flat and cheap to draw; a draw per land piece in a wide view was the bigger cost)
+    if (waters.length) { const w = new THREE.BufferGeometry(), names = Object.keys(waters[0].attributes);
+      for (const a of names) { const is = waters[0].attributes[a].itemSize, n = waters.reduce((k, q) => k + q.attributes[a].count, 0), arr = new Float32Array(n * is); let o2 = 0;
+        for (const q of waters) { arr.set(q.attributes[a].array, o2); o2 += q.attributes[a].array.length; } w.setAttribute(a, new THREE.BufferAttribute(arr, is)); }
+      w.computeBoundingSphere(); const m = new THREE.Mesh(w, waterM); g.add(m); grounds.push(m); }
     g.add(new THREE.Mesh(skirtGeo(L), mat({ cut: false, grain: .5, amt: .2 })));
     for (const lf of L.lifts) {
       const P = [], C = []; boxTo(P, C, lf.x0, -.5, lf.z0, lf.x1, 0, lf.z1, 0xa06a36);
@@ -313,16 +319,26 @@ ${cut ? '{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(v
     const st = o.start, pip = MODELS.makePip();
     pip.position.set(st.x, surf(L, st.x, st.z), st.z); pip.rotation.y = (180 - st.face) * Math.PI / 180; g.add(pip);
     for (const f of o.foes || []) g.add(f.m);
+    // treasure and the level's things (shared/finds.js makes them): items { k, m, hidden }, chests { m, holds, hidden },
+    // cracks { cells: [[x, z], ...], cx, cz, m } (its squares are solid until broken), signs { x, z, text | lines, when },
+    // hits and zones (things a swing works, places Pip steps on), cull (moving props drawn only when in the picture)
+    for (const it of o.items || []) if (it.m && !it.m.parent && !it.noAdd) g.add(it.m);
+    for (const c of o.chests || []) g.add(c.m);
+    for (const k of o.cracks || []) g.add(k.m);
+    for (const m of o.cull || []) if (!m.parent) g.add(m);
     for (const n of o.npcs || []) g.add(n.m);
     const solids = [...(o.solids || []), ...(o.npcs || []).filter(n => n.r).map(n => [n.m.position.x, n.m.position.z, n.r])];
-    return { group: g, grounds, occluders: [], solids, foes: o.foes || [], npcs: o.npcs || [], pip, items: [], chests: [], traps: [], cracks: [], exits: o.exits || [],
-      bounces: [], signs: [], spinners: [], flames: [], water: new THREE.Texture(),
+    const walls = Array.from({ length: L.D }, () => Array(L.W).fill('.'));
+    for (const k of o.cracks || []) for (const [x, z] of k.cells) walls[z][x] = 'x';
+    return { group: g, grounds, occluders: [], solids, foes: o.foes || [], npcs: o.npcs || [], pip, items: o.items || [], chests: (o.chests || []).map(c => ({ open: 0, opened: false, ...c })),
+      traps: [], cracks: (o.cracks || []).map(k => ({ hits: 0, ...k })), exits: o.exits || [], hits: o.hits || [], zones: o.zones || [], cull: o.cull || [],
+      bounces: [], signs: (o.signs || []).map(sg => ({ said: -99, ...sg })), spinners: [], flames: [], water: new THREE.Texture(),
       surfAt: (x, z) => { const s = surf(L, x, z), mv = moverAt(L, x, z); return mv ? Math.max(s, mv.y) : s; },
       isWater: (x, z) => isWater(L, Math.floor(x), Math.floor(z)),
       wetAt: (x, z) => !moverAt(L, x, z) && isWater(L, Math.floor(x), Math.floor(z)),
       wetCell: (x, z) => !moverCell(L, x, z) && isWater(L, x, z),
       onMover: (x, z) => !!moverAt(L, x, z), trapAt: (x, z) => trapAt(L, x, z), levelAt: () => 0,
-      id: o.id, name: o.name, journey: o.journey, walls: Array.from({ length: L.D }, () => Array(L.W).fill('.')), size: [L.W, L.D], type: o.type, start: st,
+      id: o.id, name: o.name, journey: o.journey, walls, size: [L.W, L.D], type: o.type, start: st,
       tris: ROOM.countTris(g), chunks };
   }
   /* every frame: the lifts */

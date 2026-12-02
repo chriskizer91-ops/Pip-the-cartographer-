@@ -11,7 +11,7 @@
 # Uses /tmp/pip-level (change with PIPLEVEL=), port 8765 (change with PORT=). Pictures go to $OUTDIR.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"; LEVELS="$(dirname "$HERE")"
-W="${PIPLEVEL:-/tmp/pip-level}"; export PORT="${PORT:-8765}" OUTDIR="${OUTDIR:-$W/shots}" PAGE=index.html
+W="${PIPLEVEL:-/tmp/pip-level}"; export PORT="${PORT:-8765}" OUTDIR="${OUTDIR:-$W/shots}" PAGE="${PAGE:-index.html}"
 mkdir -p "$W/srv" "$OUTDIR"
 if [ ! -f "$W/srv/three.module.js" ]; then (cd "$W" && npm pack three@0.170.0 >/dev/null 2>&1 && tar xzf three-0.170.0.tgz && cp package/build/three.module.js srv/); fi
 python3 "$LEVELS/build.py" "$1" ./three.module.js "$W/srv/index.html" >/dev/null

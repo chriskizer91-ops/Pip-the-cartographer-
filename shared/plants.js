@@ -97,7 +97,7 @@ const PLANTS = (() => {
      The facts about a square f: { k (kind), h (height), water (m to water), path (m to the sandy path), cliff (m to the foot of a face
      2 m+ higher), edge (m to a drop of 2 m+), rim: true on canyon rock tops }. Nothing grows on water, paths, decks, buildings,
      slopes, or within `keep` metres of the route. */
-  function scatter(L, rules, { route = [], keep = 2.5 } = {}) {
+  function scatter(L, rules, { route = [], keep = 2.5, clear = [] } = {}) {   // clear: [[x, z, r], ...] spots plants keep away from (placed things)
     const { W, D, G: GH, KD, WET, WALK, DECK } = L, K = LAND.KIND, I = (x, z) => z * W + x, BLOCK = LAND.BLOCK;
     const water = distTo(L, i => WET[i] && !DECK[i]), path = distTo(L, i => KD[i] === K.sand && !WET[i]);
     const cliff = distTo(L, i => { const x = i % W, z = (i - x) / W; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx >= 0 && nz >= 0 && nx < W && nz < D && GH[I(nx, nz)] > GH[i] + 2 && !WET[I(nx, nz)]) return !WET[i]; } return false; });
@@ -115,7 +115,7 @@ const PLANTS = (() => {
         const f = { k, h: GH[i], water: water[i], path: path[i], cliff: cliff[i], edge: edge[i], rim: k === K.rock };
         const p = typeof r.p === 'function' ? r.p(f) : r.p;
         if (!(p > 0) || h1(x * 3.1 + ri * 7, z * 2.3) > p) continue;
-        if (!flat(ix, iz, r.solid ? 1 : 0) || (r.solid && path[i] < 2) || nearRoute(x, z)) continue;
+        if (!flat(ix, iz, r.solid ? 1 : 0) || (r.solid && path[i] < 2) || nearRoute(x, z) || clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr + (r.solid ? 2 : 0))) continue;
         const s = r.size[0] + (r.size[1] - r.size[0]) * h1(x, z * 1.9 + ri);
         let rot = h1(z, x + ri) * Math.PI * 2;
         if (r.lean === 'water' && water[i] < 14) { let bx = 0, bz = 0, best = 1e9; for (let dz = -14; dz <= 14; dz += 2) for (let dx = -14; dx <= 14; dx += 2) { const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D || !WET[I(nx, nz)]) continue; const dd = dx * dx + dz * dz; if (dd < best) { best = dd; bx = dx; bz = dz; } } if (best < 1e9) rot = -Math.atan2(bz, bx); }
@@ -136,7 +136,7 @@ const PLANTS = (() => {
       if (sp.solid) solids.push([sp.x, sp.z, sp.solid * sp.s]);
       if (sp.shape.startsWith('model:')) { const key = 'model:|' + Math.floor(sp.x / MODEL_AREA) + ',' + Math.floor(sp.z / MODEL_AREA); (groups.get(key) || groups.set(key, []).get(key)).push(sp); continue; }
       if (REAL[sp.shape]) { (groups.get('real:' + sp.shape) || groups.set('real:' + sp.shape, []).get('real:' + sp.shape)).push(sp); continue; }
-      const key = Math.floor(sp.x / area) + ',' + Math.floor(sp.z / area); (groups.get(key) || groups.set(key, []).get(key)).push(sp);
+      const key = Math.floor(sp.x / MODEL_AREA) + ',' + Math.floor(sp.z / MODEL_AREA); (groups.get(key) || groups.set(key, []).get(key)).push(sp);
     }
     const meshes = [], m = LAND.mat({ sway: true, side: THREE.DoubleSide, grain: 4, amt: .12 });
     for (const [key, list] of groups) {
@@ -251,5 +251,5 @@ float cutTube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - 
   }
   function update(t) { LAND.TIME.value = t; if (REAL.mat) REAL.mat.userData.u.uTime.value = t;
     for (const k in CANON) { const u = CANON[k].userData.u; if (u.uTime) u.uTime.value = t; } }
-  return { SHAPES, make, scatter, build, useReal, update, distTo };
+  return { SHAPES, make, scatter, build, useReal, update, distTo, mergeModels, modelPattern };
 })();

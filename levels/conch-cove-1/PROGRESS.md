@@ -84,3 +84,88 @@ Christopher asked for creatures and characters next. Pages: "Conch Cove Extended
 **Pictures:** `screens/folk-odo-phone.png`, `folk-crab-phone.png`, `folk-ferry-phone.png`, `folk-bramble-laptop.png`, `folk-thornbug-laptop.png`.
 
 **Next.** Water detail, or the model builder's cove buildings and palms in place of the grey boxes.
+
+## Filled (Dec 2, 2026; claude/pip-populate-brief.md part 3)
+
+Page: "Conch Cove Extended · Level 1 · filled" (same link). Page size 6.1 MB (5.0 MB of it textures, only the groups this level uses).
+
+**Real models in place of the grey boxes:**
+- Watermill, turned so its wheel is over the race and its door faces the bridge. The wheel is still and dry until the crank; then it turns and water falls on it.
+- Stone arch footbridge at 2.9 times its size over the river; Pip walks its real curved deck.
+- Bucket lift cage on the east cliff, riding with the lift.
+- Sluice gate and three flume sections on the highlands.
+- Three conch posts, the giant clam on Hermit's Strand, and a jetty off the west beach.
+- Stepping blocks, and 15 block stacks.
+- Three survey pins, signposts, and the laundry line and wheelbarrow in Odo's yard.
+- All 11 Palms models, through the plant rules (which now keep clear of placed things); the Flora boulders and rocks.
+
+**Still grey:** the Great Arch, the high plank bridge, the plank gangway up to the mill loft, the shell-mark rock, the waterfall.
+
+**The chain:**
+1. Turn the crank on the highlands (a swing). Sets `cove.millRunning`; toast "The wheel turns! Water runs down the mill race."
+2. Blow the posts low (west beach), middle (by the bridge), high (top of the arch). A wrong note starts the tune again. Sets `cove.clamOpen`; toast "The giant clam opens!"
+3. Pick up the Conch Horn inside the clam. Sets `item.conch_horn`.
+
+Odo's lines move on at each step.
+
+**Findables:**
+
+| What | Number | Where |
+|---|---|---|
+| Star coins | 129 | Trails down the bluff, up the highland and shelf ramps, over the bridge, up the gangway and along the rim; rings at the pins, the lift top and the jetty end; four at each of four dead ends |
+| Chests | 6, 10 coins each | 60 coins in all |
+| Secrets | 6 | Broken open (three chests behind cracked boulders: the highland ledge, the bridge terrace wall, the west beach); up high (the lift top); behind (a wall of block stacks at the east beach's end); hidden (Hermit's Strand's far end, shows when Pip comes close) |
+| Cracked boulders | 3 | |
+| Survey pins | 3 | The highlands (36 m), the jungle shelf (34 m), the top of the arch (56 m) |
+| The X | 1 | On Lookout Bluff, once all three pins are planted; digging it gives the Map Fragment (`fragment.cove`) |
+| Teacher's clue | 1 | The rolled map in the mill loft (the balcony on the ridge, up a plank gangway from the terrace north of the mill); `clue.cove` |
+| Signs | 2 | "West: Windmill Rise, home." at the west exit; "Odo's Mill. Fresh flour, when the wheel turns." |
+| Sparkle rings | 2 | By two boulders |
+
+**Foes:**
+- 8 Thornbugs: the highlands (guarding the crank and a pin), the terraces, the jungle shelf's pin.
+- 6 Snapclaws: on the beaches and Hermit's Strand, each 2.7 to 4.2 m from a real block stack.
+
+**Characters** (lines from the brief):
+- Odo, in his yard by the porch: three states.
+- Bramble, on the arch bridge: only after `met.bramble`; gone once `rise.bridgeDown`.
+- Shellback, the ferry.
+
+Every character in every state is in `screens/fill-continuity-sheet.png`.
+
+**Numbers** (`tests/fill.py`, game clock):
+- Each boulder:
+  - Pip can't reach the chest before breaking it (he gets no nearer than 4.5 to 5.4 m).
+  - Three swings break it, and the chest opens: 10 coins.
+- The chain:
+  - The crank turns the wheel at 0.6.
+  - A post out of order doesn't count; low, middle, high opens the clam.
+  - The horn shows and is picked up.
+  - Odo's first line changes at each step.
+- The loft: the gangway walks up to 28.2 m, and the clue is found.
+- Hermit's Strand: the hidden chest shows when Pip comes close.
+- With the spyglass (set from the address), the pins count 1, 2, 3; the X shows; the dig gives the fragment.
+- Route walk unchanged: 172.7 s. Trap squares: 2 single specks.
+- Triangles drawn: 87,000 to 514,000 in play, 538,000 at the postcard (budget 600,000). Draws: 30 to 78 (under 80).
+  - Getting there took two changes: the water is now one mesh, and this level draws its land in 60 m pieces.
+- Frame rate on the test machine (software graphics): 20 to 54.
+
+**Pictures:**
+- `screens/fill-places-phone.png` (sluice, post, clam, pin, boulder, chest, block stacks, coins, gangway, yard)
+- `screens/fill-places-laptop.png` (mill wheel, bridge, lift, jetty, strand, Bramble)
+- `screens/fill-continuity-sheet.png`
+- `screens/fill-postcard.png`, `screens/fill-zoomed-out-laptop.png`, `screens/fill-zoomed-out-phone.png`
+
+**Not done yet (from the guide's checklist):**
+- The heart pickup and the heart container (no model yet). Chests hold coins.
+- The far peak with the glint on the north horizon.
+- One thing the old map gets wrong.
+- Birds or other life on a routine.
+- Pieces handed back to the grid level builder.
+- Level 0 still waits on story decision E and the teacher's name.
+
+**Asks:**
+- New flags, for the hub's table:
+  - `pin.<level>.<n>`: which pin is planted, set by `shared/finds.js` beside `pins.<level>`.
+  - `item.map_fragment`: set when the fragment is given, beside `fragment.<level>`.
+- Textures: the signpost alone brings in the 667 KB `builds` group. A lighter sign would take this page from 6.1 to 5.4 MB.
