@@ -13,9 +13,38 @@ const PIECES = (() => {
     let tris = b.tris; if (glow) { const gb = new B(4); glow(gb); g.add(gb.mesh(glowMat)); tris += gb.tris; }
     g.userData = { tris, spin: true }; return g;
   }
+  /* The coin: Christopher's painted star coin from the Clover Hill museum, as a real 3D coin about 1 m across
+     (Dec 2 2026: "larger, brighter, more vibrant"). His painted face is on both sides, a band of his gold edge
+     picture runs round the rim, and it is unlit, so it shines in shade as it does in the museum. One mesh with one
+     material, so a level's coins are all one draw (shared/finds.js instances it). It floats at Pip's chest and
+     play.js turns it. The picture: shared/coin-art.js, made by tools/coin-art.py (128 px face, colours lifted). */
+  let coinGeo = null, coinMat = null;
+  function coinKit() {
+    if (coinGeo) return;
+    const atlas = typeof COIN_ART !== 'undefined' ? COIN_ART : null,
+      old = typeof window !== 'undefined' && window.__ROOMART && window.__ROOMART.items && window.__ROOMART.items.coin;   // the builder's 64 px face, if this page has no atlas
+    const url = atlas || old, R = .5, TH = .12, N = 24, Y = .95, DOME = .025, P = [], U = [], Cc = [], idx = [];
+    // where the face and the rim are in the picture: the atlas has the face on the left half and the rim on the right
+    const fu = (c, sx) => atlas ? .25 + .245 * c * sx : .5 + .49 * c * sx, fv = sn => .5 + .49 * sn, ru = a => atlas ? .5 + .5 * a : .02, rv = t => atlas ? t : .5;
+    const vtx = (x, y, z, u, v, k) => { P.push(x, y + Y, z); U.push(u, v); Cc.push(k, k, k); return P.length / 3 - 1; };
+    for (const side of [1, -1]) {                                   // front (+z) and back (-z), each a shallow dome
+      const c0 = vtx(0, 0, side * (TH / 2 + DOME), atlas ? .25 : .5, .5, 1), ring = [];
+      for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); ring.push(vtx(c * R, sn * R, side * TH / 2, fu(c, side), fv(sn), 1)); }
+      for (let i = 0; i < N; i++) side > 0 ? idx.push(c0, ring[i], ring[i + 1]) : idx.push(c0, ring[i + 1], ring[i]);
+    }
+    for (let i = 0; i < N; i++) {                                    // the rim, a little darker at its top and bottom so it reads as round
+      const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2, k = .82 + .18 * Math.abs(Math.cos((a0 + a1) / 2));
+      const q = [[a0, 1], [a1, 1], [a1, -1], [a0, -1]].map(([a, z]) => vtx(Math.cos(a) * R, Math.sin(a) * R, z * TH / 2, ru(a / (Math.PI * 2)), rv(z > 0 ? 1 : 0), k));
+      idx.push(q[0], q[3], q[1], q[1], q[3], q[2]);
+    }
+    coinGeo = new THREE.BufferGeometry(); coinGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); coinGeo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    coinGeo.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); coinGeo.setIndex(idx); coinGeo.computeBoundingSphere();
+    if (url) { const t = new THREE.TextureLoader().load(url); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; coinMat = new THREE.MeshBasicMaterial({ map: t, vertexColors: true }); }
+    else coinMat = new THREE.MeshBasicMaterial({ color: 0xffc21a, vertexColors: true });
+  }
+  function coin() { coinKit(); const g = new THREE.Group(); g.add(new THREE.Mesh(coinGeo, coinMat)); g.userData = { tris: coinGeo.index.count / 3, spin: true, coin: true }; return g; }
   const MAKE = {
-    coin: () => item(b => { b.add(new THREE.CylinderGeometry(.26, .26, .06, 8), C.gold, { rot: [Math.PI / 2, 0, Math.PI / 8], pos: [0, .45, 0], shade: (c, n) => Math.abs(n.z) > .9 ? null : C.goldD });
-      b.add(new THREE.OctahedronGeometry(.09), C.goldD, { pos: [0, .45, .04], scl: [1, 1, .3], vary: 0 }); }),
+    coin: () => coin(),
     ember_acorn: () => item(b => { b.add(new THREE.IcosahedronGeometry(.22, 0), C.ember, { pos: [0, .38, 0], scl: [1, 1.25, 1], shade: (c, n) => n.y > .3 ? C.emberL : null });
       b.add(new THREE.SphereGeometry(.24, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), C.cap, { pos: [0, .52, 0], scl: [1, .6, 1] });
       b.beam([0, .64, 0], [.04, .74, 0], .03, .02, 4, C.woodD); }),
