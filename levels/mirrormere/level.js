@@ -329,7 +329,9 @@ const LEVEL = (() => {
     built.finds = FD;
     const folk = [FENNIMORE].map(n => FOLK.npc(L, n.make, n.x, n.z, { ...n, y: DECK_Y })).filter(Boolean);
     const FR = FD.room();
-    const R = LAND.room(L, { solids: pl.solids, journey: 'mere', id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START, npcs: folk,
+    const R = LAND.room(L, { bed: 'amb_creek',   // sound: the lake and reeds; Heron's Weir pours over its crest
+      sounds: [{ k: 'spot_waterfall', x: (CREST.x0 + CREST.x1) / 2, y: HIGH - 2, z: CREST.z1 + 1, ref: 6, max: 45 }],
+      solids: pl.solids, journey: 'mere', id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START, npcs: folk,
       exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }],
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
       add: [pm, ...mv, ...pl.meshes, ...FR.add], grounds: [pm] });

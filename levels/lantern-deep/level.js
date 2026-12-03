@@ -290,7 +290,9 @@ const LEVEL = (() => {
     const ghost = CAVEKIT.ghostBridge([BRIDGE_L, BRIDGE_U]);
     const moon = CAVEKIT.beam(ISL.x, ISL.z + 2, ISLE, 90, 4.5);
     const falls = FORESTKIT.fallSheet(161.5, 168.5, 248.6, 15, SHORE);
-    const R = LAND.room(L, { id: 'lantern-deep', name: 'Lantern Deep', type: TYPE, start: room.start || START, exits: EXITS, chunk: 96,
+    const R = LAND.room(L, { bed: 'amb_creek', journey: 'deep',   // sound: water in the dark until a cave bed is made; the grotto waterfall from Conch Cove
+      sounds: [{ k: 'spot_waterfall', x: 165, y: 9, z: 247, ref: 6, max: 45 }],
+      id: 'lantern-deep', name: 'Lantern Deep', type: TYPE, start: room.start || START, exits: EXITS, chunk: 96,
       solids: [], add: [...pm, CART.mesh, ghost, moon, falls], grounds: [...pm, CART.mesh, ghost] });
     // the land's skirt beyond the edges (green hills elsewhere) becomes more cave wall: dark rock, up to the rim
     R.group.children.forEach(m => { const g = m.geometry, pa = g && g.attributes.position; if (!pa || !g.attributes.color || m === CART.mesh) return; g.computeBoundingBox(); const bb = g.boundingBox;

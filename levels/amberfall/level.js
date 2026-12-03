@@ -493,7 +493,9 @@ const LEVEL = (() => {
     const sh = FORESTKIT.shafts([[120, 250, MID, 70, 1.6], [60, 330, SOUTH, 62, 2], [205, 120, NORTH, 80, 1.8], [100, 70, NORTH, 76, 1.5], [270, 300, SOUTH, 60, 1.6], [180, 290, MID, 66, 1.2], [40, 160, NORTH, 70, 1.4], [260, 200, MID, 64, 1.5]]);
     const falls = FORESTKIT.fallSheet(FALLS_X - 2.4, FALLS_X + 2.4, Math.floor(nEdge(FALLS_X)) + .05, NORTH - 1, CREEK);
     const RR = F.room();
-    const R = LAND.room(L, { id: 'amberfall', name: 'Amberfall', type: TYPE, start: room.start || START, exits: EXITS, journey: 'amber', foes, chunk: 96,
+    const R = LAND.room(L, { bed: 'amb_meadow',   // sound: the meadow bed until a forest one is made; the waterfall down the ravine's north wall
+      sounds: [{ k: 'spot_waterfall', x: FALLS_X, y: (NORTH + CREEK) / 2, z: nEdge(FALLS_X), ref: 7, max: 60 }],
+      id: 'amberfall', name: 'Amberfall', type: TYPE, start: room.start || START, exits: EXITS, journey: 'amber', foes, chunk: 96,
       solids: [...pl.solids, [72, 304, .9], [24, 374, .9]], items: [...RR.items, featherItem], chests: RR.chests, cracks: [...RR.cracks, ...cracks], signs: RR.signs, hits: RR.hits, zones: RR.zones, cull: RR.cull,
       add: [...pm, ...pl.meshes, ...RR.add, RB.mesh, sh, falls], grounds: [...pm, RB.mesh] });
     R.bounces.push(...bouncers);

@@ -127,7 +127,9 @@ const LEVEL = (() => {
   const built = {};
   function build(room) {
     const pm = pieces(), pl = COVEKIT.plants(L, ROUTE); built.plants = pl;
-    return LAND.room(L, { solids: pl.solids, foes: FOLKS.foes, npcs: FOLKS.npcs, id: 'conch-cove', name: 'Conch Cove', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 103, w: 6 }],
+    return LAND.room(L, { bed: 'amb_seaside',   // sound: the sea; the Great Arch's waterfall
+      sounds: [{ k: 'spot_waterfall', x: (FALLS.x0 + FALLS.x1) / 2, y: FALLS.lip - 6, z: ARCH.z1 + 3, ref: 6, max: 50 }],
+      solids: pl.solids, foes: FOLKS.foes, npcs: FOLKS.npcs, id: 'conch-cove', name: 'Conch Cove', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 103, w: 6 }],
       add: [pm, ...pl.meshes, COVEKIT.falls(FALLS, ARCH, REACH[0]), COVEKIT.wheel({ ...WHEEL })], grounds: [pm] });
   }
   LAND.register('conch-cove', build);

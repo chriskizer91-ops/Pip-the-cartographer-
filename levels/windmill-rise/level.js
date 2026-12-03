@@ -301,7 +301,9 @@ const LEVEL = (() => {
     built.finds = FD; built.decks = decks;
     const folk = [VELLUM, BRAMBLE].map(n => FOLK.npc(L, n.make, n.x, n.z, n)).filter(Boolean);
     const FR = FD.room();
-    const R = LAND.room(L, { solids: pl.solids, journey: 'rise', id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
+    const R = LAND.room(L, { bed: 'amb_hilltop',   // sound: the hilltop wind; the windmill's sails creak; the cottage chimney crackles
+      sounds: [{ k: 'spot_windmill', x: MILL.x, y: MILL.y + 12, z: MILL.z, ref: 7, max: 50 }, { k: 'spot_chimney', x: COTTAGE.x, y: 6, z: COTTAGE.z, ref: 2.5, max: 16 }],
+      solids: pl.solids, journey: 'rise', id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
       exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6 }, { side: 'n', at: 81, w: 6 }], npcs: folk,
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
       add: [pm, wm, F.mesh, ...pl.meshes, ...FR.add], grounds: [pm] });
