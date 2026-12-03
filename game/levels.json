@@ -1,0 +1,27 @@
+{
+  "title": "windmill-rise",
+  "first": "conch-cove",
+  "builder": "builder.html",
+  "titleSpot": { "x": 90, "z": 108, "a0": 0.25, "r": 34, "h": 16, "look": [90, 29, 98] },
+  "levels": {
+    "conch-cove": { "file": "conch-cove.html", "name": "Conch Cove", "sub": "Level 0 · the first lesson", "card": true,
+      "links": { "w": { "to": "windmill-rise" } } },
+    "windmill-rise": { "file": "index.html", "name": "Windmill Rise", "sub": "Home", "journey": "rise", "grid": [3, 1],
+      "links": { "w": { "to": "mirrormere", "arrive": "e" }, "e": { "to": "conch-cove-1", "arrive": "w" },
+                 "n": { "to": "bramblewick", "needs": "rise.bridgeDown", "shut": "The drawbridge is up. Only the bridge horn brings it down." } } },
+    "conch-cove-1": { "file": "conch-cove-1.html", "name": "Conch Cove", "sub": "Level 1", "journey": "cove", "grid": [3, 2],
+      "links": { "w": { "to": "windmill-rise", "arrive": "e" } } },
+    "mirrormere": { "file": "mirrormere.html", "name": "Mirrormere", "sub": "Level 3", "journey": "mere", "grid": [3, 0],
+      "links": { "e": { "to": "windmill-rise", "arrive": "w" }, "n": { "to": "amberfall", "arrive": "s" } } },
+    "amberfall": { "file": "amberfall.html", "name": "Amberfall", "sub": "Level 4", "journey": "amber", "grid": [2, 0],
+      "links": { "s": { "to": "mirrormere", "arrive": "n" }, "e": { "to": "bramblewick" },
+                 "n": { "to": "galecrest", "needs": "item.gale_feather", "shut": "The wind roars up the cliff. Only a feather could ride it." } } },
+    "bramblewick": { "name": "Bramblewick", "grid": [2, 1], "links": { "s": { "to": "windmill-rise" }, "w": { "to": "amberfall" }, "e": { "to": "lantern-deep" } } },
+    "lantern-deep": { "file": "lantern-deep.html", "name": "Lantern Deep", "sub": "Level 5 · still being built", "journey": "deep", "grid": [2, 2],
+      "links": { "w": { "to": "bramblewick" }, "s": { "to": "conch-cove-1" } } },
+    "galecrest": { "name": "Galecrest", "grid": [1, 0], "links": { "s": { "to": "amberfall" }, "e": { "to": "starwatch-peak" } } },
+    "starwatch-peak": { "name": "Starwatch Peak", "grid": [1, 1], "links": { "e": { "to": "meridian-vault" }, "n": { "to": "blank-quarter" } } },
+    "meridian-vault": { "name": "Meridian Vault", "grid": [1, 2], "links": { "s": { "to": "lantern-deep" } } },
+    "blank-quarter": { "name": "The Blank Quarter", "grid": [0, 1], "blank": true }
+  }
+}

@@ -80,7 +80,7 @@ const PLAY = (() => {
   const SAFE_T = .25, FALL_OUT = 30, POP_T = .4;          // on good ground this long = a safe spot; a fall this deep, or water, pops him back; the blink lasts this long
   const CAM0 = { yaw: 0, pitch: Math.atan2(7.5, 11), dist: Math.hypot(7.5, 11) };   // the old fixed angle
   const PITCH = [.12, 1.35], DIST = [5, 90];   // zoom out far enough to see a whole level (no minimap needed)
-  function create({ canvas, wrap, onTris, onHud, onMsg, onTravel, onEnter }) {
+  function create({ canvas, wrap, onTris, onHud, onMsg, onTravel, onEnter, onLeave }) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
@@ -445,6 +445,10 @@ const PLAY = (() => {
         const p = pip.position, along = e.side === 'n' || e.side === 's' ? p.x : p.z, edge = e.side === 'n' ? p.z : e.side === 's' ? rd - p.z : e.side === 'w' ? p.x : rw - p.x;
         if (edge < .7 && along > e.at && along < e.at + e.w) {
           const t = WORLDF && WORLD.travel(WORLDF, W.id, e.side);
+          // a hand-made level in the game: the game (levels/game.js) knows where this road goes; it answers true if Pip goes
+          if (!t && !WORLDF && onLeave) { const r = onLeave(e.side, W.id);
+            if (r === true) { W.leaving = true; W.target = null; break; }
+            if (typeof r === 'string') { say(r); W.exitCool = 2; W.target = null; W.knock = new V3(-WORLD.STEP[e.side][0], 0, -WORLD.STEP[e.side][1]).multiplyScalar(3); break; } }
           if (!t) { say(WORLDF ? 'The map ends here. Draw a room beyond it on the world map.' : 'This path leads off the map.'); W.exitCool = 2; W.target = null; W.knock = new V3(-WORLD.STEP[e.side][0], 0, -WORLD.STEP[e.side][1]).multiplyScalar(3); }
           else { W.leaving = true; W.target = null; const name = WORLD.byId(WORLDF, t.to).room.name; onTravel?.(name); setTimeout(() => { if (running) enter(t.to, t.arrive, false); }, 380); }
           break;

@@ -1,0 +1,5 @@
+
+# the game build (game/build.py): built pages, and the local three.js copy used for drawing the Atlas sheets
+game/dist/
+levels/three.module.js
+__pycache__/

@@ -8,7 +8,8 @@
   const game = PLAY.create({ canvas: $('cv'), wrap: $('view'),
     onTris: (n, c) => { tris = n; calls = c; },
     onHud: h => { $('hearts').innerHTML = [0, 1, 2].map(i => `<svg viewBox="0 0 24 24" class="${i < h.hearts ? 'on' : ''}"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8 3.2 4.5 6.8 4.5c2.1 0 3.6 1.1 5.2 3 1.6-1.9 3.1-3 5.2-3 3.6 0 5.8 3.5 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>`).join(''); $('coins').textContent = h.coins; },
-    onMsg: (m, who) => toast(m, who) });
+    onMsg: (m, who) => toast(m, who),
+    onLeave: (side, id) => window.GAMEUI ? GAMEUI.leave(side, id) : false });   // the full game knows where each road goes (levels/game.js)
   let toastT = 0;
   // a line, with the speaker's name above it when someone is talking; long lines stay up longer
   function toast(m, who) { const t = $('toast'); t.textContent = '';

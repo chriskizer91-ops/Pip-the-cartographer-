@@ -29,6 +29,7 @@ const FINDS = (() => {
   const V3 = THREE.Vector3;
   const live = [];   // { m, anim } for every moving model of the level being played
   let coinSet = null, digs = [];
+  const pins = [];   // where this level's survey pins stand, for the Atlas sheet (levels/game.js)
   const say0 = () => {};
 
   function trail(pts, every = 2.2) {
@@ -40,7 +41,7 @@ const FINDS = (() => {
   const ring = (x, z, r, n) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * 6.283) * r, z + Math.sin(k / n * 6.283) * r]);
 
   function start(L) {
-    live.length = 0; digs = [];
+    live.length = 0; digs = []; pins.length = 0;
     const at = (x, z, y) => y ?? LAND.surf(L, x, z);
     const items = [], chests = [], cracks = [], signs = [], hits = [], zones = [], cull = [], add = [], props = [];
     const place = (name, x, z, o = {}) => { const m = MODELS[name](); m.position.set(x, at(x, z, o.y), z); m.rotation.y = (o.rot || 0) * Math.PI / 180; if (o.s) m.scale.setScalar(o.s); return m; };
@@ -65,6 +66,7 @@ const FINDS = (() => {
       model(name, x, z, o = {}) { const m = place(name, x, z, o); live.push(m); (o.always ? add : cull).push(m); return m; },
       pin(level, n, x, z, o = {}) {
         const m = F.model('makeSurveyPin', x, z, o), flag = 'pin.' + level + '.' + n;
+        pins.push({ level, n, x, z });
         zones.push({ x, y: m.position.y, z, r: 1.6, enter: ({ say }) => {
           if (J.has(flag)) return;
           if (!J.has('item.spyglass')) { say("A brass survey pin. Your teacher's spyglass would fit it."); return; }
@@ -103,5 +105,5 @@ const FINDS = (() => {
       inst.instanceMatrix.needsUpdate = true; }
     for (const d of digs) d.m.visible = J.get('pins.' + d.level) >= 3 && !J.has('fragment.' + d.level);
   }
-  return { start, update, trail, ring };
+  return { start, update, trail, ring, pins };
 })();

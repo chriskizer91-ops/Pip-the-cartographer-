@@ -41,7 +41,7 @@ const SOUND = (() => {
   const XF = 2.5;           // bed crossfade, seconds
   const LIM = { threshold: -4, knee: 4, ratio: 20, attack: .002, release: .2 }, MAKEUP = .834;
   const MUSIC = 'music';
-  let ctx = null, N = {}, lvl = 2;
+  let ctx = null, N = {}, lvl = 2, sfxOn = true;
   try { const s = localStorage.getItem('pip.music'); if (s === 'off') lvl = 0; else if (+s >= 1 && +s <= 6) lvl = +s; } catch (e) {}
   const BUF = {}, PEND = {}, ERR = [], LOG = [], COUNT = {}, T0 = performance.now();
   const lg = (ev, o = {}) => { const e = Object.assign({ ev, t: ctx ? +ctx.currentTime.toFixed(3) : null, ms: Math.round(performance.now() - T0) }, o); LOG.push(e); if (LOG.length > 20000) LOG.splice(0, 5000); COUNT[ev] = (COUNT[ev] || 0) + 1; };
@@ -60,7 +60,7 @@ const SOUND = (() => {
     N.master.connect(N.lim); N.lim.connect(N.post); N.post.connect(c.destination);
     N.music = c.createGain(); N.music.gain.value = MUSG[lvl]; N.duck = c.createGain(); N.mfade = c.createGain(); N.mfade.gain.value = 0; N.mfade.connect(N.duck); N.duck.connect(N.music); N.music.connect(N.master);
     N.amb = c.createGain(); N.amb.connect(N.master);
-    N.sfx = c.createGain(); N.sfx.connect(N.master); N.steps = c.createGain(); N.steps.gain.value = CFG.steps_gain; N.steps.connect(N.sfx); }
+    N.sfx = c.createGain(); N.sfx.gain.value = sfxOn ? 1 : 0; N.sfx.connect(N.master); N.steps = c.createGain(); N.steps.gain.value = CFG.steps_gain; N.steps.connect(N.sfx); }
   const ramp = (p, v, tc = .05) => { const t = ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.setTargetAtTime(v, t, tc); };
   const VO = new Set(), PAN = typeof window !== 'undefined' && !!window.StereoPannerNode;
   function voice(f, { bus = 'sfx', gain = 1, rate = 1, pan = 0, loop = false, offset = 0, ev = null, extra = null } = {}) {
@@ -154,7 +154,9 @@ const SOUND = (() => {
     for (const k of ['pointerdown', 'keydown', 'touchstart']) addEventListener(k, unlock, true);
     addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && D) cycle(); });
   }
-  const api = { log: LOG, counts: COUNT, errors: ERR, MUSG, ev, play, cycle, setLevel, level: () => lvl, ctx: () => ctx, buf: f => BUF[f],
+  // the effects on or off (the game's Options): steps and every one-shot; the music and the places stay
+  const sfxGain = v => { sfxOn = !!v; if (ctx) ramp(N.sfx.gain, sfxOn ? 1 : 0, .05); };
+  const api = { log: LOG, counts: COUNT, errors: ERR, MUSG, ev, play, cycle, setLevel, sfxGain, level: () => lvl, ctx: () => ctx, buf: f => BUF[f],
     state: () => ({ ctx: ctx && ctx.state, level: lvl, bed: bed && bed.id, decoded: Object.keys(BUF).length, files: Object.keys(FILES).length, pending: Object.keys(PEND).length,
       voices: [...VO].filter(v => !v.dead).map(v => [v.f, +v.g.gain.value.toFixed(3)]), spots: (LV?.sounds || []).map(o => [o.k, o.v ? 1 : 0, +(o.g || 0).toFixed(3), +(o.d || 0).toFixed(1), +(o.pan || 0).toFixed(2)]),
       bugs: [...BUGS].map(([i, o]) => [i, o.v ? 1 : 0, +(o.g || 0).toFixed(3)]), music: { on: MU.on, passes: MU.n }, errors: ERR.length }) };

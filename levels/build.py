@@ -82,7 +82,10 @@ block = ('/* ======================= the game\'s own models, read from src/app.j
          models + '\nreturn { ' + ', '.join(EXPORTS) + ' };\n})();\n')
 
 js = '\n'.join(["import * as THREE from 'three';", 'const LANDTILES = ' + json.dumps(landtiles) + ';', block] +
-               list(shared_src.values()) + list(kits.values()) + [level_src, open(os.path.join(HERE, 'page.js')).read()])
+               list(shared_src.values()) + list(kits.values()) + [level_src, open(os.path.join(HERE, 'page.js')).read()] +
+               ([open(os.path.join(HERE, 'game.js')).read()] if os.environ.get('GAME') else []))
+# The full game (game/build.py) sets GAME to a JSON file: the world's levels, their files and Atlas sheets, and which
+# level this page is. levels/game.js then adds the title, the Atlas, travel and options. A level built alone has none.
 s = open(os.path.join(HERE, 'shell.html')).read()
 s = s.replace('__TITLE__', (title.group(1) + ' · ' + title.group(2)) if title else level)
 
@@ -131,6 +134,11 @@ else:
                 files[f] = base64.b64encode(open(os.path.join(ROOT, 'audio', f), 'rb').read()).decode()
     s = s.replace('__SOUNDS__', json.dumps({'table': sndt, 'files': files}))
     print('sounds: %d files, %d KB (%s)' % (len(files), sum(len(v) for v in files.values()) * 3 // 4 // 1024, ', '.join(sorted(u for u in used))))
+if os.environ.get('GAME'):
+    gj = json.load(open(os.environ['GAME'])); gj['cur'] = level
+    s = s.replace('__GAME__', json.dumps(gj))
+else:
+    s = s.replace('__GAME__', 'null')
 s = s.replace('__THREEURL__', url)
 s = s.replace('__APPJS__', js)
 open(out, 'w').write(s)
