@@ -1,5 +1,6 @@
 /* ======================= shared/pieces.js =======================
-   STAND-IN models for the dungeon pieces: chest, coin, the five findables and the spike trap.
+   STAND-IN models for the dungeon pieces: chest, the five findables and the spike trap.
+   The coin is the real one now, painted from Christopher's star coin (see coin() below).
    They are quick low-poly shapes in the colours of Christopher's item art (art/reference/items),
    built with the game's own mesh builder. The model conversation will replace them with sculpted,
    baked versions; the room file doesn't change when that happens, only these make() functions. */
