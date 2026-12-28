@@ -248,3 +248,17 @@ still out of a double jump's reach (5.6 m).
 **Next.**
 1. Christopher plays the filled level (the playtest copy has the horn and spyglass).
 2. Lantern Deep (Level 5) stays grey-box until its story section is written.
+
+## The boxes become real things (Dec 28, 2026)
+
+- **Old Rootback** has his own file, `levels/giant-kit.js`: made for riding, after his own art. The top of his shell is flat, 11 m
+  across and 6.4 m up, exactly the floor Pip stands on. His legs walk and fold up when he kneels or sleeps, he blinks, and he sleeps
+  with his head drawn in and his eyes shut. The oak, its tiny door and the rocks are where they were. The oak is still the only solid thing.
+- **`levels/forest-kit.js`** builds everything else from a few blocks: `beam` (a board, its grain along it), `tube` (logs, roots, sticks,
+  ropes), `rock`, `leaf`, `boards`, `spokes`, `railing`. The cave kit uses them too.
+- **The way in** (south edge): the walls round it are low and step back, so the pond, the lodge and the great trees are the first view.
+  They are still walls: `nearIn` marks them `BLOCK`. No walking square changed.
+- **Cost.** `FORESTKIT.slimRoom(L, R, keep)` sorts big still meshes into 16 m squares and sends only the run that the camera (or the
+  shadow round Pip) can see; the small grass is put away where none grows near. `tools/shots/cost.js` now also prints what was really drawn.
+- **Tests:** `node levels/amberfall/tests/ride.js <built game>` jumps onto him asleep, wakes him, calls him, rides him to the next stop
+  and walks the canopy way.

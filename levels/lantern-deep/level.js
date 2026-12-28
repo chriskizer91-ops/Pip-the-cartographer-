@@ -19,26 +19,26 @@
    Grandcap → the glowcaps → the island → the door.
 
    Caves have no roof: the camera looks down in. The darkness and the lantern's lit circle are shared code still
-   to come ("Asks"); here a deep-blue fog, dimmed light and glowing pieces stand in for them. */
+   to come ("Asks"); here a deep-blue fog, dimmed light and glowing pieces stand in for them. The pieces are in levels/cave-kit.js. */
 const LEVEL = (() => {
   const { KIND, clamp, lineDist, h1 } = LAND;
   const W = 248, D = 252;
   const L = LAND.create(W, D), { G, KD, WET, FLOOR, WALK, SKIP } = L, U = UPPER.create(L);
   const I = (x, z) => z * W + x, each = fn => LAND.each(L, fn), BLOCK = LAND.BLOCK, deg = Math.PI / 180;
-  // how the cave is drawn: blue-grey banded rock, dark dry floor, wet shore, trodden paths and their rims of glowing moss
+  // how the cave is drawn: slate and teal rock, a floor of dark flags, mossy wet shore, pale trodden paths with living moss along them
   const look = o => { LAND.LOOK.push(o); return LAND.LOOK.length - 1; };
-  const CAVE = [LAND.TILE.cave, 0xcfd8ff, 6];
-  const ROCK = look({ top: [LAND.TILE.soil, 0xb8c4ff, 4], side: CAVE });
-  const FLOORK = look({ top: [LAND.TILE.soil, 0xc8d8ff, 4.5], side: CAVE });
-  const WETK = look({ top: [LAND.TILE.dirt, 0x3f7890, 4], side: CAVE });
-  const PATHK = look({ top: [LAND.TILE.dirt, 0x6d6f98, 3.4], side: CAVE });
-  const MOSSK = look({ top: [LAND.TILE.water, 0xc8fff0, 3], side: CAVE });
-  const ISLEK = look({ top: [LAND.TILE.cobble, 0xa8b8f0, 4], side: CAVE });
+  const CAVE = [LAND.TILE.cave, 0xfff0d2, 6];
+  const ROCK = look({ top: [LAND.TILE.cobble, 0x68889c, 7], side: CAVE });
+  const FLOORK = look({ top: [LAND.TILE.cobble, 0x68889c, 7], side: CAVE });
+  const WETK = look({ top: [LAND.TILE.bank, 0x74909c, 7], side: CAVE });
+  const PATHK = look({ top: [LAND.TILE.dirt, 0x7aa8d8, 3.4], side: CAVE });
+  const MOSSK = look({ top: [LAND.TILE.grass, 0xffe49c, 3.4], side: CAVE });
+  const ISLEK = look({ top: [LAND.TILE.cobble, 0x68889c, 7], side: CAVE });
 
   /* ---------------- the plan, in metres ---------------- */
   const LAKE = 0, SHORE = 2, MID = 12, WEST = 20, HIGH = 24, MINE = 40, ISLE = 3, POCKET = 14, PILLAR = 14, RIM = 56;
   const LK = { x: 126, z: 96, rx: 66, rz: 46 }, lakeE = (x, z) => ((x - LK.x) / LK.rx) ** 2 + ((z - LK.z) / LK.rz) ** 2;
-  const ISL = { x: 126, z: 76, r: 13 }, VAULT = { x0: 116, x1: 136, z0: 56, z1: 64, top: 18, door: { y: ISLE, r: 4.2 } };
+  const ISL = { x: 126, z: 76, r: 13 }, VAULT = { x0: 116, x1: 136, z0: 56, z1: 64, top: 18, door: { y: ISLE, r: 5.3 } };
   const HALL = { x: 212, z: 38, r: 20 }, BEACH = { x: 40, z: 150, r: 20 }, PIL = { x: 40, z: 198, r: 5 };
   const GROVE = { x0: 172, x1: 243, z0: 96, z1: 176 }, LANTERN = { x: 220, z: 140 };
   const CHASM = { x0: 114, x1: 138 };                                   // the glide: the north ledge ends at x 138, the west ledge at x 114
@@ -55,7 +55,9 @@ const LEVEL = (() => {
   // the crystal gallery: three crystals, and three coloured mushrooms at its entrance (the order to light them)
   const CRYSTALS = [[44, 46, 0], [48, 62, 1], [44, 78, 2]], HINTS = [[58, 30, 1], [62, 30, 2], [66, 30, 0]];
   const PINS = [[HALL.x, HIGH, HALL.z], [36, WEST, 58], [84, MID, 200]];   // the echo stones
-  const CHESTS = [[132, 240, POCKET], [40, 198, PILLAR], [100, 243, MID], [176, 236, SHORE], [GRANDCAP.x - 5, GRANDCAP.z + 3, SHORE], [236, 170, MID]];
+  const CHESTS = [[135, 243, POCKET, 200], [38, 198, PILLAR, 90], [100, 243, MID, 180], [176, 236, SHORE, -90], [GRANDCAP.x - 6, GRANDCAP.z + 4, SHORE, -45], [236, 170, MID, 200]];
+  // a few Puffcaps in their grove, away from the way through [x, z, how far they wander]
+  const PUFFS = [[208, 158, 3], [232, 124, 3], [184, 128, 3], [229, 158, 3]];
   // stalagmites [x, z, r, h]: walls of them, woods of them; solid
   const SPIKES = [[70, 182, 2.4, 9], [66, 205, 2, 7], [118, 186, 3, 12], [126, 200, 2.2, 8], [112, 214, 2.6, 10], [140, 188, 2, 7], [160, 205, 3, 11], [176, 190, 2.4, 9],
     [196, 196, 2.2, 8], [150, 160, 2, 6], [76, 150, 1.8, 6], [176, 150, 2.2, 7], [20, 140, 2, 8], [30, 162, 2.4, 9], [200, 168, 2, 6], [236, 104, 2.4, 10], [238, 128, 2, 8],
@@ -99,6 +101,8 @@ const LEVEL = (() => {
     [[190.5, 219], [190.5, 247], [165, 240], [165, 252]], [[101, 222], [101, 238]], [[120, 176], [150, 182], [190, 178], [201, 150], [201, 136]]];
   each((x, z, cx, cz, i) => { if (!FLOOR[i] || WET[i]) return; const d = Math.min(...PATHS.map(p => lineDist(cx, cz, p))); if (d < 1.6) KD[i] = PATHK; else if (d < 2.6) KD[i] = MOSSK; });
   for (const [a, b] of RAMPS) each((x, z, cx, cz, i) => { const [, d] = LAND.segT(cx, cz, a, b); if (d < 4 && FLOOR[i]) KD[i] = d < 1.6 ? PATHK : d > 3 ? MOSSK : FLOORK; });
+
+  each((x, z, cx, cz, i) => { if ((cx > 28 && cx < 36 && cz > 18 && cz < 26) || (cx > 197 && cx < 205 && cz > 132 && cz < 140)) KD[i] = FLOORK; });   // bare rock under the two platforms
 
   /* ---------------- the upper layers ---------------- */
   const BRIDGE_L = { a: [216, 98], b: [216, 55], h0: MID, h1: HIGH, w: 4 };                   // the lantern-only bridge, the grove up to the Echo Hall
@@ -195,7 +199,7 @@ const LEVEL = (() => {
       const s0 = CART.s, s1 = s0 + CART.dir * CART.v * dt;
       if (CART.tr === 0 && CART.dir > 0) {                                // the forks, going down: lean to take a siding
         const k = FORK_S.findIndex(f => s0 < f && s1 >= f);
-        if (k >= 0 && rider && (k === 0 ? CART.side > .45 : CART.side < -.45)) { CART.tr = k + 1; CART.s = s1 - FORK_S[k]; CART.log.push(['fork', k + 1]); }
+        if (k >= 0 && rider && (k === 0 ? CART.side > .62 : CART.side < -.62)) { CART.tr = k + 1; CART.s = s1 - FORK_S[k]; CART.log.push(['fork', k + 1]); }
         else CART.s = s1;
       } else CART.s = s1;
       if (CART.tr && CART.back && CART.s <= 0) { CART.s = FORK_S[CART.tr - 1] - CART.s; CART.tr = 0; CART.dir = 1; CART.back = false; }   // back up the siding onto the main track, and on down
@@ -234,7 +238,7 @@ const LEVEL = (() => {
      ROUTE: walking, with 'cart' (ride to where it stops), 'run' [x, z] (a running jump: double jump and, with the
      Gale Feather, glide) and 'hop' [x, z] (the same, for the glowcaps). The walk test (levels/lantern-deep
      route.py) plays them with the game's own moves. */
-  const ROUTE = [[START.x, START.z], [31, 22], 'cart', [205, 140], [LANTERN.x - 3, LANTERN.z], [216, 104], [216, 96], [216, 56], [HALL.x - 4, HALL.z + 4], [200, 24], [170, 16], [152, 16],
+  const ROUTE = [[START.x, START.z], [32.3, 22], 'cart', [205, 140], [LANTERN.x - 3, LANTERN.z], [216, 104], [216, 96], [216, 56], [HALL.x - 4, HALL.z + 4], [200, 24], [170, 16], [152, 16],
     ['run', [104, 16]], [80, 18], [56, 24], [36, 40], [30, 70], [28, 94], [28, 142], [46, 136], [52, 119], [64, 118],
     ['hop', [74, 115]], ['hop', [84.5, 107.5]], ['hop', [94, 98.5]], ['hop', [103, 91]], ['hop', [110.5, 85]], ['hop', [117, 80]], [126, 70]];
   // the way back from the island to the mine door, for the test: swim back is out, so the glowcaps, the beach, the south shore, up to the south caverns, the grove, the cart up
@@ -243,69 +247,93 @@ const LEVEL = (() => {
   // the south caverns, the grotto and the secrets, for the test
   const ROUTE_SOUTH = [[201, 140], [201, 150], [190, 178], [150, 182], [101, 200], [101, 222], [101, 238], [101, 230], [101, 210], [62, 198], [45, 198], [62, 198], [120, 200], [190.5, 215], [190.5, 246], [165, 240], [165, 250]];
 
-  /* ---------------- the grey boxes ---------------- */
+  /* ---------------- the built pieces ---------------- */
   const gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
   function pieces() {
-    const K = CAVEKIT, F = FORESTKIT, S = K.sinks(), at = S.at, gl = S.glow;
+    const K = CAVEKIT, F = FORESTKIT, S = K.sinks(96), at = S.at, gl = S.glow;
     for (const [x, z, r, h] of SPIKES) K.stalagmite(at(x, z), x, z, gAt(x, z), r, h);
-    // a few more, out of the way, on the rock and by the walls
-    for (let k = 0; k < 70; k++) { const x = 8 + h1(k, 3) * 232, z = 8 + h1(3, k) * 236, i = I(Math.floor(x), Math.floor(z)); if (FLOOR[i] || G[i] > RIM - 2) continue; K.stalagmite(at(x, z), x, z, G[i], 1 + h1(k, k) * 1.6, 4 + h1(k, 9) * 8, CAVEKIT.C.rockD); }
-    // the glowing lake's island: the Vault rock and its door, ink seeping round the frame; the moonbeam
+    // more on the rock and by the walls, and spikes hanging from the dark overhead, out over the lake and the edges
+    for (let k = 0; k < 80; k++) { const x = 6 + h1(k, 3) * 236, z = 6 + h1(3, k) * 240, i = I(Math.floor(x), Math.floor(z)); if (FLOOR[i] || G[i] > RIM - 2 || (Math.abs(x - 126) < 16 && Math.abs(z - 60) < 14)) continue; K.stalagmite(at(x, z), x, z, G[i], 1.2 + h1(k, k) * 1.9, 4 + h1(k, 9) * 9, k % 2 ? K.C.rockD : K.C.rock, true); }
+    for (let k = 0; k < 44; k++) { const x = 4 + h1(k, 13) * 240, z = 4 + h1(13, k) * 244; if (Math.hypot(x - ISL.x, z - ISL.z) < 14) continue; const low = 58 + h1(k, 7) * 16; K.hanging(at(x, z), x, z, low, 2.2 + h1(7, k) * 2.6, 96 - low); }
+    // the glowing lake's island: the Vault and its round door, ink seeping down beside it
     K.vault(at(126, 60), gl(126, 60), VAULT.x0, VAULT.z0, VAULT.x1, VAULT.z1, ISLE, VAULT.top, VAULT.door);
-    for (const [x, w] of [[119, 3], [133, 3.4], [126, 5]]) K.ink(gl(x, 64), x, VAULT.z1 + .02, x === 126 ? ISLE + 9 : ISLE, w, x === 126 ? 3 : 9, [0, 1]);
-    // the giant glowcaps, and Grandcap asleep on his chest by the first one
+    for (const [x, w] of [[120.2, 1.7], [131.9, 1.9], [126, 4.4]]) K.ink(gl(x, 64), x, VAULT.z1 + .02, x === 126 ? ISLE + 11.6 : ISLE + 7.2, w, x === 126 ? 2.2 : 3.8, [0, 1]);
+    // the giant glowcaps
     for (const [x, z, r, top] of CAPS) K.glowcap(at(x, z), gl(x, z), x, z, LAKE - 2, top, r);
-    K.grandcap(at(GRANDCAP.x, GRANDCAP.z), gl(GRANDCAP.x, GRANDCAP.z), GRANDCAP.x, GRANDCAP.z, SHORE, GRANDCAP.r);
     // the crystal gallery and its gate; the coloured mushrooms at its entrance
     const CC = K.C.crystal;
-    for (const [x, z, c] of CRYSTALS) { K.crystal(gl(x, z), x, z, WEST, 6, 1.3, CC[c]); K.crystal(gl(x, z), x + 1.5, z + .8, WEST, 3, .6, CC[c]); }
-    for (const [x, z, c] of HINTS) { F.prism(at(x, z), x, z, .25, .2, WEST, WEST + 1, 6, K.C.stem); F.prism(gl(x, z), x, z, .9, .1, WEST + .9, WEST + 1.6, 8, CC[c]); }
-    F.box(at(28, 96), 23, WEST, 95.4, 24, WEST + 5, 96.4, K.C.iron); F.box(at(28, 96), 32, WEST, 95.4, 33, WEST + 5, 96.4, K.C.iron); F.box(at(28, 96), 23, WEST + 5, 95.4, 33, WEST + 5.6, 96.4, K.C.iron);   // the gate (open in the grey-box)
-    // the Echo Hall: a ring of standing stones; the cracked wall onto the north ledge (open in the grey-box)
-    for (let k = 0; k < 10; k++) { const a = k * 36 + 18, x = HALL.x + Math.cos(a * deg) * (HALL.r - 2.5), z = HALL.z + Math.sin(a * deg) * (HALL.r - 2.5); if (a > 140 && a < 260) continue; F.prism(at(x, z), x, z, 1, .7, HIGH, HIGH + 5, 6, K.C.echo); }
-    F.box(at(196, 20), 195.6, HIGH, 12, 196.4, HIGH + 6, 15, K.C.rockL); F.box(at(196, 20), 195.6, HIGH, 25, 196.4, HIGH + 6, 28, K.C.rockL); F.box(at(196, 20), 195.6, HIGH + 6, 12, 196.4, HIGH + 7, 28, K.C.rockL);
+    for (const [x, z, c] of CRYSTALS) K.crystal(gl(x, z), x, z, WEST, 6, 1.3, CC[c], at(x, z));
+    for (const [x, z, c] of HINTS) { F.mushroom(gl(x, z), x, z, WEST - .1, WEST + 1.5, .85, CC[c]); LAND.glow(x, WEST + 1.2, z, 5, CC[c], 1, .6); }
+    K.gate(at(28, 96), gl(28, 96), 23.4, 32.6, 95.9, WEST, 4.6);
+    // the Echo Hall: a ring of standing stones; the broken wall onto the north ledge
+    for (let k = 0; k < 10; k++) { const a = k * 36 + 18, x = HALL.x + Math.cos(a * deg) * (HALL.r - 2.5), z = HALL.z + Math.sin(a * deg) * (HALL.r - 2.5); if (a > 140 && a < 260) continue; K.menhir(at(x, z), gl(x, z), x, z, HIGH, 4.4 + 1.6 * h1(k, 2)); }
+    K.brokenWall(at(196, 20), 196, 12, 28, [15, 25], HIGH, 7);
     // the echo stones (survey pins)
     for (const [x, y, z] of PINS) K.echoStone(at(x, z), gl(x, z), x, z, y);
-    // the Puffcap grove and the lantern on its pedestal (the one bright thing)
-    K.pedestal(at(LANTERN.x, LANTERN.z), gl(LANTERN.x, LANTERN.z), LANTERN.x, LANTERN.z, MID);
-    for (let k = 0; k < 9; k++) { const a = k * 40, x = LANTERN.x + Math.cos(a * deg) * 9, z = LANTERN.z + Math.sin(a * deg) * 9; K.grandcap(at(x, z), gl(x, z), x, z, MID, .9); }
-    for (let k = 0; k < 40; k++) { const x = GROVE.x0 + 6 + h1(k, 5) * 60, z = GROVE.z0 + 6 + h1(5, k) * 70, i = I(Math.floor(x), Math.floor(z)); if (WALK[i] !== MID) continue; K.smallCaps(gl(x, z), x, z, MID, 3); }
+    // the Puffcap grove: glowcaps everywhere, a ring of them round the lantern's stone (the one warm light)
+    LAND.glow(LANTERN.x, MID + 2.4, LANTERN.z, 16, 0xffd890, 1.6, .45);
+    for (let k = 0; k < 8; k++) { const a = k * 45 + 22, x = LANTERN.x + Math.cos(a * deg) * 8, z = LANTERN.z + Math.sin(a * deg) * 8; K.smallCaps(gl(x, z), x, z, MID, 4, at(x, z)); }
+    for (let k = 0; k < 40; k++) { const x = GROVE.x0 + 6 + h1(k, 5) * 60, z = GROVE.z0 + 6 + h1(5, k) * 70, i = I(Math.floor(x), Math.floor(z)); if (WALK[i] !== MID || KD[i] === PATHK) continue; K.smallCaps(gl(x, z), x, z, MID, 3, at(x, z)); }
+    for (const [x, z, h, rr] of [[180, 104, 5.4, 2.6], [238, 146, 6.2, 3], [204, 170, 4.8, 2.3], [178, 160, 5.8, 2.7]]) K.glowcap(at(x, z), gl(x, z), x, z, MID - .3, MID + h, rr);   // four tall ones to stand under
     // the south caverns: Digby's camp, the root curtain, the unseen bridge's pillar
-    K.digby(at(84, 192), 84, 192, MID);
-    K.roots(at(101, 227), 98.2, 104, 227, MID, MID + 4.2);
-    F.prism(at(PIL.x, PIL.z), PIL.x, PIL.z, PIL.r + .6, PIL.r, SHORE - .5, PILLAR, 8, K.C.rock, [LAND.TILE.cave, 6], false);
-    // glowcap clusters and moss along the shore and the caverns (decoration)
-    for (let k = 0; k < 90; k++) { const x = 8 + h1(k, 11) * 232, z = 8 + h1(11, k) * 236, i = I(Math.floor(x), Math.floor(z)); if (!FLOOR[i] || WET[i] || WALK[i] >= BLOCK || KD[i] === PATHK) continue; K.smallCaps(gl(x, z), x, z, WALK[i], 2 + (k % 3)); }
-    // the chests
-    for (const [x, z, y] of CHESTS) F.chest(at(x, z), x, y, z);
-    // the cart's track (the cart is its own mesh)
-    for (const tr of TRACKS) K.track(at(tr.pts[0].x, tr.pts[0].z), tr.pts, gAt);
-    F.box(at(32, 22), 28, MINE - .3, 18, 36, MINE + .05, 26, K.C.wood); F.box(at(201, 136), 197, MID - .3, 132, 205, MID + .05, 140, K.C.wood);   // the two platforms
-    F.box(at(4, 20), 0, MINE, 16, 5, MINE + 6, 17, K.C.woodD); F.box(at(4, 20), 0, MINE, 23, 5, MINE + 6, 24, K.C.woodD); F.box(at(4, 20), 0, MINE + 6, 16, 5, MINE + 7, 24, K.C.woodD);   // the mine door's frame
+    K.digby(at(84, 192), gl(84, 192), 84, 192, MID);
+    K.roots(at(101, 227), 98.2, 104, 227, MID, MID + 4.4);
+    F.tube(at(PIL.x, PIL.z), [[PIL.x, SHORE - .5, PIL.z], [PIL.x, SHORE + 4, PIL.z], [PIL.x, PILLAR - 3, PIL.z], [PIL.x, PILLAR - .15, PIL.z]], [PIL.r + 1.6, PIL.r + .3, PIL.r - .2, PIL.r + .1], 11, [K.C.rock, K.C.rockD, K.C.rockL], { jit: .08, vary: .22 });
+    // glowcaps along the shore and the caverns
+    for (let k = 0; k < 90; k++) { const x = 8 + h1(k, 11) * 232, z = 8 + h1(11, k) * 236, i = I(Math.floor(x), Math.floor(z)); if (!FLOOR[i] || WET[i] || WALK[i] >= BLOCK || KD[i] === PATHK) continue; K.smallCaps(gl(x, z), x, z, WALK[i], 2 + (k % 3), at(x, z)); }
+    // the cart's track (the cart is its own mesh), the mine door, the two platforms with what miners leave about
+    for (const tr of TRACKS) for (let k = 0; k + 1 < tr.pts.length; k += 56) { const part = tr.pts.slice(k, k + 57); K.track(at(part[0].x, part[0].z), part, gAt); }
+    K.mineDoor(at(4, 20), gl(4, 20), 0, 5, 17, 23, MINE, 4.9);
+    K.platform(at(32, 22), gl(32, 22), 28, 18, 36, 26, MINE, [28.4, 26.6, 1]); K.platform(at(201, 136), gl(201, 136), 197, 132, 205, 140, MID, [204.6, 131.4, -1]);
+    for (const [x, z, y] of [[24.5, 28.6, MINE], [195, 129.6, MID]]) { K.crate(at(x, z), x, y, z, 1.15, .35); K.crate(at(x, z), x + 1.4, y, z + .3, .9, -.2); K.barrel(at(x, z), x - 1.2, y, z + .2, .5, 1.25); }
     return S.meshes();
   }
+  // where the solid odds and ends stand: [x, z, how wide]
+  const ODDS = [[24.5, 28.6, .7], [25.9, 28.9, .5], [23.3, 28.8, .5], [195, 129.6, .7], [196.4, 129.9, .5], [193.8, 129.8, .5], [6.9, 24.9, .6]];
+
+  /* ---------------- the coins: along the main path, up and over, and a few down the side ways ---------------- */
+  const onB = (b, n) => Array.from({ length: n }, (_, k) => { const t = (k + .5) / n; return [b.a[0] + (b.b[0] - b.a[0]) * t, b.a[1] + (b.b[1] - b.a[1]) * t, b.hAt(t)]; }), at3 = (pts, y) => pts.map(([x, z]) => [x, z, y]);
+  const COINS = [
+    ...at3(FINDS.trail([[10, 20.4], [25, 21.6]], 3), MINE), ...at3(FINDS.trail([[207, 137], [214, 139]], 2.4), MID), ...at3(FINDS.trail([[217, 133], [216.2, 102]], 4), MID), ...onB(BRIDGE_L, 10),   // to the cart; the grove; up the bridge of light
+    ...at3(FINDS.trail([[215, 52], [207, 42], [199, 24]], 4), HIGH), ...at3(FINDS.trail([[190, 21], [146, 16]], 5), HIGH),   // the hall, the north ledge
+    ...at3(FINDS.trail([[106, 16], [80, 18.5], [57, 23]], 5), WEST), ...at3(FINDS.trail([[42, 34], [36.5, 42], [29, 90]], 5), WEST), ...FINDS.trail([[28, 100], [28, 138]], 5), ...at3(FINDS.trail([[36, 139], [48, 135], [51, 124]], 4), SHORE),   // the far ledge, the gallery, down to the beach
+    ...CAPS.map(([x, z, , top]) => [x, z, top]), ...at3(FINDS.ring(126, 79, 5, 8), ISLE),                       // one on every giant glowcap; round the moonbeam
+    ...at3(FINDS.trail([[124, 178], [150, 183], [184, 179]], 6), MID), ...FINDS.trail([[190.5, 221], [190.5, 244]], 6), ...at3(FINDS.trail([[101, 224], [101, 238]], 4.5), MID), ...at3(FINDS.trail([[90, 197], [66, 198]], 6), MID), ...onB(BRIDGE_U, 4)
+  ];
 
   /* ---------------- the room ---------------- */
   const TYPE = { name: 'Lantern Deep', fog: 0x16224c, sky: 0x0c1534, tint: 0xa8b4e0, base: 'g' };
   const built = {};
   function build(room) {
-    const pm = pieces();
+    const pm = pieces(), F = FINDS.start(L);
     CART.mesh = CAVEKIT.cart();
     const ghost = CAVEKIT.ghostBridge([BRIDGE_L, BRIDGE_U]);
     const moon = CAVEKIT.beam(ISL.x, ISL.z + 2, ISLE, 90, 4.5);
     const falls = FORESTKIT.fallSheet(161.5, 168.5, 248.6, 15, SHORE);
+    built.coins = F.coins(COINS);
+    for (const [x, z, y, rot] of CHESTS) F.chest(x, z, { y, rot });
+    /* the Glowcap Lantern on its stone in the grove: walk up and take it (it goes into the bag for good: item.glowcap_lantern) */
+    const ped = F.model('makePedestal', LANTERN.x, LANTERN.z, { y: MID, s: 1.5, always: true }), lan = MODELS.makeGlowcapLantern(); lan.scale.setScalar(1.7); lan.position.y = 1.08;   // (his model hangs from its handle)
+    ped.userData.itemAnchor.add(lan); lan.visible = !J.has('item.glowcap_lantern'); built.lantern = lan;
+    Object.defineProperty(F.hit(LANTERN.x, MID + 1, LANTERN.z, 2.7, ({ give }) => { if (!lan.visible) return; lan.visible = false; FX.burst('star', LANTERN.x, MID + 2.6, LANTERN.z, { n: 14, power: 1.2 }); give('glowcap_lantern'); }, 'Take'), 'off', { get: () => !lan.visible });
+    // Grandcap, asleep by his chest and the first glowcap
+    const gc = CAVEKIT.grandcap(GRANDCAP.r * 1.05); gc.position.set(GRANDCAP.x, SHORE, GRANDCAP.z); gc.rotation.y = -.9; built.grandcap = gc;
+    const foes = PUFFS.map(([x, z, r]) => FORESTKIT.puff(L, x, z, { r })); built.motes = FORESTKIT.motes('speck', 150, 20);
+    // ferns where it's damp and along the moss
+    const pl = PLANTS.build(L, PLANTS.scatter(L, [{ shape: 'fern', every: 4.2, size: [.8, 1.5], p: f => f.k === MOSSK ? .3 : f.k === WETK ? (f.cliff < 2 ? .5 : .1) : f.k === FLOORK ? (f.cliff < 2 ? .4 : .05) : 0 }], { route: [...ROUTE, ...ROUTE_SOUTH].filter(p => typeof p !== 'string').map(p => typeof p[0] === 'string' ? 'x' : p), keep: 1.6, clear: [...PINS.map(([x, , z]) => [x, z, 2]), ...CHESTS.map(([x, z]) => [x, z, 2.5]), [LANTERN.x, LANTERN.z, 4], [84, 193, 6], [32, 22, 8], [201, 136, 7], [GRANDCAP.x, GRANDCAP.z, 5], ...CAST.clear(L)] })); built.plants = pl;
+    const RR = F.room();
     const R = LAND.room(L, { bed: 'amb_creek', journey: 'deep',   // sound: water in the dark until a cave bed is made; the grotto waterfall from Conch Cove
       sounds: [{ k: 'spot_waterfall', x: 165, y: 9, z: 247, ref: 6, max: 45 }],
-      id: 'lantern-deep', name: 'Lantern Deep', type: TYPE, start: room.start || START, exits: EXITS, chunk: 96,
-      solids: [], add: [...pm, CART.mesh, ghost, moon, falls, CAST.ruinMesh(L)], grounds: [...pm, CART.mesh, ghost] });
+      id: 'lantern-deep', name: 'Lantern Deep', type: TYPE, start: room.start || START, exits: EXITS, chunk: 96, foes, items: RR.items, chests: RR.chests, cracks: RR.cracks, signs: RR.signs, hits: RR.hits, zones: RR.zones, cull: RR.cull, grass: { density: .8 },
+      solids: [...pl.solids, ...ODDS], add: [...pm, ...pl.meshes, ...RR.add, CART.mesh, ghost, moon, falls, gc, built.motes, CAST.ruinMesh(L)], grounds: [...pm, CART.mesh, ghost] });
     // the land's skirt beyond the edges (green hills elsewhere) becomes more cave wall: dark rock, up to the rim
     R.group.children.forEach(m => { const g = m.geometry, pa = g && g.attributes.position; if (!pa || !g.attributes.color || m === CART.mesh) return; g.computeBoundingBox(); const bb = g.boundingBox;
       if (bb.min.x > -50 || bb.max.x < W + 50) return;
       const cl = g.attributes.color, c = new THREE.Color();
       for (let j = 0; j < pa.count; j++) { const x = pa.getX(j), z = pa.getZ(j), out = Math.hypot(x - clamp(x, 0, W), z - clamp(z, 0, D)); if (out > 2) pa.setY(j, Math.max(pa.getY(j), RIM + 2 + h1(Math.round(x / 6), Math.round(z / 6)) * 8 - Math.max(0, out - 40) * .3));
-        c.set(0x3c4668).multiplyScalar(.8 + h1(x, z) * .3); cl.setXYZ(j, c.r, c.g, c.b); }
+        c.set(0x2c2a34).multiplyScalar(.8 + h1(x, z) * .3); cl.setXYZ(j, c.r, c.g, c.b); }
       pa.needsUpdate = true; cl.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); });
-    built.R = R;
+    built.R = R; built.lawn = FORESTKIT.slimRoom(L, R, 1);
     return UPPER.plug(U, R);
   }
   LAND.register('lantern-deep', build);
@@ -314,13 +342,18 @@ const LEVEL = (() => {
     UPPER.update(U, Wd);
     LAND.update(L, dt, Wd);
     if (!Wd) return;
+    for (const it of Wd.items) if (it.__far) { it.got = false; it.__far = false; }
+    built.lawn?.(Wd); PLANTS.update(LAND.TIME.value); FINDS.update(LAND.TIME.value, dt);
     cart(dt, Wd);
+    if (built.lantern?.visible) built.lantern.userData.anim(built.lantern, LAND.TIME.value, false, dt); built.grandcap?.userData.anim(built.grandcap, LAND.TIME.value);
+    // coins well above or below Pip (on a bridge, down on the shore) are not his to pick up from here
+    for (const it of Wd.items) if (!it.got && Math.abs(it.m.userData.y0 - Wd.py) > 2.6) { it.got = true; it.__far = true; it.m.rotation.y += dt * 2.2; }
     Wd.autoGlide = true;   // the Gale Feather opens by itself after the double jump here (shared/combat.js): the way on is a glide
   }
   return {
-    id: 'lantern-deep', name: 'Lantern Deep', subtitle: 'Level 5 · grey-box',
+    id: 'lantern-deep', name: 'Lantern Deep', subtitle: 'Level 5 · still being built',
     cast: ['ruin_shrooms'],
-    textures: [],
+    textures: ['finds', 'makePuffcap', 'puffcapmesh'],
     room: () => ({ level: 'lantern-deep', format: 'pip-room', version: 1, id: 'lantern-deep', name: 'Lantern Deep', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update,
     get built() { return built; },
