@@ -599,7 +599,7 @@ const PLAY = (() => {
         W.lead ||= new V3(); W.lead.x += (vel.x * .16 - W.lead.x) * Math.min(1, dt * 2.5); W.lead.z += (vel.z * .16 - W.lead.z) * Math.min(1, dt * 2.5);
         const near = Math.min(1, 14 / cam.dist), ox = W.camPos.x + W.lead.x * near, oy = W.camPos.y + (portrait ? 1.35 : 1.75), oz = W.camPos.z + W.lead.z * near;
         // where it may stand: over what is behind him, never inside it, toward an open side, with the foe in view (shared/view.js)
-        const E = W.fighting && W.engaged && W.engaged.m.position, hand = !!drag || handT > 0 || keys.has('q') || keys.has('c'), v = VIEW.follow(W, cam, Object.assign(eyeO, { x: ox, y: oy, z: oz, yaw: cam.yaw, pitch: cam.pitch, R, dt, follow: camMode === 'follow' && !hand && !W.pop && !busy(), foe: E, half: Math.tan(camera.fov * Math.PI / 360) * camera.aspect * R, moving: spd > 1.2 }));
+        const E = W.fighting && W.engaged && W.engaged.m.position, hand = !!drag || handT > 0 || keys.has('q') || keys.has('c'), v = VIEW.follow(W, cam, Object.assign(eyeO, { x: ox, y: oy, z: oz, yaw: cam.yaw, pitch: cam.pitch, R, dt, held: !!drag || keys.has('q') || keys.has('c'), follow: camMode === 'follow' && !hand && !W.pop && !busy(), foe: E, half: Math.tan(camera.fov * Math.PI / 360) * camera.aspect * R, moving: spd > 1.2 }));
         const cp2 = Math.cos(v.pitch), x = ox + Math.sin(v.yaw) * cp2 * v.dist, y = oy + Math.sin(v.pitch) * v.dist, z = oz + Math.cos(v.yaw) * cp2 * v.dist;
         camera.position.set(x, y, z); look.set(ox, oy + (portrait ? .35 : .1), oz); }
       if (W.intro < 1) {

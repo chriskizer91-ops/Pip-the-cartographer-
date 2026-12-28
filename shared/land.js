@@ -214,7 +214,7 @@ const LAND = (() => {
   const CUTGLSL = `uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
-float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.6, uCutR, t); return (1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)); }`;
+float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.5, uCutR * .85, t); return (1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.8, .88, t)); }`;
   const CUTDO = '{ float f = vWP.y < uPipP.y - .2 || distance(vWP, uPipP) < 1.7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5 && vWP.y > uFoeP.y - .35) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - f) discard; }';
   // cut stone: rows of blocks w wide and h tall, every row shifted; gives back (tint -1..1, seam 0..1, lit top edge 0..1)
   const BLOCKS = `float hb(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
