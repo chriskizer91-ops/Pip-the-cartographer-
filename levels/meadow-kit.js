@@ -5,7 +5,7 @@
    Plain blocks at the right size until the model builder's models arrive. Like COVEKIT, each draws into
    plain arrays with LAND.quadTo / LAND.boxTo so a level merges them into one mesh. */
 const MEADOWKIT = (() => {
-  const { geo, mat, TILE } = LAND;
+  const { geo, mat, TILE, h1 } = LAND;
   const STONE = 0xb3ab9c, STONE_D = 0x8f887b, WOOD = 0x8a5a2e, WOOD_L = 0xb07a44, PLASTER = 0xeee2c6, ROOF = 0xc2503a, THATCH = 0xc9a45a;
   const LEAF = 0x3f8a36, LEAF_L = 0x5ea83e, LEAF_D = 0x2f6e2c, BARK_W = 0xe8e2d4, RED = 0xd8443a, CLOTH = [0xf4f0e6, 0x7fb7e0, 0xe8b04a];
   /* detail: the grey-box colours become Christopher's tiles (wood: the tan dirt tile darkened, since the plank
@@ -62,26 +62,6 @@ const MEADOWKIT = (() => {
     boxTo(P, C, x - .9, y, z + 3.5, x + .9, y + 2.6, z + 3.65, WOOD);
     boxTo(P, C, x + 1.4, y + 1.2, z + 3.5, x + 2.8, y + 2.4, z + 3.6, 0xffd88a);              // the window, lit
   }
-  /* a plank bridge over the creek: deck from (x0, z0) to (x1, z1) at top(x, z), rails along the long sides */
-  function plankBridge(P, C, B, topAt) {
-    const along = B.x1 - B.x0 > B.z1 - B.z0, n = Math.ceil(along ? B.x1 - B.x0 : B.z1 - B.z0);
-    for (let j = 0; j < n; j++) {
-      const a = j, b = Math.min(j + 1, n), xa = along ? B.x0 + a : B.x0, xb = along ? B.x0 + b : B.x1, za = along ? B.z0 : B.z0 + a, zb = along ? B.z1 : B.z0 + b;
-      const t = topAt((xa + xb) / 2, (za + zb) / 2); boxTo(P, C, xa, t - .35, za, xb, t, zb, j % 2 ? WOOD_L : 0xa06c3a);
-    }
-    for (const s of [0, 1]) {
-      const [rx0, rz0, rx1, rz1] = along ? [B.x0, s ? B.z1 - .15 : B.z0, B.x1, s ? B.z1 : B.z0 + .15] : [s ? B.x1 - .15 : B.x0, B.z0, s ? B.x1 : B.x0 + .15, B.z1];
-      const t = topAt((B.x0 + B.x1) / 2, (B.z0 + B.z1) / 2);
-      boxTo(P, C, rx0, t + .8, rz0, rx1, t + .95, rz1, WOOD);
-      for (const [px, pz] of along ? [[B.x0, rz0], [B.x1 - .15, rz0]] : [[rx0, B.z0], [rx0, B.z1 - .15]]) boxTo(P, C, px, topAt(px, pz) - .3, pz, px + .15, topAt(px, pz) + .95, pz + .15, WOOD);
-    }
-  }
-  /* the high plank bridge between two land heights: a level deck on trestles (G gives the ground under the posts) */
-  function highBridge(P, C, B, gAt) {
-    boxTo(P, C, B.x0, B.top - .4, B.z0, B.x1, B.top, B.z1, WOOD_L);
-    for (let x = B.x0 + 5; x < B.x1 - 3; x += 7) boxTo(P, C, x - .35, gAt(x, (B.z0 + B.z1) / 2) - .3, B.z0 + .3, x + .35, B.top - .4, B.z1 - .3, WOOD);
-    for (const z of [B.z0 - .15, B.z1]) boxTo(P, C, B.x0, B.top + .9, z, B.x1, B.top + 1.05, z + .15, WOOD);
-  }
   /* one leaf of the drawbridge, raised: stands upright on its hinge at (x0..x1, z) from y up h metres; posts either side */
   function drawLeaf(P, C, x0, x1, z, y, h, face) {
     boxTo(P, C, x0, y, z - .3, x1, y + h, z + .3, WOOD_L);
@@ -101,8 +81,6 @@ const MEADOWKIT = (() => {
     for (const sx of [-1, .8]) boxTo(P, C, x + sx, y + 1, z - .1, x + sx + .2, y + 2.6, z + .1, WOOD);
     pyramid(P, C, x, z, 1.3, y + 2.5, y + 3.4, ROOF);
   }
-  // a low stone wall along a box (blocked squares are set by the level); cracked: drawn darker
-  function wall(P, C, x0, y, z0, x1, z1, h = 1.3, cracked = false) { boxTo(P, C, x0, y - .2, z0, x1, y + h, z1, cracked ? 0x8a8070 : STONE); }
   function mushroom(P, C, x, y, z) { boxTo(P, C, x - .4, y, z - .4, x + .4, y + 1, z + .4, 0xf2ead8); boxTo(P, C, x - 1.2, y + 1, z - 1.2, x + 1.2, y + 1.6, z + 1.2, RED); boxTo(P, C, x - .7, y + 1.6, z - .7, x + .7, y + 1.9, z + .7, RED); }
   /* trees, grey-box: kind 'oak' | 'apple' | 'birch' | 'palm' */
   function tree(P, C, kind, x, y, z, s = 1) {
@@ -127,11 +105,140 @@ const MEADOWKIT = (() => {
   // a survey pin: a brass spike on a stone foot (the same size as Conch Cove's)
   function pin(P, C, x, y, z) { boxTo(P, C, x - .45, y, z - .45, x + .45, y + .25, z + .45, 0xa9a295); boxTo(P, C, x - .12, y + .25, z - .12, x + .12, y + 1.6, z + .12, 0xe0aa3a); }
 
+  /* ---------------- timber and stone: the bridges, walls, gates and stairs of the hand-made levels ----------------
+     Real planks and cut stones, each with its edges taken off and none quite the same, drawn into the same plain arrays
+     as everything above, so a level's worth of them is still one draw. Where Pip stands is the level's business (LAND.deck
+     and LAND.block): these only draw, with their tops at the heights they are given.
+       timber(P, C, a, b, w, h, o)          one beam from point a to point b, w across and h high; o: { k, hex, round, end, roll }
+       rope(P, C, a, b, sag, r)             a hanging rope
+       rock(P, C, x, y, z, hx, hy, hz, o)   one cut stone standing on y; o: { rot, seed, hex, k, top }
+       moss(P, C, x, y, z, r, seed)         a cushion of moss with a few hanging blades
+       woodBridge(P, C, B, topAt, o)        B: { x0, z0, x1, z1 }; o: { rails: 'timber' | 'rope', gAt (trestles down to the ground), every, lineAt, ends }
+       stoneWall(P, C, a, b, topAt, footAt, o)   a dry-stone wall from [x, z] to [x, z]; o: { thick, moss, seed }
+       gateway(P, C, x, z, along, wide, y, o)    a timber arch with a climbing rose, and its gate standing open */
+  const rn = (a, b = 0) => h1(a * 1.31 + 3.7, b * 2.17 + 1.9), W_TILE = TILE.bark, S_TILE = TILE.plaster;
+  const TIMBER = [0xffe6c4, 0xf4d2a4, 0xffdcb0, 0xe6c49a], ENDS = 0xe2b071, ROPE = 0x2f9488, MOSSY = [0x86a63c, 0x6f9236, 0x9cb84a], STONES = [0xc3b7a2, 0xa99e8e, 0xd2c6ae, 0x9b9285, 0xbaa98e];
+  const cc = new THREE.Color();
+  // one flat face (3 or 4 corners, turned to face away from `from`), with the paint laid by hand: uv for each corner
+  function face(P, C, v, hex, k, from, tile = -1, uv) {
+    const u1 = [v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]], u2 = [v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]], n = [u1[1] * u2[2] - u1[2] * u2[1], u1[2] * u2[0] - u1[0] * u2[2], u1[0] * u2[1] - u1[1] * u2[0]];
+    const m = v.length, out = from ? n[0] * (v[0][0] + v[2][0] - 2 * from[0]) + n[1] * (v[0][1] + v[2][1] - 2 * from[1]) + n[2] * (v[0][2] + v[2][2] - 2 * from[2]) >= 0 : true, tt = T(P);
+    cc.set(hex).multiplyScalar(k);
+    for (const j of m === 3 ? (out ? [0, 1, 2] : [0, 2, 1]) : (out ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2])) { P.push(v[j][0], v[j][1], v[j][2]); C.push(cc.r, cc.g, cc.b); if (uv) tt.push(tile, uv[j][0], uv[j][1]); else if (tile >= 0) { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); tt.push(tile, (ax > ay && ax > az ? v[j][2] : v[j][0]) / 1.8, (ay >= ax && ay >= az ? v[j][2] : v[j][1]) / 1.8); } else tt.push(-1, 0, 0); }
+  }
+  let seedN = 0;
+  function timber(P, C, a, b, w, h, o = {}) {
+    const n = ++seedN, k = (o.k ?? 1) * (.9 + .22 * rn(n, 1)), hex = o.hex ?? TIMBER[n % 4], c = Math.min(w, h) * (o.round ? .29 : .16);
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d) || 1; for (let i = 0; i < 3; i++) d[i] /= L;
+    let r = Math.abs(d[1]) > .96 ? [Math.cos(o.roll || 0), 0, Math.sin(o.roll || 0)] : [-d[2], 0, d[0]]; const rl = Math.hypot(...r); r = r.map(q => q / rl);
+    let u = [r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0]]; if (u[1] < 0) u = u.map(q => -q);
+    const x = w / 2, y = h / 2, sec = o.plank ? [[-x, -y], [-x, y - c], [-x + c, y], [x - c, y], [x, y - c], [x, -y]] : [[-x + c, -y], [-x, -y + c], [-x, y - c], [-x + c, y], [x - c, y], [x, y - c], [x, -y + c], [x - c, -y]];
+    const at = (p, [s, t], g) => [0, 1, 2].map(i => p[i] + r[i] * s * g + u[i] * t * g), mid = [0, 1, 2].map(i => (a[i] + b[i]) / 2), g1 = o.taper ?? 1, N = sec.length, off = rn(n, 7) * 3; let run = 0;
+    for (let j = 0; j < N; j++) { const s0 = sec[j], s1 = sec[(j + 1) % N], e = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]), up = (s0[1] + s1[1]) / 2 / y, kk = k * (.86 + .2 * Math.max(0, up)) * (e < c * 2 ? 1.12 : 1);
+      if (!(o.plank && j === N - 1 && o.noBottom)) face(P, C, [at(a, s0, 1), at(b, s0, g1), at(b, s1, g1), at(a, s1, 1)], hex, kk, mid, W_TILE, [[off + run / 1.1, off], [off + run / 1.1, off + L / 2.6], [off + (run + e) / 1.1, off + L / 2.6], [off + (run + e) / 1.1, off]]); run += e; }
+    if (o.end !== false) for (const [p, g] of [[a, 1], [b, g1]]) { const v = sec.map(s => at(p, s, g)); for (let j = 1; j < N - 1; j++) face(P, C, [v[0], v[j], v[j + 1]], ENDS, .86 * k, mid); }
+  }
+  function rope(P, C, a, b, sag = .25, r = .045, hex = ROPE, segs = 6) {
+    const p = Array.from({ length: segs + 1 }, (_, i) => { const t = i / segs; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; }), dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, s = [-dz / L * r, dx / L * r];
+    for (let i = 0; i < segs; i++) { const q = (c, k) => [[c[0] + s[0], c[1], c[2] + s[1]], [c[0], c[1] + r, c[2]], [c[0] - s[0], c[1], c[2] - s[1]], [c[0], c[1] - r, c[2]]][k], m = p[i].map((v, j) => (v + p[i + 1][j]) / 2); for (let k = 0; k < 4; k++) face(P, C, [q(p[i], k), q(p[i + 1], k), q(p[i + 1], (k + 1) % 4), q(p[i], (k + 1) % 4)], hex, (k === 0 || k === 1 ? 1.12 : .74) * (i % 2 ? 1 : .88), m); }
+  }
+  // a turn of rope round a post at p, w wide
+  const knot = (P, C, p, w, h = .16, hex = ROPE) => { const x = w / 2 + .03, m = p; const v = (sx, sz, y) => [p[0] + sx * x, p[1] + y, p[2] + sz * x]; for (const [a, b] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]]) for (const k of [0, 1]) face(P, C, [v(...a, h * (k - 1) / 1.02), v(...b, h * (k - 1) / 1.02), v(...b, h * k / 1.06), v(...a, h * k / 1.06)], hex, k ? 1.1 : .86, m); face(P, C, [v(-1, -1, h), v(1, -1, h), v(1, 1, h), v(-1, 1, h)], hex, 1.2, m); };
+  function rock(P, C, x, y, z, hx, hy, hz, o = {}) {
+    const n = o.seed ?? ++seedN, hex = o.hex ?? STONES[Math.floor(rn(n, 3) * 5)], k = (o.k ?? 1) * (.9 + .2 * rn(n, 4)), ca = Math.cos(o.rot || 0), sa = Math.sin(o.rot || 0), j = o.rough ?? .12, cut = o.cut ?? .8;
+    const pt = (sx, sz, g, yy, q) => { const a = sx * hx * g * (1 - j * rn(n + q, 5)), b = sz * hz * g * (1 - j * rn(n + q, 6)); return [x + a * ca - b * sa, y + yy, z + a * sa + b * ca]; }, Q = [[-1, 1], [1, 1], [1, -1], [-1, -1]], c = [x, y + hy / 2, z];
+    const lo = Q.map(([a, b], i) => pt(a, b, .97, 0, i)), md = Q.map(([a, b], i) => pt(a, b, 1, hy * (.72 + .12 * rn(n + i, 8)), i + 4)), hi = Q.map(([a, b], i) => pt(a, b, cut, hy * (1 - (o.flat ? 0 : .06) * rn(n + i, 9)), i + 8));
+    for (let i = 0; i < 4; i++) { const q = (i + 1) % 4; face(P, C, [lo[i], lo[q], md[q], md[i]], hex, k * (i % 2 ? .9 : 1), c, S_TILE); face(P, C, [md[i], md[q], hi[q], hi[i]], hex, k * 1.14, c, S_TILE); }
+    face(P, C, hi, o.top ?? hex, k * 1.12, c, S_TILE);
+  }
+  const ICO = (() => { const g = new THREE.IcosahedronGeometry(1, 0), p = (g.index ? g.toNonIndexed() : g).attributes.position, o = []; for (let i = 0; i < p.count; i += 3) o.push([0, 1, 2].map(k => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)])); return o; })();
+  function lump(P, C, x, y, z, rx, ry, rz, cols, seed) { const v = ([a, b, c]) => { const m = .8 + .35 * rn(a * 40 + seed, b * 40 + c * 90); return [x + a * rx * m, y + b * ry * m, z + c * rz * m]; }; ICO.forEach((t, i) => { const ny = (t[0][1] + t[1][1] + t[2][1]) / 3; if (ny < -.6) return; face(P, C, t.map(v), cols[Math.floor(rn(i, seed) * cols.length)], .74 + .34 * (ny * .5 + .5) + .1 * rn(seed, i), [x, y, z]); }); }
+  function moss(P, C, x, y, z, r, seed, drop = .5) { lump(P, C, x, y, z, r, r * .3, r * .8, MOSSY, seed);
+    for (let j = 0; j < 6; j++) { const a = j * 1.05 + seed, dx = Math.cos(a), dz = Math.sin(a), px = x + dx * r * .85, pz = z + dz * r * .72, w = .07 + .05 * rn(j, seed), l = drop * (.4 + .7 * rn(seed, j)); face(P, C, [[px - dz * w, y + .03, pz + dx * w], [px + dz * w, y + .03, pz - dx * w], [px + dx * .07, y - l, pz + dz * .07]], MOSSY[j % 3], .92, [x, y, z]); } }
+// a flower of five petals, turned to face dir; and leaves standing off a mass, so it reads as a bush and not a rock
+  function bloom(P, C, x, y, z, r, hex, seed, dir = [0, 1, 0]) { const l = Math.hypot(...dir), n = dir.map(v => v / l), a0 = Math.abs(n[1]) > .8 ? [1, 0, 0] : [0, 1, 0], u = [n[1] * a0[2] - n[2] * a0[1], n[2] * a0[0] - n[0] * a0[2], n[0] * a0[1] - n[1] * a0[0]], v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], pt = (a, q, h) => [x, y, z].map((c, i) => c + (u[i] * Math.cos(a) + v[i] * Math.sin(a)) * q + n[i] * h), back = [x, y, z].map((c, i) => c - n[i]);
+    for (let p = 0; p < 5; p++) { const a = p * 1.2566 + seed; face(P, C, [pt(0, 0, .02), pt(a + .6, r * .72, r * .34), pt(a, r, r * .16), pt(a - .6, r * .72, r * .34)], hex, p % 2 ? 1.08 : .92, back); face(P, C, [pt(a, r * .22, r * .3), pt(a + 1.2566, r * .22, r * .3), pt(0, 0, r * .5)], 0xf6c84a, 1.05, back); } }
+  function leafy(P, C, x, y, z, r, cols, seed, n = 12) { lump(P, C, x, y, z, r, r * .75, r, cols, seed);
+    for (let j = 0; j < n; j++) { const yy = 1 - (j + .5) / n * 1.7, a = j * 2.4 + seed, q = Math.sqrt(1 - yy * yy), o = [Math.cos(a) * q, yy, Math.sin(a) * q], c = [x + o[0] * r * .95, y + o[1] * r * .72, z + o[2] * r * .95], L = r * (.42 + .3 * rn(j, seed)), t = [-Math.sin(a), .25, Math.cos(a)], e = [o[0] * .9, o[1] * .5 - .35, o[2] * .9]; face(P, C, [[c[0] - e[0] * L * .3, c[1] - e[1] * L * .3, c[2] - e[2] * L * .3], [c[0] + t[0] * L * .42, c[1] + t[1] * L * .42, c[2] + t[2] * L * .42], [c[0] + e[0] * L, c[1] + e[1] * L, c[2] + e[2] * L], [c[0] - t[0] * L * .42, c[1] - t[1] * L * .42, c[2] - t[2] * L * .42]], cols[(j + 1) % cols.length], .95 + .22 * rn(seed, j), [x, y, z]); } }
+
+  function woodBridge(P, C, B, topAt, o = {}) {
+    const along = B.x1 - B.x0 > B.z1 - B.z0, len = along ? B.x1 - B.x0 : B.z1 - B.z0, wide = along ? B.z1 - B.z0 : B.x1 - B.x0, cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2;
+    const xz = (l, s) => along ? [B.x0 + l, cz + s] : [cx + s, B.z0 + l], top = l => { const [x, z] = xz(LAND.clamp(l, .05, len - .05), 0); return topAt(x, z); }, line = o.lineAt || top, at = (l, s, dy) => { const [x, z] = xz(l, s); return [x, line(l) + dy, z]; };
+    const over = o.over ?? .16, th = .17, seed = Math.round(B.x0 * 3 + B.z0);
+    // the boards
+    for (let l = .02; l < len - .12;) { const w = Math.min(len - l, .4 + .2 * rn(l * 7, seed)), m = l + w / 2, y = top(m) - th / 2 - .03 * rn(m, seed + 2), a = xz(m, -wide / 2 - over - .1 * rn(m, 3)), b = xz(m + (rn(m, 9) - .5) * .08, wide / 2 + over + .1 * rn(m, 4));
+      timber(P, C, [a[0], y - .012, a[1]], [b[0], y + .012, b[1]], w - .045, th, { plank: true, k: 1.32 + .22 * rn(m, 6) });
+      if (w > .3) for (const s of [-1, 1]) { const q = xz(m, s * (wide / 2 - .34)); face(P, C, [[q[0] - .035, y + th / 2 + .016, q[1] - .035], [q[0] + .035, y + th / 2 + .016, q[1] - .035], [q[0] + .035, y + th / 2 + .016, q[1] + .035], [q[0] - .035, y + th / 2 + .016, q[1] + .035]], 0x5a4632, 1, [q[0], y - 1, q[1]]); }
+      l += w; }
+    // the long beams under them
+    const N = Math.max(1, Math.round(len / 4)); for (const s of [-1, 1]) for (let i = 0; i < N; i++) timber(P, C, at(len * i / N - .1, s * (wide / 2 - .3), -th - .19), at(len * (i + 1) / N + .1, s * (wide / 2 - .3), -th - .19), .3, .36, { k: .82 });
+    // the rails
+    const rp = o.rails === 'rope', H = o.high ?? 1.12, M = Math.max(2, Math.round(len / (o.every || 2.6))), pw = .26, sides = o.sides || [-1, 1];
+    for (const s of sides) { const e = s * (wide / 2 + .06); let last = null;
+      for (let i = 0; i <= M; i++) { const l = LAND.clamp(len * i / M, .16, len - .16), endp = i === 0 || i === M, hh = H + (endp ? .22 : 0), p0 = at(l, e, -.62), p1 = at(l, e, hh);
+        timber(P, C, p0, p1, endp ? pw + .08 : pw, endp ? pw + .08 : pw, { k: 1.08 }); timber(P, C, at(l, e, hh), at(l, e, hh + .1), (endp ? pw + .08 : pw) + .13, (endp ? pw + .08 : pw) + .13, { k: 1.25, taper: .62 });
+        if (rp) knot(P, C, at(l, e, H - .2), endp ? pw + .08 : pw);
+        const j = [at(l, e, H - .14), at(l, e, H * .5)]; if (last) { if (rp) { rope(P, C, last[0], j[0], .2); rope(P, C, last[1], j[1], .16, .035); } else { timber(P, C, last[0], j[0], .13, .2, { k: 1.16, end: false }); timber(P, C, last[1], j[1], .1, .15, { k: 1.02, end: false }); } } last = j; } }
+    // trestles: splayed legs, a cap beam, crossed braces and a stone under each foot
+    if (o.gAt) { const E = o.trestle || 6.5, K = Math.max(1, Math.round(len / E)); for (let i = 1; i < K; i++) { const l = len * i / K, y1 = line(l) - th - .38, foot = s => { const [x, z] = xz(l, s * (wide / 2 + .15)); return [x, o.gAt(x, z) - .2, z]; }, f = [foot(-1), foot(1)], t = [-1, 1].map(s => { const [x, z] = xz(l, s * (wide / 2 - .35)); return [x, y1 - .2, z]; });
+        if (y1 - Math.max(f[0][1], f[1][1]) < 1.2) continue; timber(P, C, at(l, -wide / 2 - .3, -th - .52), at(l, wide / 2 + .3, -th - .52), .42, .36, { k: .95 });
+        const on = (a, b, q) => a.map((v, j) => v + (b[j] - v) * q); for (const k of [0, 1]) { timber(P, C, f[k], t[k], .4, .4, { k: .92, round: true }); rock(P, C, f[k][0], f[k][1] - .3, f[k][2], .55, .85, .55, { rot: rn(l, k) * 2 }); knot(P, C, on(f[k], t[k], .82), .42, .2); }
+        const tall = y1 - Math.max(f[0][1], f[1][1]), n = tall > 6 ? 2 : 1; for (let q = 0; q < n; q++) { const a = .16 + q * .4, b = a + (n > 1 ? .34 : .62); for (const [g, h] of [[0, 1], [1, 0]]) timber(P, C, on(f[g], t[g], a), on(f[h], t[h], b), .15, .2, { k: .84 + .1 * g }); } } }
+  }
+  function stoneWall(P, C, a, b, topAt, footAt, o = {}) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, rot = Math.atan2(dz, dx), th = (o.thick ?? .9) / 2, seed = o.seed ?? Math.round(a[0] * 7 + a[1] * 3), CH = .4; let row = 0;
+    for (let l = 0; l < len - .05;) { let w = Math.min(len - l, .62 + .5 * rn(l * 3, seed)); if (len - l - w < .3) w = len - l; const m = l + w / 2, x = a[0] + dx * m, z = a[1] + dz * m, hi = topAt(x, z);   // the cap stones, flat enough to walk along
+      rock(P, C, x, hi - .27, z, w / 2 - .015, .27, th + .07, { rot, seed: seed + m * 9, k: 1.1, cut: .9, rough: .06, flat: true });
+      if (rn(m, seed + 1) < (o.moss ?? .42)) moss(P, C, x + (rn(m, 2) - .5) * .3, hi - .01, z + (rn(m, 3) - .5) * .4, .3 + .26 * rn(m, 4), seed + m, .55);
+      if (o.flowers && rn(m, seed + 5) < o.flowers) { const sd = rn(m, 12) > .5 ? 1 : -1, bx = x + sd * dz * (th + .1), bz = z - sd * dx * (th + .1); leafy(P, C, bx, hi - .3, bz, .17, [0x5f9438, 0x86b848], m, 6); bloom(P, C, bx + sd * dz * .16, hi - .22, bz - sd * dx * .16, .14, [0xf28ab0, 0xfff2e0, 0xf6c84a][Math.floor(rn(m, 8) * 3)], m, [sd * dz, .5, -sd * dx]); }; l += w; }
+    const maxH = Math.max(...[0, .25, .5, .75, 1].map(t => { const x = a[0] + dx * len * t, z = a[1] + dz * len * t; return topAt(x, z) - .27 - footAt(x, z) + .3; }));
+    for (let r = 0; r * CH < maxH; r++) for (let l = -.35 * (r % 2); l < len - .05;) { const w = .5 + .55 * rn(l * 5 + r, seed + 11), l0 = Math.max(0, l), l1 = Math.min(len, l + w); l += w; if (l1 - l0 < .12) continue; const m = (l0 + l1) / 2, x = a[0] + dx * m, z = a[1] + dz * m, lo = footAt(x, z) - .3 + r * CH, hi = topAt(x, z) - .25; if (lo > hi - .08) continue;
+        rock(P, C, x, lo, z, (l1 - l0) / 2 - .02, Math.min(CH - .02, hi - lo), th - .02 + .07 * (rn(m, r) - .4), { rot, seed: seed + m * 5 + r * 31, k: .84 + .12 * Math.min(1, r * CH / 1.2), cut: .94, rough: .07 }); }
+  }
+  // a way in: two stone piers, tall posts, a crooked beam with a climbing rose, and the gate folded back against the wall inside
+  function gateway(P, C, x, z, wide, y, o = {}) {
+    const H = 3.75, s = [-1, 1]; for (const k of s) { const zz = z + k * (wide / 2 + .1); for (let r = 0; r < 4; r++) rock(P, C, x, y - .3 + r * .46, zz, .62 - r * .02, .45, .62 - r * .02, { rot: .1 * (r % 2 ? 1 : -1), seed: r * 7 + k + 40, k: .96 + .05 * r, cut: r === 3 ? .8 : .94 }); moss(P, C, x + .12, y + 1.52, zz, .5, k + 5);
+      timber(P, C, [x, y + 1.3, zz], [x + .02, y + H, zz - k * .06], .34, .34, { k: 1.05 }); timber(P, C, [x, y + H - 1.05, zz], [x, y + H - .05, zz - k * .95], .2, .22, { k: 1 }); knot(P, C, [x, y + H - .42, zz], .36, .18); }
+    timber(P, C, [x, y + H + .12, z - wide / 2 - .8], [x, y + H + .2, z], .36, .36, { k: 1.12 }); timber(P, C, [x, y + H + .2, z - .1], [x, y + H + .1, z + wide / 2 + .8], .36, .36, { k: 1.16 });
+    const VINE = [0x4f8a34, 0x6a9e3c, 0x86b848], ROSE = [0xf28ab0, 0xf8b0c6, 0xe8608e];
+    for (let j = 0; j < 15; j++) { if (j === 9 || j === 12) continue; const zz = z - wide / 2 - .5 + (wide + .9) * j / 14, r = .3 + .2 * rn(j, 71), xx = x + (rn(j, 72) - .5) * .3, yy = y + H + .34 + .12 * rn(j, 73); leafy(P, C, xx, yy, zz, r, VINE, j * 13);
+      for (const sd of [-1, 1]) if (rn(j, sd + 5) > .3) bloom(P, C, xx + sd * r * .95, yy + (rn(j, sd) - .5) * r, zz + (rn(j, sd + 9) - .5) * r, .19, ROSE[(j + sd + 3) % 3], j, [sd, .35, .2]); }
+    for (let j = 0; j < 6; j++) { const yy = y + 1.6 + j * .4; leafy(P, C, x + .1 * (j % 2 ? 1 : -1), yy, z - wide / 2 - .12, .27, VINE, j * 7 + 90, 9); if (j % 2) bloom(P, C, x - .32, yy, z - wide / 2, .17, ROSE[j % 3], j, [-1, .2, .3]); else bloom(P, C, x + .32, yy, z - wide / 2, .17, ROSE[j % 3], j, [1, .2, .3]); }
+    for (const k of s) { const x1 = x - .72, z0 = z + k * (wide / 2 + .3), z1 = z0 + k * 1.9; for (let j = 0; j < 5; j++) { const zz = z0 + (z1 - z0) * (j + .3) / 4.6, h = .98 + .16 * Math.sin((j + .3) / 4.6 * Math.PI); timber(P, C, [x1, y + .08, zz], [x1, y + h, zz], .1, .3, { k: 1.3, roll: 0 }); } for (const h of [.3, .8]) timber(P, C, [x1 - .08, y + h, z0], [x1 - .08, y + h, z1], .09, .16, { k: 1.05 }); }
+  }
+
+  /* a prize worth climbing for: a mossy pedestal with something glowing on it and a shaft of light over it, seen from far off.
+     Stepping up to it takes it, once for good (flag, kept in the journey).
+       prize(FD, L, { k, flag, x, z, y, line, ready })   k: 'heart_container' or a key item; ready(): false = not yet
+     Returns { ped, refresh, solid }. */
+  function heartPrize() {
+    const b = new MODELS.B(23), geoOf = (sc, d) => { const sh = new THREE.Shape([[0, .74], [.36, 1], [.72, .97], [1, .62], [.9, .12], [0, -.88], [-.9, .12], [-1, .62], [-.72, .97], [-.36, 1]].map(([x, y]) => new THREE.Vector2(x * sc, y * sc))); return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: sc * .13, bevelThickness: sc * .2 }); };
+    b.add(geoOf(.4, .02), 0xf2b632, { pos: [0, .5, -.01], shade: (c, n) => n.y > .4 ? 0xffe08a : n.y < -.4 ? 0xb87a1a : null }); b.add(geoOf(.31, .16), 0xe0362c, { pos: [0, .5, -.08], shade: (c, n) => n.y > .35 ? 0xff8a72 : n.y < -.45 ? 0x9c1f22 : null });
+    const g = new THREE.Group(), m = b.mesh(MODELS.makeMat({ grain: 26, amt: .08 })); g.add(m); return g;
+  }
+  function prize(FD, L, o) {
+    const y = o.y ?? LAND.surf(L, o.x, o.z), ped = FD.model('makePedestal', o.x, o.z, { y, rot: o.rot || 0, s: o.s || 1, always: true }), thing = o.k === 'heart_container' ? heartPrize() : mk(FINDS[o.k])(); ped.userData.itemAnchor.add(thing);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.32, .75, 16, 10, 1, true).translate(0, 8.4, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: LAND.TIME },
+      vertexShader: 'varying float vH; varying float vA; void main() { vH = position.y / 16.4; vec3 n = normalize(normalMatrix * vec3(normal.x, 0., normal.z)); vec4 p = modelViewMatrix * vec4(position, 1.); vA = abs(dot(n, normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'varying float vH; varying float vA; uniform float uT; void main() { float a = pow(max(0., 1. - vH), 1.6) * smoothstep(0., .06, vH) * vA * vA * (.34 + .06 * sin(uT * 1.6)); gl_FragColor = vec4(vec3(1., .8, .36) * a, 1.); }' })); beam.userData.noShadow = true; beam.name = 'prize light'; ped.add(beam);
+    const out = { ped, thing, beam, solid: [o.x, o.z, .55 * (o.s || 1)], refresh() { const got = J.has(o.flag), on = !o.ready || o.ready(); ped.visible = got || on; thing.visible = beam.visible = !got && on; } };
+    out.refresh(); FD.zone(o.x, y, o.z, 1.9 * (o.s || 1), ({ give }) => { if (J.has(o.flag) || (o.ready && !o.ready())) return; J.set(o.flag); out.refresh(); FX.burst('star', o.x, y + 1.8, o.z, { n: 12, power: 1.2 }); FX.ring(o.x, y + .06, o.z, { r0: .4, r1: 3, life: .7, color: 0xffd870, alpha: .8, w: .3 }); if (o.line) say(o.line); give(o.k); });
+    return out;
+  }
+  // the hoist's platform: boards in a frame, and four ropes up to the beam over it (their length follows it as it climbs)
+  function hoist(lf, beamY) {
+    const P = [], C = [], w = lf.x1 - lf.x0, d = lf.z1 - lf.z0; for (let j = 0; j < 5; j++) timber(P, C, [0 - .06, -.09, d * (j + .5) / 5], [w + .06, -.09, d * (j + .5) / 5], d / 5 - .04, .17, { plank: true, k: 1.35 + .1 * (j % 2) });
+    for (const s of [0, 1]) { timber(P, C, [s * w, -.28, -.15], [s * w, -.28, d + .15], .22, .24, { k: .95 }); for (const t of [0, 1]) { timber(P, C, [s * w, -.5, t * d], [s * w, .34, t * d], .2, .2, { k: 1.1 }); knot(P, C, [s * w, .14, t * d], .2, .14); } }
+    const m = lf.mesh; m.geometry.dispose(); m.geometry = geo(P, C, P.T); m.geometry.translate(lf.x0, 0, lf.z0); m.material = mat({ tex: true });
+    const R = [], Q = [], cx = (lf.x0 + lf.x1) / 2, cz = (lf.z0 + lf.z1) / 2; for (const a of [lf.x0, lf.x1]) for (const b of [lf.z0, lf.z1]) rope(R, Q, [a, 0, b], [cx, 1, cz], 0, .035, ROPE, 1);
+    const ropes = new THREE.Mesh(geo(R, Q, R.T), mat({ tex: true })); m.add(ropes); return { set() { ropes.position.y = .2; ropes.scale.y = Math.max(.5, beamY - lf.y - .2); } };
+  }
+
   /* ---------------- plants for meadows and wetlands ----------------
      Added to the shared PLANTS.SHAPES (shared/plants.js grows, merges and sways them; it has the cove's palms).
      Built the same way: faceted triangles with a colour and a sway amount per corner (0 at the root, 1 at a tip).
      (The little builder below copies the one inside shared/plants.js, which isn't exported: see Asks.) */
-  const col = new THREE.Color(), h1 = LAND.h1;
+  const col = new THREE.Color();
   class PG {
     constructor() { this.P = []; this.C = []; this.S = []; }
     tri(a, b, c, hex, k = 1, sa = 0, sb = sa, sc = sb) { col.set(hex).multiplyScalar(k); for (const [p, w] of [[a, sa], [b, sb], [c, sc]]) { this.P.push(p[0], p[1], p[2]); this.C.push(col.r, col.g, col.b); this.S.push(w); } }
@@ -454,5 +561,5 @@ void main() { vec4 a = texture2D(tA, vU); if (a.a < .5) discard; gl_FragColor = 
     F.mat.uniforms.tA.value = T; F.mesh.visible = true; F.baked = true; F.atlas = cv;
     return true;
   }
-  return { forest, bake, skirtY, populate, tick, say, standIn, mergeStatic, plants, sway, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, plankBridge, highBridge, drawLeaf, scarecrow, well, wall, mushroom, tree, marker, chest, sign, laundry, pyramid };
+  return { forest, bake, skirtY, populate, tick, say, standIn, mergeStatic, plants, sway, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, timber, rope, knot, rock, lump, moss, bloom, leafy, woodBridge, stoneWall, gateway, face, prize, hoist, drawLeaf, scarecrow, well, mushroom, tree, marker, chest, sign, laundry, pyramid };
 })();
