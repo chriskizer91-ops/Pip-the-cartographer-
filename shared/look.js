@@ -56,6 +56,9 @@ const LOOK = (() => {
       if (c[0] === p.x && c[1] === p.y && c[2] === p.z && c[3] === q._x && c[4] === q._y && c[5] === q._z && c[6] === q._w && c[7] === s.x && c[8] === s.y && c[9] === s.z && c[10] === this.parent) return;
       c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q._x; c[4] = q._y; c[5] = q._z; c[6] = q._w; c[7] = s.x; c[8] = s.y; c[9] = s.z; c[10] = this.parent; this.matrix.compose(p, q, s); this.matrixWorldNeedsUpdate = true; }; }
 
+  // three.js grumbles in the console when a shape that is loose triangles already is asked to be; several makers ask to be sure
+  { const g = THREE.BufferGeometry.prototype, was = g.toNonIndexed; g.toNonIndexed = function () { return this.index === null ? this : was.call(this); }; }
+
   function start(o) {
     ({ renderer: R, scene, camera, canvas, wrap } = o);
     R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.06;
@@ -157,7 +160,7 @@ void main() { vec3 d = normalize(vD); float az = atan(d.x, -d.z) / 6.2831853 + .
     const back = () => { for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } for (const m of put.children.slice()) put.remove(m); put.removeFromParent(); };
     try {
       // the shaders are built side by side where the browser can, for a few seconds at most
-      if (R.compileAsync) await Promise.race([R.compileAsync(scene, camera).catch(() => {}), new Promise(r => setTimeout(r, 6000))]);
+      if (R.compileAsync && R.extensions.has('KHR_parallel_shader_compile')) await Promise.race([R.compileAsync(scene, camera).catch(() => {}), new Promise(r => setTimeout(r, 6000))]);
       const s = new THREE.Vector4(); R.getViewport(s); R.setViewport(0, 0, 4, 4); const once = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = true; R.render(scene, camera); R.shadowMap.needsUpdate = once; R.setViewport(s);
     } finally { back(); }
   }
