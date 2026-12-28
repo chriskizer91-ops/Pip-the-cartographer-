@@ -62,7 +62,7 @@ const GLIDE = (() => {
   const zero = new THREE.Matrix4().makeScale(0, 0, 0); let near = 0;
   function tick(dt, W) {
     if (!cur || cur.W !== W) return; const p = W.pip.position;
-    if (cur.inst) { cur.coins.forEach((c, i) => { if (c.got) cur.inst.setMatrixAt(i, zero); else { c.m.updateMatrix(); cur.inst.setMatrixAt(i, c.m.matrix); } }); cur.inst.instanceMatrix.needsUpdate = true; }
+    if (cur.inst) { cur.coins.forEach((c, i) => { if (c.got && !c.__far) cur.inst.setMatrixAt(i, zero); else { c.m.updateMatrix(); cur.inst.setMatrixAt(i, c.m.matrix); } }); cur.inst.instanceMatrix.needsUpdate = true; }
     // three dashes on in one flight: he has it
     if ((W.skyN || 0) >= 3 && !has('did.skydash')) set('did.skydash');
     if (has('did.skydash') || has('told.skydash') || W.air || W.fighting || (typeof HUD !== 'undefined' && HUD.busy())) { near = 0; return; }

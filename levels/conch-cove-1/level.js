@@ -222,7 +222,7 @@ const LEVEL = (() => {
     F.clue('cove', 'makeRolledMap', 139.4, 133.6, { y: BALCONY.y, rot: 30, toast: 'A rolled map tied with teal ribbon. Your teacher\'s hand, and an arrow pointing north.' });
     // the sluice gate and crank on the highlands, and its flume running to the edge
     const gate = F.model('makeSluiceGate', SLUICE.x, SLUICE.z, { rot: 90 }), flumes = SLUICE.flume.map(x => F.model('makeFlume', x, SLUICE.z, { rot: 90 }));
-    const water = on => { for (const f of flumes) f.userData.setWater?.(on); flumes[flumes.length - 1].userData.setSpill?.(on); };
+    const water = on => flumes.forEach((f, i) => { f.userData.setWater?.(on); f.userData.setSpill?.(on && i === flumes.length - 1); });
     if (running()) gate.userData.setGate?.(1); water(running());
     F.hit(SLUICE.x + .26, gate.position.y, SLUICE.z - .8, 1.9, ({ say }) => {
       if (running()) { say('The sluice is open. Water runs down to the mill.'); return; }

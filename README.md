@@ -8,6 +8,8 @@ All the pictures are Christopher's, made in his own image-generation sessions. A
 
 **The game**: https://claude.ai/artifact/DbQ7bQ2EmfaKvSKHXnGExG (private to Christopher). Six levels, the title, the Atlas, the map table.
 Build it with `python3 game/build.py` (into `game/dist/`); `--sheets` also redraws the Atlas maps.
+**One file to keep or send:** `python3 game/onefile.py` after the build packs everything, fonts and three.js included, into
+`game/dist/pip-the-cartographer.html` (21 MB, no internet needed).
 
 Christopher asked for the game to look better ("a faceted like low poly aesthetic but elevating the visual detail") and for a
 solid once-over of the gameplay. The rules everyone worked to, and what each shared file does, are in `docs/overhaul.md`.
@@ -22,7 +24,7 @@ solid once-over of the gameplay. The rules everyone worked to, and what each sha
 | Sky dash | Jump, then keep tapping Dash: he flies level. Sky stones hold treasure only a glide reaches. | `shared/play.js`, `glide.js` |
 | Camera | Feels its way round walls and trees | `shared/view.js` |
 
-**His decisions, Dec 28:** use the fantasy resources and the animal characters, never the witches. The new Attack stays as it is.
+**His decisions, Dec 28:** Old Rootback keeps his kind face. Next: the bridge you draw on the map. use the fantasy resources and the animal characters, never the witches. The new Attack stays as it is.
 The dash glide (an old glitch) is a real move, on the Dash button. Pip may stay on ledges he can only reach by gliding, with treasure there.
 
 **Not done:** nothing has been measured on a real Pixel 7a. The Ember Acorn and Star Compass work but nobody can find them yet (his plan puts

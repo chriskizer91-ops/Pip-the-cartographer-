@@ -328,9 +328,10 @@ const PLAY = (() => {
     function safeSpot() { for (const s of [W.lastSafe, ...W.safeLog.slice().reverse()]) if (goodSpot(s)) return s; const st = { x: W.start.x, y: W.surfAt(W.start.x, W.start.z), z: W.start.z }; return goodSpot(st) ? st : null; }
     // puts him down somewhere else in the level, camera behind him, looking `face` way: an arrival by road, or back where he left off.
     // False, and nothing moves, if he could not stand there (water, a wall, a tree, no way back to the path)
-    function placeAt(x, z, face = W.pip.rotation.y) {
-      if (!(x > .5 && z > .5 && x < W.size[0] - .5 && z < W.size[1] - .5)) return false; const y = W.surfAt(x, z);
-      if (y > 90 || wetAt(x, z) || solidAt(Math.floor(x), Math.floor(z)) || W.onMover?.(x, z) || W.trapAt?.(x, z) || W.solids.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + .3)) return false;
+    function placeAt(x, z, face = W.pip.rotation.y, h) {   // h: the height he stood at, where floors lie over each other
+      if (!(x > .5 && z > .5 && x < W.size[0] - .5 && z < W.size[1] - .5)) return false; const was = [W.py, W.air]; if (h !== undefined) { W.py = h; W.air = false; W.layers?.(W); } const y = W.surfAt(x, z);
+      if (h !== undefined && Math.abs(y - h) > 1 || y > 90 || wetAt(x, z) || solidAt(Math.floor(x), Math.floor(z)) || W.onMover?.(x, z) || W.trapAt?.(x, z) || W.solids.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + .3)) { [W.py, W.air] = was; return false; }
+      if (W.ownIntro) { W.ownIntro = false; W.opening = W.shotCam = null; document.body.classList.remove('card'); }   // the opening shot is for the start only
       const p = W.pip; p.position.set(x, y, z); p.rotation.y = face; W.py = y; W.vy = 0; W.air = false; W.vel.set(0, 0, 0); W.target = W.knock = null; W.camPos.set(x, y, z); W.lead?.set(0, 0, 0); VIEW.snap(W); W.exitCool = 2.5; cam.yaw = face + Math.PI; W.lastSafe = { x, y, z }; W.safeLog.length = 0; return true;
     }
     const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.', faint: 'Pip comes round, good as new. Nothing lost!' };
@@ -345,7 +346,7 @@ const PLAY = (() => {
     let folkBudget = 32, folkUsed = 0; const DRAW_CAP = 76;
     const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
     // who is drawn: decided as each picture is drawn (see step). The list is kept and only re-measured, so nothing is thrown away each picture
-    const drawList = []; let drawN = 0; const put = m => { const e = drawList[drawN] ||= { m: null, d: 0 }; e.m = m; drawN++; };
+    const drawList = [], hid = []; let drawN = 0; const put = m => { const e = drawList[drawN] ||= { m: null, d: 0 }; e.m = m; drawN++; };
     scene.onBeforeRender = (r, sc, cam) => { if (!W) return; const far = Math.min(sc.fog ? sc.fog.far + 4 : 1e9, FOLK_FAR); let used = 0; drawN = 0;
       cam.updateMatrixWorld(); folkView.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       for (const f of W.foes) if (f.m.visible) put(f.m); for (const n of W.npcs || []) put(n.m); for (const m of W.cull || []) if (m.visible && m.parent) put(m); for (const c of W.chests) if (c.m.visible && !c.m.userData.hinge) put(c.m); for (const k of W.cracks) if (k.m.parent && k.m.userData.play) put(k.m);
@@ -353,10 +354,10 @@ const PLAY = (() => {
       for (let i = 1; i < drawN; i++) { const e = drawList[i]; let j = i - 1; while (j >= 0 && drawList[j].d > e.d) { drawList[j + 1] = drawList[j]; j--; } drawList[j + 1] = e; }   // nearest first (it is nearly in order from the last picture)
       for (let i = 0; i < drawN; i++) { const { m, d } = drawList[i], u = m.userData; if (u.draws === undefined) { let k = 0; m.traverse(o => { if (o.isMesh) k++; }); u.draws = k; }
         folkBall.center.copy(m.position).y += 1.2; const on = d < far && folkView.intersectsSphere(folkBall) && (u.must || used + u.draws <= folkBudget); if (on) used += u.draws;
-        if (on !== u.seen) { u.seen = on; for (const c of m.children) c.visible = on; } }
+        u.seen = on; if (!on) for (const c of m.children) if (c.visible) { c.visible = false; hid.push(c); } }   // hidden for this one picture only: a part the level itself has hidden stays hidden
       folkUsed = used; };
     // the folk get what the rest of the picture leaves under the draw budget (measured on the last picture), at most FOLK_DRAWS
-    scene.onAfterRender = r => { folkBudget = THREE.MathUtils.clamp(DRAW_CAP - (r.info.render.calls - folkUsed), 0, FOLK_DRAWS); };
+    scene.onAfterRender = r => { for (const c of hid) c.visible = true; hid.length = 0; folkBudget = THREE.MathUtils.clamp(DRAW_CAP - (r.info.render.calls - folkUsed), 0, FOLK_DRAWS); };
     const hurt = from => COMBAT.hurt(from);
     function give(k) {
       const n = { coin: 1, coins: 5, coins10: 10, coins25: 25 }[k];
@@ -364,6 +365,7 @@ const PLAY = (() => {
       else if (k === 'heart') {                                                  // one heart back; with every heart full it is worth coins instead
         if (W.hearts < S.maxHearts) W.hearts++; else W.coins += 5;
         SND('heart'); }
+      else if (k === 'heart_container' && S.maxHearts >= 8) { W.coins += 50; W.hearts = S.maxHearts; SND('find', { k: 'coins25' }); say('Every heart already! 50 coins instead.'); }
       else if (k === 'heart_container') { W.maxHearts = Math.min(8, S.maxHearts + 1); W.hearts = S.maxHearts; SND('find', { k: 'heart' }); say('One more heart, for good!'); }
       else { SND('find', { k }); W.found.push(k); if (typeof HUD !== 'undefined') HUD.found(k, NAMES[k] || k); else say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
@@ -490,7 +492,7 @@ const PLAY = (() => {
       for (const b of W.bounces) {
         b.t = Math.max(0, b.t - dt); const sq = b.m.userData.squash; if (sq) sq.scale.y = 1 - Math.sin(Math.min(1, b.t / .3) * Math.PI) * .35;
         // a bounce mushroom throws him as high as before; that throw uses up the extra jump, so a mushroom never reaches higher than it did
-        if (!W.air && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; SND('bounce'); if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
+        if (!W.air && !W.airAtk && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; SND('bounce'); if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
       }
       // touching down on water, or where the level says there is no way out, sends him back
       if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
@@ -535,7 +537,7 @@ const PLAY = (() => {
         if (it.hidden && !it.m.visible && d < 2.6) { it.m.visible = true; it.pop = 0; say('Something was hidden here!'); SND('sign'); }
         if (it.pop !== undefined) { it.pop = Math.min(1, it.pop + dt * 3); it.m.scale.setScalar(sm(it.pop)); if (it.pop >= 1) it.pop = undefined; }
         it.m.rotation.y += dt * 2.2; it.m.position.y = it.m.userData.y0 + Math.sin(t * 3 + it.m.position.x) * .06;
-        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; if (!it.sky) W.done.items.push(W.items.indexOf(it)); give(it.k); }
+        if (it.m.visible && d < .9 && (!it.sky || Math.abs(it.m.userData.y0 - W.py) < 2.6)) { it.got = true; it.m.visible = false; if (!it.sky) W.done.items.push(W.items.indexOf(it)); give(it.k); }
       }
       if (typeof GLIDE !== 'undefined') GLIDE.tick(dt, W);
       for (const c of W.chests) {
@@ -591,7 +593,7 @@ const PLAY = (() => {
         for (const k of W.cracks) { if (!k.m.parent || k.crumble !== undefined) continue; const d = new V3((k.cx ?? k.x + .5) - pip.position.x, 0, (k.cz ?? k.z + .5) - pip.position.z);
           if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) crackHit(k, 1); } } }
       for (const k of W.cracks) {
-        if (k.shake > 0) { k.shake -= dt; k.m.position.x = (k.cx ?? 0) + Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
+        if (k.shake > 0) { k.shake -= dt; k.x0 ??= k.m.position.x; k.m.position.x = k.x0 + Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
         if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; if (k.m.userData.play) k.m.userData.anim?.(k.m, t, false, dt); else k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
       }
       COMBAT.after(dt, t);                                                       // spores, coins that foes drop, items at work, dust and sparkles

@@ -43,9 +43,11 @@
   /* the phone can take the graphics chip away (memory runs short, the screen was off a long time). Usually it comes back by
      itself in a moment; if not, a parchment says so and one tap opens the page again, with everything Pip had. */
   { const cv = $('cv'); let t = 0;
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); HUD.hold('dark', true); J.flush(); clearTimeout(t);
-      t = setTimeout(() => BOOT.stop('The picture faded for a moment. Nothing is lost!', 'Carry on', () => location.reload()), 1500); });
-    cv.addEventListener('webglcontextrestored', () => { clearTimeout(t); HUD.hold('dark', false); game.redraw(); BOOT.done(); }); }
+    const lost = () => { HUD.hold('dark', true); J.flush(); clearTimeout(t);
+      t = setTimeout(() => BOOT.stop('The picture faded for a moment. Nothing is lost!', 'Carry on', () => location.reload()), 1500); };
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost(); });
+    cv.addEventListener('webglcontextrestored', () => { clearTimeout(t); HUD.hold('dark', false); game.redraw(); BOOT.done(); });
+    if (game.renderer.getContext().isContextLost()) lost(); }   // (it went while the level was loading)
 
   /* the level's own moving parts (the lift), and the counters */
   let last = 0, drawn = 0;

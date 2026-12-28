@@ -163,7 +163,10 @@ void main() { vec3 d = normalize(vD); float az = atan(d.x, -d.z) / 6.2831853 + .
     try {
       // the shaders are built side by side where the browser can, for a few seconds at most
       if (R.compileAsync && R.extensions.has('KHR_parallel_shader_compile')) await Promise.race([R.compileAsync(scene, camera).catch(() => {}), new Promise(r => setTimeout(r, 6000))]);
-      const s = new THREE.Vector4(); R.getViewport(s); R.setViewport(0, 0, 4, 4); const once = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = true; R.render(scene, camera); R.shadowMap.needsUpdate = once; R.setViewport(s);
+      const s = new THREE.Vector4(); R.getViewport(s); R.setViewport(0, 0, 4, 4); const once = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = true;
+      const ob = scene.onBeforeRender, oa = scene.onAfterRender; scene.onBeforeRender = scene.onAfterRender = () => {};   // (play.js hides far folk as a picture is drawn: not in this one)
+      try { R.render(scene, camera); } finally { scene.onBeforeRender = ob; scene.onAfterRender = oa; }
+      R.shadowMap.needsUpdate = once; R.setViewport(s);
     } finally { back(); }
   }
   // after the graphics chip was lost and came back: the shadows' picture is made anew

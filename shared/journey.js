@@ -68,7 +68,7 @@ const JOURNEY = (() => {
   }
   // which lines a character or sign says now: the first `when` that is true, else its first-time `lines`
   function linesFor(e) {
-    const w = (e.when || []).findIndex(x => test(x.if));
+    const w = e.gives && !has('item.' + e.gives) ? -1 : (e.when || []).findIndex(x => test(x.if));   // someone with a gift gives it first, whatever else Pip has done
     return w >= 0 ? { key: 'when' + w, lines: e.when[w].lines || [] } : { key: 'first', lines: e.lines || [] };
   }
   const here = e => test(e.showIf) && !(e.hideIf !== undefined && test(e.hideIf));

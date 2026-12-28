@@ -24,7 +24,7 @@ const VIEW = (() => {
   function build(W, moving = new Set()) {
     G = null; W.view = null; if (!W.landAt) return;       // (rooms from the map table are small and flat: the ground alone will do)
     const w = W.size[0], d = W.size[1], out = new Set([W.pip, W.shadow, ...W.foes.map(f => f.m), ...(W.npcs || []).map(n => n.m), ...W.items.map(i => i.m), ...W.chests.map(c => c.m), ...W.cracks.map(k => k.m)]), land = W.grounds[0] && W.grounds[0].material, list = [];
-    const scan = o => { if (out.has(o) || !o.visible || moving.has(o)) return;
+    const scan = o => { if (out.has(o) || !o.visible || moving.has(o) || o.userData.noView) return;
       if (o.isMesh && !o.isSkinnedMesh && o.material !== land && !o.material.transparent && !o.material.isShaderMaterial && !o.material.isMeshBasicMaterial && !/^(grass|water|hills|fall|sky)$/.test(o.name) && o.geometry.attributes.position) list.push(o);
       for (const c of o.children) scan(c); };
     W.group.updateMatrixWorld(true); scan(W.group);

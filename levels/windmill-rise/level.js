@@ -332,7 +332,7 @@ const LEVEL = (() => {
     const down = () => J.has('rise.bridgeDown');
     const decks = [FD.model('makeDrawbridge', BRIDGE.x, PIERS.s - 2.85, { y: BRIDGE.y, rot: 180, s: 1.5, always: true }), FD.model('makeDrawbridge', BRIDGE.x, PIERS.n + 2.85, { y: BRIDGE.y, rot: 0, s: 1.5, always: true })];
     const lay = () => { LAND.deck(L, BRIDGE.x0, BRIDGE.z0, BRIDGE.x1, BRIDGE.z1, BRIDGE.y); LAND.traps(L, { start: START }); };   // the decks are a floor across the gorge; the far bank is no trap now
-    if (down()) { for (const d of decks) d.userData.setDeck(1); lay(); } else for (const d of decks) d.userData.setDeck(0);
+    if (down()) { for (const d of decks) d.userData.setDeck(1); lay(); } else for (const d of decks) { d.userData.setDeck(0); d.userData.noView = true; }   // (noView: the camera does not mind them, as they will come down)
     const post = FD.model('makeConchPost', POST.x, POST.z, { rot: 0 });
     FD.hit(POST.x + 1.15, post.position.y, POST.z, 1.9, ({ say }) => {
       post.userData.play?.('blow');

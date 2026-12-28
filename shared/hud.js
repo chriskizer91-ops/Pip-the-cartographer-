@@ -183,7 +183,7 @@ body:not(.touch) #toast{bottom:136px}
 #pipHud.quiet button:not(.live){pointer-events:none}body.quiet .pip-stick{opacity:0;pointer-events:none}
 #gMap{transition:opacity .2s}body.quiet #gMap,body.quiet #gCard{opacity:0!important;pointer-events:none}body.quiet #gCard{transition:opacity .2s!important}
 @media (max-width:359px){#pad{transform:scale(.88);transform-origin:100% 100%}}
-@media (max-height:520px){#toast{bottom:calc(14px + var(--sb));max-width:min(calc(100vw - 480px),480px)}#pipHud #promptBtn{bottom:calc(240px + var(--sb))}
+@media (max-height:520px){#toast{bottom:calc(14px + var(--sb));max-width:min(calc(100vw - 480px),480px)}#pipHud #promptBtn{right:calc(80px + var(--sr));bottom:calc(208px + var(--sb))}
 #pipFound{top:calc(10px + var(--st));padding:10px 18px 14px}#pipFound .pic{height:96px}
 #pipTalk .box{min-height:122px;padding:26px 30px 24px 146px}#pipTalk .face{bottom:12px;left:18px;width:118px;height:118px}#pipTalk .who{left:142px}#pipTalk.sign .box{padding:24px 30px 34px}
 }
@@ -248,8 +248,8 @@ body:not(.touch) #toast{bottom:136px}
     // the item button: hold-items start at once and stop on release; the others go on a quick tap. A flick upward (or a
     // long press, for an item that isn't held) opens the ring of everything Pip owns
     const ib = $('itemBtn');
-    down(ib, e => { itemDown = { x: e.clientX, y: e.clientY, t: 0, hold: cur && HOLD.has(cur.k), done: false }; if (itemDown.hold) game.use?.(); }, () => { const d = itemDown; itemDown = null; if (!d || d.done) return; if (d.hold) game.useEnd?.(); else { game.use?.(); game.useEnd?.(); } });
-    ib.addEventListener('pointermove', e => { const d = itemDown; if (d && !d.done && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 34) openRing(); });
+    down(ib, e => { itemDown = { x: e.clientX, y: e.clientY, t: 0, at: e.timeStamp, hold: cur && HOLD.has(cur.k), done: false }; if (itemDown.hold) game.use?.(); }, () => { const d = itemDown; itemDown = null; if (!d || d.done) return; if (d.hold) game.useEnd?.(); else { game.use?.(); game.useEnd?.(); } });
+    ib.addEventListener('pointermove', e => { const d = itemDown; if (!d || d.done) return; const up = d.y - e.clientY; if (up > 34 && up > Math.abs(e.clientX - d.x) && (!d.hold || e.timeStamp - d.at < 350)) openRing(); });   // (a thumb that drifts while it holds the feather or the shield keeps holding)
     $('itemRing').addEventListener('pointerdown', e => { e.preventDefault(); const b = e.target.closest('.ringIt'); if (b) pick(b.dataset.k); closeRing(); });
     $('promptBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); act(); });
     $('goalDial').addEventListener('pointerdown', e => { e.preventDefault(); if (goalNow) goalT = 5; });
@@ -265,7 +265,7 @@ body:not(.touch) #toast{bottom:136px}
       if (go && prompt) { stop(); act(); } else if (k === 'j' && prompt && talkFirst()) stop();
     }, true);
   }
-  function openRing() { const d = itemDown; if (d) { d.done = true; if (d.hold) game.useEnd?.(); } if (items.length < 2) return; $('itemBtn').classList.remove('down');
+  function openRing() { if (items.length < 2) return; const d = itemDown; if (d) { d.done = true; if (d.hold) game.useEnd?.(); } $('itemBtn').classList.remove('down');
     // a ring round Pip, in the middle of the view, clear of both thumbs
     const r = $('itemRing'), n = items.length, w = innerWidth, h = innerHeight, R = Math.min(150, w * .32, h * .3), sz = 76;
     r.innerHTML = items.map((it, i) => { const a = i / n * Math.PI * 2 - Math.PI / 2; return `<button class="ringIt live" data-k="${it.k}" aria-label="${it.name}" style="left:${(w / 2 + Math.cos(a) * R * (w > h ? 1.35 : 1) - sz / 2).toFixed(0)}px;top:${(h * .46 + Math.sin(a) * R - sz / 2).toFixed(0)}px;animation-delay:${i * 35}ms">${seal(cur && it.k === cur.k ? 'or' : 'paper')}<i data-pic="${it.k}"></i><span>${it.name}</span></button>`; }).join('');

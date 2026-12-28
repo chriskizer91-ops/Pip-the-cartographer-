@@ -148,7 +148,7 @@
     const ask = layer('gAsk', '', `<div class="card paper" style="--sheet:${HUD.PAPER};--torn:${HUD.torn(67, 18, 14, 5)};filter:drop-shadow(0 6px 10px #1b120888)"></div>`);
     const open = (el, on = true) => { el.classList.toggle('on', on); paused(); };
     const paused = () => { const any = [atlas, sheet, opts, ask, travel].some(e => e.classList.contains('on')); HUD.hold('game', any || titleUp); };   // Pip stands still and foes wait while a parchment is open
-    mapBtn.addEventListener('click', () => { if (HUD.busy()) return; drawAtlas(); open(atlas); SND('map_open'); });
+    mapBtn.addEventListener('click', () => { mapBtn.blur(); if (HUD.busy()) return; drawAtlas(); open(atlas); SND('map_open'); });
     atlas.querySelector('.gx').addEventListener('click', () => open(atlas, false));
     sheet.addEventListener('click', e => { if (e.target === sheet) open(sheet, false); });
     opts.addEventListener('click', e => { if (e.target === opts) open(opts, false); });
@@ -271,8 +271,8 @@
     if (!isTitle) { SV.visited[CUR] = true; SV.at = CUR; save(); }
     /* where Pip stands is kept as the page is left or hidden (a phone may close a page it can't see): Continue, and opening
        the page again, put him back on the last good ground he stood on. Travelling always arrives by the road or the start. */
-    const keepPlace = () => { const W = game.world, s = W && !titleUp && !W.leaving && !gone && J.saving() && W.lastSafe; if (s) { SV.place = { id: CUR, x: +s.x.toFixed(2), z: +s.z.toFixed(2), face: +W.pip.rotation.y.toFixed(2) }; save(); } };
-    const backTo = () => { const p = SV.place; return !!p && p.id === CUR && game.placeAt(p.x, p.z, p.face); };
+    const keepPlace = () => { const W = game.world, s = W && !titleUp && !W.leaving && !gone && J.saving() && W.lastSafe; if (s) { SV.place = { id: CUR, x: +s.x.toFixed(2), y: +s.y.toFixed(2), z: +s.z.toFixed(2), face: +W.pip.rotation.y.toFixed(2) }; save(); } };
+    const backTo = () => { const p = SV.place; return !!p && p.id === CUR && game.placeAt(p.x, p.z, p.face, p.y); };   // (y: which of the floors over each other he stood on)
     addEventListener('pagehide', keepPlace); document.addEventListener('visibilitychange', () => { if (document.hidden) keepPlace(); });
     const again = document.wasDiscarded || (performance.getEntriesByType?.('navigation')[0] || {}).type === 'reload';
     const arrive = (location.hash.match(/^#from-([nsew])$/) || [])[1];
@@ -286,7 +286,7 @@
         if (ok) { game.cam.pitch = e.pitch ?? .3; game.world.openView = e.pitch !== undefined; } } }
     function nameCard() { card.innerHTML = `<b>${esc(ME.name)}</b>${ME.sub ? `<span>${esc(ME.sub)}</span>` : ''}`; card.classList.add('on'); setTimeout(() => card.classList.remove('on'), 2800); }
     // the best chest count for this level, kept for the Atlas
-    setInterval(() => { const W = game.world; if (!W || !W.chests) return; const got = W.chests.filter(c => c.opened).length, tot = W.chests.length, old = SV.chests[CUR];
+    setInterval(() => { const W = game.world; if (!W || !W.chests || !J.saving()) return; const got = W.chests.filter(c => c.opened).length, tot = W.chests.length, old = SV.chests[CUR];
       if (!old || got > old[0] || tot !== old[1]) { SV.chests[CUR] = [Math.max(got, old && old[1] === tot ? old[0] : 0), tot]; save(); } }, 2000);
 
     /* ---- the title: Windmill Rise, live ---- */

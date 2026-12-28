@@ -258,9 +258,9 @@ const LEVEL = (() => {
   const OAK = { x: 1.6, z: -2.9, r: 1.7 };
   const oakAt = () => { const c = Math.cos(RB.yaw), s = Math.sin(RB.yaw); return [RB.x + OAK.x * c + OAK.z * s, RB.z - OAK.x * s + OAK.z * c]; };
   U.movers.push({ at(x, z, y) {
-    const d = Math.hypot(x - RB.x, z - RB.z); if (d > RB.r) return null;
-    const [ox, oz] = oakAt(); if (Math.hypot(x - ox, z - oz) < OAK.r && y < RB.y + 5) return { h: RB.y + 6, wall: true };   // the oak's trunk
-    if (y < RB.y - .5) return { h: RB.y, wall: true };                          // his body, under the shell
+    const d = Math.hypot(x - RB.x, z - RB.z); if (d > RB.r) return null; const sq = Number.isInteger(x) && Number.isInteger(z);   // (play.js asks for walls square by square; Pip's own spot is never lifted by one: he is pushed aside in rootback())
+    const [ox, oz] = oakAt(); if (sq && Math.hypot(x - ox, z - oz) < OAK.r && y < RB.y + 5) return { h: RB.y + 6, wall: true };   // the oak's trunk
+    if (y < RB.y - .5) return sq ? { h: RB.y, wall: true } : null;                          // his body, under the shell
     return { h: RB.y };
   } });
   const say0 = () => {}; let sayFn = say0;                                       // the toast, once a zone has handed it over
@@ -302,6 +302,8 @@ const LEVEL = (() => {
     if (onRB && moved) { const ox = p.x - before.x, oz = p.z - before.z, c = Math.cos(-dy), s = Math.sin(-dy);
       p.x = RB.x + ox * c - oz * s; p.z = RB.z + ox * s + oz * c; Wd.pip.rotation.y += dy; Wd.target = null; }
     RB.carried = onRB;
+    if (!Wd.pop && Wd.py < RB.y + 5) { const [ox, oz] = oakAt(), under = Wd.py < RB.y - .5, cx = under ? RB.x : ox, cz = under ? RB.z : oz, R = (under ? RB.r : OAK.r) + .35, dx = p.x - cx, dz = p.z - cz, dd = Math.hypot(dx, dz);
+      if (dd < R && dd > 0) { p.x = cx + dx / dd * R; p.z = cz + dz / dd * R; } }   // his body and his oak are round and solid
     if (RB.mesh) { const m = RB.mesh; m.position.set(RB.x, RB.y - SHELL, RB.z); m.rotation.y = RB.yaw; m.userData.drop = RB.sink + 3 * RB.kneel; m.userData.headWant = RB.state === 'asleep' ? 1 : 0;
       m.userData.anim?.(m, LAND.TIME.value, RB.moving, dt); }
   }
