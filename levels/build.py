@@ -64,9 +64,9 @@ lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
 SHARED = ('coin-art.js', 'pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
-SHARED += ('hud.js', 'goals.js', 'shop.js')   # the screen: hearts, buttons, talking, goals, Bramble's shop
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
+shared_src.update({f: open(os.path.join(ROOT, 'shared', f)).read() for f in ('hud.js', 'goals.js', 'shop.js')})   # the screen: hearts, buttons, talking, goals, Bramble's shop
 
 # every model name the code asks for must exist, or the page would fail later with something unclear
 def asked(src):
