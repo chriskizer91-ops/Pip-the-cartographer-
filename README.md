@@ -4,7 +4,33 @@ A phone game in the style of PlayStation 1 JRPGs like Final Fantasy VII and IX. 
 
 All the pictures are Christopher's, made in his own image-generation sessions. All the code is written by Claude.
 
-## Where things stand (Dec 1, 2026)
+## Where things stand (Dec 28, 2026): the once-over
+
+**The game**: https://claude.ai/artifact/DbQ7bQ2EmfaKvSKHXnGExG (private to Christopher). Six levels, the title, the Atlas, the map table.
+Build it with `python3 game/build.py` (into `game/dist/`); `--sheets` also redraws the Atlas maps.
+
+Christopher asked for the game to look better ("a faceted like low poly aesthetic but elevating the visual detail") and for a
+solid once-over of the gameplay. The rules everyone worked to, and what each shared file does, are in `docs/overhaul.md`.
+
+| Part | What is new | Files |
+|---|---|---|
+| Look | Sun and real shadows, his full-size painted skies and mountains, faceted land with flowing paths and cut stone, living grass, clear water. Retro pixels are still there under Options, Picture. | `shared/look.js`, `land.js`, `grass.js`, `life.js`, `tools/look/` |
+| Pip | The touch-ups he approved on Dec 6, new movement, a three-hit combo | `src/app.js`, `shared/pipmotion.js` |
+| Fighting | Foes that think, items that do things, effects | `shared/combat.js`, `fx.js` |
+| Screen | Buttons, talking, goals, Bramble's shop, coins that last | `shared/hud.js`, `goals.js`, `shop.js` |
+| New faces | Callisto the hare (a race) and Europa the fox (scarf dyes). No witches, by his word. | `shared/cast.js`, `tools/cast/` |
+| Sky dash | Jump, then keep tapping Dash: he flies level. Sky stones hold treasure only a glide reaches. | `shared/play.js`, `glide.js` |
+| Camera | Feels its way round walls and trees | `shared/view.js` |
+
+**His decisions, Dec 28:** use the fantasy resources and the animal characters, never the witches. The new Attack stays as it is.
+The dash glide (an old glitch) is a real move, on the Dash button. Pip may stay on ledges he can only reach by gliding, with treasure there.
+
+**Not done:** nothing has been measured on a real Pixel 7a. The Ember Acorn and Star Compass work but nobody can find them yet (his plan puts
+them in levels not built). Lantern Deep is still being built (no fight with Grandcap, no Digby).
+
+**Tests:** `tools/tests/` (each file says how to run it) and `levels/tests/`.
+
+## The models (Dec 1, 2026)
 
 The **model viewer** (`viewer/index.html`) is the first piece. It shows the game's look and lets you test it. As of Dec 1 it holds every finished model: the Clover Hill set, epic batch 1 for Conch Cove (35 models in four tabs) and batch 2 for Windmill Rise and Mirrormere (Homestead 9, Lake 12, and the 22 m windmill with boards Pip rides). 86 models in all. Every tab and every one-shot was clicked through in headless Chrome with no script errors; pictures of each epic tab are in `docs/screens/viewer_epic_<group>.png`. It is published at the same link as before.
 
