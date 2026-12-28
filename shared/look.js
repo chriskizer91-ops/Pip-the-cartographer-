@@ -50,6 +50,12 @@ const LOOK = (() => {
 			vec2 se = abs(shadowCoord.xy - .5) * 2.; shadow = mix(shadow, 1., smoothstep(.82, .98, max(se.x, se.y)));
 		` + c.slice(b); }
 
+  /* three.js works out every part's place afresh for every picture, though nearly all of a level never moves. Here a part whose
+     position, turn, size and parent are what they were is left alone (its children too, unless something above it moved). */
+  { const same = THREE.Object3D.prototype; same.updateMatrix = function () { const p = this.position, q = this.quaternion, s = this.scale, c = this._was || (this._was = [NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0, null]);
+      if (c[0] === p.x && c[1] === p.y && c[2] === p.z && c[3] === q._x && c[4] === q._y && c[5] === q._z && c[6] === q._w && c[7] === s.x && c[8] === s.y && c[9] === s.z && c[10] === this.parent) return;
+      c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q._x; c[4] = q._y; c[5] = q._z; c[6] = q._w; c[7] = s.x; c[8] = s.y; c[9] = s.z; c[10] = this.parent; this.matrix.compose(p, q, s); this.matrixWorldNeedsUpdate = true; }; }
+
   function start(o) {
     ({ renderer: R, scene, camera, canvas, wrap } = o);
     R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.06;

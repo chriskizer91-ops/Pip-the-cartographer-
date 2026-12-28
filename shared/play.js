@@ -329,6 +329,19 @@ const PLAY = (() => {
     const folkView = new THREE.Frustum(), folkBall = new THREE.Sphere(new V3(), 2.6), tmpM = new THREE.Matrix4();
     let folkBudget = 32, folkUsed = 0; const DRAW_CAP = 76;
     const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
+    // who is drawn: decided as each picture is drawn (see step). The list is kept and only re-measured, so nothing is thrown away each picture
+    const drawList = []; let drawN = 0; const put = m => { const e = drawList[drawN] ||= { m: null, d: 0 }; e.m = m; drawN++; };
+    scene.onBeforeRender = (r, sc, cam) => { if (!W) return; const far = Math.min(sc.fog ? sc.fog.far + 4 : 1e9, FOLK_FAR); let used = 0; drawN = 0;
+      cam.updateMatrixWorld(); folkView.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      for (const f of W.foes) if (f.m.visible) put(f.m); for (const n of W.npcs || []) put(n.m); for (const m of W.cull || []) if (m.visible && m.parent) put(m); for (const c of W.chests) if (c.m.visible && !c.m.userData.hinge) put(c.m); for (const k of W.cracks) if (k.m.parent && k.m.userData.play) put(k.m);
+      for (let i = 0; i < drawN; i++) drawList[i].d = cam.position.distanceTo(drawList[i].m.position);
+      for (let i = 1; i < drawN; i++) { const e = drawList[i]; let j = i - 1; while (j >= 0 && drawList[j].d > e.d) { drawList[j + 1] = drawList[j]; j--; } drawList[j + 1] = e; }   // nearest first (it is nearly in order from the last picture)
+      for (let i = 0; i < drawN; i++) { const { m, d } = drawList[i], u = m.userData; if (u.draws === undefined) { let k = 0; m.traverse(o => { if (o.isMesh) k++; }); u.draws = k; }
+        folkBall.center.copy(m.position).y += 1.2; const on = d < far && folkView.intersectsSphere(folkBall) && (u.must || used + u.draws <= folkBudget); if (on) used += u.draws;
+        if (on !== u.seen) { u.seen = on; for (const c of m.children) c.visible = on; } }
+      folkUsed = used; };
+    // the folk get what the rest of the picture leaves under the draw budget (measured on the last picture), at most FOLK_DRAWS
+    scene.onAfterRender = r => { folkBudget = THREE.MathUtils.clamp(DRAW_CAP - (r.info.render.calls - folkUsed), 0, FOLK_DRAWS); };
     const hurt = from => COMBAT.hurt(from);
     function give(k) {
       const n = { coin: 1, coins: 5, coins10: 10 }[k];
@@ -536,16 +549,6 @@ const PLAY = (() => {
       const drawn = m => m.userData.seen !== false;   // (a foe that is fighting Pip is always drawn: userData.must)
       //  and at most FOLK_DRAWS draws of them, nearest first, so zooming right out over a crowded cove stays under budget
       //  (only the ones inside the picture count: the rest are skipped anyway)
-      scene.onBeforeRender = (r, sc, cam) => { const far = Math.min(sc.fog ? sc.fog.far + 4 : 1e9, FOLK_FAR); let used = 0;
-        cam.updateMatrixWorld(); folkView.setFromProjectionMatrix(tmpM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-        const all = [...W.foes.filter(f => f.m.visible).map(f => f.m), ...(W.npcs || []).map(n => n.m), ...(W.cull || []).filter(m => m.visible && m.parent), ...W.chests.filter(c => c.m.visible && !c.m.userData.hinge).map(c => c.m), ...W.cracks.filter(k => k.m.parent && k.m.userData.play).map(k => k.m)].map(m => [cam.position.distanceTo(m.position), m]).sort((a, b) => a[0] - b[0]);
-        for (const [d, m] of all) { const n = m.userData.draws ??= (() => { let k = 0; m.traverse(o => { if (o.isMesh) k++; }); return k; })();
-          folkBall.center.copy(m.position).y += 1.2;
-          const on = d < far && folkView.intersectsSphere(folkBall) && (m.userData.must || used + n <= folkBudget); if (on) used += n;
-          if (on !== m.userData.seen) { m.userData.seen = on; for (const c of m.children) c.visible = on; } }
-        folkUsed = used; };
-      // the folk get what the rest of the picture leaves under the draw budget (measured on the last picture), at most FOLK_DRAWS
-      scene.onAfterRender = r => { folkBudget = THREE.MathUtils.clamp(DRAW_CAP - (r.info.render.calls - folkUsed), 0, FOLK_DRAWS); };
       // the foes: how each kind thinks and fights is in shared/combat.js. The nearest one with its eye on Pip comes back
       const engaged = COMBAT.foes(dt, t);
       // the folk who live here: they turn to Pip when he comes near and say their lines one at a time
@@ -626,7 +629,10 @@ const PLAY = (() => {
       const at = new Map(), key = o => { const e = o.matrixWorld.elements; return e[0] + e[1] * 3 + e[2] * 7 + e[8] * 11 + e[12] * 13 + e[13] * 17 + e[14] * 19; };
       W.group.updateMatrixWorld(true); W.group.traverse(o => { if (o.isMesh) at.set(o, key(o)); }); for (let i = 0; i < 3; i++) tick?.(1 / 30, W); W.group.updateMatrixWorld(true);
       const moving = new Set(); for (const [o, k] of at) if (key(o) !== k) moving.add(o); VIEW.build(W, moving); VIEW.snap(W); await new Promise(r => setTimeout(r, 0));
-      await LOOK.warm(COMBAT.models()); if (typeof HUD === 'undefined') return;
+      if ((window.__frame || window.__noRender) && !/[?&]warm/.test(location.search)) return;   // (tests that step the frames by hand, or draw nothing, don't need it)
+      const dot = new MODELS.B(9); dot.add(new THREE.OctahedronGeometry(.01), 0xffffff, {});   // (the golden "!" over a head is painted this way)
+      await LOOK.warm([...COMBAT.models(), dot.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }))]); if (typeof HUD === 'undefined') return;
+      for (const it of COMBAT.items()) HUD.pic(it.k);
       for (const n of W.npcs || []) if (n.id && !FACED.has(n.id)) { FACED.add(n.id); try { n.m.userData.anim?.(n.m, .4, false, 1 / 60); HUD.portrait(n); } catch (e) { /* it is taken when they talk */ } await new Promise(r => setTimeout(r, 0)); }
     }
     const FACED = new Set();
