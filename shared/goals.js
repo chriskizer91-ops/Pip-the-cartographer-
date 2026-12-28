@@ -57,7 +57,7 @@ const GOALS = (() => {
   }
 
   let T = 0, wait = 0, key = '';
-  function enter() { T = 0; wait = 3.6; key = ''; }           // (the level's name is on the screen first)
+  function enter() { T = 0; wait = 4.6; key = ''; }           // (the level's name is on the screen first)
   function tick(dt, W) {
     if (typeof J === 'undefined' || (wait -= dt) > 0 || (T -= dt) > 0) return; T = .5;
     // a pin once aimed at stays the goal, unless Pip has come much closer to another

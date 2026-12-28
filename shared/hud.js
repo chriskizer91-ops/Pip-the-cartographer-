@@ -110,7 +110,7 @@ body.gTitle #pipHud,body.still #pipHud{display:none}
 #goalDial .tick{fill:none;stroke:#8a6236;stroke-width:2.5}
 #goalDist{margin-top:-8px;z-index:1;font-size:15px;font-weight:600;line-height:22px;height:22px;padding:0 9px;color:var(--paper);background:#2b1b0e;border-radius:4px;display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #goalDist svg{width:9px;height:9px;fill:#ffb15c}
-#goalText{margin-top:7px;max-width:min(76vw,420px);padding:8px 18px 9px;font-size:17px;font-weight:500;line-height:1.25;text-align:center;text-wrap:balance;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s;--torn:${torn(11, 12, 3)}}
+#goalText{margin-top:7px;width:max-content;max-width:min(76vw,420px);padding:8px 18px 9px;font-size:17px;font-weight:500;line-height:1.25;text-align:center;text-wrap:balance;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s;--torn:${torn(11, 12, 3)}}
 #goalText.on{opacity:1;transform:none}
 /* a foe with a name */
 #pipBoss{position:absolute;left:50%;top:calc(96px + var(--st));transform:translateX(-50%);width:min(62vw,360px);text-align:center}#pipBoss[hidden]{display:none}
@@ -317,14 +317,15 @@ body:not(.touch) #toast{bottom:136px}
   function fillPics() { picWait = [...document.querySelectorAll('[data-pic]')].filter(el => { if (el.dataset.pic === el._pic && el.querySelector('canvas')) return false; const c = pic(el.dataset.pic); if (!c) return MODEL[el.dataset.pic] !== null; el.innerHTML = ''; el.append(copy(c)); el._pic = el.dataset.pic; return false; }); }
 
   /* ---------- the talking box ---------- */
-  // where each head is: [half the picture's height, how far down from the top of the model the middle is, turn], in parts of its height
-  const HEAD = { shellback: { at: .5, half: .62, turn: .75 } };
+  // where a head is, for someone who does not stand upright: how far down from the top of the model the picture's middle is and
+  // half its height (in parts of the model's height), the turn, and how far forward the head reaches (in parts of its length)
+  const HEAD = { shellback: { at: .66, half: .4, turn: .7, fwd: .78 }, callisto: { at: .2, half: .17 }, europa: { at: .17, half: .17 } };
   const FACES = {};
   const HILLS = `<svg class="hills" viewBox="0 0 100 100"><polygon points="${STICK.poly(16, 50, .5)}" fill="#8fd3e0"/><path d="M0 0h100L60 34z" fill="#a9e0e6"/><path d="M4 62L26 40 44 58 70 34 96 62V74L50 80 4 74z" fill="#5fae9c"/><path d="M26 40L44 58 30 70 4 62z" fill="#7cc4a4"/><path d="M4 70L40 60 96 72 84 90 50 100 16 90z" fill="#7fae3f"/><path d="M40 60L96 72 84 90 50 100z" fill="#5f9234"/></svg>`;
   function portrait(n) {
     if (FACES[n.id]) return FACES[n.id]; const m = n.m; if (!loaded(m)) return null;
-    const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); m.rotation.y = r; const h = b.max.y - b.min.y, H = HEAD[n.id] || {}, half = h * (H.half ?? .27);
-    const c = game.snapshot(m, { px: 256, smooth: true, live: true, half, lookY: b.max.y - m.position.y - h * (H.at ?? .27), tilt: 6, turn: H.turn ?? .42 }); return FACES[n.id] = c;
+    const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); m.rotation.y = r; const h = b.max.y - b.min.y, H = HEAD[String(n.id).split('.')[0]] || {}, half = h * (H.half ?? .27);
+    const tn = H.turn ?? .42, c = game.snapshot(m, { px: 256, smooth: true, live: true, half, lookX: H.fwd ? Math.sin(tn) * (b.max.z - m.position.z) * H.fwd : 0, lookY: b.max.y - m.position.y - h * (H.at ?? .27), tilt: 6, turn: tn }); return FACES[n.id] = c;
   }
   let talk = null;
   function talkOpen(o) {
@@ -339,7 +340,7 @@ body:not(.touch) #toast{bottom:136px}
     $('pipTalk').querySelector('.dots').innerHTML = T.lines.length > 1 ? T.lines.map((_, i) => `<i class="${i <= T.k ? 'on' : ''}"></i>`).join('') : ''; type(0); }
   function type(n) { const p = $('pipTalk').querySelector('.txt'), T = talk; p.textContent = T.text.slice(0, n); if (n < T.text.length) { const s = document.createElement('s'); s.textContent = T.text.slice(n); p.append(s); } }
   function nextLine() { const T = talk; if (!T || clock - T.open < .18) return; if (T.n < T.text.length) { T.n = T.text.length; type(T.n); $('pipTalk').querySelector('.next').classList.add('on'); return; }
-    if (T.k < T.lines.length - 1) { turn(); return; } talk = null; $('pipTalk').classList.remove('on'); quiet(false); promptT = .1; T.done?.(); }
+    if (T.k < T.lines.length - 1) { turn(); return; } talk = null; $('pipTalk').classList.remove('on'); quiet(false); promptT = .7; T.done?.(); }   // (a moment before the button comes back, so mashing it does not start the talk again)
   const CPS = 46, shotP = new V3(), shotL = new V3(), shot = { pos: shotP, look: shotL, k: 0, fog: 0 };
   function talkTick(dt, W, cam) {
     const T = talk;
@@ -350,7 +351,8 @@ body:not(.touch) #toast{bottom:136px}
     if (shot.k0 <= 0 || !shotNpc) { if (W.shotCam === shot) W.shotCam = null; return; }
     const p = W.pip.position, q = shotNpc.m.position, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, my = Math.max(W.py, q.y), tall = innerHeight > innerWidth;
     if (on && !shot.dir) { shot.dir = [e[8] / l, e[10] / l]; } const [dx, dz] = shot.dir || [0, 1], far = tall ? 11.5 : 8.5;
-    shotP.set(mx + dx * far, my + 4.4, mz + dz * far); const g = W.surfAt(clamp(shotP.x, 0, W.size[0] - .01), clamp(shotP.z, 0, W.size[1] - .01)); if (g < 90) shotP.y = Math.max(shotP.y, g + 1.6);
+    // (closer in when a hill or the edge of the level stands behind Pip, rather than up over the top of it)
+    for (const f of [1, .8, .62, .48]) { shotP.set(mx + dx * far * f, my + 1 + 3.4 * f, mz + dz * far * f); const g = W.surfAt(clamp(shotP.x, 0, W.size[0] - .01), clamp(shotP.z, 0, W.size[1] - .01)); if (g > 90 || g + 1.4 < shotP.y || f < .5) break; }
     shotL.set(mx, my + (tall ? .1 : .5), mz); shot.k = smooth(shot.k0); shot.fog = 0; W.shotCam = shot; if (!on && shot.k0 <= .01) shot.dir = null;
   }
   let shotNpc = null;
@@ -360,7 +362,8 @@ body:not(.touch) #toast{bottom:136px}
   let hail = null, hailT = 0, hailN = null;
   function hailTick(dt, W) {
     if ((hailT -= dt) <= 0) { hailT = .3; hailN = null; let bd = 22; const p = W.pip.position;
-      for (const n of W.npcs || []) { if (!n.lines.length || !n.m.visible) continue; const d = Math.hypot(n.m.position.x - p.x, n.m.position.z - p.z);
+      for (const n of W.npcs || []) { const d = Math.hypot(n.m.position.x - p.x, n.m.position.z - p.z); n.m.userData.must = d < 16;   // (someone this close is always drawn, however full the picture is)
+        if (!n.lines.length || !n.m.visible) continue;
         if (d < 8 && n.hello && !n.waved) { n.waved = true; n.m.userData.play?.(n.hello); }
         const st = n.when && typeof J !== 'undefined' ? J.linesFor(n).key : 'first', fresh = n.told !== st && !(st === 'first' && has('met.' + n.id)); if (d < bd && fresh && Math.abs(n.m.position.y - W.py) < 14) { bd = d; hailN = n; } } }
     const on = hailN && !busy(); if (!on) { if (hail) hail.visible = false; return; }
@@ -438,8 +441,10 @@ body:not(.touch) #toast{bottom:136px}
       // swing round so the level lies ahead, not its edge (at most a third of a turn, so the view never spins)
       const to = Math.atan2(S.x - W.size[0] / 2, S.z - W.size[1] / 2) - S.a0; S.turn = clamp(Math.atan2(Math.sin(to), Math.cos(to)), -2.1, 2.1); }
     // high over the level, turning slowly; the pin sits in the part of the screen the parchment leaves free
-    const tall = innerHeight > innerWidth, big = Math.max(...W.size), up = clamp(big * .22, 34, 62), out = up * .95, a = S.a0 + S.turn * smooth((t - .3) / 1.3) + (t - 1) * .08, sx = Math.sin(a), cz = Math.cos(a);
-    S.pos.set(S.x + sx * out, S.y + up, S.z + cz * out); const on1 = tall ? -.14 : .3, side = tall ? 0 : .34; S.look.set(S.x - sx * up * on1 + cz * up * side, S.y, S.z - cz * up * on1 - sx * up * side);
+    const tall = innerHeight > innerWidth, big = Math.max(...W.size), up = clamp(big * .3, 46, 84), out = up * .95, a = S.a0 + S.turn * smooth((t - .3) / 1.3) + (t - 1) * .08, sx = Math.sin(a), cz = Math.cos(a);
+    S.pos.set(clamp(S.x + sx * out, 5, W.size[0] - 5), S.y + up, clamp(S.z + cz * out, 5, W.size[1] - 5));   // (inside the level, so the woods round it never stand in the way)
+    const g = W.surfAt(S.pos.x, S.pos.z); if (g < 90) S.pos.y = Math.max(S.pos.y, g + 26);
+    const on1 = tall ? -.14 : .3, side = tall ? 0 : .34; S.look.set(S.x - sx * up * on1 + cz * up * side, S.y, S.z - cz * up * on1 - sx * up * side);
     S.k_ = k; S.cam ||= { pos: S.pos, look: S.look, k: 0, fog: Math.max(260, big * 1.5) }; S.cam.k = k; W.shotCam = S.cam;
     const el = $('pipPin'), on = t > .75 && t < PIN_T - PIN_OUT * .7; if (on !== el.classList.contains('on')) { el.classList.toggle('on', on); if (on) SND('map_draw'); }
     if (S.mask && on) { const q = clamp((t - 1) / 1.9, 0, 1), f = Math.floor(q * 60); if (f !== S.drawn) { S.drawn = f; inkDraw(S, q); } }

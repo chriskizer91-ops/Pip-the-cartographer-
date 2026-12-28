@@ -80,11 +80,11 @@ def draw_sheets(out):
                     continue
                 pg.goto('http://127.0.0.1:%d/%s#play' % (port, L['file']), timeout=180000)
                 pg.wait_for_function('window.GAMEUI && window.LEVEL_TEST && LEVEL_TEST.game.world', timeout=180000)
-                url = pg.evaluate('GAMEUI.inkSheet(300)')
+                url = pg.evaluate('GAMEUI.inkSheet(480)')
                 from PIL import Image
                 import io
-                im = Image.open(io.BytesIO(base64.b64decode(url.split(',', 1)[1]))).convert('RGB').quantize(40, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-                im.save(os.path.join(HERE, 'sheets', lid + '.png'), optimize=True)   # 40 inks are plenty: about a quarter of the size
+                im = Image.open(io.BytesIO(base64.b64decode(url.split(',', 1)[1]))).convert('RGB').quantize(32, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+                im.save(os.path.join(HERE, 'sheets', lid + '.png'), optimize=True)   # 32 inks are plenty: about a quarter of the size
                 print('sheet', lid, os.path.getsize(os.path.join(HERE, 'sheets', lid + '.png')) // 1024, 'KB')
             b.close()
     finally:

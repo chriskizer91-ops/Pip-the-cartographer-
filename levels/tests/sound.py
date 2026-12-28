@@ -60,9 +60,9 @@ async def main():
         for k, v in mv.items(): print(k, json.dumps(v))
         sp = await pg.evaluate(JS_SPOT)
         for k, v in sp.items(): print(k, json.dumps(v))
-        # the music button: a tap goes one step up
-        lv0 = await pg.evaluate('COVE_TEST.SOUND.level()'); await pg.evaluate("document.getElementById('musBtn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
-        print('musicButton', json.dumps({'before': lv0, 'after': await pg.evaluate('COVE_TEST.SOUND.level()'), 'label': await pg.evaluate("document.getElementById('musBtn').textContent")}))
+        # the music, one step up (the M key; on a phone, the + in Options)
+        lv0 = await pg.evaluate('COVE_TEST.SOUND.level()'); await pg.evaluate('COVE_TEST.SOUND.cycle()')
+        print('musicButton', json.dumps({'before': lv0, 'after': await pg.evaluate('COVE_TEST.SOUND.level()')}))
         await pg.evaluate("COVE_TEST.SOUND.setLevel(2)")
         print('counts', json.dumps(await pg.evaluate('COVE_TEST.SOUND.api.counts')))
         print('soundErrors', json.dumps(await pg.evaluate('COVE_TEST.SOUND.api.errors')))
