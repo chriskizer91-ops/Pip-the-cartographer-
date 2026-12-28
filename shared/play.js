@@ -288,7 +288,7 @@ const PLAY = (() => {
     }
     // a button pressed a moment too early is remembered for a short time and done as soon as Pip can
     let wish = null;
-    function press(what) { if (busy()) return; wish = begin(what) ? null : { what, t: what === 'jump' ? BUFFER : .18 }; }
+    function press(what) { wish = begin(what) ? null : { what, t: what === 'jump' ? BUFFER : .18 }; }
     // Attack twice quickly, or Attack during a dash: a dash attack (a burst forward with the sword out, hitting whatever it meets)
     let lastAtk = -9;
     function attack() {
@@ -626,7 +626,7 @@ const PLAY = (() => {
       // (a hop barely lifts the camera; a climb or a long fall is followed)
       { const ck = Math.min(1, dt * (W.running ? 7 : 4)), cy = W.air && Math.abs(W.py - W.camPos.y) < 2 ? Math.min(1, dt * 1.2) : ck;
         W.camPos.x += (pip.position.x - W.camPos.x) * ck; W.camPos.z += (pip.position.z - W.camPos.z) * ck; W.camPos.y += (W.py - W.camPos.y) * cy; }
-      if (!busy()) for (const [kk, s] of [['q', 1], ['e', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
+      for (const [kk, s] of [['q', 1], ['e', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
       const cp = Math.cos(cam.pitch), R = cam.dist * camK;
       camera.position.set(W.camPos.x + Math.sin(cam.yaw) * cp * R, W.camPos.y + Math.sin(cam.pitch) * R, W.camPos.z + Math.cos(cam.yaw) * cp * R);
       // never inside the land: ride up over any hill between Pip and the camera
@@ -671,9 +671,9 @@ const PLAY = (() => {
     }
     function start() { if (running) return; running = true; last = 0; resize(); requestAnimationFrame(tick); }
     function stop() { running = false; drag = null; ptrs.clear(); keys.clear(); keyRun = false; setStick(0, 0); wish = null; veil.style.opacity = 0; }
-    /* a small picture of a model, for the builder's map and menus, the talking box and the shop.
-       half: half the picture's height in metres · tilt: how far from above (90 = straight down) · lookY: the height it looks at
-       turn: turns the model (radians) · live: the model is standing in the world: it is borrowed for the picture and put back */
+    /* a small picture of a model, for the builder's map and menus */
+    // half: half the picture's height in metres · tilt: how far from above (90 = straight down) · lookY: the height it looks at
+    // turn: turns the model (radians) · live: the model is standing in the world: it is borrowed for the picture and put back
     const drawPlain = renderer.render.bind(renderer);   // (the page wraps renderer.render for its title and its special views)
     function snapshot(obj, { px = 96, half = 2, tilt = 90, lookX = 0, lookY = 0, turn, live = false, smooth = false } = {}) {
       const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l);
