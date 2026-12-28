@@ -226,7 +226,7 @@ vec3 blocks(vec2 p, float w, float h){ float r = floor(p.y / h); float x = p.x /
 varying vec3 vWP; uniform float uAmt; ${CUTGLSL}
 ${tex ? 'varying vec3 vT; uniform mediump sampler2DArray uTiles; uniform vec3 uAvg[16];' : ''}${sway ? 'varying float vSw; uniform vec3 uSunDir, uSunC;' : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-${tex ? `if (vT.x > -.5) { float t = floor(vT.x + .5); diffuseColor.rgb *= mix(uAvg[int(t)], texture(uTiles, vec3(vT.yz, t)).rgb, .85); }` : ''}
+${tex ? `if (vT.x > -.5) { float t = floor(vT.x + .5); vec3 av = uAvg[int(t)], tx = texture(uTiles, vec3(vT.yz, t)).rgb; if (t > 14.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.5, .4, .1))), d, .35); tx = vec3(.43, .235, .12) * mix(vec3(1.), d, .55); av = vec3(.43, .235, .12); } diffuseColor.rgb *= mix(av, tx, .85); }` : ''}
 ${cut ? CUTDO : ''}`)
         // leaves let some of the sun through: a glow on the side away from it
         .replace('#include <opaque_fragment>', (sway ? 'outgoingLight += diffuseColor.rgb * uSunC * (.22 * clamp(vSw, 0., 1.) * pow(max(0., dot(normalize(vWP - cameraPosition), uSunDir)) , 2.));\n' : '') + '#include <opaque_fragment>');

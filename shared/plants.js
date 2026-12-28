@@ -124,7 +124,7 @@ const PLANTS = (() => {
         const s = r.size[0] + (r.size[1] - r.size[0]) * h1(x, z * 1.9 + ri);
         let rot = h1(z, x + ri) * Math.PI * 2;
         if (r.lean === 'water' && water[i] < 14) { let bx = 0, bz = 0, best = 1e9; for (let dz = -14; dz <= 14; dz += 2) for (let dx = -14; dx <= 14; dx += 2) { const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D || !WET[I(nx, nz)]) continue; const dd = dx * dx + dz * dz; if (dd < best) { best = dd; bx = dx; bz = dz; } } if (best < 1e9) rot = -Math.atan2(bz, bx); }
-        spots.push({ shape: r.shape, x, y: LAND.surf(L, x, z), z, rot, s, solid: r.solid });
+        spots.push({ shape: r.shape, x, y: LAND.surf(L, x, z), z, rot, s, solid: r.solid, tint: r.tint });
       }
     });
     return spots;
@@ -143,13 +143,13 @@ const PLANTS = (() => {
     for (const sp of spots) {
       counts[sp.shape] = (counts[sp.shape] || 0) + 1;
       if (sp.solid) solids.push([sp.x, sp.z, sp.solid * sp.s]);
-      if (sp.shape.startsWith('model:')) { const key = 'model:|' + Math.floor(sp.x / MODEL_AREA) + ',' + Math.floor(sp.z / MODEL_AREA); (groups.get(key) || groups.set(key, []).get(key)).push(sp); continue; }
+      if (sp.shape.startsWith('model:')) { const key = 'model:|' + (sp.tint || '') + '|' + Math.floor(sp.x / MODEL_AREA) + ',' + Math.floor(sp.z / MODEL_AREA); (groups.get(key) || groups.set(key, []).get(key)).push(sp); continue; }
       if (REAL[sp.shape]) { (groups.get('real:' + sp.shape) || groups.set('real:' + sp.shape, []).get('real:' + sp.shape)).push(sp); continue; }
       const key = Math.floor(sp.x / MODEL_AREA) + ',' + Math.floor(sp.z / MODEL_AREA); (groups.get(key) || groups.set(key, []).get(key)).push(sp);
     }
     const meshes = [], m = LAND.mat({ sway: true, side: THREE.DoubleSide, grain: 4, amt: .12 });
     for (const [key, list] of groups) {
-      if (key.startsWith('model:')) { const r = mergeModels(list); meshes.push(...r.meshes); tris += r.tris; continue; }
+      if (key.startsWith('model:')) { const r = mergeModels(list); if (list[0].tint) for (const q of r.meshes) q.material = tinted(q.material, list[0].tint); meshes.push(...r.meshes); tris += r.tris; continue; }
       if (key.startsWith('real:')) {
         const R = REAL[key.slice(5)], inst = new THREE.InstancedMesh(R.geo, R.mat, list.length);
         list.forEach((sp, j) => { inst.setMatrixAt(j, m4.compose(v.set(sp.x, sp.y, sp.z), q4.setFromEuler(e.set(0, sp.rot, 0)), sc.setScalar(sp.s))); });
@@ -220,6 +220,9 @@ float cutTube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - 
     const ck = mat.customProgramCacheKey.call(mat); c.customProgramCacheKey = () => ck + '|planted';
     return (CANON[key] = c);
   }
+  // the same model in another season's colours (Amberfall's oaks): its material again, multiplied by a colour
+  const TINTED = new Map();
+  function tinted(mat, t) { const k = mat.uuid + t; if (TINTED.has(k)) return TINTED.get(k); const c = new mat.constructor(); c.copy(mat); c.color.setRGB(...t); c.userData = mat.userData; c.onBeforeCompile = mat.onBeforeCompile; c.customProgramCacheKey = mat.customProgramCacheKey; TINTED.set(k, c); return c; }
   // all the model plantings of one area, one mesh per shared material
   function mergeModels(list) {
     const byMat = new Map(), meshes = []; let tris = 0;
