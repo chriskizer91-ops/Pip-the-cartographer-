@@ -635,7 +635,7 @@ const COMBAT = (() => {
     if (W.blocking && !moves.block) { J.armR.rotation.set(-1.25, 0, -.45); J.elbowR.rotation.set(-.6, 0, 0); J.armL.rotation.set(.35, 0, .3); J.body.rotation.x += .1; }
     if (W.blocking) { // he keeps his front, and the shield, to the nearest foe; with none about, the way he walks
       const f = W.engaged; if (f && f.m.visible) blockYaw = Math.atan2(f.m.position.x - W.pip.position.x, f.m.position.z - W.pip.position.z); else blockYaw = W.pip.rotation.y; W.pip.rotation.y += angDiff(blockYaw, W.pip.rotation.y) * (f ? 1 - Math.exp(-dt * 40) : 0); }
-    if (W.respawn !== undefined) { const k = sm((1.5 - W.respawn - .15) / .6); rig.rotation.x = -1.42 * k; rig.position.y = .34 * k; J.armL.rotation.z = -1.1 * k; J.armR.rotation.z = 1.1 * k; u.forceFace = k > .7 ? 'blink' : null; } else if (u.forceFace) u.forceFace = null;
+    if (W.respawn !== undefined || (W.pop && W.pop.why === 'faint' && !W.pop.moved)) { const k = W.pop ? 1 : sm((1.5 - W.respawn - .15) / .6); rig.rotation.x = -1.42 * k; rig.position.y = .34 * k; J.armL.rotation.z = -1.1 * k; J.armR.rotation.z = 1.1 * k; u.forceFace = k > .7 ? 'blink' : null; } else if (u.forceFace) u.forceFace = null;
     // hurt: safe for a moment, and he blinks so it shows
     const blink = W.ouch > 0 && W.ouch < .85 && W.respawn === undefined && !W.pop; rig.visible = !(blink && Math.floor(W.ouch * 15) % 2);
     // the trail follows the blade's own two ends, from just before a cut lands to just after
