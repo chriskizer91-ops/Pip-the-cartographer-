@@ -124,7 +124,7 @@ for k, v in texj.items():
     if n > 600000: chunks.append(part); part, n = {}, 0
 chunks.append(part)
 s = s.replace('__TEXCHUNKS__', '<script>window.__TEX = {};</script>\n' + '\n'.join('<script>Object.assign(__TEX, %s);</script>__AT__' % json.dumps(c) for c in chunks))
-s = s.replace('__LNAME__', title.group(1) if title else '')
+s = s.replace('__LNAME__', json.load(open(os.environ['GAME']))['levels'][level]['name'] if os.environ.get('GAME') else title.group(1) if title else '')
 print('textures: %s (%d KB of %d KB)' % (' '.join(sorted(want)), len(json.dumps(texj)) // 1024, len(json.dumps(texall)) // 1024))
 s = s.replace('__ROOMART__', json.dumps(art))
 # the painted skies, mountains and ground pictures for shared/look.js: all the tiles, and only this level's own mood

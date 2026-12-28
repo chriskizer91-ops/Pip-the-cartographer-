@@ -118,6 +118,8 @@ body.gTitle #pipHud,body.still #pipHud{display:none}
 #pipBoss b{display:block;font:400 22px/1.1 'IM Fell English SC',Georgia,serif;color:#fff6e0;-webkit-text-stroke:5px #2b1b0e;paint-order:stroke fill;margin-bottom:4px}
 #pipBoss div{height:16px;background:#2b1b0e;padding:3px;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,6px 100%,0 50%)}
 #pipBoss i{display:block;height:100%;background:linear-gradient(#ff8a72 50%,#c4342a 50%);transform-origin:0 0;transition:transform .25s}
+/* a foe about to strike from out of sight */
+#pipHud .edge{position:absolute;left:-26px;top:-26px;width:52px;height:52px;display:none;filter:drop-shadow(0 2px 3px #1b1208aa)}#pipHud .edge svg{width:100%;height:100%;animation:eB .22s ease-in-out infinite alternate}@keyframes eB{to{transform:translateY(-6px) scale(1.12)}}
 /* the thumb's arc */
 #pad{position:absolute;right:var(--sr);bottom:var(--sb);width:0;height:0;display:none;transition:opacity .2s}body.touch #pad{display:block}
 #pad button{width:var(--s);height:var(--s);right:calc(var(--x) - var(--s)/2);bottom:calc(var(--y) - var(--s)/2);filter:drop-shadow(0 4px 2px #1b120873)}
@@ -390,6 +392,15 @@ body:not(.touch) #toast{bottom:136px}
     hail.visible = true; hail.position.set(n.m.position.x, n.m.position.y + n.top + .25 + Math.abs(Math.sin(clock * 3)) * .22, n.m.position.z); hail.rotation.y = clock * 1.8;
   }
 
+  /* ---------- a foe about to strike from outside the picture: a red mark at the edge, on its side ---------- */
+  const EDGE = [null, null], vEdge = new V3();
+  function edgeTick(W, cam) {
+    let k = 0; if (!busy()) for (const f of W.foes) { if (k > 1) break; if (!f.commit || !f.m.visible || !(f.unseen > 0) || f.poof !== undefined) continue;
+      vEdge.copy(f.m.position); vEdge.y += 1; vEdge.applyMatrix4(cam.matrixWorldInverse); const w = innerWidth, h = innerHeight, tall = h > w; let x = vEdge.x, y = tall ? vEdge.y * .4 : vEdge.y; if (vEdge.z > 0) y = -Math.abs(vEdge.z) * .5; const X = w / 2 - 34, up = h * .3, dn = h * (tall ? .16 : .3), l = Math.max(Math.abs(x) / X, y > 0 ? y / up : -y / dn) || 1; x /= l; y /= l;
+      const el = EDGE[k] ||= (() => { const d = document.createElement('div'); d.className = 'edge'; d.innerHTML = '<svg viewBox="0 0 48 48"><path d="M24 3l17 30-17-7-17 7z" fill="#e2341f" stroke="#fff3e2" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/></svg>'; root.append(d); return d; })();
+      el.style.transform = `translate(${(w / 2 + x).toFixed(0)}px,${(h * .44 - y).toFixed(0)}px) rotate(${Math.atan2(x, y).toFixed(2)}rad)`; if (!el._on) { el._on = true; el.style.display = 'block'; } k++; }
+    for (; k < 2; k++) if (EDGE[k] && EDGE[k]._on) { EDGE[k]._on = false; EDGE[k].style.display = 'none'; } }
+
   /* ---------- the goal pointer ---------- */
   function dialSvg() { return `<svg viewBox="0 0 100 100"><polygon points="${STICK.poly(16, 50, .5)}" fill="${K.i}"/>${STICK.bezel(16, 40, 47.5, .5)}<polygon points="${STICK.poly(16, 40, .5)}" fill="#f6e8c8"/><path d="M50 12v7M50 81v7M12 50h7M81 50h7" stroke="#8a6236" stroke-width="3"/><g id="goalChests"></g>
 <g id="goalNeedle"><path d="M50 17L62 58 50 50z" fill="#a8261f"/><path d="M50 17L38 58 50 50z" fill="#ea5a3c"/><path d="M50 17L62 58 50 50 38 58z" fill="none" stroke="${K.i}" stroke-width="3.2" stroke-linejoin="round"/></g><circle cx="50" cy="52" r="4.5" fill="${K.gold}" stroke="${K.i}" stroke-width="2"/></svg>`; }
@@ -517,7 +528,7 @@ body:not(.touch) #toast{bottom:136px}
     if (!root || !W) return; clock += dt;
     if (W !== lastW) { lastW = W; goalNow = null; $('pipGoal').hidden = true; own = null; ownGoal = false; if (hail) hail.visible = false; hail = null; if (typeof GOALS !== 'undefined') GOALS.enter(W); if (typeof SHOP !== 'undefined') SHOP.arm(W); }
     if (document.body.classList.contains('gTitle') || document.body.classList.contains('still')) return;
-    counters(dt); talkTick(dt, W, cam); pinTick(dt, W, cam); foundTick(dt); toasts(dt); itemTick(dt); hailTick(dt, W); goalTick(dt, W, cam);
+    counters(dt); talkTick(dt, W, cam); pinTick(dt, W, cam); foundTick(dt); toasts(dt); itemTick(dt); hailTick(dt, W); goalTick(dt, W, cam); edgeTick(W, cam);
     if (picWait.length) fillPics();
     if ((promptT -= dt) <= 0) { promptT = .1; const p = busy() ? null : own || game.nearby(); if (p || prompt) showPrompt(p); }
     if (typeof GOALS !== 'undefined' && !busy() && !ownGoal) GOALS.tick(dt, W);

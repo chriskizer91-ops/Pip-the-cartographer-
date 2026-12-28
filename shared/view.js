@@ -65,11 +65,11 @@ const VIEW = (() => {
   const LIFTS = [0, .14, .28, .44, .62, .82, 1.02], TURNS = [0, .5, -.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
   /* o: { x, y, z (the point looked at), yaw, pitch, R, dt, follow (no finger is turning it, and the camera is on Follow), foe, half } */
   function follow(W, cam, o) {
-    const S = W.eye ||= { lift: 0, want: 0, dist: 0, t: 0, open: new Float32Array(TURNS.length), k: 0, turn: 0, v: 0, snap: true, n: 0 }, dt = o.dt;
+    const S = W.eye ||= { lift: 0, want: 0, dist: 0, t: 0, open: new Float32Array(TURNS.length), k: 0, v: 0, lv: 0, dv: 0, b: 0, snap: true }, dt = o.dt;
     // 1. climb over what stands behind him. Looked at anew a few times a second; it holds on to what it chose
     const pick = () => { let best = 0, bs = -9; for (const l of LIFTS) { const p = Math.min(1.35, o.pitch + l), f = free(W, o.x, o.y, o.z, o.yaw, p, o.R), s = Math.min(1, f / (o.R * .92)) - l * .5 + (Math.abs(l - S.want) < .01 ? .07 : 0); if (s > bs) { bs = s; best = l; if (f < 3) best = Math.min(l, .28); } if (l === 0 && f >= o.R * .97 && S.want < .01) break; } return best; };
     if (S.snap || (S.t -= dt) <= 0) { S.t = .12; S.want = pick(); }
-    S.lift += (S.want - S.lift) * (S.snap ? 1 : 1 - Math.exp(-dt * (S.want > S.lift ? 4.5 : 1.8)));
+    { const w = clamp((S.want - S.lift) * (S.want > S.lift ? 5 : 2), -.8, 1.7); S.lv = S.snap ? 0 : S.lv + clamp(w - S.lv, -6 * dt, 6 * dt); S.lift = S.snap ? S.want : Math.max(0, S.lift + S.lv * dt); }
     // 2 and 3. which way it would rather look
     let turn = 0;
     if (o.follow) {
@@ -82,8 +82,10 @@ const VIEW = (() => {
     S.v += (turn - S.v) * (1 - Math.exp(-dt * 2.6)); if (Math.abs(S.v) < .002) S.v = 0; cam.yaw += S.v * dt;
     // the distance: in quickly, out slowly, and never through anything
     const yaw = cam.yaw, pitch = Math.min(1.35, o.pitch + S.lift), at = free(W, o.x, o.y, o.z, yaw, pitch, o.R), least = Math.min(o.R, 6.4), f = Math.max(least, at);   // (never right on top of him: with a cliff at his back the camera stands in it and sees out, since a rock face is only drawn from outside)
-    if (S.snap) S.dist = f; else S.dist += (f - S.dist) * (1 - Math.exp(-dt * (f < S.dist ? 9 : 2)));
-    if (S.dist > f + .05) { const c = Math.cos(pitch), x = o.x + Math.sin(yaw) * c * S.dist, y = o.y + Math.sin(pitch) * S.dist, z = o.z + Math.cos(yaw) * c * S.dist; if (ground(W, x, z) + .3 > y || (G && G.W === W && has(x, y, z))) S.dist += (f - S.dist) * Math.min(1, dt * 26); }
+    if (S.snap) { S.dist = f; S.dv = 0; }
+    else { // it gathers speed and eases off, like something with weight: up to 24 m/s in, 8 out; faster only if it stands inside something it could get out of
+      const c = Math.cos(pitch), x = o.x + Math.sin(yaw) * c * S.dist, y = o.y + Math.sin(pitch) * S.dist, z = o.z + Math.cos(yaw) * c * S.dist, inside = S.dist > f + .05 && (ground(W, x, z) + .3 > y || (G && G.W === W && has(x, y, z)));
+      const want = clamp((f - S.dist) * (f < S.dist ? (inside ? 12 : 7) : 2.4), inside ? -34 : -22, 8); S.dv += clamp(want - S.dv, -150 * dt, 60 * dt); const go = S.dv * dt; S.dist = (f - S.dist) * go > 0 && Math.abs(go) > Math.abs(f - S.dist) ? f : S.dist + go; }
     S.snap = false; o.yaw = yaw; o.pitch = pitch; o.dist = S.dist; return o;
   }
   const snap = W => { if (W.eye) W.eye.snap = true; };

@@ -185,7 +185,7 @@ const PLAY = (() => {
       const hit = ray.intersectObjects(W.grounds)[0]; return hit ? hit.point.setY(0) : null;
     }
     canvas.addEventListener('pointerdown', e => {
-      if (!running || W.intro < 1) return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!running || W.intro < 1) return; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* a finger that is already gone */ } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (ptrs.size === 1) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
       else { drag = null; const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
     });

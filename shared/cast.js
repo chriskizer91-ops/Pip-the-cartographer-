@@ -273,7 +273,7 @@ vWP = (modelMatrix * vec4(transformed, 1.)).xyz;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying float vAlong; varying vec4 vRu; varying vec3 vRL, vWP; uniform vec3 uTint, uLeafA, uLeafB; uniform float uGlowK, uTime; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4; float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
-float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(uCutR * 1.3, uCutR * .9, t); return max((1. - smoothstep(r - .55, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)), 1. - smoothstep(1.4, 2.8, length(p - a))); }
+float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.75, uCutR, t); return max((1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)), 1. - smoothstep(1.4, 2.8, length(p - a))); }
 ${RUIN_PAINT}`).replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 rn = normalize(cross(dFdx(vRL), dFdy(vRL))); if (!gl_FrontFacing) rn = -rn; float tag = floor(vRu.x + .5); diffuseColor.rgb = ruinPaint(tag, vRL, vAlong, rn, vRL.y, uTint, uLeafA, uLeafB);
   float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - f) discard; }`)

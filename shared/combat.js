@@ -338,12 +338,16 @@ const COMBAT = (() => {
     const vote = (a, v) => { if (v > s) { s = v; act = a; } };
     if (d > D.ring + .5) vote('close', .5 + Math.min(.4, (d - D.ring) * .13));
     if (d < (D.shy || D.ring * .55)) vote('back', .46 + ((D.shy || D.ring * .55) - d) * .3 + (low ? .15 : 0) + (f.cd > .8 ? .1 : 0));
-    if (f.cd <= 0 && may() && C.level && d >= D.range[0] && d <= D.range[1] && clearTo(f)) vote('attack', .85 + (d < D.range[1] * .8 ? .15 : 0) + (W.atk && f.st !== 'stagger' ? .1 : 0) - (low ? .1 : 0) + Math.random() * .1);   // (Pip's sword is busy with someone else: a good moment)
+    if (f.cd <= 0 && may() && C.level && (f.unseen < .2 || f.unseen > 2.2) && d >= D.range[0] && d <= D.range[1] && clearTo(f)) vote('attack', .85 + (d < D.range[1] * .8 ? .15 : 0) + (W.atk && f.st !== 'stagger' ? .1 : 0) - (low ? .1 : 0) + Math.random() * .1);   // (Pip's sword is busy with someone else: a good moment)
     if (D.shell && f.open <= 0 && W.atk && d < 3.4) vote('guard', .9);
     return act;
   }
   // nothing solid and no drop between it and Pip (looked at in three places)
   function clearTo(f) { if (f.D.water) return true; const m = f.m.position, p = W.pip.position; for (const k of [.3, .55, .8]) { const y = W.surfAt(m.x + (p.x - m.x) * k, m.z + (p.z - m.z) * k); if (y > m.y + 1.1 || (y < m.y - 1.6 && f.k !== 'puffcap')) return false; } return true; }
+  /* is it inside the picture? A foe out of view holds back a couple of seconds before it may start an attack (the camera turns
+     to it meanwhile), and one that attacks from out of view is shown by a red mark at the picture's edge (shared/hud.js) */
+  function inView(m, tall) { const e = A.camera.matrixWorldInverse.elements, pr = A.camera.projectionMatrix.elements, x = m.position.x, y = m.position.y + tall * .5, z = m.position.z, vz = e[2] * x + e[6] * y + e[10] * z + e[14]; if (vz > -.3) return false;
+    const vx = e[0] * x + e[4] * y + e[8] * z + e[12], vy = e[1] * x + e[5] * y + e[9] * z + e[13]; return Math.abs(vx * pr[0]) < -vz * 1.02 && Math.abs(vy * pr[5]) < -vz * 1.02; }
   function brain(f) {
     const D = f.D; f.called = Math.max(0, f.called - C.dt); f.open = Math.max(0, (f.open || 0) - C.dt);
     const sees = C.near && !W.grace && (C.level || W.air) && C.d < (f.called > 0 ? 17 : D.see);
@@ -447,7 +451,7 @@ const COMBAT = (() => {
       if (f.poof !== undefined) { f.poof -= dt; m.scale.setScalar(Math.max(.01, f.S * f.poof / .3)); m.rotation.y += dt * 14; if (f.poof <= 0) { f.poof = undefined; m.visible = false; f.respawn = 60; } else if (drawn(m)) m.userData.anim?.(m, t, false, dt); continue; }
       if (f.respawn !== undefined) { if (d > 35) f.respawn -= dt; if (f.respawn <= 0) back(f); continue; }
       if (!m.visible) { f.commit = false; continue; }
-      f.moving = false; f.want = 0;
+      f.moving = false; f.want = 0; f.unseen = d < 24 && !inView(m, D.tall) ? (f.unseen || 0) + dt : 0;
       if (d > 90) { if (drawn(m)) m.userData.anim?.(m, t, false, dt); continue; }
       const ox = m.position.x, oz = m.position.z; if (f.wasHidden) { f.wasHidden = false; f.y = m.position.y; }
       if (!C.calm) {
