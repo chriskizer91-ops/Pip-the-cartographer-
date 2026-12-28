@@ -81,7 +81,7 @@
       #gExtra .card{border:2px dashed #6b4a2b66;border-radius:10px;padding:12px;background:#f6ebd3;text-align:left;color:var(--ink);font:inherit}
       #gExtra .card b{display:block;font:400 22px 'IM Fell English SC',Georgia,serif}#gExtra .card span{font-size:16px;color:var(--ink2)}
       #gAtlasBar{display:flex;gap:10px;margin-top:20px}#gAtlasBar .gBtn{flex:1;font-size:18px}
-      @media (orientation:landscape) and (min-width:760px){#gAtlas .in{max-width:930px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);column-gap:44px;align-content:start}#gAtlas h2,#gAtlas .sub{grid-column:2;text-align:left}#gAtlas h2{font-size:44px;line-height:1;margin-top:40px}#gGrid{grid-column:1;grid-row:1/9;max-width:max(420px,calc((100vh - 60px)*.72));width:100%;margin:14px 0 0 auto}#gExtra{grid-column:2;grid-template-columns:1fr;margin-top:10px}#gAtlasBar{grid-column:2;margin-top:14px}}
+      @media (orientation:landscape) and (min-width:760px){#gAtlas .in{max-width:930px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);column-gap:44px;align-content:start}#gAtlas h2,#gAtlas .sub{grid-column:2;text-align:left}#gAtlas{overflow:hidden}#gAtlas .in{padding-top:0;padding-bottom:0}#gAtlas h2{font-size:clamp(33px,3.4vw,44px);line-height:1;margin-top:clamp(16px,9vh,80px)}#gGrid{grid-column:1;grid-row:1/9;align-content:start;max-width:max(420px,calc((100vh - 60px)*.72));width:100%;margin:0 0 0 auto;padding:22px 6px 26px;max-height:100vh;overflow-y:auto;scrollbar-width:none}#gExtra{grid-column:2;grid-template-columns:1fr;gap:10px;margin-top:0}#gAtlasBar{grid-column:2;margin-top:14px}}
       /* a sheet's card */
       #gSheet{background:#1b241799}
       #gSheet .card{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,520px);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + var(--sb))}
@@ -172,7 +172,7 @@
       // the roads between neighbouring sheets, in faint ink
       requestAnimationFrame(() => { const g = $('gGrid'); (g.querySelector('.here')?.parentElement || g.querySelector('[data-id=windmill-rise]')).scrollIntoView({ block: 'center' });
         const gr = g.getBoundingClientRect(), pos = {};
-        g.querySelectorAll('.sh').forEach(b => { const r = b.querySelector('.pg').getBoundingClientRect(); pos[b.dataset.id] = [r.left - gr.left + r.width / 2, r.top - gr.top + r.height / 2]; });
+        g.querySelectorAll('.sh').forEach(b => { const r = b.querySelector('.pg').getBoundingClientRect(); pos[b.dataset.id] = [r.left - gr.left + r.width / 2, r.top - gr.top + g.scrollTop + r.height / 2]; });
         let d = ''; const seen = new Set();
         for (const id of ORDER) for (const k in (LV[id].links || {})) { const to = LV[id].links[k].to, key = [id, to].sort().join('|'); if (!pos[to] || seen.has(key)) continue; seen.add(key); d += `M${pos[id][0]} ${pos[id][1]}L${pos[to][0]} ${pos[to][1]}`; }
         g.insertAdjacentHTML('afterbegin', `<svg class="roads" aria-hidden="true"><path d="${d}" stroke="#6b4a2b" stroke-width="2" stroke-dasharray="3 5" fill="none" opacity=".55"/></svg>`); });

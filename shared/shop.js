@@ -56,11 +56,16 @@ const SHOP = (() => {
     const out = [], n = W.maxHearts - 3;
     out.push({ k: 'honey', name: 'Heart Honey', line: n < HONEY.length ? 'One more heart, for good.' : 'Pip has every heart there is.', price: HONEY[n], gone: n >= HONEY.length ? 'All yours' : null, make: MAKE.honey,
       buy: () => { W.maxHearts = Math.min(MAX, W.maxHearts + 1); W.hearts = W.maxHearts; SND('heart'); } });
-    for (const b of blades()) { const own = owns(b), held = inHand() === plain(b.k);
-      out.push({ k: 'blade.' + b.k, name: b.name, line: b.line || '', price: own ? 0 : b.price, gone: held ? 'In hand' : null, own, blade: b, make: () => lean(typeof b.make === 'function' ? b.make() : MODELS[b.make]()),
-        buy: () => { if (b.price) J.set('blade.' + b.k); wield(W, b); SND('find', { k: 'blade' }); MODELS.pipPlay(W.pip, 'victory'); } }); }
+    // two new blades at a time, the cheapest first, so there is always something to save for and never a wall of swords;
+    // the ones Pip already has are at the bottom of the pack, to swap
+    const B = blades(), fresh = B.filter(b => !owns(b)).slice(0, 2), mine = B.filter(owns);
+    const ware = b => { const own = owns(b), held = inHand() === plain(b.k);
+      return { k: 'blade.' + b.k, name: b.name, line: b.line || '', price: own ? 0 : b.price, gone: held ? 'In hand' : null, own, blade: b, make: () => lean(typeof b.make === 'function' ? b.make() : MODELS[b.make]()),
+        buy: () => { if (b.price) J.set('blade.' + b.k); wield(W, b); SND('find', { k: 'blade' }); MODELS.pipPlay(W.pip, 'victory'); } }; };
+    out.push(...fresh.map(ware));
     out.push({ k: 'bun', name: 'Clover Bun', line: 'Fills every heart.', price: 8, gone: W.hearts >= W.maxHearts ? 'Hearts full' : null, make: MAKE.bun, buy: () => { W.hearts = W.maxHearts; SND('heart'); } });
     if (W.chests.length) { const shut = W.chests.filter(c => !c.opened).length; out.push({ k: 'trail', name: 'Trail Map', line: shut ? `Marks the ${shut === 1 ? 'last chest' : shut + ' chests'} still shut here on your compass, for this visit.` : 'Every chest here is open already.', price: 15, gone: W.trailMap ? 'On your compass' : shut ? null : 'None left', make: MAKE.trail, buy: () => { W.trailMap = true; SND('map_draw'); } }); }
+    if (mine.length > 1) out.push(...mine.map(ware));
     return out;
   }
 
@@ -107,7 +112,7 @@ const SHOP = (() => {
     document.addEventListener('keydown', e => { if (!el.classList.contains('on')) return; if (e.key === 'Escape') { e.preventDefault(); close(); } e.stopPropagation(); }, true);
   }
   const says = t => { el.querySelector('.says').textContent = t; };
-  let openedAt = 0;
+  let openedAt = 0, boughtAt = 0;
   function open(n) {
     GAME = window.LEVEL_TEST.game; who = n; if (!el) build(); const W = GAME.world; HUD.hold('shop', true); openedAt = performance.now(); shownCoins = W.coins;
     const f = el.querySelector('.face'); f.innerHTML = `<svg viewBox="0 0 100 100"><polygon points="${STICK.poly(16, 50, .5)}" fill="#2b1b0e"/>${STICK.bezel(16, 39, 47, .5)}<polygon points="${STICK.poly(16, 39, .5)}" fill="#8fd3e0"/></svg>`; const p = HUD.portrait(n); if (p) f.append(HUD.copy(p));
@@ -125,9 +130,9 @@ const SHOP = (() => {
     box.scrollTop = keep; paint();
   }
   function buy(w, card) {
-    const W = GAME.world; if (!w || w.gone) return;
+    const W = GAME.world, now = performance.now(); if (!w || w.gone || now - boughtAt < 450) return;   // (a double tap buys one)
     if (!w.own && w.price > W.coins) { SND('clink'); card.classList.remove('no'); void card.offsetWidth; card.classList.add('no'); says(`That one wants ${w.price - W.coins} more coins. They're all over, if you look up.`); return; }
-    if (!w.own) { W.coins -= w.price; J.set('own.any'); SND('coin'); } w.buy(); who.m.userData.play?.('talk');
+    boughtAt = now; if (!w.own) { W.coins -= w.price; J.set('own.any'); SND('coin'); } w.buy(); who.m.userData.play?.('talk');
     says(w.own ? 'That one again? Suits you.' : w.k === 'honey' ? 'My own bees. Good for the heart, that is.' : w.k === 'bun' ? 'Baked this morning. Mostly.' : w.k === 'trail' ? "Follow the gold marks. You didn't hear it from me." : 'Mind the sharp end!');
     game_hud(W); draw(); const c = el.querySelector(`.ware[data-k="${w.k}"]`); if (c) { c.classList.add('got'); for (let i = 0; i < 10; i++) { const r = document.createElement('i'); r.className = 'ray'; r.style.setProperty('--a', i * 36 + 'deg'); c.append(r); r.addEventListener('animationend', () => r.remove()); } }
   }

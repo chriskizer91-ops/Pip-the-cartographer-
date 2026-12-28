@@ -110,7 +110,7 @@ body.gTitle #pipHud,body.still #pipHud{display:none}
 #goalDial .tick{fill:none;stroke:#8a6236;stroke-width:2.5}
 #goalDist{margin-top:-8px;z-index:1;font-size:15px;font-weight:600;line-height:22px;height:22px;padding:0 9px;color:var(--paper);background:#2b1b0e;border-radius:4px;display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #goalDist svg{width:9px;height:9px;fill:#ffb15c}
-#goalText{margin-top:7px;max-width:min(76vw,420px);padding:8px 18px 9px;font-size:17px;font-weight:500;line-height:1.25;text-align:center;text-wrap:balance;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s;--torn:${torn(11, 12, 3)}}
+#goalText{margin-top:7px;width:max-content;max-width:min(76vw,420px);padding:8px 18px 9px;font-size:17px;font-weight:500;line-height:1.25;text-align:center;text-wrap:balance;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s;--torn:${torn(11, 12, 3)}}
 #goalText.on{opacity:1;transform:none}
 /* a foe with a name */
 #pipBoss{position:absolute;left:50%;top:calc(96px + var(--st));transform:translateX(-50%);width:min(62vw,360px);text-align:center}#pipBoss[hidden]{display:none}
@@ -317,14 +317,15 @@ body:not(.touch) #toast{bottom:136px}
   function fillPics() { picWait = [...document.querySelectorAll('[data-pic]')].filter(el => { if (el.dataset.pic === el._pic && el.querySelector('canvas')) return false; const c = pic(el.dataset.pic); if (!c) return MODEL[el.dataset.pic] !== null; el.innerHTML = ''; el.append(copy(c)); el._pic = el.dataset.pic; return false; }); }
 
   /* ---------- the talking box ---------- */
-  // where each head is: [half the picture's height, how far down from the top of the model the middle is, turn], in parts of its height
-  const HEAD = { shellback: { at: .5, half: .62, turn: .75 } };
+  // where a head is, for someone who does not stand upright: how far down from the top of the model the picture's middle is and
+  // half its height (in parts of the model's height), the turn, and how far forward the head reaches (in parts of its length)
+  const HEAD = { shellback: { at: .66, half: .4, turn: .7, fwd: .78 } };
   const FACES = {};
   const HILLS = `<svg class="hills" viewBox="0 0 100 100"><polygon points="${STICK.poly(16, 50, .5)}" fill="#8fd3e0"/><path d="M0 0h100L60 34z" fill="#a9e0e6"/><path d="M4 62L26 40 44 58 70 34 96 62V74L50 80 4 74z" fill="#5fae9c"/><path d="M26 40L44 58 30 70 4 62z" fill="#7cc4a4"/><path d="M4 70L40 60 96 72 84 90 50 100 16 90z" fill="#7fae3f"/><path d="M40 60L96 72 84 90 50 100z" fill="#5f9234"/></svg>`;
   function portrait(n) {
     if (FACES[n.id]) return FACES[n.id]; const m = n.m; if (!loaded(m)) return null;
     const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); m.rotation.y = r; const h = b.max.y - b.min.y, H = HEAD[n.id] || {}, half = h * (H.half ?? .27);
-    const c = game.snapshot(m, { px: 256, smooth: true, live: true, half, lookY: b.max.y - m.position.y - h * (H.at ?? .27), tilt: 6, turn: H.turn ?? .42 }); return FACES[n.id] = c;
+    const tn = H.turn ?? .42, c = game.snapshot(m, { px: 256, smooth: true, live: true, half, lookX: H.fwd ? Math.sin(tn) * (b.max.z - m.position.z) * H.fwd : 0, lookY: b.max.y - m.position.y - h * (H.at ?? .27), tilt: 6, turn: tn }); return FACES[n.id] = c;
   }
   let talk = null;
   function talkOpen(o) {
