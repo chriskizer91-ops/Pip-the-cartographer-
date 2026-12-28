@@ -5,7 +5,7 @@
 
      GRASS.build(L, { flowers, density })   a mesh for LAND.room (made there); GRASS.frame(camPos, pip) each frame */
 const GRASS = (() => {
-  const BLADES = 6; let U = null;
+  const BLADES = 5; let U = null;
   function tuft() {   // blades fan out from the root; each is two facets, bent; the last vertex colour channel is height
     const P = [], K = []; const h1 = LAND.h1;
     for (let b = 0; b < BLADES; b++) { const a = b / BLADES * 6.283 + h1(b, 3), r = .05 + .11 * h1(b, 7), len = .3 + .34 * h1(b, 11), lean = .1 + .22 * h1(b, 5), w = .035 + .02 * h1(b, 2), cx = Math.cos(a), cz = Math.sin(a), px = -cz * w, pz = cx * w, x = cx * r, z = cz * r, mx = x + cx * lean * .4, mz = z + cz * lean * .4, tx = x + cx * lean * 1.25, tz = z + cz * lean * 1.25;

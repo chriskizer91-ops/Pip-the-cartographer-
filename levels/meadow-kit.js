@@ -168,7 +168,16 @@ const MEADOWKIT = (() => {
     PLANTS.make(); const S = PLANTS.SHAPES;
     if (S.apple) return S;
     const add = (k, g, solid) => { S[k] = { geo: g.geo(), tris: g.P.length / 9, solid }; };
-    add('apple', oakShape(.72, [0x5a9a3a, 0x6aac44, 0x4a8a34], 0xd8443a), .35);
+    // an apple tree: a leaning trunk that forks, masses of real leaves, apples hanging among them
+    { const g = new PG(), B0 = 0x8a5f3c, B1 = 0x75502f, tops = [[.1, 3.3, .1, 1.25], [1.05, 2.75, .35, .95], [-.95, 2.85, -.25, 1.0], [.2, 2.7, -1.0, .9], [-.25, 2.75, 1.0, .88], [.55, 3.9, -.3, .78]];
+      g.tube([[0, -.1, 0], [.06, .5, .02], [.0, 1.1, .05], [.12, 1.75, .02]], .27, .17, B0, B1, 0, .08, 7);
+      for (const [x, y, z] of tops.slice(0, 5)) g.tube([[.1, 1.55, .03], [x * .55, (1.55 + y) / 2, z * .55], [x * .9, y - .2, z * .9]], .12, .05, B0, B1, .06, .22, 5);
+      tops.forEach(([x, y, z, r], q) => { const ico = new THREE.IcosahedronGeometry(1, 1).toNonIndexed().attributes.position;
+        for (let i = 0; i < ico.count; i += 3) { const v = [0, 1, 2].map(j => { const a = ico.getX(i + j), b = ico.getY(i + j), c = ico.getZ(i + j), m = r * (.78 + .34 * h1(Math.round(a * 40) + q * 7, Math.round(b * 40) + Math.round(c * 40) * 3)); return [x + a * m, y + b * m * .84, z + c * m]; }), up = (ico.getY(i) + ico.getY(i + 1) + ico.getY(i + 2)) / 3; g.tri(v[0], v[1], v[2], [0x6d9a3c, 0x5f8c38, 0x7ba846][(i / 3 + q) % 3], .62 + .4 * (up * .5 + .5), .3, .3, .3); }
+        const n = Math.round(30 * r); for (let j = 0; j < n; j++) { const yy = 1 - (j + .5) / n * 1.8, a = j * 2.39996 + q, R = Math.sqrt(Math.max(0, 1 - yy * yy)), o = [Math.cos(a) * R, yy, Math.sin(a) * R], c = [x + o[0] * r * .97, y + o[1] * r * .82, z + o[2] * r * .97], w = h1(j, q) * 6.28, t = [-Math.sin(a), 0, Math.cos(a)], u = [o[1] * t[2], o[2] * t[0] - o[0] * t[2], -o[1] * t[0]], d = [0, 1, 2].map(i => t[i] * Math.cos(w) + u[i] * Math.sin(w)), e = [0, 1, 2].map(i => u[i] * Math.cos(w) - t[i] * Math.sin(w)), L = .2 + .1 * h1(q, j), P = (k, m, h) => [0, 1, 2].map(i => c[i] + d[i] * k + e[i] * m + o[i] * h), hex = [0x8fba4e, 0x7ba846, 0xa3c85c][j % 3], k = .8 + .32 * (yy * .5 + .5);
+          g.tri(P(-L, 0, 0), P(0, L * .5, .1), P(L, 0, .1), hex, k * 1.05, .3, .45, .5); g.tri(P(-L, 0, 0), P(L, 0, .1), P(0, -L * .5, .1), hex, k * .88, .3, .5, .45); }
+        for (let j = 0; j < 3; j++) { const a = h1(j, q * 3) * 6.28, dy = -.35 - .3 * h1(q, j); g.lump([x + Math.cos(a) * r * .86, y + dy * r, z + Math.sin(a) * r * .86], .13, 0xd6402e, 1.05, .35); } });
+      add('apple', g, .35); }
     { const g = new PG(); g.tube([[0, 0, 0], [.2, 2.4, 0], [.35, 4.6, 0]], .75, .45, 0x6a4a30, 0x5a3c26, 0, .05);
       g.lump([.3, 5.6, 0], 3.1, 0x7aa848, 1, .12, .5); g.lump([1.2, 6.4, .6], 1.8, 0x86b450, 1, .15, .6);
       for (let j = 0; j < 16; j++) { const a = j / 16 * Math.PI * 2 + h1(j, 2) * .3, r = 2.2 + h1(j, 3) * .6;
@@ -177,7 +186,8 @@ const MEADOWKIT = (() => {
     { const g = new PG(), C = [0xf8d040, 0xf4f0e8, 0xf08ab0, 0x7aa0e8, 0xf8d040];
       for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + h1(j, 7), r = .1 + .12 * h1(j, 8), x = Math.cos(a) * r, z = Math.sin(a) * r, h = .35 + .25 * h1(j, 9);
         g.blade(x, z, a, h, .06, .035, 0x6aa038); const t = [x + Math.cos(a) * .06, h, z + Math.sin(a) * .06];
-        for (let p = 0; p < 3; p++) { const b = p / 3 * Math.PI * 2; g.tri(t, [t[0] + Math.cos(b) * .1, t[1] + .02, t[2] + Math.sin(b) * .1], [t[0] + Math.cos(b + 2.1) * .1, t[1] + .02, t[2] + Math.sin(b + 2.1) * .1], C[j], 1, 1, 1, 1); } }
+        for (let p = 0; p < 5; p++) { const b = p / 5 * Math.PI * 2 + j, q = (r2, o, y) => [t[0] + Math.cos(b + o) * r2, t[1] + y, t[2] + Math.sin(b + o) * r2]; g.tri(q(.02, 0, .01), q(.12, .55, .05), q(.13, -.1, .05), C[j], .95 + .1 * (p % 2), 1, 1, 1); }
+        g.tri([t[0] - .03, t[1] + .04, t[2] - .02], [t[0], t[1] + .045, t[2] + .035], [t[0] + .03, t[1] + .04, t[2] - .02], C[j] === 0xf8d040 ? 0xb8702a : 0xf6c238, 1, 1, 1, 1); }
       add('flowers', g); }
     { const g = new PG(); for (let j = 0; j < 9; j++) { const a = j / 9 * Math.PI * 2 + h1(j, 11) * .5, r = .15 * h1(j, 12); g.blade(Math.cos(a) * r, Math.sin(a) * r, a, .9 + .5 * h1(j, 13), .35, .06, [0x9cc040, 0x7aa030, 0xc0c060][j % 3]); }
       add('tallgrass', g); }

@@ -26,7 +26,8 @@ async function open(s, page, { size = 'laptop', dpr = 1, manual = true, width, h
   pg.on('pageerror', e => errs.push('PAGEERROR ' + (e.stack || e))); pg.on('console', m => { if (m.type() === 'error' && !/404|ERR_/.test(m.text())) errs.push(m.text()); });
   if (manual) await pg.addInitScript(FAKE);
   await pg.goto(`http://127.0.0.1:${s.port}/${page}`, { timeout: 90000 });
-  await pg.waitForFunction('window.LEVEL_TEST && LEVEL_TEST.game.world', null, { timeout: 90000, polling: 200 }).catch(() => errs.push('no LEVEL_TEST after 90 s'));
+  // stop as soon as the page has failed, and say why
+  const t0 = Date.now(); while (!(await pg.evaluate('!!(window.LEVEL_TEST && LEVEL_TEST.game.world)'))) { if (errs.some(e => e.startsWith('PAGEERROR')) || Date.now() - t0 > 90000) { const why = errs.join(' | ') || 'no LEVEL_TEST after 90 s'; await ctx.close(); throw new Error(page + ' did not start: ' + why); } await pg.waitForTimeout(100); }
   if (manual) await pg.evaluate('window.__manual = true; if (window.LEVEL_TEST && !/^#?$|title/.test(location.hash)) LEVEL_TEST.game.world.intro = 1;');
   const g = { pg, errs,
     run: (n, js) => pg.evaluate(`(() => { const G = LEVEL_TEST.game, W = G.world; window.__noRender = true; const f = i => { ${js || ''} }; for (let i = 0; i < ${n}; i++) { if (i === ${n} - 1) window.__noRender = false; f(i); __frame(); } window.__noRender = false; })()`),
@@ -36,7 +37,7 @@ async function open(s, page, { size = 'laptop', dpr = 1, manual = true, width, h
 module.exports = { serve, open };
 if (require.main === module) (async () => {
   const jobs = JSON.parse(fs.readFileSync(process.argv[3])), s = await serve(process.argv[2]);
-  const one = async j => { const g = await open(s, j.page, j), t0 = Date.now(); try { if (j.js) await g.eval(j.js); await g.run(j.frames || 40); if (j.js2) { await g.eval(j.js2); await g.run(j.frames2 || 20); } await g.shot(j.out); console.log(path.basename(j.out), JSON.stringify(await g.eval(j.ret || 'LEVEL_TEST.stats')), ((Date.now() - t0) / 1000).toFixed(1) + 's', g.errs.join(' | ').slice(0, 900)); } catch (e) { console.log(path.basename(j.out), 'FAILED', e.message.slice(0, 500), g.errs.join('|').slice(0, 600)); } await g.close(); };
+  const one = async j => { let g; try { g = await open(s, j.page, j); } catch (e) { console.log(path.basename(j.out), 'FAILED', e.message.slice(0, 700)); return; } const t0 = Date.now(); try { if (j.js) await g.eval(j.js); await g.run(j.frames || 40); if (j.js2) { await g.eval(j.js2); await g.run(j.frames2 || 20); } await g.shot(j.out); console.log(path.basename(j.out), JSON.stringify(await g.eval(j.ret || 'LEVEL_TEST.stats')), ((Date.now() - t0) / 1000).toFixed(1) + 's', g.errs.join(' | ').slice(0, 900)); } catch (e) { console.log(path.basename(j.out), 'FAILED', e.message.slice(0, 500), g.errs.join('|').slice(0, 600)); } await g.close(); };
   const q = jobs.slice(), n = Math.min(3, q.length); await Promise.all(Array.from({ length: n }, async () => { while (q.length) await one(q.shift()); }));
   await s.close();
 })();

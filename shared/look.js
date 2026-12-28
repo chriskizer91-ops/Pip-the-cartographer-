@@ -55,7 +55,7 @@ const LOOK = (() => {
     R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.06;
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.shadowMap.autoUpdate = false;
     hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 2); scene.add(hemi);
-    sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.bias = -.0007; sun.shadow.normalBias = .07; scene.add(sun, sun.target);
+    sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.bias = -.0011; sun.shadow.normalBias = .09; scene.add(sun, sun.target);
     dome = makeDome(); scene.add(dome);
     applyQuality(); setMood('rise');
   }
@@ -143,6 +143,7 @@ void main() { vec3 d = normalize(vD); float az = atan(d.x, -d.z) / 6.2831853 + .
     // phones redraw the shadows every other picture: nothing moves far in 16 ms
     if (quality !== 'light' && !coarse() || beat++ % 2 === 0) R.shadowMap.needsUpdate = true;
   }
+  if (typeof window !== "undefined") window.LOOK_TEST = { get sun() { return sun; }, Frustum: THREE.Frustum };
   return { start, enter, dress, frame, size, setMood, setQuality, MOODS, U, ART,
     get quality() { return quality; }, get scale() { return scale; }, get mood() { return mood; }, get moodId() { return moodId; }, get sun() { return sun; }, get hemi() { return hemi; }, get dome() { return dome; }, set onSize(f) { onSize = f; } };
 })();
