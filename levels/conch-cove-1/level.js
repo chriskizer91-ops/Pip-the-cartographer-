@@ -176,10 +176,9 @@ const LEVEL = (() => {
   LAND.traps(L, { start: START });
 
   const TYPE = { name: 'Conch Cove Extended', fog: 0xbfcbe4, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
-  /* ---------------- what's still a grey box: the Great Arch, the high plank bridge, the shell-mark rock ---------------- */
+  /* ---------------- the pieces made of plain blocks: the high plank bridge, the loft gangway, the shell-mark rock ---------------- */
   function pieces() {
     const S = COVEKIT.sink(), K = COVEKIT, gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
-    K.arch(S, ARCH);
     K.planks(S, { ...PLANKS, foot: REACH[1] - 1.6 });   // the high plank bridge
     for (let z = GANGWAY.z0; z < GANGWAY.z1; z++) { const top = GANGWAY.from + (z + .5 - GANGWAY.at) * GANGWAY.rise; K.planks(S, { x0: GANGWAY.x0, x1: GANGWAY.x1, z0: z, z1: z + 1, top, foot: top - 1.2 }); }   // the loft gangway, a step a metre
     K.stone(S, 86, gAt(86, 31), 30, 88, gAt(86, 31) + 1.6, 31.5);   // the shell-mark rock by the pool
@@ -242,7 +241,7 @@ const LEVEL = (() => {
       if (tune.length === 3) { J.set('cove.clamOpen'); clam.userData.play?.('open'); horn.visible = !hornItem.got; setTimeout(() => say('The giant clam opens!'), 1600); } }, 'Blow', 'horn'));
     // the stone arch footbridge (Bramble rests on it), the bucket lift, the jetty, the stepping blocks, the block stacks
     F.prop('makeArchBridge', ARCHB.x, ARCHB.z, { y: ARCHB.base, rot: 90, s: ARCHB.s });
-    const cage = F.model('makeBucketLift', LIFTM.x, LIFTM.z, { y: LIFT.low, rot: 90, s: LIFTM.s });
+    const cage = F.model('makeBucketLift', LIFTM.x, LIFTM.z, { y: LIFT.low, rot: 90, s: LIFTM.s, always: true });
     cage.userData.setTop?.((LIFT.high - LIFT.low + 4.5) / LIFTM.s); built.cage = cage;
     F.prop('makeJetty', JETTY.x, JETTY.z, { y: JETTY.floor - 1.716, rot: 90 });
     for (const [sx, sz] of STEPS) F.prop('makeStepBlock', sx, sz, { y: 1.5 - .44 * 2.2, s: 2.2 });
@@ -264,7 +263,7 @@ const LEVEL = (() => {
     const rm = LAND.room(L, { chunk: 60, solids: [...pl.solids, ...stackSolids], foes: FOLKS.foes, npcs: [...FOLKS.npcs, ...NEW.npcs], journey: 'cove', id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
       items: [...R.items, hornItem], chests: R.chests, cracks: R.cracks, signs: R.signs, hits: R.hits, zones: R.zones, cull: R.cull,
       forest: { kinds: [['makeCoconutPalm', 1.5], ['makeYoungPalm', 1.6], ['makeLeaningPalm', 1.5]] },
-      add: [pm, ...pl.meshes, ...R.add, ...NEW.add, horn, COVEKIT.falls(FALLS, ARCH, REACH[0])], grounds: [pm],
+      add: [pm, ...COVEKIT.rockArch(L, ARCH, { foot: REACH[0] - 1.6, vines: 44 }), ...pl.meshes, ...R.add, ...NEW.add, horn, COVEKIT.falls(FALLS, ARCH, REACH[0])], grounds: [pm],
       // sound (shared/sound.js): the sea all round; the Great Arch's waterfall; the wheel splashing and the chimney once the mill runs
       bed: 'amb_seaside',
       sounds: [{ k: 'spot_waterfall', x: (FALLS.x0 + FALLS.x1) / 2, y: 34, z: ARCH.z1 + 4, ref: 7, max: 60 },

@@ -505,10 +505,10 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
   /* the land round the level: it carries on from the edge, then rolls up into wooded hills. skirtH is its height anywhere
      outside (the kits plant their far trees on it). */
   function edgeH(L, x, z) { const { W, D, G } = L; return G[clamp(Math.floor(z - (z > D / 2 ? .5 : -.5)), 0, D - 1) * W + clamp(Math.floor(x - (x > W / 2 ? .5 : -.5)), 0, W - 1)]; }
-  function skirtH(L, x, z) {
+  function skirtH(L, x, z) {   // (L.hills: how much higher than the rim they roll, 26 m unless the level says)
     const { W, D } = L, ex = clamp(x, 0, W), ez = clamp(z, 0, D), out = Math.hypot(x - ex, z - ez), roll = Math.sin(x * .031 + 1.7) * Math.sin(z * .027 + .6) * 9 + Math.sin(x * .071 + z * .05) * 3.5;
     const e = L.rimMean ??= (() => { let s = 0, k = 0; for (let i = 0; i < W; i += 3) { s += edgeH(L, i, 0) + edgeH(L, i, D); k += 2; } for (let i = 0; i < D; i += 3) { s += edgeH(L, 0, i) + edgeH(L, W, i); k += 2; } return s / k; })();
-    const t0 = clamp((out - 1) / 58, 0, 1), t = t0 * t0 * (3 - 2 * t0), far = clamp((out - 20) / 90, 0, 1); return edgeH(L, ex, ez) * (1 - t) + e * t + (roll * t + far * far * (z > D ? 4 : 26)) + (h1(Math.round(x / 7), Math.round(z / 7)) - .5) * 2.4 * t;
+    const t0 = clamp((out - 1) / 58, 0, 1), t = t0 * t0 * (3 - 2 * t0), far = clamp((out - 20) / 90, 0, 1); return edgeH(L, ex, ez) * (1 - t) + e * t + (roll * t + far * far * (z > D ? 4 : L.hills ?? 26)) + (h1(Math.round(x / 7), Math.round(z / 7)) - .5) * 2.4 * t;
   }
   function skirtGeo(L, margin = 150) {
     const { W, D } = L, P = new Pile(6000), c = new THREE.Color();
@@ -522,6 +522,11 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
       // steep ground is bare rock, the rest is grass
       const put = (A, B, C, k) => { const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2], ny = uz * vx - ux * vz, l = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1, rock = ny / l < .62, m = rock ? 2 + LAND_LOOK[KIND.rock].side[0] : 1, q = rock ? k * .5 : k; P.tri(...A, ...B, ...C, 1, 1, 1, q * (rock ? 1.7 : 1), q * (rock ? 1.7 : 1), q * (rock ? 1.7 : 1), m, 3, 3, 3, 3, 3, 3); };
       if (h1(a, b) > .5) { put(p, r, s, v); put(p, s, q, w); } else { put(p, r, q, v); put(q, r, s, w); } }
+    // a curtain of rock down from the hills' own edge, facing in: where the level's edge drops sheer there is no gap to see the sky through
+    const hang = (A, B) => { const a = [A[0], A[1] - 14, A[2]], b = [B[0], B[1] - 14, B[2]], m = 2 + LAND_LOOK[KIND.rock].side[0]; P.tri(...A, ...B, ...b, 1, 1, 1, .8, .8, .7, m, 9, 0, 9, 0, 0, 9); P.tri(...A, ...b, ...a, 1, 1, 1, .8, .7, .7, m, 9, 0, 0, 9, 0, 9); };
+    const ix = xs.map((x, i) => i).filter(i => xs[i] >= 0 && xs[i] <= W), iz = zs.map((z, i) => i).filter(i => zs[i] >= 0 && zs[i] <= D), z0 = iz[0], z1 = iz[iz.length - 1], x0 = ix[0], x1 = ix[ix.length - 1];
+    for (let k = 0; k < ix.length - 1; k++) { hang(pts[z0][ix[k + 1]], pts[z0][ix[k]]); hang(pts[z1][ix[k]], pts[z1][ix[k + 1]]); }
+    for (let k = 0; k < iz.length - 1; k++) { hang(pts[iz[k]][x0], pts[iz[k + 1]][x0]); hang(pts[iz[k + 1]][x1], pts[iz[k]][x1]); }
     return P.geo();
   }
 
@@ -530,7 +535,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
      o: { id, name, type: { name, fog, sky, tint }, start: { x, z, face }, exits, add: [meshes], grounds: [meshes] } */
   function room(L, o) {
     L.ready = true; shaped(L);
-    const g = new THREE.Group(), grounds = [], landM = L.landM = groundMat(L), waterM = waterMat();
+    const g = new THREE.Group(), grounds = [], landM = L.landM ||= groundMat(L), waterM = waterMat();
     let chunks = 0; const waters = [];
     const CK = o.chunk || CHUNK;   // a level may draw its land in bigger pieces: fewer draws in wide views, a little less skipped out of view
     for (let Z = 0; Z < L.D; Z += CK) for (let X = 0; X < L.W; X += CK) {

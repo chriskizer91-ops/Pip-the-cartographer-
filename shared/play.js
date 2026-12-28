@@ -122,10 +122,10 @@ const PLAY = (() => {
       if (W) { scene.remove(W.group); disposeAll(W.group); }
       W = ROOM.build(room, ART);
       scene.add(W.group); W.moodType = room.type; LOOK.enter(W); fogFit();
-      W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
+      W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.intro = opts.intro === false || W.ownIntro ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
       W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
-      cam.yaw = W.pip.rotation.y + Math.PI; W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
+      cam.yaw = W.pip.rotation.y + Math.PI; if (W.start.pitch) cam.pitch = W.start.pitch; W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
       if (!(W.wetAt ? W.wetAt(W.pip.position.x, W.pip.position.z) : W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z)))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
       W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.44, 20), new THREE.MeshBasicMaterial({ color: 0x1a2a34, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
@@ -157,7 +157,7 @@ const PLAY = (() => {
     new ResizeObserver(resize).observe(wrap);
 
     /* ---------- the camera: turn round Pip, tilt, zoom ---------- */
-    const cam = { ...CAM0 };
+    const cam = { ...CAM0 };   // (a level's start may tilt it its own way: start.pitch; and open with a shot of its own instead of the swoop: W.ownIntro)
     const zoomK = () => Math.max(1, cam.dist / CAM0.dist);
     // the haze keeps its distance at every zoom, so zooming out shows more of the level, not more haze
     function fogFit() { if (!scene.fog) return; const z = zoomK(), m = LOOK.mood; scene.fog.near = m.near + cam.dist * camK * .6 * z; scene.fog.far = m.far * Math.max(1, z * .7); camera.near = .25; camera.far = Math.max(620, scene.fog.far * 1.5); camera.updateProjectionMatrix(); }
