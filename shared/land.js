@@ -264,6 +264,7 @@ uniform mediump sampler2DArray uTiles; uniform vec3 uAvg[16]; uniform sampler2D 
 ${BLOCKS}
 vec3 paint(int c, vec3 t, vec4 n) { vec4 k = uCh[c]; vec3 a = uAvg[int(k.x)], d = t / max(a, vec3(.02)); if (k.z > .5) d = mix(vec3(dot(d, vec3(.25, .6, .15))), d, .35);
   if (k.z > .5) { vec3 g = mix(uGrassB, uGrassA, smoothstep(.18, .8, n.x * .75 + n.y * .35)); return g * uTint[c] * mix(vec3(1.), d, .42); }   // grass: sunny and deep patches, his clover painting as detail
+  if (k.x > 10.5 && k.x < 11.5) { a = vec3(.62, .30, .07); d = mix(vec3(dot(d, vec3(.45, .4, .15))), d, .4); return a * uTint[c] * mix(vec3(1.), d, .6) * (.85 + .35 * n.y); }
   return a * uTint[c] * mix(vec3(1.), d, k.x < 1.5 ? .42 : .8) * (.88 + .26 * n.y); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 { float mode = floor(vT.x + .001);                                            // 0 the top of the ground, 1 a grass fringe, 2 + tile: a face
@@ -288,6 +289,7 @@ vec3 paint(int c, vec3 t, vec4 n) { vec4 k = uCh[c]; vec3 a = uAvg[int(k.x)], d 
     bool rock = (t > 9.5 && t < 10.5) || t > 13.5;                             // banded cliff or cave rock: big slabs; sandstone: cut blocks; earth: none
     vec3 bl = t > 6.5 && t < 7.5 ? vec3(0.) : rock ? blocks(p + n.xy * 1.2, 2.7, 1.9) : blocks(p, 1.5, .82); float st = rock ? .5 : .8;
     bool sandst = t > 1.5 && t < 2.5; if (sandst) { a = mix(a, vec3(.71, .41, .17), .7); d = mix(vec3(dot(d, vec3(.3, .5, .2))), d, .3); }
+    if (t > 10.5 && t < 11.5) a *= vec3(1.1, 1.15, 1.);
     vec3 c = a * mix(vec3(1.), d, rock ? .7 : sandst ? .16 : .34) * (1. + .17 * bl.x * st) * (1. - .46 * bl.y * st) * (1. + .2 * bl.z * st);
     c *= mix(vec3(1.), vec3(1.06, .97, .86), .5 + .5 * sin(bl.x * 9.)) * (.86 + .3 * n.x);
     float foot = clamp(vT.y / 1.7, 0., 1.), head = clamp(vT.z / .9, 0., 1.); c *= mix(.62, 1., foot);           // darker at the foot
@@ -412,6 +414,12 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
         const f = y => y - base, t = (p2, y) => (p2 === pa ? a1 : b1) - y; land.tri(ax, ay, az, bx, by, bz, cx, cy, cz, sc[0], sc[1], sc[2], v, v, v, mode, f(ay), t(p, ay), f(by), t(q, by), f(cy), t(r, cy)); };
       while (i < na - 1 || k < nb - 1) { if (k >= nb - 1 || (i < na - 1 && pa[(i + 1) * 3 + 1] <= pb[(k + 1) * 3 + 1])) { put(pa, i, pb, k, pa, i + 1); i++; } else { put(pa, i, pb, k, pb, k + 1); k++; } }
     }
+    // here and there a cut block stands proud of the face: its front, lit top, underside and two ends
+    function slab(xa, za, xb, zb, y0, y1, nx, nz, out, look, sc, base, top) {
+      const mode = 2 + look.side[0], ex = xb - xa, ez = zb - za, A = [xa, za], B = [xb, zb], o = .06, P0 = [xa + nx * out + ex * .03, za + nz * out + ez * .03], P1 = [xb + nx * out - ex * .03, zb + nz * out - ez * .03];
+      const q = (a, ya, b, yb, c, yc, d, yd, k) => { const f = y => y - base, g = y => top - y; land.tri(a[0], ya, a[1], b[0], yb, b[1], c[0], yc, c[1], sc[0], sc[1], sc[2], k, k, k, mode, f(ya), g(ya), f(yb), g(yb), f(yc), g(yc)); land.tri(a[0], ya, a[1], c[0], yc, c[1], d[0], yd, d[1], sc[0], sc[1], sc[2], k, k, k, mode, f(ya), g(ya), f(yc), g(yc), f(yd), g(yd)); };
+      q(P0, y0 + o, P1, y0 + o, P1, y1 - o, P0, y1 - o, 1.04); q(P0, y1 - o, P1, y1 - o, B, y1, A, y1, 1.22); q(A, y0, B, y0, P1, y0 + o, P0, y0 + o, .8); q(A, y0, P0, y0 + o, P0, y1 - o, A, y1, .96); q(P1, y0 + o, B, y0, B, y1, P1, y1 - o, .96);
+    }
     for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) {
       const i = z * W + x, k4 = i * 4, j0 = z * W1 + x, J = [j0, j0 + 1, j0 + W1, j0 + W1 + 1], wet = WET[i], look = LAND_LOOK[KD[i]] || LAND_LOOK[1];
       const bed = G[i] - BED;
@@ -438,6 +446,9 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
         if (ta <= la + .015 && tb <= lb + .015) continue;
         const drop = Math.max(ta - la, tb - lb), kind = wet ? LAND_LOOK[KIND.rock] : look, sc = sideC[wet ? KIND.rock : KD[i]] || sideC[1];
         face(ja, jb, Math.min(la, ta), ta, Math.min(lb, tb), tb, kind, sc, out ? -99 : WET[n] ? G[n] - .3 : Math.min(la, lb));
+        if (look.courses && !wet && drop > .9) { const xa = X(ja), za = Z(ja), xb = X(jb), zb = Z(jb), lo = Math.max(la, lb), hi = Math.min(ta, tb) - (look.lip ? .3 : .05), H = .82;
+          for (let y = Math.ceil(lo / H) * H; y + H <= hi; y += H) { const q = h1(ja * 3.3 + y * 7, jb + d); if (q > .24) continue; const u0 = .02 + .2 * h1(ja, y), u1 = .98 - .2 * h1(y, jb), tall = q < .06 && y + H * 2 <= hi ? 2 : 1;
+            slab(xa + (xb - xa) * u0, za + (zb - za) * u0, xa + (xb - xa) * u1, za + (zb - za) * u1, y, y + H * tall, NB[d][0], NB[d][1], .2 + .2 * h1(jb, y * 3), kind, sc, WET[n] && !out ? G[n] - .3 : Math.min(la, lb), Math.max(ta, tb)); } }
         if (!look.lip || wet || drop < .8) continue;
         // the grass fringe: a soft overhang, then blades of different lengths hanging down
         const r = rel[KD[i]] || rel[1], own = q => { let ox = NB[d][0], oz = NB[d][1]; const e = d < 2 ? (q === 0 || q === 1 ? 3 : 2) : (q === 0 || q === 2 ? 1 : 0), ex = x + NB[e][0], ez = z + NB[e][1];   // at a corner that drops both ways the fringe goes round it
@@ -475,7 +486,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
   function skirtH(L, x, z) {
     const { W, D } = L, ex = clamp(x, 0, W), ez = clamp(z, 0, D), out = Math.hypot(x - ex, z - ez), roll = Math.sin(x * .031 + 1.7) * Math.sin(z * .027 + .6) * 9 + Math.sin(x * .071 + z * .05) * 3.5;
     const e = L.rimMean ??= (() => { let s = 0, k = 0; for (let i = 0; i < W; i += 3) { s += edgeH(L, i, 0) + edgeH(L, i, D); k += 2; } for (let i = 0; i < D; i += 3) { s += edgeH(L, 0, i) + edgeH(L, W, i); k += 2; } return s / k; })();
-    const t = clamp((out - 2) / 34, 0, 1), far = clamp((out - 20) / 90, 0, 1); return edgeH(L, ex, ez) * (1 - t) + e * t + (roll * t + far * far * (z > D ? 4 : 26)) + (h1(Math.round(x / 7), Math.round(z / 7)) - .5) * 2.4 * t;
+    const t0 = clamp((out - 1) / 58, 0, 1), t = t0 * t0 * (3 - 2 * t0), far = clamp((out - 20) / 90, 0, 1); return edgeH(L, ex, ez) * (1 - t) + e * t + (roll * t + far * far * (z > D ? 4 : 26)) + (h1(Math.round(x / 7), Math.round(z / 7)) - .5) * 2.4 * t;
   }
   function skirtGeo(L, margin = 150) {
     const { W, D } = L, P = new Pile(6000), c = new THREE.Color();
@@ -486,7 +497,9 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     const pts = zs.map(z => xs.map(x => at(x, z)));
     for (let b = 0; b < zs.length - 1; b++) for (let a = 0; a < xs.length - 1; a++) { if (xs[a] >= 0 && xs[a + 1] <= W && zs[b] >= 0 && zs[b + 1] <= D) continue;
       const p = pts[b][a], q = pts[b][a + 1], r = pts[b + 1][a], s = pts[b + 1][a + 1], v = .84 + .22 * h1(a * 3, b), w = .84 + .22 * h1(a, b * 3);
-      if (h1(a, b) > .5) { P.tri(...p, ...r, ...s, 1, 1, 1, v, v, v, 1, 0, 0, 0, 0, 0, 0); P.tri(...p, ...s, ...q, 1, 1, 1, w, w, w, 1, 0, 0, 0, 0, 0, 0); } else { P.tri(...p, ...r, ...q, 1, 1, 1, v, v, v, 1, 0, 0, 0, 0, 0, 0); P.tri(...q, ...r, ...s, 1, 1, 1, w, w, w, 1, 0, 0, 0, 0, 0, 0); } }
+      // steep ground is bare rock, the rest is grass
+      const put = (A, B, C, k) => { const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2], ny = uz * vx - ux * vz, l = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1, rock = ny / l < .62, m = rock ? 2 + LAND_LOOK[KIND.rock].side[0] : 1, q = rock ? k * .5 : k; P.tri(...A, ...B, ...C, 1, 1, 1, q * (rock ? 1.7 : 1), q * (rock ? 1.7 : 1), q * (rock ? 1.7 : 1), m, 3, 3, 3, 3, 3, 3); };
+      if (h1(a, b) > .5) { put(p, r, s, v); put(p, s, q, w); } else { put(p, r, q, v); put(q, r, s, w); } }
     return P.geo();
   }
 
@@ -514,6 +527,8 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
       const P = [], C = []; boxTo(P, C, lf.x0, -.5, lf.z0, lf.x1, 0, lf.z1, 0xa06a36);
       lf.mesh = new THREE.Mesh(geo(P, C), mat({ grain: 3 })); lf.mesh.position.y = lf.y; g.add(lf.mesh); grounds.push(lf.mesh);
     }
+    // the woods on the hills round the level (levels/meadow-kit.js): `forest: { kinds, tint, keep }`
+    if (o.forest && typeof MEADOWKIT !== 'undefined') { L.woods = MEADOWKIT.forest(L, o.forest); g.add(L.woods.mesh); }
     for (const m of o.add || []) g.add(m);
     grounds.push(...(o.grounds || []));
     const st = o.start, pip = MODELS.makePip();
@@ -545,6 +560,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
   /* every frame: the lifts */
   function update(L, dt, Wd) {
     TIME.value += dt;
+    if (L.woods && !L.woods.baked) MEADOWKIT.bake(L.woods);
     if (!Wd) return;
     const p = Wd.pip.position;
     for (const mv of L.movers) {

@@ -393,22 +393,23 @@ const MEADOWKIT = (() => {
   const IMP = { kinds: ['oak', 'birch', 'pine'], TW: 128, TH: 160 };
   // the skirt's height, the same formula shared/land.js uses (skirtGeo), sampled on its 4 m grid and blended
   const skirtY = (L, x, z) => LAND.skirtH(L, x, z);
-  function forest(L, { margin = 104, every = 4.5, inner = 5, keep = [] } = {}) {
+  // kinds: three trees [maker name, size]; the third is the one that grows farthest out. tint: colours the whole forest
+  function forest(L, { margin = 146, every = 5, inner = 4, keep = [], kinds = [['makeFloraOak', 1.6], ['makeFloraBirch', 1.5], ['makeFloraPine', 1.8]], tint = [1, 1, 1] } = {}) {
     const { W, D } = L, A = [], B = [];
     for (let z = -margin; z < D + margin; z += every) for (let x = -margin; x < W + margin; x += every) {
       const px = x + h1(x, z) * every, pz = z + h1(z * 1.3, x) * every, ex = LAND.clamp(px, 0, W), ez = LAND.clamp(pz, 0, D), out = Math.hypot(px - ex, pz - ez);
       if (out < inner || keep.some(([kx, kz, r]) => Math.hypot(px - kx, pz - kz) < r)) continue;
       const thick = .5 + .5 * Math.sin(px * .045 + 1.3) * Math.sin(pz * .052 + .4) + .3 * (h1(Math.round(px / 24), Math.round(pz / 24)) - .5);
       if (h1(px * 2.1, pz * 1.7) > LAND.clamp(thick + .25, .15, .92)) continue;
-      const kind = out > 45 && h1(pz, px * 3) > .35 ? 2 : h1(px * 5, pz) > .8 ? 1 : 0, sc = (.8 + .45 * h1(pz * 2, px)) * FLORA_SCALE[IMP.kinds[kind]];
+      const kind = out > 45 && h1(pz, px * 3) > .35 ? 2 : h1(px * 5, pz) > .8 ? 1 : 0, sc = (.8 + .45 * h1(pz * 2, px)) * kinds[kind][1];
       A.push(px, skirtY(L, px, pz) - .25, pz, sc); B.push(h1(px, pz * 2) * 6.283, kind, .82 + .3 * h1(pz, px), 0);
     }
     const n = A.length / 4, g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]);
     g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(B), 4)); g.instanceCount = n;
-    const dim = IMP.kinds.map(() => new THREE.Vector4(1, 1, 1, 0));
+    const dim = kinds.map(() => new THREE.Vector4(1, 1, 1, 0));
     const m = new THREE.ShaderMaterial({ fog: true, transparent: false,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tA: { value: null }, uDim: { value: dim } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { tA: { value: null }, uDim: { value: dim }, uTintF: { value: new THREE.Vector3(...tint) } }]),
       vertexShader: `attribute vec4 iA; attribute vec4 iB; uniform vec4 uDim[3]; varying vec2 vU; varying float vT;
 #include <fog_pars_vertex>
 void main() { vec4 dm = uDim[int(iB.y + .5)]; vec2 tc = cameraPosition.xz - iA.xz; float ph = atan(tc.x, tc.y), fr = mod(floor((ph - iB.x) / .7853982 + .5), 8.);
@@ -417,20 +418,20 @@ void main() { vec4 dm = uDim[int(iB.y + .5)]; vec2 tc = cameraPosition.xz - iA.x
   vec4 mvPosition = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
-      fragmentShader: `uniform sampler2D tA; varying vec2 vU; varying float vT;
+      fragmentShader: `uniform sampler2D tA; uniform vec3 uTintF; varying vec2 vU; varying float vT;
 #include <fog_pars_fragment>
-void main() { vec4 a = texture2D(tA, vU); if (a.a < .5) discard; gl_FragColor = vec4(pow(a.rgb, vec3(2.2)) * vT, 1.);
+void main() { vec4 a = texture2D(tA, vU); if (a.a < .5) discard; gl_FragColor = vec4(pow(a.rgb, vec3(2.2)) * vT * uTintF, 1.);
 #include <fog_fragment>
 #include <colorspace_fragment>
 }` });
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false;
-    return { mesh, n, mat: m, dim, baked: false };
+    mesh.userData.cast = false; return { mesh, n, mat: m, dim, kinds, baked: false };
   }
   // photograph each Flora tree from 8 sides into one picture, with the game's own lights, once its texture has loaded
   function bake(F) {
     if (F.baked) return true;
-    const trees = IMP.kinds.map(k => mk(FLORA[k])()), tx = trees[0].userData.mat.map;
-    if (!tx || !tx.image || (tx.image.complete === false) || !(tx.image.width > 0)) return false;
+    const trees = F.trees ||= F.kinds.map(([k]) => MODELS[k]());
+    for (const t of trees) { let ok = true; t.traverse(o => { const im = o.isMesh && o.material.map && o.material.map.image; if (o.isMesh && o.material.map && (!im || im.complete === false || !(im.width > 0))) ok = false; }); if (!ok) return false; }
     const { TW, TH } = IMP, Wd = TW * 8, Hd = TH * 3, r = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
     r.setPixelRatio(1); r.setSize(Wd, Hd, false); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0); r.autoClear = false; r.clear();
     const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);

@@ -497,6 +497,7 @@ const LEVEL = (() => {
       sounds: [{ k: 'spot_waterfall', x: FALLS_X, y: (NORTH + CREEK) / 2, z: nEdge(FALLS_X), ref: 7, max: 60 }],
       id: 'amberfall', name: 'Amberfall', type: TYPE, start: room.start || START, exits: EXITS, journey: 'amber', foes, chunk: 96,
       solids: [...pl.solids, [72, 304, .9], [24, 374, .9]], items: [...RR.items, featherItem], chests: RR.chests, cracks: [...RR.cracks, ...cracks], signs: RR.signs, hits: RR.hits, zones: RR.zones, cull: RR.cull,
+      forest: { kinds: [['makeFloraOak', 2.1], ['makeFloraBirch', 2], ['makeFloraOak', 2.5]], tint: [1.5, .82, .42] },
       add: [...pm, ...pl.meshes, ...RR.add, RB.mesh, sh, falls], grounds: [...pm, RB.mesh] });
     R.bounces.push(...bouncers);
     if (lift.mesh) lift.mesh.visible = false;                                    // the real cage is the lift; the grey plate stays only as the floor Pip stands on

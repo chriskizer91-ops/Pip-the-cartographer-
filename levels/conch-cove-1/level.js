@@ -253,6 +253,7 @@ const LEVEL = (() => {
     const R = F.room(), stackSolids = STACKS.map(([x, z]) => [x, z, 1.05]);
     const rm = LAND.room(L, { chunk: 60, solids: [...pl.solids, ...stackSolids], foes: FOLKS.foes, npcs: FOLKS.npcs, journey: 'cove', id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
       items: [...R.items, hornItem], chests: R.chests, cracks: R.cracks, signs: R.signs, hits: R.hits, zones: R.zones, cull: R.cull,
+      forest: { kinds: [['makeCoconutPalm', 1.5], ['makeYoungPalm', 1.6], ['makeLeaningPalm', 1.5]] },
       add: [pm, ...pl.meshes, ...R.add, horn, COVEKIT.falls(FALLS, ARCH, REACH[0])], grounds: [pm],
       // sound (shared/sound.js): the sea all round; the Great Arch's waterfall; the wheel splashing and the chimney once the mill runs
       bed: 'amb_seaside',
