@@ -224,6 +224,8 @@ const LEVEL = (() => {
 
   /* ---------------- no dead ends ---------------- */
   for (const i of [...Array(W * D).keys()].filter(i => SKIP[i])) U.skip.add(i);
+  // three giant mushrooms on the south shore, glowing over the lake (shared/cast.js)
+  CAST.place(L, { ruins: [{ k: 'shrooms', x: 120, z: 156, y: SHORE, s: .52, rot: 20 }], look: { leafA: 0x3a2a8a, leafB: 0x3fc0c8, tint: 0xffc27a, glow: .8 } });
   const TRAPS = UPPER.traps(U, { start: START });
 
   /* ---------------- the routes ----------------
@@ -293,7 +295,7 @@ const LEVEL = (() => {
     const R = LAND.room(L, { bed: 'amb_creek', journey: 'deep',   // sound: water in the dark until a cave bed is made; the grotto waterfall from Conch Cove
       sounds: [{ k: 'spot_waterfall', x: 165, y: 9, z: 247, ref: 6, max: 45 }],
       id: 'lantern-deep', name: 'Lantern Deep', type: TYPE, start: room.start || START, exits: EXITS, chunk: 96,
-      solids: [], add: [...pm, CART.mesh, ghost, moon, falls], grounds: [...pm, CART.mesh, ghost] });
+      solids: [], add: [...pm, CART.mesh, ghost, moon, falls, CAST.ruinMesh(L)], grounds: [...pm, CART.mesh, ghost] });
     // the land's skirt beyond the edges (green hills elsewhere) becomes more cave wall: dark rock, up to the rim
     R.group.children.forEach(m => { const g = m.geometry, pa = g && g.attributes.position; if (!pa || !g.attributes.color || m === CART.mesh) return; g.computeBoundingBox(); const bb = g.boundingBox;
       if (bb.min.x > -50 || bb.max.x < W + 50) return;
@@ -329,6 +331,7 @@ const LEVEL = (() => {
   }
   return {
     id: 'lantern-deep', name: 'Lantern Deep', subtitle: 'Level 5 · grey-box',
+    cast: ['ruin_shrooms'],
     textures: [],
     room: () => ({ level: 'lantern-deep', format: 'pip-room', version: 1, id: 'lantern-deep', name: 'Lantern Deep', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update,

@@ -3,12 +3,11 @@
 
      CAST.makeCallisto()  CAST.makeEuropa()   the hare ranger and the fox weaver, the same shape as every other character:
                                               root.userData = { tris, anim(root, t, moving, dt), play(name), setFlash }
-     CAST.folk(L, [{ k: 'callisto' | 'europa', x, z, … }])        the two as folk for LAND.room (with the race and the dyes)
      CAST.BLADES                              the blades Pip can carry: [{ k, name, price, power, reach, speed, tint, make, line }]
      CAST.setBlade(pip, k)                    puts one in his paw
-     CAST.scarf(key)                          dyes his scarf (kept in the journey as scarf.<key>)
-     CAST.ruins(L, [{ k, x, z, y, rot, s }])  landmark pieces: solid ground plan now (call it before the trap check),
-                                              CAST.ruinMesh(L) for LAND.room's `add` later
+     CAST.scarf(pip, key)                     dyes his scarf (CAST.DYES; the choice is kept in the journey)
+     CAST.place(L, …), CAST.finish(L, F)      puts the two of them, Callisto's race, Europa's dyes and the ruins in a level
+     CAST.enter(W)                            once a level has loaded: Pip wears the scarf he chose
 
    The models' data is in src/extra/<group>.json (made by tools/cast/), and a level page carries the groups its level.js
    names in  cast: ['hare', 'fox', 'ruins_rise']  (the blades are on every page). */
@@ -242,13 +241,13 @@ vec3 blocks(vec2 p, vec2 s, float seed, vec3 a, vec3 b, vec3 c, float far){ floa
 vec3 ruinPaint(float tag, vec3 p, float along, vec3 n, float high, vec3 tint, vec3 leafA, vec3 leafB){
   float kind = floor(tag / 256. + .001), r = (tag - kind * 256.) / 255.; vec3 c; float side = 1. - smoothstep(.6, .75, abs(n.y)), far = smoothstep(.12, .5, fwidth(p.x) + fwidth(p.y) + fwidth(p.z)), moss = 0.;
   vec2 t = abs(n.y) > .7 ? p.xz : vec2(along, p.y);
-  vec3 S1 = vec3(.50, .31, .155), S2 = vec3(.70, .47, .25), S3 = vec3(.80, .62, .39);
+  vec3 S1 = vec3(.56, .29, .12), S2 = vec3(.78, .47, .21), S3 = vec3(.90, .65, .36);
   if (kind < .5) { c = blocks(t, vec2(1.5, .74), 3., S1, S2, S3, far); moss = 1.; }
-  else if (kind < 1.5) { c = blocks(t, vec2(1.1, .55), 9., vec3(.62, .45, .27), vec3(.80, .63, .42), vec3(.88, .74, .54), far); moss = .8; }
+  else if (kind < 1.5) { c = blocks(t, vec2(1.1, .55), 9., vec3(.70, .46, .23), vec3(.88, .65, .38), vec3(.95, .77, .52), far); moss = .8; }
   else if (kind < 2.5) { c = blocks(t, vec2(1.3, .66), 5., S1 * .8, S2 * .78, S3 * .74, far); moss = .8; }
-  else if (kind < 3.5) { c = rramp(vec3(.36, .27, .20), vec3(.58, .43, .28), vec3(.70, .56, .38), r); moss = .55; }
+  else if (kind < 3.5) { c = rramp(vec3(.42, .27, .16), vec3(.66, .43, .23), vec3(.80, .60, .36), r); moss = .55; }
   else if (kind < 4.5) c = mix(vec3(.24, .12, .055), vec3(.42, .23, .10), r) * (.86 + .28 * step(.5, fract(t.x * 2.3)));
-  else if (kind < 5.5) { float a = atan(p.z, p.x) * 9. + r * .6; c = rramp(vec3(.17, .085, .04), vec3(.30, .16, .075), vec3(.42, .25, .12), r * .6 + .4 * rno(vec2(a, p.y * .35))) * tint; c *= 1. - .3 * smoothstep(.42, .5, abs(fract(a * .8 + rno(vec2(p.y * .5, 3.)) * 1.2) - .5)) * (1. - far); moss = .5; }
+  else if (kind < 5.5) { float a = atan(p.z, p.x) * 9. + r * .6; c = rramp(vec3(.20, .08, .032), vec3(.36, .17, .07), vec3(.50, .29, .13), r * .6 + .4 * rno(vec2(a, p.y * .35))) * tint; c *= 1. - .3 * smoothstep(.42, .5, abs(fract(a * .8 + rno(vec2(p.y * .5, 3.)) * 1.2) - .5)) * (1. - far); moss = .5; }
   else if (kind < 6.5) c = mix(leafA, leafB, clamp(.5 + .42 * n.y + (r - .5) * .5, 0., 1.));
   else if (kind < 7.5) c = rramp(vec3(.05, .14, .03), vec3(.12, .30, .055), vec3(.30, .46, .09), r);
   else if (kind < 8.5) c = mix(vec3(.20, .36, .05), vec3(.46, .60, .12), r);
@@ -261,7 +260,7 @@ vec3 ruinPaint(float tag, vec3 p, float along, vec3 n, float high, vec3 tint, ve
     c = mix(c, rramp(vec3(.13, .23, .045), vec3(.24, .38, .07), vec3(.40, .52, .12), mix(mh, .5, far)) , on * .93); }
   return c; }`;
   function ruinMat(o) {
-    const m = new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide }), u = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uLeafA: { value: new THREE.Color(o.leafA ?? 0x3f7a24) }, uLeafB: { value: new THREE.Color(o.leafB ?? 0x9dc53c) }, uGlowK: { value: o.glow ?? 0 }, uTime: LAND.TIME };
+    const m = new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide }), u = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uLeafA: { value: new THREE.Color(o.leafA ?? 0x3f8a24) }, uLeafB: { value: new THREE.Color(o.leafB ?? 0xc4e048) }, uGlowK: { value: o.glow ?? 0 }, uTime: LAND.TIME };
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, ROOM.CUT, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRuin; attribute float aAlong; uniform float uTime; varying float vAlong; varying vec4 vRu; varying vec3 vRL, vWP;')
@@ -313,13 +312,172 @@ ${RUIN_PAINT}`).replace('#include <color_fragment>', `#include <color_fragment>
     }
     return set;
   }
-  const inTheWay = (L, x, z, pad = 0) => (L.ruins ? L.ruins.clear : []).some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + pad);   // plants keep out of here
   function ruinMesh(L) {
     const s = L.ruins; if (!s) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.P, 3)); g.setAttribute('aRuin', new THREE.Float32BufferAttribute(s.R, 4)); g.setAttribute('aAlong', new THREE.Float32BufferAttribute(s.A, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, ruinMat(s.look)); m.castShadow = m.receiveShadow = true; m.userData.tris = s.P.length / 9; s.P = s.R = s.A = []; return m;
   }
 
-  const api = { ruins, ruinMesh, inTheWay, makeCallisto, makeEuropa, BLADES, setBlade, has, data, columns, inflate, picture, paintMat };
+  /* ---------- placing it all in a level ----------
+     const NEW = CAST.place(L, { ruins: [...], look: {...}, folk: [{ k: 'callisto' | 'europa', x, z, lookAt, race: [[x, z], …], … }] })
+         before the level's trap check: the ruins' walls and the race's lane are known from here on
+     CAST.clear(L)            [[x, z, r]] spots for PLANTS.scatter to keep free;  CAST.tweak(L, tweak) the same for MEADOWKIT.plants
+     const C = CAST.finish(L, F)   in build(), F = FINDS.start(L): gives { npcs, add } for LAND.room */
+  function place(L, o) { L.cast = { folk: o.folk || [], races: [] }; if (o.ruins) ruins(L, o.ruins, o.look); for (const f of L.cast.folk) if (f.race) L.cast.races.push(f.track = track(f.race)); return L.cast; }
+  const clearOf = L => [...(L.ruins ? L.ruins.clear : []), ...(L.cast ? L.cast.folk.map(f => [f.x, f.z, 3]) : []), ...(L.cast ? L.cast.races.flatMap(r => r.pts.filter((_, i) => i % 5 === 0).map(p => [p[0], p[1], 2.6])) : [])];
+  const tweakOf = (L, tweak) => { const c = clearOf(L); return sp => c.some(([x, z, r]) => Math.hypot(sp.x - x, sp.z - z) < r + (sp.solid ? 1.6 : 0)) ? null : tweak ? tweak(sp) : sp; };
+  function finish(L, F) {
+    const npcs = [], add = [], m = ruinMesh(L); if (m) add.push(m);
+    for (const f of L.cast ? L.cast.folk : []) { const n = f.k === 'callisto' ? callisto(L, F, f, add) : europa(L, F, f); if (n) npcs.push(n); }
+    return { npcs, add };
+  }
+  // someone to talk to who also has something to do: `label` shows on the context button once their lines are said
+  function offering(L, F, make, f, o, label, act) {
+    const n = FOLK.npc(L, make, f.x, f.z, { ...f, ...o, look: 9, talk: 3.2, r: .5 }); if (!n) return null;
+    n.offer = { label, act };
+    const h = F.hit(f.x, n.m.position.y, f.z, 3.2, api => { if (n.offer) act(api); }); h.label = label;
+    // the offer sits a step nearer to Pip than they do, so it comes before "Talk" once they have spoken
+    const p = n.m.position, q = { d: 0 }; Object.defineProperties(h, { off: { get: () => !n.offer || n.moving || !(n.told || n.said > 0 && !HUDON()) }, x: { get: () => p.x + (n.toX || 0) }, z: { get: () => p.z + (n.toZ || 0) }, y: { get: () => p.y } });
+    n.tick = (n, dt, t, dn, W) => { const d = Math.hypot(W.pip.position.x - p.x, W.pip.position.z - p.z) || 1; n.toX = (W.pip.position.x - p.x) / d * .4; n.toZ = (W.pip.position.z - p.z) / d * .4;
+      const u = n.m.userData; u.wantLook = d < 9 ? lookP.set(W.pip.position.x, W.py + 1.7, W.pip.position.z) : null; n.run?.(dt, t, d, W);
+      n.idleT = (n.idleT ?? 4) - dt; if (n.idleT < 0) { n.idleT = 5 + Math.random() * 5; if (!u.act && !n.moving) n.life(u, d); } };
+    return n;
+  }
+  const HUDON = () => typeof HUD !== 'undefined', lookP = new V3(), SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); }, JN = () => typeof J !== 'undefined' ? J : null;
+
+  /* ---------- Callisto's race ----------
+     A lap through pairs of little flags, starting and ending where she stands. She runs it for real: a touch faster than
+     Pip's flat-out run, so a dash or two wins it; she eases off when she is ahead and digs in when he is.
+     Pip must pass between every pair in turn. First win 25 coins, later wins 5. */
+  function track(gates) {   // a smooth line through the gates, a point every half metre
+    const c = new THREE.CatmullRomCurve3(gates.map(([x, z]) => new V3(x, 0, z)), false, 'centripetal'), n = Math.ceil(c.getLength() * 2), pts = c.getSpacedPoints(n).map(p => [p.x, p.z]), len = n / 2 * (c.getLength() / (n / 2)), at = gates.map(([x, z]) => { let b = 0, d = 1e9; pts.forEach((p, i) => { const e = Math.hypot(p[0] - x, p[1] - z); if (e < d) { d = e; b = i; } }); return b; });
+    at[0] = 0; at[at.length - 1] = pts.length - 1; return { gates, pts, len, step: len / (pts.length - 1), at }; }
+  const along = (T, s, o) => { const i = clamp(s / T.step, 0, T.pts.length - 1.001), k = Math.floor(i), f = i - k, a = T.pts[k], b = T.pts[k + 1]; o.x = a[0] + (b[0] - a[0]) * f; o.z = a[1] + (b[1] - a[1]) * f; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; o.dx = (b[0] - a[0]) / l; o.dz = (b[1] - a[1]) / l; return o; };
+  function flagGeo() {   // a post with a pennant, bright enough to follow from far off; the pennant is white and takes the gate's colour
+    const P = [], C = [], c = new THREE.Color(), tri = (a, b, d, hex, k = 1) => { c.set(hex).multiplyScalar(k); for (const v of [a, b, d]) { P.push(...v); C.push(c.r, c.g, c.b); } };
+    const r = .07, H = 2.9; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, b = (i + 1) / 6 * Math.PI * 2, A = [Math.cos(a) * r, 0, Math.sin(a) * r], B = [Math.cos(b) * r, 0, Math.sin(b) * r]; tri([A[0], -.4, A[2]], [A[0] * .7, H, A[2] * .7], [B[0], -.4, B[2]], 0x8a5a2e, .8 + .3 * (i % 2)); tri([B[0], -.4, B[2]], [A[0] * .7, H, A[2] * .7], [B[0] * .7, H, B[2] * .7], 0x8a5a2e, .8 + .3 * (i % 2)); }
+    for (const [x, y] of [[0, H + .1]]) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, b = a + Math.PI / 2; tri([Math.cos(a) * .13, y, Math.sin(a) * .13], [0, y + .17, 0], [Math.cos(b) * .13, y, Math.sin(b) * .13], 0xf2c14a, .85 + .2 * (i % 2)); tri([Math.cos(b) * .13, y, Math.sin(b) * .13], [0, y - .17, 0], [Math.cos(a) * .13, y, Math.sin(a) * .13], 0xb8801c, .85 + .2 * (i % 2)); }
+    const seg = [[0, .82], [.42, .62], [.8, .3], [1.12, .02]]; for (let i = 0; i < 3; i++) { const [x0, h0] = seg[i], [x1, h1] = seg[i + 1], z0 = Math.sin(i * 1.7) * .09, z1 = Math.sin((i + 1) * 1.7) * .09, m = H - .5, k = i % 2 ? .82 : 1; const a = [x0, m + h0 / 2, z0], b = [x0, m - h0 / 2, z0], d = [x1, m + h1 / 2, z1], e = [x1, m - h1 / 2, z1]; tri(a, b, d, 0xffffff, k); tri(b, e, d, 0xffffff, k * .92); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g; }
+  const WAITING = new THREE.Color(0xf6ead0), NEXT = new THREE.Color(0xf07820), DONE = new THREE.Color(0x35a394);
+  function flags(L, T) {   // all the race's flags in one draw. The start's pair always stands; the rest come up out of the ground for a race
+    const n = T.gates.length, fm = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), im = new THREE.InstancedMesh(flagGeo(), fm, n * 2);
+    fm.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = color.r > .7 && color.b > .7 ? color * instanceColor : color;'); };   // only the pennant takes the gate's colour
+    im.frustumCulled = false; im.castShadow = true;
+    const o = {}, spots = T.gates.flatMap((g, k) => { along(T, T.at[k] * T.step, o); const w = k === 0 || k === n - 1 ? 3 : 2.7; return [-1, 1].map(s => { const x = g[0] - o.dz * w * s, z = g[1] + o.dx * w * s; return { x, z, y: LAND.surf(L, x, z) < 200 ? LAND.surf(L, x, z) : LAND.surf(L, g[0], g[1]), yaw: Math.atan2(o.dx, o.dz), up: 0, gate: k }; }); });
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), sc = new V3();
+    im.userData.set = (t, dt, on, next) => { spots.forEach((s, i) => { const want = on || s.gate === 0 ? 1 : 0; s.up += (want - s.up) * Math.min(1, dt * (5 - s.gate * .25)); const k = s.up; q.setFromEuler(e.set(0, s.yaw + .5 + Math.sin(t * 2.1 + i) * .22 + Math.sin(t * 5.3 + i * 2) * .06, 0)); m4.compose(v.set(s.x, s.y - 3.6 * (1 - k), s.z), q, sc.setScalar(k < .02 ? 1e-4 : s.gate === next && on ? 1.12 + .06 * Math.sin(t * 6) : 1)); im.setMatrixAt(i, m4); im.setColorAt(i, !on ? NEXT : s.gate < next ? DONE : s.gate === next ? NEXT : WAITING); }); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; };
+    im.userData.set(0, 0, false, 0); return im; }
+  let bigEl = null, bigT = 0;
+  function big(text, hold = .8) {   // 3, 2, 1, Go! across the middle of the view
+    if (typeof document === 'undefined') return; if (!bigEl) { bigEl = document.createElement('div'); bigEl.style.cssText = "position:fixed;left:0;right:0;top:27%;text-align:center;pointer-events:none;z-index:5;font:400 120px/1 'IM Fell English SC',Georgia,serif;color:#fff4dc;-webkit-text-stroke:3px #2b1b0e;paint-order:stroke fill;text-shadow:0 6px 0 #2b1b0e88;opacity:0"; document.body.append(bigEl); }
+    bigEl.textContent = text; bigEl.style.fontSize = Math.round(Math.min(168, innerWidth * .92 / (text.length * .52), innerWidth * .3 + 40)) + 'px'; bigEl.getAnimations?.().forEach(a => a.cancel()); bigEl.animate?.([{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 1, transform: 'scale(1)', offset: .22 }, { opacity: 1, transform: 'scale(1)', offset: .7 }, { opacity: 0, transform: 'scale(.9)' }], { duration: hold * 1000, easing: 'ease-out' }); }
+  const HERS = 8.5;   // metres a second: Pip's run is 8.2, but he can dash
+  function callisto(L, F, f, add) {
+    const T = f.track, home = { x: f.x, z: f.z }; let api = null, R = null; const o = {}, jn = JN();
+    const n = offering(L, F, makeCallisto, f, { id: f.id || 'callisto', name: 'Callisto', hello: 'wave', lines: f.lines || CALLISTO.lines, when: f.when || CALLISTO.when }, 'Race', a => { api = a; begin(a.W); }); if (!n) return null;
+    n.life = (u, d) => { u.play(u.loop === 'lean' || d < 4 ? 'idle' : Math.random() < .5 ? 'lean' : 'idle'); };
+    const fl = flags(L, T); add.push(fl); n.race = () => R;
+    const y = (W, x, z) => W.surfAt(clamp(x, 0, L.W - .01), clamp(z, 0, L.D - .01));
+    const seat = W => (n.solid ||= (W.solids || []).find(q => q[0] === home.x && q[1] === home.z && q[2] === n.r) || [0, 0, 0]);
+    function begin(W) {
+      if (R) return; seat(W); n.solid[2] = 0; along(T, 0, o); const nx = -o.dz, nz = o.dx;
+      // both to the line: he on her left, where the next flags are plain to see
+      R = { t: -3.4, s: 0, v: 0, next: 1, mine: 0, count: 4, start: { x: o.x - nx * 1.25, z: o.z - nz * 1.25 }, hers: { x: o.x + nx * 1.25, z: o.z + nz * 1.25 }, yaw: Math.atan2(o.dx, o.dz), from: { x: n.m.position.x, z: n.m.position.z }, pf: { x: W.pip.position.x, z: W.pip.position.z } };
+      n.still = true; n.offer = null; n.m.userData.play('idle'); W.target = null; if (HUDON()) HUD.goal?.(null); }
+    const target = k => { const g = T.gates[Math.min(k, T.gates.length - 1)]; return { x: g[0], y: LAND.surf(L, g[0], g[1]) + 1.5, z: g[1] }; };
+    function over(W, won) {
+      const u = n.m.userData; R.done = won ? 'won' : 'lost'; R.end = 0; n.moving = false; const flag = f.flag || 'race.won', first = jn && !jn.has(flag); SND(won ? 'find' : 'sign');
+      if (won) { if (jn) { jn.set(flag); jn.set('race.won'); jn.add('race.wins'); } const coins = first || !jn ? 25 : 5; W.coins += coins - 1; api.give('coin'); big('You win!', 1.8); MODELS.pipPlay(W.pip, 'victory'); api.say(first ? 'Ha! Nobody beats me. Here, 25 coins, fair and square!' : 'Beaten again! Here, ' + coins + ' coins. Same time tomorrow?', n.name); u.play('cheer'); }
+      else { big('So close!', 1.6); api.say(R.gap > 12 ? 'All ears and no fox! Try a dash on the straights.' : 'By a whisker! Go on, one more try.', n.name); u.play('wave'); }
+      if (HUDON()) HUD.goal?.(null);
+    }
+    n.run = (dt, t, d, W) => {
+      const m = n.m, u = m.userData, p = W.pip.position; fl.userData.set(t, dt, !!R && !R.done, R ? R.next : 0); if (!R) return; R.t += dt;
+      if (R.t < 0) {   // to the line, then 3, 2, 1
+        const k = sm((R.t + 3.4) / .75); p.x = lerp(R.pf.x, R.start.x, k); p.z = lerp(R.pf.z, R.start.z, k); W.vel?.set(0, 0, 0); W.dashT = 0; W.pip.rotation.y += wrap(R.yaw - W.pip.rotation.y) * Math.min(1, dt * 7); W.lastMoving = k < 1;
+        m.position.x = lerp(R.from.x, R.hers.x, k); m.position.z = lerp(R.from.z, R.hers.z, k); m.position.y = y(W, m.position.x, m.position.z); m.rotation.y += wrap((k < .9 ? Math.atan2(R.hers.x - R.from.x, R.hers.z - R.from.z) : R.yaw) - m.rotation.y) * Math.min(1, dt * 8); n.moving = k < 1; u.play(k < 1 ? 'idle' : 'ready');
+        const c = Math.ceil(-R.t / .8); if (c < R.count && c <= 3 && c > 0) { R.count = c; big(String(c), .78); SND('sign'); } return; }
+      if (!R.go) { R.go = true; big('Go!', .9); SND('swing'); u.play('idle'); if (HUDON()) HUD.goal?.('Follow the flags!', target(1)); }
+      // Pip's progress: how far along the line he is, by the last flags he passed
+      if (!R.done) {
+        const g = T.gates[R.next], dg = Math.hypot(p.x - g[0], p.z - g[1]); R.mine = Math.max(T.at[R.next - 1] * T.step, T.at[R.next] * T.step - dg);
+        if (dg < (R.next === T.gates.length - 1 ? 2.6 : 3.6)) { R.next++; if (R.next < T.gates.length) { SND('coin'); if (HUDON()) HUD.goal?.('Follow the flags!', target(R.next)); } }
+        if (R.next >= T.gates.length) { over(W, true); }
+        else if (R.t > 90 || W.leaving) { R.gap = 99; over(W, false); } }
+      // her own run
+      const ahead = R.s - R.mine, want = R.done === 'won' ? 4.5 : ahead > 26 ? 4.4 : ahead > 12 ? 6.4 : ahead > 5 ? 7.7 : ahead < -14 ? 9.9 : ahead < -5 ? 9.2 : HERS;
+      R.v += clamp(want - R.v, -7 * dt, 11 * dt); if (R.s < T.len) { R.s = Math.min(T.len, R.s + R.v * dt); along(T, R.s, o); const e = sm(R.s / 9) * sm((T.len - R.s) / 5 + .2), side = 1.25 * (1 - e) + .5 * e; m.position.x = o.x - o.dz * side; m.position.z = o.z + o.dx * side; const gy = y(W, m.position.x, m.position.z); m.position.y += (gy - m.position.y) * Math.min(1, dt * 16);
+        m.rotation.y += wrap(Math.atan2(o.dx, o.dz) - m.rotation.y) * Math.min(1, dt * 12); n.moving = true; u.wantLook = ahead > 12 ? u.wantLook : null; if (R.s >= T.len && !R.done) { R.gap = T.len - R.mine; over(W, false); } return; }
+      // the end: she catches her breath, then walks back to her spot
+      R.end = (R.end || 0) + dt; R.v = 0; const hx = home.x - m.position.x, hz = home.z - m.position.z, h = Math.hypot(hx, hz);
+      if (R.end < 2.2 || !R.done) { n.moving = false; if (d > .5) m.rotation.y += wrap(Math.atan2(p.x - m.position.x, p.z - m.position.z) - m.rotation.y) * Math.min(1, dt * 4); return; }
+      if (h > .15 && R.end < 14) { const sp = Math.min(1.9, h * 3) * dt; m.position.x += hx / h * sp; m.position.z += hz / h * sp; m.position.y = y(W, m.position.x, m.position.z); m.rotation.y += wrap(Math.atan2(hx, hz) - m.rotation.y) * Math.min(1, dt * 6); n.moving = true; return; }
+      m.position.x = home.x; m.position.z = home.z; m.position.y = y(W, home.x, home.z); n.moving = false; n.still = false; n.solid[2] = n.r; R = null; n.offer = { label: 'Race', act: a => { api = a; begin(a.W); } };
+    };
+    return n;
+  }
+  const CALLISTO = {
+    lines: ["Oh, a mapmaker! I'm Callisto. I range these paths, and I've never lost a race on them.",
+            'See the flags? Once round, between every pair. A dash helps on the straights. Ready when you are!'],
+    when: [{ if: 'race.won', lines: ['There you are, fast paws! I want another go round those flags.'] }]
+  };
+
+  /* ---------- Europa's thread ----------
+     She dyes Pip's scarf from her patchwork's colours. Only the scarf's part of Pip's painted picture is changed: it is
+     found by its teal, and each painted shade moves to the same shade of the new colour. A dye once bought is Pip's. */
+  const DYES = [{ k: 'teal', name: 'Teal', hex: 0x2fa08b, price: 0 }, { k: 'crimson', name: 'Crimson', hex: 0xd02c40, price: 8 }, { k: 'gold', name: 'Marigold', hex: 0xffc03a, price: 8 }, { k: 'river', name: 'River blue', hex: 0x2f7fc4, price: 8 }, { k: 'plum', name: 'Plum', hex: 0x8e4096, price: 8 }, { k: 'moss', name: 'Moss', hex: 0x86a83a, price: 8 }];
+  const scarfNow = () => { const jn = JN(); return DYES[clamp(jn ? jn.get('scarf') : 0, 0, DYES.length - 1)]; };
+  function keepScarf(k) { const jn = JN(); if (!jn) return; const i = DYES.findIndex(d => d.k === k); if (jn.put) jn.put('scarf', i); else jn.add('scarf', i - jn.get('scarf')); }
+  function scarf(pip, k) {
+    const dye = DYES.find(d => d.k === k) || DYES[0], seen = new Set(), sword = pip.userData.J && pip.userData.J.sword;
+    pip.traverse(o => { if (!o.isMesh || !o.material) return; for (let q = o; q; q = q.parent) if (q === sword) return; const t = o.material.map; if (!t || seen.has(t)) return; seen.add(t);
+      const S = t.userData.scarf ||= { src: t.image, k: 'teal' }; S.want = dye.k; const go = () => { if (S.want !== dye.k || S.k === dye.k) return; S.k = dye.k; retint(t, S, dye); };
+      const im = S.src ||= t.image; if (im && (im.complete === undefined || im.complete) && im.width) go(); else { const wait = () => { S.src ||= t.image; if (S.src && S.src.complete && S.src.width) go(); else setTimeout(wait, 60); }; wait(); } });
+  }
+  function retint(t, S, dye) {
+    const w = S.src.width, h = S.src.height; if (!S.px) { const c = S.c = document.createElement('canvas'); c.width = w; c.height = h; const g = S.g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(S.src, 0, 0); S.px = g.getImageData(0, 0, w, h).data.slice(); S.id = g.getImageData(0, 0, w, h);
+      // how much each point is scarf: its hue is teal and it has some colour in it
+      const M = S.m = new Uint8Array(w * h); let sum = 0, n = 0; for (let i = 0; i < w * h; i++) { const r = S.px[i * 4], gg = S.px[i * 4 + 1], b = S.px[i * 4 + 2], hi = Math.max(r, gg, b), lo = Math.min(r, gg, b), sat = hi ? (hi - lo) / hi : 0; if (hi < 18 || r !== lo) continue; const hue = gg >= b ? 120 + 60 * (b - r) / (hi - r || 1) : 240 - 60 * (gg - r) / (hi - r || 1);
+        const k = clamp(1 - (Math.abs(hue - 170) - 20) / 14, 0, 1) * clamp((sat - .16) / .16, 0, 1); M[i] = k * 255; if (k > .9) { sum += .3 * r + .59 * gg + .11 * b; n++; } } S.lum = n ? sum / n : 110; S.n = n; }
+    const D = S.id.data, P = S.px, col = [dye.hex >> 16, dye.hex >> 8 & 255, dye.hex & 255];
+    for (let i = 0; i < S.m.length; i++) { const k = S.m[i] / 255, j = i * 4; for (let q = 0; q < 3; q++) { let v = P[j + q]; if (k && dye.k !== 'teal') { const L = (.3 * P[j] + .59 * P[j + 1] + .11 * P[j + 2]) / S.lum, a = col[q] * L * .84, over = Math.max(0, L - 1.3) * 60; v += (Math.min(255, a + over) - v) * k; } D[j + q] = v; } }
+    S.g.putImageData(S.id, 0, 0); t.image = S.c; t.needsUpdate = true;
+  }
+  let panel = null, PK = null;
+  function dyePanel() {
+    if (panel) return panel; const st = document.createElement('style'); st.textContent = `
+#pipDye{position:fixed;inset:auto 0 0 0;z-index:15;display:none;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom,0px));font-family:Fredoka,ui-rounded,system-ui,sans-serif;color:#2b1b0e;pointer-events:none}#pipDye.on{display:flex;animation:dyeIn .25s cubic-bezier(.2,1.2,.4,1)}@keyframes dyeIn{0%{transform:translateY(40%);opacity:0}}
+#pipDye .sheet{pointer-events:auto;width:min(100%,430px);background:#f8ebcb;padding:14px 16px 16px;clip-path:polygon(0 6px,3% 0,97% 4px,100% 10px,99% 97%,96% 100%,4% 99%,0 95%);box-shadow:inset 0 0 28px #b98a4a55}
+#pipDye .row{display:flex;justify-content:space-between;align-items:center;gap:6px}#pipDye b{font:400 26px/1 'IM Fell English SC',Georgia,serif}#pipDye .have{display:flex;align-items:center;gap:6px;font-size:20px;font-weight:600}#pipDye .have i{width:18px;height:18px;background:radial-gradient(circle at 35% 30%,#ffe89a,#f2c14a 45%,#b57a1c);border-radius:50%}
+#pipDye .dyes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0 14px}#pipDye .dye{height:58px;border:0;padding:0;background:none;cursor:pointer;position:relative}#pipDye .dye i{position:absolute;inset:3px;background:linear-gradient(155deg,color-mix(in srgb,var(--c),#fff 24%) 0 34%,var(--c) 34% 68%,color-mix(in srgb,var(--c),#000 24%) 68%);clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
+#pipDye .dye.at::before{content:'';position:absolute;inset:-3px;background:#2b1b0e;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}#pipDye .dye:focus-visible{outline:3px solid #2f9c8c}
+#pipDye .go{flex:1;height:54px;border:0;cursor:pointer;font:600 20px/1 Fredoka,system-ui,sans-serif;color:#fff8ea;background:linear-gradient(170deg,#ef8630 50%,#d9621a 50%);clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}#pipDye .go.poor{background:#e3d2a8;color:#6b4a2b}#pipDye .no{height:54px;border:0;background:none;font:600 18px/1 Fredoka,system-ui,sans-serif;color:#6b4a2b;padding:0 14px;cursor:pointer}`;
+    document.head.append(st); panel = document.createElement('div'); panel.id = 'pipDye'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', "Dye Pip's scarf");
+    panel.innerHTML = `<div class="sheet"><div class="row"><b></b><span class="have"><i></i><span></span></span></div><div class="dyes">${DYES.map((d, i) => `<button class="dye" data-i="${i}" aria-label="${d.name}" style="--c:#${d.hex.toString(16).padStart(6, '0')}"><i></i></button>`).join('')}</div><div class="row"><button class="no">Leave it</button><button class="go"></button></div></div>`; document.body.append(panel);
+    const on = (el, f) => el.addEventListener('click', e => { e.stopPropagation(); f(); }); panel.querySelectorAll('.dye').forEach(b => on(b, () => PK && PK.pick(+b.dataset.i))); on(panel.querySelector('.no'), () => PK && PK.close(false)); on(panel.querySelector('.go'), () => PK && PK.close(true)); panel.addEventListener('pointerdown', e => e.stopPropagation());
+    addEventListener('keydown', e => { if (!PK) return; const k = e.key; if (/^Arrow(Left|Right)$/.test(k)) PK.pick((PK.i + (k === 'ArrowRight' ? 1 : DYES.length - 1)) % DYES.length); else if (k === 'Enter' || k === 'e') PK.close(true); else if (k === 'Escape') PK.close(false); else return; e.preventDefault(); e.stopImmediatePropagation(); }, true); return panel; }
+  function openDyes(n, a) {
+    const W = a.W, jn = JN(), el = dyePanel(), was = scarfNow(); if (PK) return; if (HUDON()) HUD.hold?.('dye', true); W.target = null; W.vel?.set(0, 0, 0);
+    const own = d => !d.price || (jn && jn.has('dye.' + d.k)), show = () => { const d = DYES[PK.i], have = own(d), can = have || W.coins >= d.price; el.querySelector('b').textContent = d.name; el.querySelector('.have span').textContent = W.coins; el.querySelectorAll('.dye').forEach((b, i) => b.classList.toggle('at', i === PK.i)); const g = el.querySelector('.go'); g.textContent = !can ? (d.price - W.coins) + ' more coins' : d.k === was.k ? 'Keep it' : have ? 'Tie it on' : 'Dye it · ' + d.price + ' coins'; g.classList.toggle('poor', !can); };
+    PK = { i: DYES.indexOf(was), pick(i) { PK.i = i; scarf(W.pip, DYES[i].k); SND('sign', { gain: .5 }); n.m.userData.play('snip'); show(); },
+      close(yes) { const d = DYES[PK.i], have = own(d); if (yes && !have && W.coins < d.price) { show(); return; }
+        if (yes) { if (!have) { W.coins -= d.price + 1; if (jn) jn.set('dye.' + d.k); a.give('coin'); } keepScarf(d.k); scarf(W.pip, d.k); if (d.k !== was.k) { MODELS.pipPlay(W.pip, 'victory'); a.say(d.name + '! That suits you.', n.name); n.m.userData.play('nod'); } } else scarf(W.pip, was.k);
+        PK = null; el.classList.remove('on'); if (HUDON()) HUD.hold?.('dye', false); } }; el.classList.add('on'); show(); }
+  const EUROPA = {
+    lines: ["Hello, little fox! I'm Europa. I mend, I weave, I dye.", 'That scarf has seen some weather. A few coins and I can dye it any colour in my skirt.'],
+    when: [{ if: 'met.europa', lines: ['Back again? Let me see that scarf.'] }]
+  };
+  function europa(L, F, f) {
+    const n = offering(L, F, makeEuropa, f, { id: f.id || 'europa', name: 'Europa', hello: 'wave', lines: f.lines || EUROPA.lines, when: f.when || EUROPA.when }, 'Dye scarf', a => openDyes(n, a)); if (!n) return null;
+    n.life = (u, d) => { if (d > 4.5 && Math.random() < .55) u.play('snip'); else u.play(u.loop === 'lean' ? 'idle' : 'lean'); }; // while he chooses, Pip turns to face the view and it comes in close, so the scarf is plain to see
+    let cam = null, zoom = 1; n.m.userData.mesh.onBeforeRender = (r, sc, c) => { if (c.isPerspectiveCamera) cam = c; };
+    n.run = (dt, t, d, W) => { if (cam && (PK || zoom > 1.001)) { zoom += ((PK ? 2.1 : 1) - zoom) * Math.min(1, dt * 5); if (!PK && zoom < 1.004) zoom = 1; cam.zoom = zoom; cam.updateProjectionMatrix(); }
+      if (PK) { W.vel?.set(0, 0, 0); W.target = null; if (cam) W.pip.rotation.y += wrap(Math.atan2(cam.position.x - W.pip.position.x, cam.position.z - W.pip.position.z) + .25 - W.pip.rotation.y) * Math.min(1, dt * 6); } }; return n; }
+
+  // once per level load (shared/play.js): Pip wears the scarf he chose
+  function enter(W) { const k = scarfNow().k; if (k !== 'teal') scarf(W.pip, k); }
+
+  const api = { place, clear: clearOf, tweak: tweakOf, finish, enter, scarf, DYES, scarfNow, ruins, ruinMesh, makeCallisto, makeEuropa, BLADES, setBlade, has, data, columns, inflate, picture, paintMat };
   if (typeof window !== 'undefined') window.CAST_TEST = { CAST: api, THREE };
   return api;
 })();

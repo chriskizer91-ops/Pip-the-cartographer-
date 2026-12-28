@@ -36,7 +36,7 @@ for name, (file, keep, shag, leafy) in LIST.items():
         k = m['name']; P = A['POSITION'].astype('f8') @ W[:3, :3].T + W[:3, 3]
         if k == 'ivy' or k == 'leaves': ivy.append((P, T)) if k == 'ivy' else None; continue
         if k not in KINDS: continue                                  # window lights, iron bars and crystals are left out
-        if name == 'gate' and k == 'wood': continue                  # no door left in an old gateway
+        if name == 'gate' and k in ('wood', 'flag'): continue        # no door left in an old gateway, and the path runs through it
         f, t = weld(P, T, 3); q = P[f]
         if name == 'oak' and k == 'canopy':          # without its leaf pictures the crown needs fuller clumps
             lab = parts(t, len(q)); mids = np.array([q[lab == i].mean(0) for i in range(lab.max() + 1)]); q = mids[lab] + (q - mids[lab]) * [1.55, 1.5, 1.55]

@@ -134,7 +134,7 @@ const PLAY = (() => {
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
       done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
-      W.done = done; hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); return W;
+      W.done = done; hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W); return W;
     }
     /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
        The camera keeps the test room's angle. On a screen narrower than the test room's (3:4), it backs

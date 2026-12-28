@@ -132,6 +132,9 @@ const LEVEL = (() => {
     }
     for (let i = 0; i < W * D; i++) if (standable(i) && !BACK[i] && !SKIP[i]) TRAP[i] = 1;
   }
+  /* Christopher's ruins (shared/cast.js): a drowned watchtower leaning in the north of the mere, and one great oak over the
+     south-east meadow. */
+  CAST.place(L, { ruins: [{ k: 'tower', x: 126, z: 54, rot: 200, s: 1.1, sink: 5.6, tilt: 5, lean: 5 }, { k: 'oak', x: 192, z: 206, s: .5, rot: 40, clear: 8 }] });
   traps();
 
   /* ---------------- the moving parts: rafts and the bell's flip ---------------- */
@@ -282,7 +285,7 @@ const LEVEL = (() => {
     coins: COINS,
     items: [{ k: 'thistle_shield', x: BELFRY.x - 2.8, z: BELFRY.z + 2.4, y: stair.high + .92 }],   // on the Mossy Pedestal, in the corner clear of the hanging bell
     chests: [{ x: 18, z: 10, rot: 180 }, { x: ISLE.x + 5, z: ISLE.z + 3, away: true }, { x: 204, z: 222, hidden: true },
-      { x: 167, z: 139.5, y: DECK_Y, rot: 90 }, { x: 10, z: 100, rot: 270 }, { x: 240, z: 30, rot: 200 }],   // the north jetty's end, behind the heron, the north-east rise
+      { x: 167, z: 139.5, y: DECK_Y, rot: 90 }, { x: 10, z: 100, rot: 270 }, { x: 240, z: 30, rot: 200 }, { x: 190, z: 202.5, rot: 200 }],   // the north jetty's end, behind the heron, the north-east rise, behind the great oak
     foes: [
       { k: 'thornbug', x: 196, z: 66, patrol: [190, 60, 14, 12] }, { k: 'thornbug', x: 220, z: 89, patrol: [214, 84, 12, 10] },
       { k: 'thornbug', x: 135, z: 232, patrol: [128, 228, 14, 8] }, { k: 'thornbug', x: 14, z: 67, patrol: [8, 60, 12, 14] },
@@ -318,7 +321,7 @@ const LEVEL = (() => {
   const built = {};
   const TYPE = { name: 'Mirrormere', fog: 0xcad8e2, sky: 0xa8d4ee, tint: 0xffffff, base: 'g' };
   function build(room) {
-    const pm = pieces(), mv = movers(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: [GREAT, ...LILIES] }); built.plants = pl;
+    const pm = pieces(), mv = movers(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak: CAST.tweak(L, tweak), extra: [GREAT, ...LILIES] }); built.plants = pl;
     // the shared finds (shared/finds.js): the three sounding buoys with a brass pin on each, the X, the teacher's clue
     const FD = FINDS.start(L), top = stair.high;
     BUOYS.forEach(([x, z], n) => { FD.model('makeBellBuoy', x + 1.6, z - 1.2, { y: WATER - .1, rot: 30 * n, s: 1.2 }); FD.pin('mere', n + 1, x, z, { y: WATER + .5 }); });
@@ -328,13 +331,13 @@ const LEVEL = (() => {
     flipOnly.push(ped, ink);
     built.finds = FD;
     const folk = [FENNIMORE].map(n => FOLK.npc(L, n.make, n.x, n.z, { ...n, y: DECK_Y })).filter(Boolean);
-    const FR = FD.room();
+    const NEW = CAST.finish(L, FD), FR = FD.room();
     const R = LAND.room(L, { bed: 'amb_creek',   // sound: the lake and reeds; Heron's Weir pours over its crest
       sounds: [{ k: 'spot_waterfall', x: (CREST.x0 + CREST.x1) / 2, y: HIGH - 2, z: CREST.z1 + 1, ref: 6, max: 45 }],
-      solids: pl.solids, journey: 'mere', id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START, npcs: folk,
+      solids: pl.solids, journey: 'mere', id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START, npcs: [...folk, ...NEW.npcs],
       exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }],
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
-      add: [pm, ...mv, ...pl.meshes, ...FR.add], grounds: [pm] });
+      add: [pm, ...mv, ...pl.meshes, ...FR.add, ...NEW.add], grounds: [pm] });
     R.surfAt = surf; R.isWater = isWater; R.wetCell = isWater; R.wetAt = (x, z) => !raftAt(x, z) && LAND.isWater(L, Math.floor(x), Math.floor(z));                                                           // rafts are ground wherever they are
     pop = MEADOWKIT.populate(R, POP, surf);
     MOTH.m = MODELS.makeGlimmerwing(); MOTH.m.scale.setScalar(.6); R.group.add(MOTH.m);                // the real Glimmerwing (4 m wingspan at full size)
@@ -351,6 +354,7 @@ const LEVEL = (() => {
     get built() { return built; },
     get pop() { return pop; }, POP, MOTH,
     get plants() { return built.plants; },
+    cast: ['ruin_tower', 'ruin_oak'],
     textures: ['finds', 'builds', 'flora', 'mere', 'mosslug', 'palms', 'relics'],   // groups the kits make here (chests, signs, trees, plants, foes, finds); levels/build.py finds the rest from the names above
     VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, belfry: { pos: [104, 16, 96], look: [71, 14, 133], fov: 50, hazeNear: 150, hazeFar: 800 }, bellroom: { pos: [66, 24.5, 116], look: [70, 22, 134], fov: 45, hazeNear: 150, hazeFar: 800 }, buoy: { pos: [149, 6.5, 119], look: [156.5, 2.6, 110.5], fov: 50, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, BUOYS, RAFTS, lift: ride, stair, ring: () => setFlip(true) || (flip = 25),
