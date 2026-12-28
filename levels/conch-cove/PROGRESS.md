@@ -226,3 +226,14 @@ Christopher asked for creatures and characters next. Pages: "Conch Cove · Level
 **Pictures:** `screens/folk-odo-phone.png`, `folk-crab-phone.png`, `folk-ferry-phone.png`, `folk-bramble-laptop.png`, `folk-thornbug-laptop.png`.
 
 **Next.** Water detail, or the model builder's cove buildings and palms in place of the grey boxes.
+
+## The first lesson (Dec 28, 2026)
+
+Rebuilt as the first thing a new player sees: every stand-in is now Christopher's own model, the Great Arch is craggy
+rock with vines (`COVEKIT.rockArch`, Level 1 wears it too), it opens on a postcard after his concept picture, and a trail
+of coins leads through twelve small lessons to the great conch on the arch. The plan is at the top of `level.js`.
+
+**What changed underfoot:** the rim is 30 m (it was 40), the arch stands over it at 36 m and is reached by ramps; the
+first ramps go 16 to 9.2 to 6 m; a brook with planks crosses the lower terrace; the stone bridge is curved; there is a
+jetty; the rim path west of the arch is a second way out to Windmill Rise. The start is at 10.5, 114.
+**Proof:** `node tools/tests/lesson/play.js <built game> [pictures] [phone|laptop]` plays it all.

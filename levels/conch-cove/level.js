@@ -181,7 +181,7 @@ const LEVEL = (() => {
     { k: 'jump', touch: 'Jump over the brook', key: 'Space', say: 'Jump over the brook', el: '#jumpBtn', here: W => box(W, 18, 82, 30, 88), done: (W, s) => s.air && W.vy > 0 },
     { k: 'double', touch: 'Up here! Jump, then jump again', key: 'Space', say: 'Up here! Jump, then jump again', el: '#jumpBtn', here: W => box(W, 25, 72, 36, 79.4) && W.py < 9, done: (W, s) => s.air && W.airJumps < 1 },
     { k: 'chest', touch: 'A chest! Walk up and open it', key: 'E', say: 'A chest! Walk up and open it', here: W => near(W, CHESTS[0].x, CHESTS[0].z, 6, 10), done: W => W.chests.some(c => c.opened) },
-    { k: 'fight', touch: 'Attack three times in a row', key: 'J', say: 'Three cuts in a row', el: '#atkBtn', here: W => W.foes[0].m.visible && near(W, W.foes[0].m.position.x, W.foes[0].m.position.z, 9, 10), done: (W, s) => s.act === 'attack3' || W.foes.some(f => f.poof !== undefined) },
+    { k: 'fight', touch: 'Attack three times in a row', key: 'J', say: 'Three cuts in a row', el: '#atkBtn', here: W => W.foes[0] && W.foes[0].m.visible && near(W, W.foes[0].m.position.x, W.foes[0].m.position.z, 9, 10), done: (W, s) => s.act === 'attack3' || W.foes.some(f => f.poof !== undefined) },
     { k: 'talk', touch: 'Walk up to Bramble and talk', key: 'E', say: 'Walk up to Bramble and talk', here: W => near(W, 56, 61.2, 8), done: () => J.has('met.bramble.lesson') || J.has('met.odo.lesson') },
     { k: 'dash', touch: 'Dash up the hill', key: 'L', say: 'Dash up the hill', el: '#dashBtn', here: W => box(W, 65, 47, 74, 61), done: W => W.dashT > 0 },
     { k: 'lift', touch: 'Step onto the lift', say: 'Step onto the lift', here: W => near(W, 82.5, 30.5, 9, 13) && lift.y < 14, done: W => lift.y > 16 && near(W, 82.5, 30.5, 3) },
@@ -218,7 +218,7 @@ body #gCard{top:15vh}body:not(.touch) #gCard{top:7vh}#pad,.pip-stick{transition:
       if (tick > 0) { if ((tick -= dt) <= 0) { tick = 0; show(null); wait = .7; } return; }
       // someone who already carries the spyglass has had his lessons; and a line of the game's own, or its button, comes first
       if (J.has('item.spyglass')) next = null;
-      const t = document.getElementById('toast'), b = document.getElementById('promptBtn'), hush = (t && t.classList.contains('on')) || (b && b.classList.contains('on')) || W.pop;
+      const t = document.getElementById('toast'), b = document.getElementById('promptBtn'), hush = (t && t.classList.contains('on')) || (cur && cur.key === 'E' && b && b.classList.contains('on')) || W.pop;
       if ((wait -= dt) > 0) return; if (next !== cur) { show(next); if (next) wait = .4; } if (cur) el.classList.toggle('on', !hush);
     }
     return { update, big, get now() { return cur && cur.k; }, seen: s };
@@ -252,11 +252,14 @@ body #gCard{top:15vh}body:not(.touch) #gCard{top:7vh}#pad,.pip-stick{transition:
     if (S.t >= SHOW_T || S.W !== W) { show = null; if (W.shotCam === S) W.shotCam = null; HUD.hold('conch', false); for (const e of [document.body, document.getElementById('pipHud')]) e && e.classList.remove('quiet'); if (!J.has('lesson.conch')) { J.set('lesson.conch'); GOALS.again(); } }
   }
 
+  // the mill's chimney: five soft puffs, rising and leaning with the breeze
+  function smoke(t, W) { const p = W.pip.position; if (Math.hypot(p.x - 64, p.z - 38) > 100) return; for (let k = 0; k < 5; k++) { const q = (t * .13 + k / 5) % 1, s = (.35 + 1.05 * q) * Math.min(1, (1 - q) * 3) * Math.min(1, q * 8 + .3); FX.blob('puff', 64.5 + q * q * 3 + Math.sin(k * 2 + t) * .15, 22.3 + q * 5.4, 38.4 - q * .8, s, s * .85, s, 0xfff3df, .62, k * 1.3 + t * .2, k); } }
+
   /* ---------------- what to do next (shared/goals.js asks) ---------------- */
   const spot = (W, x, z, y) => ({ x, z, y: y ?? W.surfAt(x, z) });
   function goal(W, onward) {
-    if (W.pip.position.z > 99 && !J.has('lesson.run') && !J.has('item.spyglass')) return null;   // one thing at a time: first his feet
     if (J.has('lesson.conch')) return onward(W, 'Take the road home to Windmill Rise', 'windmill-rise');
+    if (W.pip.position.z > 99 && !J.has('lesson.run') && !J.has('item.spyglass')) return null;   // one thing at a time: first his feet
     const p = W.pip.position, top = W.py > 27; if (top) return { text: 'Blow the great conch on the arch', target: spot(W, CONCHS[2][0] + 1.4, CONCHS[2][1], ARCH.top) };
     if (!J.has('met.bramble.lesson') && !J.has('met.odo.lesson') && !(p.x > 62 && p.z < 64)) return p.z > 82 && p.x < 30 ? { text: 'Follow the coins down to the bridge', target: spot(W, 56, 60) } : { text: 'Say hello to Bramble on the bridge', target: spot(W, 56, 61.2) };
     if (!J.has('met.odo.lesson') && !near(W, 82, 31, 8)) return { text: 'Say hello to Odo at his mill', target: spot(W, 68.4, 46) };
@@ -267,7 +270,7 @@ body #gCard{top:15vh}body:not(.touch) #gCard{top:7vh}#pad,.pip-stick{transition:
   const at = (f, r) => [START.x + AHEAD[0] * f + RIGHT[0] * r, START.z + AHEAD[1] * f + RIGHT[1] * r];   // f metres ahead of where Pip stands, r to his right
   const PALMS = [['makeLeaningPalm', ...at(.6, -6.8), 1.45, 60, .35], ['makeCoconutPalm', ...at(-5.6, -5.2), 1.5, 20, .4], ['makeCoconutPalm', ...at(-4.4, 8.6), 1.3, 150, .4],
     ['makeHibiscusBush', ...at(2.7, -4.6), 1.15, 40, .45], ['makeHibiscusBush', ...at(5.8, 3.4), 1, 200, .45], ['makeFernClump', ...at(4, -3.6), 1.2, 10], ['makeFernClump', ...at(0, -4.4), 1.3, 90], ['makeBananaPlant', ...at(-2.4, -6.7), 1.2, 30, .3],
-    ['makeHibiscusFlower', ...at(3.4, 3), 1.3, 20], ['makeHibiscusFlower', ...at(-1, -2.8), 1.2, 70], ['makeFernClump', ...at(5, 5), 1.2, 300], ['makeBananaPlant', ...at(-6.4, 6.6), 1.05, 200, .3], ['makeHibiscusBush', ...at(-3.8, 5.6), 1.1, 90, .45], ['makeFernClump', ...at(-7.2, 5), 1.3, 0], ['makeFernClump', ...at(-6.6, 3.5), 1.1, 40], ['makeHibiscusFlower', ...at(-5.8, 4.2), 1.5, 330], ['makeHibiscusFlower', ...at(-6.9, 2.7), 1.2, 30],
+    ['makeHibiscusFlower', ...at(3.4, 3), 1.3, 20], ['makeHibiscusFlower', ...at(-1, -2.8), 1.2, 70], ['makeFernClump', ...at(5, 5), 1.2, 300], ['makeBananaPlant', ...at(-6.4, 6.6), 1.05, 200, .3], ['makeHibiscusBush', ...at(-3.8, 4.9), 1.1, 90, .45], ['makeHibiscusFlower', ...at(-3, 2.9), 1.35, 200], ['makeHibiscusFlower', ...at(-4.6, 2.2), 1.1, 120], ['makeShellCluster', ...at(-4.4, -.6), 1.1, 200], ['makeFernClump', ...at(-7.2, 5), 1.3, 0], ['makeFernClump', ...at(-6.6, 3.5), 1.1, 40], ['makeHibiscusFlower', ...at(-5.8, 4.2), 1.5, 330], ['makeHibiscusFlower', ...at(-6.9, 2.7), 1.2, 30],
     ['makeShellCluster', ...at(3.2, .3), 1.2, 0], ['makeShellCluster', ...at(8, -.8), 1, 120], ['makeShellCluster', ...at(-1.6, 1.4), 1.1, 60],
     ['makeHibiscusBush', 40.4, 9.8, 1.1, 0, .45], ['makeFernClump', 53, 10.6, 1.3, 40], ['makeHibiscusFlower', 44.4, 10.7, 1.4, 10], ['makeFernClump', 42.4, 5, 1.2, 200]];
   const CLEAR = [[START.x, START.z, 10], [START.x + 2, START.z - 7, 5], [12, 104, 3], ...CONCHS.map(([x, z]) => [x + 1, z, 3]), ...PINS.map(([x, z]) => [x, z, 2.5]), ...CHESTS.map(c => [c.x, c.z, 3]), ...STACKS.map(([x, z]) => [x, z, 2]), [37, 64.6, 4], [30.6, 74, 3], [JETTY.x - 4, JETTY.z, 3],
@@ -292,10 +295,10 @@ body #gCard{top:15vh}body:not(.touch) #gCard{top:7vh}#pad,.pip-stick{transition:
     F.prop('makeFloraMossyBoulder', 34, 24.2, { s: 1.5 });
     // the conches: the first two sing a note; the great one, on the arch, is what the lesson leads to
     const posts = CONCHS.map(([x, z], i) => F.model('makeConchPost', x, z, { rot: 0, s: [1.3, 1.2, 1.7][i], ...(i === 2 ? { y: ARCH.top } : {}) }));
-    posts.forEach((p, i) => F.hit(p.position.x + [1.5, 1.4, 1.95][i], p.position.y, p.position.z, i === 2 ? 2.4 : 1.9, ({ say, W }) => { if (i === 2) { blow(W, p); return; } p.userData.play?.('blow'); if (typeof SOUND !== 'undefined') SOUND.ev('spot_foghorn', { rate: i ? 1.75 : 1.5, gain: .6 }); say(i ? 'Hooo! A middle note.' : 'Hooo! A low note.'); }, 'Blow', 'horn'));
+    posts.forEach((p, i) => F.hit(p.position.x + [1.5, 1.4, 1.95][i], p.position.y, p.position.z, i === 2 ? 2.4 : 1.6, ({ say, W }) => { if (i === 2) { blow(W, p); return; } p.userData.play?.('blow'); if (typeof SOUND !== 'undefined') SOUND.ev('spot_foghorn', { rate: i ? 1.75 : 1.5, gain: .6 }); say(i ? 'Hooo! A middle note.' : 'Hooo! A low note.'); }, 'Blow', 'horn'));
     // brass survey pins: here to be seen. The spyglass that fits them is at home, in Windmill Rise
     PINS.forEach(([x, z], i) => { const m = F.model('makeSurveyPin', x, z, { s: 1.15, ...(i ? { y: ARCH.top } : {}) }); F.zone(x, m.position.y, z, 1.7, ({ say }) => { if (!J.has('item.spyglass')) say("A brass survey pin. Your teacher's spyglass would fit it."); }); });
-    F.sign(3, 101.6, 90, 'West: Windmill Rise, home.'); F.sign(15, 8.2, 90, 'West: Windmill Rise, home.');
+    F.sign(3, 101.6, 90, 'West: Windmill Rise, home.'); F.sign(15, 4.9, 90, 'West: Windmill Rise, home.');
     for (const c of CHESTS) F.chest(c.x, c.z, { rot: c.rot, holds: 'coins', hidden: c.hidden });
     F.model('makeSparkleRing', 93.6, 116.6, { y: 1.02 });   // a glint that hints
     // under the two high ramps, ground to see when the view cuts through them
@@ -322,7 +325,7 @@ body #gCard{top:15vh}body:not(.touch) #gCard{top:7vh}#pad,.pip-stick{transition:
       if (built.cage) built.cage.userData.setLift?.(Math.max(0, (lift.y - LIFT.low) / LIFTM.s - .35));
       // the first Thornbug is a slow, shy one: long pauses between its lunges
       const f = Wd.foes[0]; if (f && f.D && !f.D.gentle) f.D = Object.assign({}, f.D, { gentle: true, cd: [2.6, 3.6], chase: 2.2, see: 6 });
-      opening(dt, Wd); finale(dt, Wd); TEACH.update(dt, Wd); },
+      smoke(LAND.TIME.value, Wd); opening(dt, Wd); finale(dt, Wd); TEACH.update(dt, Wd); },
     get plants() { return built.plants; }, get built() { return built; },
     VIEWS: { postcard: { pos: [10, 30, 140], look: [52, 20, 14], fov: 40 }, top: { pos: [48, 230, 66], look: [48, 0, 64], fov: 40, up: [0, 0, -1] } },
     // for the tests
