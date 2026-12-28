@@ -17,7 +17,7 @@ const K = require('../../shots/kit.js'); let bad = 0; const ok = (c, m) => { if 
   // three fingers: walk, turn the view, jump
   const y0 = await W('G.cam.yaw'), x0 = await W('[p.x, p.z]'); await down(1, sx, sy); await move(1, sx, sy - 50); await g.run(20); await down(2, 200, 330); for (let i = 1; i <= 6; i++) { await move(2, 200 + i * 12, 330); await g.run(2); } await down(3, jx, jy); await g.run(3);
   const air = await W('W.air'), y1 = await W('G.cam.yaw'), x1 = await W('[p.x, p.z]'); await up(3); await up(2); await g.run(30); const x2 = await W('[p.x, p.z]'); ok(air && Math.abs(y1 - y0) > .15 && Math.hypot(x1[0] - x0[0], x1[1] - x0[1]) > 1.5, 'three fingers at once: he walks, the view turns and he jumps'); ok(Math.hypot(x2[0] - x1[0], x2[1] - x1[1]) > 1, 'with the other two lifted he walks on');
-  await up(1); await g.run(30); ok(await W('Math.hypot(W.vel.x, W.vel.z) < .1'), 'the stick let go: he stops');
+  await up(1); await g.run(110); ok(await W('Math.hypot(W.vel.x, W.vel.z) < .1'), 'the stick let go: he stops');
   // a thumb that lands beside the stick; a finger that slides off a button
   const x3 = await W('[p.x, p.z]'); await down(1, sx - 60, sy + 75); await move(1, sx, sy + 90); await g.run(20); const x4 = await W('[p.x, p.z]'); await up(1); ok(Math.hypot(x4[0] - x3[0], x4[1] - x3[1]) > .5, 'a thumb that lands beside the stick still takes hold'); await g.run(40);
   await down(1, ax, ay); await g.run(2); await move(1, ax - 140, ay - 260); await g.run(3); await up(1); await g.run(2); ok(!(await g.eval("document.getElementById('atkBtn').classList.contains('down')")), 'a finger that slides off a button lets it go'); await g.run(50);

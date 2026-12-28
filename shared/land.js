@@ -336,15 +336,16 @@ ${CUTDO}`);
   function waterMat() {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, side: THREE.DoubleSide, depthWrite: true });
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { uNoise: { value: noise() } }, LOOK.U);
+      Object.assign(sh.uniforms, { uNoise: { value: noise() }, uSecret: SECRET }, LOOK.U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; attribute vec3 tinfo; varying vec3 vT; uniform float uClock;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = tinfo; if (vT.y < .5) { float w = clamp(vT.x * .6, 0., 1.); transformed.y += w * (.05 * sin(position.x * .9 + uClock * 1.3) + .045 * sin(position.z * 1.1 - uClock * 1.05 + position.x * .4)) - .05; }\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vT; uniform sampler2D uNoise; uniform float uClock, uCaveK; uniform vec3 uSunDir, uSunC, uHaze;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vT; uniform sampler2D uNoise; uniform float uClock, uCaveK, uSecret; uniform vec3 uSunDir, uSunC, uHaze;')
         .replace('#include <color_fragment>', `#include <color_fragment>
 vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFdy(vWP))); if (wn.y < 0.) wn = -wn; float foam = 0., glint = 0.;
 { vec4 n = texture2D(uNoise, vWP.xz * .07 + uClock * vec2(.012, .008)), n2 = texture2D(uNoise, vWP.xz * .19 - uClock * vec2(.02, .011));
   if (vT.y < .5) { float s = vT.x; vec3 deep = mix(vec3(.004, .165, .235), vec3(.004, .03, .09), uCaveK), mid = mix(vec3(.012, .37, .40), vec3(.01, .14, .26), uCaveK), shal = mix(vec3(.16, .66, .58), vec3(.05, .3, .42), uCaveK);
     vec3 c = mix(shal, mid, smoothstep(.1, 1.6, s + n.x * .7)); c = mix(c, deep, smoothstep(1.8, 4., s + n.y * 1.2));
+    float wz = vT.z < 0. ? -vT.z * uSecret : vT.z, wd = smoothstep(.12, .7, wz + (n.y - .5) * .5 * step(.02, wz)); c = mix(c, mix(vec3(.30, .66, .52), vec3(.46, .74, .55), smoothstep(.4, .65, n2.y)), wd * .82 * (1. - .6 * uCaveK));   // shallows: sand showing through
     c *= .93 + .16 * step(.52, n2.x); float fr = pow(1. - max(0., dot(vdir, normalize(wn + vec3(0., 1.2, 0.)))), 3.); c = mix(c, mix(vec3(.10, .46, .56), uHaze, .45), fr * .55 * (1. - .7 * uCaveK));
     foam = smoothstep(.16, .1, s - .16 * n2.y - .05 * sin(uClock * 1.4 + n.x * 9.)) + .8 * smoothstep(.035, .0, abs(s - .62 - .3 * n.y - .12 * sin(uClock * .8 + n.x * 7.))) * smoothstep(.42, .6, n2.z);
     vec3 hv = normalize(vdir + uSunDir); vec2 gp = floor(vWP.xz * 3.2); vec2 gf = fract(vWP.xz * 3.2) - .5; float cut = smoothstep(.40, .32, abs(gf.x) + abs(gf.y)) * step(.45, fract(sin(dot(gp, vec2(41.3, 17.7))) * 9173.3)), tw = fract(sin(dot(gp, vec2(12.9, 78.2))) * 43758.5 + uClock * .55); glint = smoothstep(.93, .995, dot(normalize(wn + (n2.xyz - .5) * .34 * vec3(1., 0., 1.)), hv)) * smoothstep(.5, .9, tw) * cut * (1. - uCaveK);   // each glint is one small cut facet, never a whole white tile
@@ -455,9 +456,9 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
       const bed = G[i] - BED;
       if (wet) {
         // the surface, with the distance to land at each corner, and the bed below
-        const s = J.map(j => shore(L, j)), y = G[i], x0 = X(J[0]), z0 = Z(J[0]), x1 = X(J[1]), z1 = Z(J[1]), x2 = X(J[2]), z2 = Z(J[2]), x3 = X(J[3]), z3 = Z(J[3]);
-        wat.tri(x0, y, z0, x2, y, z2, x3, y, z3, 1, 1, 1, 1, 1, 1, s[0], 0, 0, 0, 0, 0, 0); { const o = (wat.n - 1) * 9; wat.T[o] = s[0]; wat.T[o + 3] = s[2]; wat.T[o + 6] = s[3]; }
-        wat.tri(x0, y, z0, x3, y, z3, x1, y, z1, 1, 1, 1, 1, 1, 1, s[0], 0, 0, 0, 0, 0, 0); { const o = (wat.n - 1) * 9; wat.T[o] = s[0]; wat.T[o + 3] = s[3]; wat.T[o + 6] = s[1]; }
+        const s = J.map(j => shore(L, j)), wd = J.map(j => wade(L, j)), y = G[i], x0 = X(J[0]), z0 = Z(J[0]), x1 = X(J[1]), z1 = Z(J[1]), x2 = X(J[2]), z2 = Z(J[2]), x3 = X(J[3]), z3 = Z(J[3]);
+        wat.tri(x0, y, z0, x2, y, z2, x3, y, z3, 1, 1, 1, 1, 1, 1, s[0], 0, 0, 0, 0, 0, 0); { const o = (wat.n - 1) * 9; wat.T[o] = s[0]; wat.T[o + 3] = s[2]; wat.T[o + 6] = s[3]; wat.T[o + 2] = wd[0]; wat.T[o + 5] = wd[2]; wat.T[o + 8] = wd[3]; }
+        wat.tri(x0, y, z0, x3, y, z3, x1, y, z1, 1, 1, 1, 1, 1, 1, s[0], 0, 0, 0, 0, 0, 0); { const o = (wat.n - 1) * 9; wat.T[o] = s[0]; wat.T[o + 3] = s[3]; wat.T[o + 6] = s[1]; wat.T[o + 2] = wd[0]; wat.T[o + 5] = wd[3]; wat.T[o + 8] = wd[1]; }
         const v = .55; land.tri(x0, bed, z0, x2, bed, z2, x3, bed, z3, .5, .62, .6, v, v, v, 2 + TILE.wet, 2, 2, 2, 2, 2, 2); land.tri(x0, bed, z0, x3, bed, z3, x1, bed, z1, .5, .62, .6, v, v, v, 2 + TILE.wet, 2, 2, 2, 2, 2, 2);
       } else {
         const tj = J.map(j => tintAt(j)), ao = j => 1 - OC[j] / 180 * .42, a = ao(J[0]), b = ao(J[1]), cc = ao(J[2]), d = ao(J[3]);
@@ -504,6 +505,10 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     const m = new THREE.Mesh(p.geo(), waterMat()); m.renderOrder = 2; m.userData.cast = false; m.name = 'fall'; return m;
   }
   // how far a corner is from land, up to 4 m (for the water's colour and foam); worked out once for the level
+  // how much of the water round a corner is shallow enough to wade (a floor just under the surface): it is drawn pale, so the way through shows
+  function wade(L, j) { const { W, D, WET, DECK, WALK, G } = L, x = j % (W + 1), z = (j - x) / (W + 1); let n = 0; for (const [a, b] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) if (a >= 0 && b >= 0 && a < W && b < D) { const i = b * W + a; if (WET[i] && DECK[i] && WALK[i] < G[i] + .05 && WALK[i] > G[i] - .8) n += L.secretFloor && L.secretFloor(a + .5, b + .5) ? -1 : 1; } return n / 4; }
+  // (L.secretFloor(x, z): shallows that stay dark until L.secretOpen() is true, and then fade up: Mirrormere's causeway)
+  const SECRET = { value: 0 };
   function shore(L, j) {
     if (!L.SH) { const { W, D, WET } = L, W1 = W + 1, d = L.SH = new Float32Array(W1 * (D + 1)).fill(4), q = [];
       for (let z = 0; z <= D; z++) for (let x = 0; x <= W; x++) { let dry = false; for (const [a, b] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) if (a >= 0 && b >= 0 && a < W && b < D && !WET[b * W + a]) dry = true; if (dry) { d[z * W1 + x] = 0; q.push(z * W1 + x); } }
@@ -598,6 +603,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
   function update(L, dt, Wd) {
     TIME.value += dt;
     if (L.woods && !L.woods.baked) MEADOWKIT.bake(L.woods);
+    if (L.secretOpen) SECRET.value = clamp(SECRET.value + (L.secretOpen() ? dt / 3 : -dt), 0, 1);
     if (!Wd) return;
     const p = Wd.pip.position;
     for (const mv of L.movers) {

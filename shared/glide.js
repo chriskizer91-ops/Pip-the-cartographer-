@@ -14,7 +14,7 @@
 const GLIDE = (() => {
   const UP = 5;                                             // how high he can start flying: a double jump, less a little
   const SPOTS = {
-    'conch-cove':   [{ at: [44, 78], h: 16, from: [25, 93], holds: 'coins25' }],
+    'conch-cove':   [{ at: [33, 107], h: 12, from: [22, 96], holds: 'coins25' }],
     'windmill-rise': [{ at: [47, 129], h: 16, from: [66, 130], holds: 'coins25' }, { at: [60, 34], h: 20.5, from: [46, 42], holds: 'coins25' }, { at: [60, 4], stone: false, from: [76, 27], holds: 'coins25' }],
     'conch-cove-1': [{ at: [152, 140], h: 31, from: [168, 124], holds: 'coins25' }, { at: [32, 208], h: 21, from: [32, 234], holds: 'coins25' }],
     'mirrormere':   [{ at: [188, 66], h: 12, foot: false, from: [199, 52], holds: 'coins25' }, { at: [212, 38], h: 18.5, from: [199, 28], holds: 'coins25' }],

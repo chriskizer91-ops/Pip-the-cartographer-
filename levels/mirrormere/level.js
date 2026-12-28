@@ -66,6 +66,7 @@ const LEVEL = (() => {
   const inR = (cx, cz, r) => cx > r.x0 && cx < r.x1 && cz > r.z0 && cz < r.z1;
   const ring = P => [...P, P[0]], isleE = (cx, cz) => Math.hypot((cx - ISLE.x) / ISLE.rx, (cz - ISLE.z) / ISLE.rz);
   const WADE = new Uint8Array(W * D);
+  L.secretFloor = (x, z) => lineDist(x, z, CAUSEWAY) < 2.4; L.secretOpen = () => J.get('pins.mere') >= 3;   // the causeway shows once the mere is mapped
   each((x, z, cx, cz, i) => {
     const open = (cx > 6 && cx < 242 && cz > 4 && cz < 246) || (cz < 4 && cx > 10 && cx < 16) || (cx > 242 && cz > 144 && cz < 150);
     if (!open) return;

@@ -452,7 +452,7 @@ const LEVEL = (() => {
   function build(room) {
     const pm = pieces(), F = FINDS.start(L);
     // plants: the forest's own rules, kept off the route and the paths, round placed things, and from under the low walkways
-    const CLEAR = [...PINS.map(([x, , z]) => [x, z, 3]), [SLEEP.x, SLEEP.z, 8], [GLADE.x, GLADE.z, 21], [INK.x, INK.z, 4], ...SIGNS.map(([x, z]) => [x, z, 2.5]), [LIFTM.x, LIFTM.z, 5],
+    const CLEAR = [...PINS.map(([x, , z]) => [x, z, 3]), [157.5, 366.5, 6], [SLEEP.x, SLEEP.z, 8], [GLADE.x, GLADE.z, 21], [INK.x, INK.z, 4], ...SIGNS.map(([x, z]) => [x, z, 2.5]), [LIFTM.x, LIFTM.z, 5],
       [(JETTY.x0 + JETTY.x1) / 2, 330, 5], ...HOGS.map(([x, z]) => [x, z, 3]), [LEAFCHEST[0], LEAFCHEST[1], 6], [136, 120, 9], ...CAST.clear(L)];
     for (let q = 0; q < RB.len; q += 6) { const a = rbAt(q); CLEAR.push([a.x, a.z, 6]); } for (const [x, z] of RB.join) CLEAR.push([x, z, 6]);   // no tree in the way of Old Rootback's round
     const skip0 = SKIP.slice();
