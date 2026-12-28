@@ -1,8 +1,7 @@
 /* ======================= levels/meadow-kit.js =======================
-   The grey-box pieces of Windmill Rise (Level 2), kept by the second level builder (branch levels-2):
-   the windmill and its sails, Pip's map cottage, plank bridges, the drawbridge leaves, scarecrows, the well,
-   the sheep pen, the bounce mushroom, trees, markers for characters and chests, a washing line, a sign.
-   Plain blocks at the right size until the model builder's models arrive. Like COVEKIT, each draws into
+   What Windmill Rise, Mirrormere and Conch Cove are built with: plank bridges, dry-stone walls, the garden's rose arch,
+   the rock arch, prize pedestals (all under "timber and stone"), the meadow's plants, the far woods, and populate().
+   The plain blocks at the top are the old stand-ins, kept for the kits that still borrow them. Like COVEKIT, each draws into
    plain arrays with LAND.quadTo / LAND.boxTo so a level merges them into one mesh. */
 const MEADOWKIT = (() => {
   const { geo, mat, TILE, h1 } = LAND;

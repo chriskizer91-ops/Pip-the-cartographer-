@@ -267,8 +267,8 @@
     const arrive = (location.hash.match(/^#from-([nsew])$/) || [])[1];
     if (arrive) { const W = game.world, e = (W.exits || []).find(x => x.side === arrive);
       if (e) { const [sw, sd] = W.size, m = e.at + e.w / 2, IN = 6, x = arrive === 'e' ? sw - IN : arrive === 'w' ? IN : m, z = arrive === 's' ? sd - IN : arrive === 'n' ? IN : m;
-        const face = { e: -Math.PI / 2, w: Math.PI / 2, n: 0, s: Math.PI }[arrive];
-        if (!W.wetAt(x, z)) { const p = W.pip; p.position.set(x, 0, z); p.rotation.y = face; W.py = W.surfAt(x, z); p.position.y = W.py; W.camPos.copy(p.position); W.exitCool = 2.5; game.cam.yaw = face + Math.PI; } } }
+        const face = e.face !== undefined ? e.face * Math.PI / 180 : { e: -Math.PI / 2, w: Math.PI / 2, n: 0, s: Math.PI }[arrive];   // (a level may turn him toward its best view)
+        if (!W.wetAt(x, z)) { const p = W.pip; p.position.set(x, 0, z); p.rotation.y = face; W.py = W.surfAt(x, z); p.position.y = W.py; W.camPos.copy(p.position); W.exitCool = 2.5; game.cam.yaw = face + Math.PI; game.cam.pitch = e.pitch ?? .3; W.openView = e.pitch !== undefined; } } }
     function nameCard() { card.innerHTML = `<b>${esc(ME.name)}</b>${ME.sub ? `<span>${esc(ME.sub)}</span>` : ''}`; card.classList.add('on'); setTimeout(() => card.classList.remove('on'), 2800); }
     // the best chest count for this level, kept for the Atlas
     setInterval(() => { const W = game.world; if (!W || !W.chests) return; const got = W.chests.filter(c => c.opened).length, tot = W.chests.length, old = SV.chests[CUR];

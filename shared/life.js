@@ -33,7 +33,7 @@ mat3 turnY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1
 vec3 flit(float t, float s) { return vec3(sin(t * 1.3 + s) * 2.3 + sin(t * 3.1 + s * 2.) * .6, sin(t * 2.1 + s * 3.) * .45, cos(t * 1.1 + s * 1.7) * 2.1 + sin(t * 2.7 + s) * .7); }
 void main() { float s = iA.w * 43.7, k = iB.w, t = uClock; vec3 q = position, wp, n = vec3(0., 1., 0.); float size = iC.x, fold, yaw;
   if (k < .5) { float u = t * .42 + s; vec3 a = flit(u, s), b = flit(u + .06, s); yaw = atan(b.x - a.x, b.z - a.z); float rest = smoothstep(.55, .9, sin(t * .7 + s));
-    fold = mix(.15 + 1.25 * abs(sin(t * 10.5 + s)), .75 + .1 * sin(t * 2.), rest); size *= smoothstep(0., .7, t - iC.w); wp = iA.xyz + a; wp.y += .22 * abs(sin(t * 10.5 + s)); }
+    fold = mix(.15 + 1.25 * abs(sin(t * 10.5 + s)), .75 + .1 * sin(t * 2.), rest); size *= smoothstep(0., .7, t - iC.w); wp = iA.xyz + a; wp.y += .22 * abs(sin(t * 10.5 + s)); size *= smoothstep(3., 6., length(wp - cameraPosition)); }
   else if (k < 1.5) { float r = 24. + 34. * iA.w, dir = iA.w > .5 ? 1. : -1., a = dir * t * (3.4 / r) + s; wp = iA.xyz + vec3(cos(a) * r, 3. * sin(t * .21 + s), sin(a) * r * .8); yaw = atan(-sin(a) * dir, cos(a) * dir * .8);
     float glide = smoothstep(-.2, .5, sin(t * .45 + s)); fold = mix(.55 * sin(t * 6. + s), .16, glide); q.z *= .62; q.x *= 1.25; }
   else { vec3 box = vec3(34., 15., 34.), seed = vec3(iA.w, fract(iA.w * 17.3), fract(iA.w * 91.7)), drift = vec3(.9 * t + .5 * sin(t * .8 + s), -iC.y * t, .35 * t + .6 * sin(t * .6 + s * 2.));

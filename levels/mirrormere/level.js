@@ -5,6 +5,8 @@
    Pip arrives from the east (from Windmill Rise) and crosses a marsh on a boardwalk to the jetty. The mere
    fills the middle and west; its water is at 2 m, the shores at 3.5. North-west, Heron's Weir: the upper pool
    (18 m) spills over a 58 m crest in one white line. A plank walk runs along the crest.
+   - The Frog Choir: four frogs on lily pads sing in order; hop the same way and a prize rises from the lily shallows.
+   - Two nooks in the cliffs (the west shore, the east meadow), each behind a cracked boulder.
    - Rafts (stand-in for the poled raft: they run fixed lanes, the plan's fallback): jetty to Willow Isle,
      Willow Isle to Heron Point, the south jetty to the belfry. Step on and it sets off; stand at the far
      dock and it comes to fetch you.
@@ -201,9 +203,9 @@ const LEVEL = (() => {
     }
   }
 
-  /* ---------------- the grey boxes ---------------- */
+  /* ---------------- built from timber and stone (levels/meadow-kit.js) ---------------- */
   function pieces() {
-    const P = [], C = [], K = WETKIT, MK = MEADOWKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
+    const P = [], C = [], MK = MEADOWKIT, gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
     // the weir walk: boards the length of the crest on driven piles, and the old sluice piers along its brink
     MK.woodBridge(P, C, CREST, () => HIGH + .4, { rails: 'rope', every: 3.1, over: .02 });
     for (let x = CREST.x0 + 5; x < CREST.x1 - 3; x += 7) for (const z of [CREST.z0 - .1, CREST.z1 + .05]) { MK.timber(P, C, [x, HIGH - 1.7, z], [x, HIGH + .1, z], .34, .34, { round: true, k: .9 }); MK.knot(P, C, [x, HIGH - .15, z], .34, .16); }
@@ -378,7 +380,7 @@ const LEVEL = (() => {
     const R = LAND.room(L, { bed: 'amb_creek',   // sound: the lake and reeds; Heron's Weir pours over its crest
       sounds: [{ k: 'spot_waterfall', x: (CREST.x0 + CREST.x1) / 2, y: HIGH - 2, z: CREST.z1 + 1, ref: 6, max: 45 }],
       solids: pl.solids, journey: 'mere', id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START, npcs: [...folk, ...NEW.npcs],
-      exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }],
+      exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6, face: 24, pitch: .2 }],
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
       add: [pm, frogs, LAND.fall(CREST.x0 + .1, CREST.z1 + .28, CREST.x1 - .1, CREST.z1 + .28, HIGH - .02, WATER, { bulge: .5 }), MEADOWKIT.pools(LPOOLS.map(([a, b, c, d, y]) => [a, b, c, d, y + .34]), LPOOLS.map(([a, b, c, d, y], k) => [a + .5, c - .5, d + .1, y + .34, k ? LPOOLS[k - 1][4] + .3 : SHORE])), ...mv, ...pl.meshes, ...FR.add, ...NEW.add], grounds: [pm] });
     R.surfAt = surf; R.isWater = isWater; R.wetCell = isWater; R.wetAt = (x, z) => !raftAt(x, z) && LAND.isWater(L, Math.floor(x), Math.floor(z));                                                           // rafts are ground wherever they are

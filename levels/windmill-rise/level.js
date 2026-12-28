@@ -13,6 +13,8 @@
      far side to the north meadow and the drawbridge (an upper loop)
    - the orchard rock (16 m): boulder steps up its south side, a high plank bridge across to the second terrace
    - the orchard, the well, the duck pond, the palms by the east road
+   - the lookout, seven stepping blocks up to a prize, in the corner outside the garden gate; and two cracked boulders,
+     one stopping the gap in the old sheep pen, one hiding a nook in the east wall past the well
    Roads out: west (to Mirrormere, over the west plank bridge), east (to Conch Cove), north over the gorge
    (the drawbridge, raised: needs the Conch Horn). The gorge is 18 to 22 m wide, wider than Pip's best jump
    (15.5 m), so the far bank is cut off on purpose until the bridge comes down. */
@@ -153,7 +155,7 @@ const LEVEL = (() => {
   });
   LAND.traps(L, { start: START });
 
-  /* ---------------- the grey boxes ---------------- */
+  /* ---------------- built from timber and stone (levels/meadow-kit.js) ---------------- */
   function pieces() {
     const P = [], C = [], K = MEADOWKIT, BEAM = LIFT.high + 4.4, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
     K.woodBridge(P, C, SBRIDGE, deckTop); K.woodBridge(P, C, WBRIDGE, deckTop);
@@ -207,8 +209,8 @@ const LEVEL = (() => {
   const LILIES = []; for (let k = 0; k < 60 && LILIES.length < 16; k++) { const a = k * 2.4, r = .25 + (k * .618 % 1) * .7, x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r;
     if (LAND.isWater(L, Math.floor(x), Math.floor(z))) LILIES.push({ shape: 'lilypad', x, y: POND.y + .02, z, rot: a, s: 1.4 + (k * .37 % 1) * 1.2 }); }   // the duck pond's lily pads
   const PALMS = [[156, 139, 'model:makeCoconutPalm'], [161, 153, 'model:makeYoungPalm']].map(([x, z, shape]) => ({ shape, x, y: G[I(x, z)], z, rot: x, s: 1, solid: .45 }));   // the first two palms (the real Palms group), by the east road
-  // the garden's own plants: an apple tree, and flowers under the wall and by the door
-  const GARDEN = [['apple', 34, 208, 1.1, .35], ['bush', 12, 184, 1], ['bush', 28.6, 188.6, .9], ['bush', 34.6, 191.6, .9], ['bush', 34.4, 201.6, 1.05], ['bush', 10.8, 209, 1.1], ...[[27, 186], [27.8, 190.5], [16, 195.6], [15.2, 196.4], [26, 195.6], [35, 193], [35.2, 200.2], [33.4, 202.4], [30, 209.6], [27.5, 210], [12, 207.4], [10, 196], [10.2, 192], [33, 183], [36, 188]].map(([x, z], k) => ['flowers', x, z, 1.2 + (k % 3) * .2])]
+  // the garden's own plants: an apple tree, and flowers under the wall and by the door; and a few round the well and out toward the nook
+  const GARDEN = [['apple', 32.6, 209.6, 1.05, .35], ['bush', 12, 184, 1], ['bush', 28.6, 188.6, .9], ['bush', 34.6, 191.6, .9], ['bush', 34.4, 201.6, 1.05], ['bush', 10.8, 209, 1.1], ['bush', 120.8, 175, 1], ['bush', 127.8, 170.4, .85], ['bush', 141, 188.4, 1.1], ...[[121.4, 170.4], [122.6, 169.6], [126, 174.4], [127.2, 173.4], [120.4, 172.6], [139.6, 187], [142.4, 187.2], [140.2, 190], [143, 189.6]].map(([x, z], k) => ['flowers', x, z, 1.3 + (k % 3) * .25]), ...[[27, 186], [27.8, 190.5], [16, 195.6], [15.2, 196.4], [26, 195.6], [35, 193], [35.2, 200.2], [33.4, 202.4], [30, 209.6], [27.5, 210], [12, 207.4], [10, 196], [10.2, 192], [33, 183], [36, 188]].map(([x, z], k) => ['flowers', x, z, 1.2 + (k % 3) * .2])]
     .map(([shape, x, z, s, solid]) => ({ shape, x, y: G[I(Math.floor(x), Math.floor(z))], z, rot: x * 1.7 + z, s, solid }));
   /* ---------------- who and what is here (populate) ----------------
      Coins lead up the spiral and reward every high place; chests on the balcony, the spring shelf and the ridge's
@@ -294,6 +296,7 @@ const LEVEL = (() => {
       { k: 'makeHaystack', x: 101, z: 89, rot: 20, solid: 1.4, still: true }, { k: 'makeHaystack', x: 79, z: 104, rot: 70, solid: 1.4, still: true },
       { k: 'makeHaystack', x: 60, z: 41, rot: 10, solid: 1.4, still: true }, { k: 'makeHaystack', x: 64.5, z: 45, rot: 50, s: .85, solid: 1.2, still: true },
       { k: 'makeWheelbarrow', x: 30, z: 184, rot: 35, still: true },
+      { k: 'makeHaystack', x: 143.6, z: 185.6, rot: 40, s: .9, solid: 1.25, still: true }, { k: 'makeWheelbarrow', x: 129.4, z: 174.6, rot: -30, still: true },
     ],
   };
   let pop = null;
@@ -337,7 +340,7 @@ const LEVEL = (() => {
       J.set('rise.bridgeDown'); for (const d of decks) d.userData.play('lower'); setTimeout(lay, 2500);
       say('The drawbridge comes down! The road to Bramblewick is open.'); }, 'Blow', 'horn');
     built.finds = FD; built.decks = decks;
-    FD.boulder(PEN.x0 + 4, PEN.z1 - .4, { s: 1.7, rot: 20 }); FD.boulder(NOOK[4], NOOK[5], { s: 2.1, rot: 90 });       // cracked: three swings, or something hotter
+    FD.boulder(PEN.x0 + 4, PEN.z1 - .4, { s: 1.7, rot: 20 }); FD.boulder(NOOK[4], NOOK[5], { s: 2.1, rot: 90 }); FD.model('makeSparkleRing', 158.8, NOOK[5]);       // cracked: three swings, or something hotter
     const top = MEADOWKIT.prize(FD, L, PRIZE); built.prize = top;
     const folk = [VELLUM, BRAMBLE].map(n => FOLK.npc(L, n.make, n.x, n.z, n)).filter(Boolean);
     const NEW = CAST.finish(L, FD), FR = FD.room();
@@ -345,7 +348,7 @@ const LEVEL = (() => {
       sounds: [{ k: 'spot_windmill', x: MILL.x, y: MILL.y + 12, z: MILL.z, ref: 7, max: 50 }, { k: 'spot_chimney', x: COTTAGE.x, y: 6, z: COTTAGE.z, ref: 2.5, max: 16 }],
       groundAt: (x, z) => onWall(Math.floor(x), Math.floor(z)) ? 'stone' : null,
       solids: [...pl.solids, top.solid], journey: 'rise', id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
-      exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6 }, { side: 'n', at: 81, w: 6 }], npcs: [...folk, ...NEW.npcs],
+      exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6, face: -113, pitch: .2 }, { side: 'n', at: 81, w: 6 }], npcs: [...folk, ...NEW.npcs],
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
       add: [pm, wm, F.mesh, ...pl.meshes, ...FR.add, ...NEW.add], grounds: [pm] });
     built.hoist = MEADOWKIT.hoist(lift, LIFT.high + 4.4); built.hoist.set();
