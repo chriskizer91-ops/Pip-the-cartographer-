@@ -217,7 +217,7 @@ const LEVEL = (() => {
     if (running()) gate.userData.setGate?.(1); water(running());
     F.hit(SLUICE.x + .26, gate.position.y, SLUICE.z - .8, 1.9, ({ say }) => {
       if (running()) { say('The sluice is open. Water runs down to the mill.'); return; }
-      gate.userData.play?.('open'); J.set('cove.millRunning'); water(true); millOn(true); say('The wheel turns! Water runs down the mill race.'); });
+      gate.userData.play?.('open'); J.set('cove.millRunning'); water(true); millOn(true); say('The wheel turns! Water runs down the mill race.'); }, 'Turn', 'turn');
     // the three conch posts: low, middle, high opens the giant clam
     const posts = CONCHS.map(([x, z]) => F.model('makeConchPost', x, z, { rot: 0 }));
     const NOTES = ['Hooo! A low note.', 'Hooo! A middle note.', 'Hooo! A high note.'];
@@ -226,11 +226,12 @@ const LEVEL = (() => {
     const hornItem = { k: 'conch_horn', m: horn, hidden: false, got: J.has('item.conch_horn') }; horn.visible = J.has('cove.clamOpen') && !hornItem.got;
     if (J.has('cove.clamOpen')) clam.userData.setOpen?.(1);
     let tune = [];
-    posts.forEach((p, i) => F.hit(p.position.x + 1.15, p.position.y, p.position.z, 1.8, ({ say }) => {
+    posts.forEach((p, i) => F.hit(p.position.x + 1.15, p.position.y, p.position.z, 1.8, ({ say, W: world }) => {
       p.userData.play?.('blow');
       if (J.has('cove.clamOpen')) { say(NOTES[i]); return; }
-      if (i === tune.length) { tune.push(i); say(NOTES[i]); } else { tune = i === 0 ? [0] : []; say(i === 0 ? NOTES[0] : 'The note fades away. That isn\'t the old tune.'); return; }
-      if (tune.length === 3) { J.set('cove.clamOpen'); clam.userData.play?.('open'); horn.visible = !hornItem.got; setTimeout(() => say('The giant clam opens!'), 1600); } }));
+      if (i === tune.length) { tune.push(i); say(NOTES[i]); } else { tune = i === 0 ? [0] : []; world.conchAt = tune.length; say(i === 0 ? NOTES[0] : 'The note fades away. That isn\'t the old tune.'); return; }
+      world.conchAt = tune.length;                            // (which post is next, for the goal pointer)
+      if (tune.length === 3) { J.set('cove.clamOpen'); clam.userData.play?.('open'); horn.visible = !hornItem.got; setTimeout(() => say('The giant clam opens!'), 1600); } }, 'Blow', 'horn'));
     // the stone arch footbridge (Bramble rests on it), the bucket lift, the jetty, the stepping blocks, the block stacks
     F.prop('makeArchBridge', ARCHB.x, ARCHB.z, { y: ARCHB.base, rot: 90, s: ARCHB.s });
     const cage = F.model('makeBucketLift', LIFTM.x, LIFTM.z, { y: LIFT.low, rot: 90, s: LIFTM.s });
