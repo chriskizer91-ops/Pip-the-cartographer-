@@ -131,7 +131,9 @@ const PLAY = (() => {
       W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
       W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.skyT = 9; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
-      cam.yaw = W.pip.rotation.y + Math.PI; if (W.start.pitch) cam.pitch = W.start.pitch; W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
+      // (a level may open on a lower, wider view; it eases back as he walks)
+      { const q = W.start.pitch ?? room.start.pitch; cam.yaw = W.pip.rotation.y + Math.PI; cam.pitch = q ?? CAM0.pitch; W.openView = q !== undefined; }
+      W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
       if (!(W.wetAt ? W.wetAt(W.pip.position.x, W.pip.position.z) : W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z)))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
       W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.44, 20), new THREE.MeshBasicMaterial({ color: 0x1a2a34, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
@@ -148,7 +150,7 @@ const PLAY = (() => {
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
       W.done = done; if (typeof GLIDE !== 'undefined') GLIDE.fill(W);             // the places only the sky dash reaches (shared/glide.js)
       FX.start(W, scene); COMBAT.start(W, { S: () => S, begin, want: readWant, say, give, hud, popBack, pushOut, crackHit, scene, camera });
-      hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W, cam); return W;
+      hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W, cam); if (typeof LIFE !== 'undefined') LIFE.enter(W); return W;
     }
     /* The picture fills the window; LOOK decides how sharp. Upright phones get a taller lens and stand a little farther
        back, so Pip stays a good size and you still see to both sides. */
@@ -167,7 +169,7 @@ const PLAY = (() => {
     const zoomK = () => Math.max(1, cam.dist / CAM0.dist);
     // the haze keeps its distance at every zoom, so zooming out shows more of the level, not more haze
     function fogFit() { if (!scene.fog) return; const z = zoomK(), m = LOOK.mood; scene.fog.near = m.near + cam.dist * camK * .6 * z; scene.fog.far = m.far * Math.max(1, z * .7); camera.near = .25; camera.far = Math.max(620, scene.fog.far * 1.5); camera.updateProjectionMatrix(); }
-    function orbit(dYaw, dPitch) { handT = 1.6; cam.yaw += dYaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dPitch, PITCH[0], PITCH[1]); }
+    function orbit(dYaw, dPitch) { handT = 1.6; if (W) W.openView = false; cam.yaw += dYaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dPitch, PITCH[0], PITCH[1]); }
     function zoom(f) { cam.dist = THREE.MathUtils.clamp(cam.dist * f, DIST[0], DIST[1]); fogFit(); }
     function resetCam() { Object.assign(cam, CAM0); if (W) { cam.yaw = W.pip.rotation.y + Math.PI; VIEW.snap(W); } fogFit(); }
     // Follow: the camera swings round behind Pip as he runs, unless a finger has just turned it. Free: only you turn it.
@@ -599,7 +601,7 @@ const PLAY = (() => {
         W.camPos.x += (pip.position.x - W.camPos.x) * ck; W.camPos.z += (pip.position.z - W.camPos.z) * ck; W.camPos.y += (W.py - W.camPos.y) * cy; }
       for (const [kk, s] of [['q', 1], ['c', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
       // swinging round behind him: only as far as he goes sideways across the picture, so walking toward you never spins the view
-      handT = Math.max(0, handT - dt);
+      handT = Math.max(0, handT - dt); if (W.openView && spd > 1.2) { cam.pitch += (CAM0.pitch - cam.pitch) * Math.min(1, dt * .7); if (Math.abs(CAM0.pitch - cam.pitch) < .005) W.openView = false; }
       if (camMode === 'follow' && !handT && !drag && spd > 1.2 && !W.pop) { const side = (vel.x * Math.cos(cam.yaw) - vel.z * Math.sin(cam.yaw)) / RUN; W.swing = THREE.MathUtils.lerp(W.swing || 0, side, Math.min(1, dt * 4)); } else W.swing = THREE.MathUtils.lerp(W.swing || 0, 0, Math.min(1, dt * 6));
       cam.yaw -= W.swing * dt * (W.fighting ? .5 : 1.45);
       { const R = cam.dist * camK;
@@ -623,7 +625,7 @@ const PLAY = (() => {
         if (c.fog && scene.fog) { fogFit(); scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, c.fog * .5, c.k); scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, c.fog, c.k); camera.far = Math.max(camera.far, scene.fog.far * 1.6); camera.updateProjectionMatrix(); W.shotFog = true; } }
       else if (W.shotFog) { W.shotFog = false; fogFit(); }
       camera.lookAt(look);
-      LOOK.frame(dt, W.camPos, 30 + cam.dist * 1.1); if (typeof GRASS !== 'undefined') GRASS.frame(camera, W.camPos, pip.position);
+      LOOK.frame(dt, W.camPos, 30 + cam.dist * 1.1); if (typeof LIFE !== 'undefined') LIFE.frame(dt, W); if (typeof GRASS !== 'undefined') GRASS.frame(camera, W.camPos, pip.position);
       // trees in the sightline to Pip, or to the foe he's fighting, dither out; foes never fade
       segB.copy(pip.position).setY(W.py + 1.1); segA.copy(camera.position);
       const seeToo = W.shotCam && W.shotCam.who || (engaged && engaged.m.position), bugP = seeToo ? foeP.copy(seeToo).setY(seeToo.y + 1.1) : null;

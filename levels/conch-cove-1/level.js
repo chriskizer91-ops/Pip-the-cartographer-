@@ -61,7 +61,7 @@ const LEVEL = (() => {
     [[204.5, 262], [199.3, 262], 1, .6]     //   and on Hermit's Strand
   ];
   const PATHS = [[[16, 276], [24.5, 252]], [[36.5, 228], [70.5, 214], [70.5, 206]], [[70.5, 194], [40.5, 176], [40.5, 170]], [[40.5, 158], [100, 152]],
-    [[124, 152], [180, 152], [192.5, 149.5]], [[60.5, 240], [60.5, 250]]];
+    [[124, 152], [180, 152], [192.5, 149.5]], [[60.5, 240], [60.5, 250]], [[0, 265], [14, 266], [30, 260], [40, 264.5]], [[30, 260], [24.5, 252]]];
   // the way Pip walks from the bluff to the top of the arch (also the walk-time test)
   const ROUTE = [[16, 276], [24.5, 252], [24.5, 240], [36.5, 240], [36.5, 228], [70.5, 214], [70.5, 206], [70.5, 194], [40.5, 176], [40.5, 170], [40.5, 158],
     [100, 152], [124, 152], [180, 152], [192.5, 149.5], 'lift', [198, 149.5], [205, 149.5], [205, 5.5], [108, 5.5], [108, 9]];
@@ -81,7 +81,7 @@ const LEVEL = (() => {
                    [59, 121, 62, 124, 20, 60.5, 124.6, 60.5, 122],    // the bridge terrace's north wall
                    [49, 247, 52, 250, 3, 52.6, 248.5, 50.3, 248.5]]; // the west beach, under the bluff
   const STEPS = [[172, 240], [176, 246], [179, 252]];                   // stepping blocks; the strand is 19 m beyond the last (a running double jump plus a dash is 15.5): the ferry's secret
-  const START = { x: 16, z: 276, face: 0 };
+  const START = { x: 37, z: 263, face: 72, pitch: .2 };                   // at the brink of Lookout Bluff: the lagoon, the river's falls and the old gateway below
 
   /* ---------------- shape the grid ---------------- */
   const band = (cx, cz) => { let b = 0; for (let k = 0; k < BANDS.length; k++) if (cz > BANDS[k] + wob(cx, k)) b = k + 1; return b; };
@@ -90,7 +90,7 @@ const LEVEL = (() => {
     FLOOR[i] = 1;
     const b = band(cx, cz), east = cx > lineX(cz, RIVER);
     let h = b === 6 ? 3 : REACH[b] + 4, k = b === 6 ? KIND.beach : KIND.grass;
-    if (east && b === 3) k = KIND.yard;                                            // the mill shelf
+    if (east && b === 3) k = cx < 157 + wob(cz, 4) ? KIND.yard : KIND.grass;                                            // the mill shelf
     if (east && (b === 1 || b === 2) && cx > 168) { h += 6; k = KIND.ledge; }     // the jungle shelf
     if (east && b === 5 && cz > 222) { h = 4; k = KIND.beach; }                    // the east beach
     if (!east && inPoly(cx, cz, HIGHLANDS)) { h = 36; k = KIND.ledge; }            // the north-west highlands
@@ -177,13 +177,14 @@ const LEVEL = (() => {
   LAND.traps(L, { start: START });
 
   const TYPE = { name: 'Conch Cove Extended', fog: 0xbfcbe4, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
-  /* ---------------- the pieces made of plain blocks: the high plank bridge, the loft gangway, the shell-mark rock ---------------- */
+  /* ---------------- built from rock and timber (levels/meadow-kit.js): the high plank bridge, the loft's steps, the shell-mark rock ---------------- */
   function pieces() {
-    const S = COVEKIT.sink(), K = COVEKIT, gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
-    K.planks(S, { ...PLANKS, foot: REACH[1] - 1.6 });   // the high plank bridge
-    for (let z = GANGWAY.z0; z < GANGWAY.z1; z++) { const top = GANGWAY.from + (z + .5 - GANGWAY.at) * GANGWAY.rise; K.planks(S, { x0: GANGWAY.x0, x1: GANGWAY.x1, z0: z, z1: z + 1, top, foot: top - 1.2 }); }   // the loft gangway, a step a metre
-    K.stone(S, 86, gAt(86, 31), 30, 88, gAt(86, 31) + 1.6, 31.5);   // the shell-mark rock by the pool
-    return K.piecesMesh(S);
+    const P = [], C = [], K = MEADOWKIT, gAt = (x, z) => { const i = I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1)); return G[i] - (WET[i] ? 1.6 : 0); };
+    K.woodBridge(P, C, PLANKS, () => PLANKS.top + .09, { rails: 'rope', gAt, every: 3.2, trestle: 8 });   // the high plank bridge
+    const stepAt = (x, z) => GANGWAY.from + (Math.floor(z) + .5 - GANGWAY.at) * GANGWAY.rise;
+    K.woodBridge(P, C, GANGWAY, stepAt, { rails: 'rope', board: .5, every: 2.3, over: .05, lineAt: l => GANGWAY.from + (GANGWAY.z0 + l - GANGWAY.at) * GANGWAY.rise });   // the loft gangway, a step a metre
+    K.shellRock(P, C, 87, gAt(86, 31), 30.8, 1.15, .25);   // the shell-mark rock by the pool
+    return K.mesh(P, C);
   }
 
   /* ---------------- filling it (claude/pip-populate-brief.md, Level 1; shared/finds.js) ---------------- */
@@ -207,7 +208,7 @@ const LEVEL = (() => {
     // plants keep clear of everything placed, so it can be seen
     const CLEAR = [...PINS.map(([x, z]) => [x, z, 4]), [SLUICE.x + 6, SLUICE.z, 9], ...CONCHS.map(([x, z]) => [x + 1, z, 3]), [CLAM.x, CLAM.z, 4], [DIG[0], DIG[1], 3],
       ...ALCOVES.map(a => [a[5], a[6], 4]), [212, 145.5, 3], [200.5, 224.5, 3], [211, 284.5, 3], [151, 131, 4], [130.8, 137.5, 3], [130.5, 131, 2.5], [4.5, 259.5, 2.5],
-      ...STACKS.map(([x, z]) => [x, z, 2]), ...CAST.clear(L), [JETTY.x - 4, JETTY.z, 3], [MILLM.x, MILLM.z + 9, 5]];
+      ...STACKS.map(([x, z]) => [x, z, 2]), ...CAST.clear(L), [39, 262, 6], [6, 265, 5], [JETTY.x - 4, JETTY.z, 3], [MILLM.x, MILLM.z + 9, 5]];
     const pm = pieces(), pl = COVEKIT.plants(L, ROUTE, CLEAR); built.plants = pl;
     const F = FINDS.start(L), running = () => J.has('cove.millRunning');
     built.coins = F.coins(COINS);
@@ -244,6 +245,8 @@ const LEVEL = (() => {
     F.prop('makeArchBridge', ARCHB.x, ARCHB.z, { y: ARCHB.base, rot: 90, s: ARCHB.s });
     const cage = F.model('makeBucketLift', LIFTM.x, LIFTM.z, { y: LIFT.low, rot: 90, s: LIFTM.s, always: true });
     cage.userData.setTop?.((LIFT.high - LIFT.low + 4.5) / LIFTM.s); built.cage = cage;
+    F.prop('makeCoconutPalm', 42.4, 266.2, { rot: 200, s: 1.15 }); F.prop('makeHibiscusBush', 36.4, 257.2, { rot: 40 }); F.prop('makeHibiscusFlower', 38, 256.4, { rot: 10, s: 1.2 }); F.prop('makeHibiscusBush', 43, 260.6, { rot: 130, s: .9 }); F.prop('makeFernClump', 41.4, 267.6, { s: 1.1 });   // framing the first view from the bluff
+    F.prop('makeCoconutPile', 163, 148.6, { rot: 20 }); F.prop('makeWheelbarrow', 161.4, 156, { rot: -60 }); F.prop('makeBlockStack', 171, 156.8, { rot: 15 }); F.prop('makeHibiscusBush', 173.2, 158, {}); F.prop('makeHibiscusBush', 166, 147.4, { s: .9 });   // along the road to the lift
     F.prop('makeJetty', JETTY.x, JETTY.z, { y: JETTY.floor - 1.716, rot: 90 });
     for (const [sx, sz] of STEPS) F.prop('makeStepBlock', sx, sz, { y: 1.5 - .44 * 2.2, s: 2.2 });
     for (const [x, z, rot] of STACKS) F.prop('makeBlockStack', x, z, { rot });
@@ -261,9 +264,9 @@ const LEVEL = (() => {
     built.F = F;
     J.on('cove.millRunning', () => millOn(true));
     const NEW = CAST.finish(L, F), R = F.room(), stackSolids = STACKS.map(([x, z]) => [x, z, 1.05]);
-    const rm = LAND.room(L, { chunk: 60, solids: [...pl.solids, ...stackSolids], foes: FOLKS.foes, npcs: [...FOLKS.npcs, ...NEW.npcs], journey: 'cove', id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
+    const rm = LAND.room(L, { chunk: 60, solids: [...pl.solids, ...stackSolids, [42.4, 266.2, .4], [171, 156.8, 1.05], [161.4, 156, .8]], foes: FOLKS.foes, npcs: [...FOLKS.npcs, ...NEW.npcs], journey: 'cove', id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
       items: [...R.items, hornItem], chests: R.chests, cracks: R.cracks, signs: R.signs, hits: R.hits, zones: R.zones, cull: R.cull,
-      forest: { kinds: [['makeCoconutPalm', 1.5], ['makeYoungPalm', 1.6], ['makeLeaningPalm', 1.5]] },
+      forest: { keep: [[-13, 265, 19]], kinds: [['makeCoconutPalm', 1.5], ['makeYoungPalm', 1.6], ['makeLeaningPalm', 1.5]] },
       add: [pm, ...COVEKIT.rockArch(L, ARCH, { foot: REACH[0] - 1.6, vines: 44 }), ...pl.meshes, ...R.add, ...NEW.add, horn, COVEKIT.falls(FALLS, ARCH, REACH[0])], grounds: [pm],
       // sound (shared/sound.js): the sea all round; the Great Arch's waterfall; the wheel splashing and the chimney once the mill runs
       bed: 'amb_seaside',

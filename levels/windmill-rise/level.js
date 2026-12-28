@@ -13,6 +13,8 @@
      far side to the north meadow and the drawbridge (an upper loop)
    - the orchard rock (16 m): boulder steps up its south side, a high plank bridge across to the second terrace
    - the orchard, the well, the duck pond, the palms by the east road
+   - the lookout, seven stepping blocks up to a prize, in the corner outside the garden gate; and two cracked boulders,
+     one stopping the gap in the old sheep pen, one hiding a nook in the east wall past the well
    Roads out: west (to Mirrormere, over the west plank bridge), east (to Conch Cove), north over the gorge
    (the drawbridge, raised: needs the Conch Horn). The gorge is 18 to 22 m wide, wider than Pip's best jump
    (15.5 m), so the far bank is cut off on purpose until the bridge comes down. */
@@ -64,14 +66,19 @@ const LEVEL = (() => {
     [[96, 38.5], [126, 38.5], MEADOW(96, 38.5), 20]              // the long ramp up the ridge's north end
   ];
   const PATHS = [[[36, 197], [40, 196.5], [60, 186], [71, 178]], [[71, 162], [90.5, 156]], [[0, 103], [23, 103]], [[37, 103], [44, 103]],
-    [[90.5, 156], [122, 148], [168, 145.5]], [[84, 28], [84, 34], [96, 38.5]], [[40, 196.5], [30, 170], [20, 140], [15, 112], [14, 103]],
+    [[21.5, 209], [26, 202.5], [36, 197]], [[22, 195.5], [25.5, 203]], [[90.5, 156], [122, 148], [168, 145.5]], [[84, 28], [84, 34], [96, 38.5]], [[40, 196.5], [30, 170], [20, 140], [15, 112], [14, 103]],
     ring(S1, 95, 175, 6), ring(S2, 185, 265, 6), ring(S3, 275, 355, 6)];
   // the way Pip walks from his garden to the windmill balcony (also the walk-time test)
   const ROUTE = [[31, 203], [36, 197], [40, 196.5], [60, 186], [71, 178], [71, 161], [90.5, 156], [90.5, 134],
     ...ring(S1, 100, 170), [49, 101], [49, 96.5], [63, 96.5], ...ring(S2, 190, 260), [90.5, 67.5], [90.5, 79],
     ...ring(S3, 280, 350), [111.5, 96.5], [100.5, 96.5], [100, 104], [96, 106.5], [90, 105], 'lift', [90, 102.5]];
   const PINS = [[8.5, 180.5], [150, 108], [99, 90]];                         // garden wall, orchard rock, windmill yard
-  const START = { x: 31, z: 203, face: 30 };
+  /* the lookout: six stepping blocks winding up round a tall one, a jump apart each (one jump clears them, two make it easy),
+     in the corner of the meadow outside the garden gate. Its light is one of the first things Pip sees. [x0, z0, wide, height] */
+  const LOOKOUT = [[52, 205, 3, 4.7], [52, 199, 3, 6.9], [58, 197, 3, 9.1], [64, 199, 3, 11.3], [65, 205, 3, 13.5], [60, 210, 3, 15.7], [58, 204, 4, 17.5]];
+  const PRIZE = { k: 'heart_container', flag: 'heart.rise', x: 60, z: 206, rot: 180 };   // on the tallest one
+  const NOOK = [162, 184, 165, 187, 161.2, 185.5];                         // a nook in the east wall past the well: x0, z0, x1, z1, then its cracked boulder
+  const START = { x: 23, z: 205, face: 29, pitch: .17 };                     // in the garden, the cottage beside him and the windmill over the wall
 
   /* ---------------- shape the grid ---------------- */
   const inR = (cx, cz, r) => cx > r.x0 && cx < r.x1 && cz > r.z0 && cz < r.z1;
@@ -91,6 +98,7 @@ const LEVEL = (() => {
     if (inR(cx, cz, SADDLE)) { h = SADDLE.h; k = KIND.ledge; }
     if (inR(cx, cz, ROCK)) { h = ROCK.h; k = KIND.rock; }
     for (const [bx, bz, bh] of BOULDERS) if (cx > bx && cx < bx + 3 && cz > bz && cz < bz + 3) { h = bh; k = KIND.rock; }
+    for (const [bx, bz, w, bh] of LOOKOUT) if (cx > bx && cx < bx + w && cz > bz && cz < bz + w) { h = bh; k = KIND.ledge; }
     if (cz < GORGE.z0) { h = BANK.h; k = KIND.grass; }
     else if (cz < GORGE.z1 + wob(cx, 3)) {
       if (cx > PIERS.x0 && cx < PIERS.x1 && cz > PIERS.s) { h = MEADOW(84, 30); k = KIND.rock; }
@@ -112,11 +120,15 @@ const LEVEL = (() => {
     if (((cx - POND.x) / POND.rx) ** 2 + ((cz - POND.z) / POND.rz) ** 2 < 1) lvl = POND.y;
     if (lvl >= 0) { G[i] = lvl; WET[i] = 1; KD[i] = KIND.grass; }
   });
+  { const [x0, z0, x1, z1] = NOOK; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = I(x, z); G[i] = MEADOW(161, 185.5); KD[i] = KIND.rock; WET[i] = 0; } }
   LAND.paths(L, PATHS);
   LAND.ramps(L, RAMPS);
 
   /* ---------------- where Pip can stand ---------------- */
   LAND.walk(L);
+  // the garden wall: the plan's raised squares are what Pip can hop up on and walk along; the ground under them stays the garden's, and the stones are drawn in pieces()
+  const onWall = (x, z) => x >= YARD.x0 && x < YARD.x1 && z >= YARD.z0 && z < YARD.z1 && (x === YARD.x0 || x === YARD.x1 - 1 || z === YARD.z0 || z === YARD.z1 - 1) && !(x === YARD.x1 - 1 && z + .5 > YARD.gate[0] && z + .5 < YARD.gate[1]);
+  each((x, z, cx, cz, i) => { if (!onWall(x, z)) return; G[i] = +(G[i] - 1.2).toFixed(2); KD[i] = KIND.grass; L.DECK[i] = 1; });
   const deckTop = (cx, cz) => MEADOW(cx, cz) + .2;
   LAND.deck(L, SBRIDGE.x0, SBRIDGE.z0, SBRIDGE.x1, SBRIDGE.z1, deckTop);
   LAND.deck(L, WBRIDGE.x0, WBRIDGE.z0, WBRIDGE.x1, WBRIDGE.z1, deckTop);
@@ -144,13 +156,23 @@ const LEVEL = (() => {
   GLIDE.stones(L, 'windmill-rise');                                    // the sky stones (shared/glide.js)
   LAND.traps(L, { start: START });
 
-  /* ---------------- the grey boxes ---------------- */
+  /* ---------------- built from timber and stone (levels/meadow-kit.js) ---------------- */
   function pieces() {
-    const P = [], C = [], K = MEADOWKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
-    K.plankBridge(P, C, SBRIDGE, deckTop); K.plankBridge(P, C, WBRIDGE, deckTop);
-    K.highBridge(P, C, HIGH, gAt);
-    // the drawbridge: two leaves standing up on their piers, 8 m each, meeting over the middle of the gorge when lowered
-    for (let x = PEN.x0; x < PEN.x1; x++) for (let z = PEN.z0; z < PEN.z1; z++) { const cx = x + .5, cz = z + .5; if (penWall(cx, cz)) K.wall(P, C, x, gAt(cx, cz), z, x + 1, z + 1, 1.3, penGap(cx, cz)); }
+    const P = [], C = [], K = MEADOWKIT, BEAM = LIFT.high + 4.4, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
+    K.woodBridge(P, C, SBRIDGE, deckTop); K.woodBridge(P, C, WBRIDGE, deckTop);
+    K.woodBridge(P, C, HIGH, () => HIGH.top + .09, { rails: 'rope', gAt, every: 3.3, trestle: 7 });
+    // Pip's garden wall, mossy and low, with a rose arch over the gate
+    const x0 = YARD.x0 + .5, x1 = YARD.x1 - .5, z0 = YARD.z0 + .5, z1 = YARD.z1 - .5, top = (x, z) => walkAt(clamp(x, YARD.x0, YARD.x1 - .01), clamp(z, YARD.z0, YARD.z1 - .01)), W1 = { flowers: .16 };
+    K.stoneWall(P, C, [YARD.x0, z0], [YARD.x1, z0], top, gAt, W1); K.stoneWall(P, C, [YARD.x0, z1], [YARD.x1, z1], top, gAt, W1); K.stoneWall(P, C, [x0, z0 + .5], [x0, z1 - .5], top, gAt, W1);
+    K.stoneWall(P, C, [x1, z0 + .5], [x1, YARD.gate[0]], top, gAt, W1); K.stoneWall(P, C, [x1, YARD.gate[1]], [x1, z1 - .5], top, gAt, W1);
+    K.gateway(P, C, x1, (YARD.gate[0] + YARD.gate[1]) / 2, YARD.gate[1] - YARD.gate[0] - 1.1, gAt(x1, 196.5));
+    // the old sheep pen: a drystone wall gone mossy, its gap stopped by a cracked boulder
+    const penTop = (x, z) => gAt(x, z) + 1.3, PW = { moss: .6 }, gx = PEN.x0 + 3;
+    K.stoneWall(P, C, [PEN.x0, PEN.z0 + .5], [PEN.x1, PEN.z0 + .5], penTop, gAt, PW); K.stoneWall(P, C, [PEN.x0 + .5, PEN.z0 + 1], [PEN.x0 + .5, PEN.z1 - 1], penTop, gAt, PW); K.stoneWall(P, C, [PEN.x1 - .5, PEN.z0 + 1], [PEN.x1 - .5, PEN.z1 - 1], penTop, gAt, PW);
+    K.stoneWall(P, C, [PEN.x0, PEN.z1 - .5], [gx, PEN.z1 - .5], penTop, gAt, PW); K.stoneWall(P, C, [gx + 2, PEN.z1 - .5], [PEN.x1, PEN.z1 - .5], penTop, gAt, PW);
+    // the hoist's beam, out from under the balcony's edge
+    { const bx = (LIFT.x0 + LIFT.x1) / 2, bz = (LIFT.z0 + LIFT.z1) / 2, y = BEAM; for (const s of [-1, 1]) { K.timber(P, C, [bx + s * 1.5, MILL.y - .3, bz + .3], [bx + s * 1.5, y, bz + .3], .34, .34, { k: 1 }); K.timber(P, C, [bx + s * 1.5, y - 1.3, bz + .3], [bx + s * .5, y - .1, bz + .3], .2, .22, {}); K.rock(P, C, bx + s * 1.5, MILL.y - .2, bz + .3, .5, .6, .5, { seed: 60 + s }); }
+      K.timber(P, C, [bx - 2, y + .1, bz + .3], [bx + 2, y + .1, bz + .3], .4, .4, { k: 1.1 }); K.timber(P, C, [bx, y - .5, bz - .12], [bx, y - .5, bz + .42], .5, .5, { round: true, k: .9 }); K.knot(P, C, [bx, y, bz + .3], .4, .3); }
     return K.mesh(P, C);
   }
   /* ---------------- plants (detail): grown by rules over the land, merged per area, swaying ----------------
@@ -177,6 +199,8 @@ const LEVEL = (() => {
   const inYard = sp => sp.x > YARD.x0 - 1 && sp.x < YARD.x1 + 1 && sp.z > YARD.z0 - 1 && sp.z < YARD.z1 + 1;
   const tweak = sp => {
     if ((sp.shape === 'willow' || sp.shape === 'cattails') && sp.z < 34) return null;                // not on the gorge's lip
+    if (sp.x > 42 && sp.x < 73 && sp.z > 193 && (sp.solid || (sp.x > 57.5 && sp.x < 62.5 && sp.z > 203.5 && sp.z < 208.5))) return null;   // the lookout stays bare
+    if (Math.hypot(sp.x - NOOK[4], sp.z - NOOK[5]) < 4) return null;
     if (inYard(sp) && sp.solid) return null;                                                         // keep the garden open
     const orchard = sp.x > 122 && sp.z > 84 && sp.z < 142;
     if (sp.shape === 'apple' && !orchard) return null;                                               // apples only in the orchard
@@ -186,6 +210,9 @@ const LEVEL = (() => {
   const LILIES = []; for (let k = 0; k < 60 && LILIES.length < 16; k++) { const a = k * 2.4, r = .25 + (k * .618 % 1) * .7, x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r;
     if (LAND.isWater(L, Math.floor(x), Math.floor(z))) LILIES.push({ shape: 'lilypad', x, y: POND.y + .02, z, rot: a, s: 1.4 + (k * .37 % 1) * 1.2 }); }   // the duck pond's lily pads
   const PALMS = [[156, 139, 'model:makeCoconutPalm'], [161, 153, 'model:makeYoungPalm']].map(([x, z, shape]) => ({ shape, x, y: G[I(x, z)], z, rot: x, s: 1, solid: .45 }));   // the first two palms (the real Palms group), by the east road
+  // the garden's own plants: an apple tree, and flowers under the wall and by the door; and a few round the well and out toward the nook
+  const GARDEN = [['apple', 32.6, 209.6, 1.05, .35], ['bush', 12, 184, 1], ['bush', 28.6, 188.6, .9], ['bush', 34.6, 191.6, .9], ['bush', 34.4, 201.6, 1.05], ['bush', 10.8, 209, 1.1], ['bush', 120.8, 175, 1], ['bush', 127.8, 170.4, .85], ['bush', 141, 188.4, 1.1], ...[[121.4, 170.4], [122.6, 169.6], [126, 174.4], [127.2, 173.4], [120.4, 172.6], [139.6, 187], [142.4, 187.2], [140.2, 190], [143, 189.6]].map(([x, z], k) => ['flowers', x, z, 1.3 + (k % 3) * .25]), ...[[27, 186], [27.8, 190.5], [16, 195.6], [15.2, 196.4], [26, 195.6], [35, 193], [35.2, 200.2], [33.4, 202.4], [30, 209.6], [27.5, 210], [12, 207.4], [10, 196], [10.2, 192], [33, 183], [36, 188]].map(([x, z], k) => ['flowers', x, z, 1.2 + (k % 3) * .2])]
+    .map(([shape, x, z, s, solid]) => ({ shape, x, y: G[I(Math.floor(x), Math.floor(z))], z, rot: x * 1.7 + z, s, solid }));
   /* ---------------- who and what is here (populate) ----------------
      Coins lead up the spiral and reward every high place; chests on the balcony, the spring shelf and the ridge's
      far end, and one hidden behind the garden wall. Where the scarecrows point, the X shows once all three brass pins
@@ -213,6 +240,7 @@ const LEVEL = (() => {
     ...around(SPRING.x, SPRING.z + 1, 11, 6), ...line([132, 48], [156, 48], 5), ...line([104, 76.5], [124, 76.5], 3),   // spring shelf, ridge, saddle
     ...line([76, 40], [92, 40], 3), [25, 103], [35, 103], [121, 168], [127, 168]           // north meadow, west bridge, the well
   ];  COINS.push(...pathCoins(PATHS, 3.2, 4, COINS, 34));
+  COINS.push(...around(58.5, 74, 2, 8), ...LOOKOUT.slice(0, 6).map(([x, z, w, h]) => [x + w / 2, z + w / 2, h]));   // in the pen, up the lookout
   COINS.push(...around(84, 4, 3, 6));                                                      // over the drawbridge: a ring for crossing
 
   const SIGNS = [
@@ -246,7 +274,7 @@ const LEVEL = (() => {
   const POP = {
     coins: COINS,
     chests: [{ x: 82.6, z: 96, y: MILL.y + MILL.deck, rot: 90 }, { x: 14, z: 38 }, { x: 155, z: 44, rot: 180 }, { x: HIDDEN.x, z: HIDDEN.z, rot: 90, hidden: true },
-      { x: 141.5, z: 71.5, rot: -45 }],
+      { x: 141.5, z: 71.5, rot: -45 }, { x: 163.8, z: 185.5, rot: -90 }],
     foes: [
       { k: 'thornbug', x: 128, z: 96, patrol: [125, 91, 6, 10] },           // the turnip patch
       { k: 'thornbug', x: 90, z: 123, patrol: [86, 121, 8, 4] },            // asleep in the long grass
@@ -269,6 +297,7 @@ const LEVEL = (() => {
       { k: 'makeHaystack', x: 101, z: 89, rot: 20, solid: 1.4, still: true }, { k: 'makeHaystack', x: 79, z: 104, rot: 70, solid: 1.4, still: true },
       { k: 'makeHaystack', x: 60, z: 41, rot: 10, solid: 1.4, still: true }, { k: 'makeHaystack', x: 64.5, z: 45, rot: 50, s: .85, solid: 1.2, still: true },
       { k: 'makeWheelbarrow', x: 30, z: 184, rot: 35, still: true },
+      { k: 'makeHaystack', x: 143.6, z: 185.6, rot: 40, s: .9, solid: 1.25, still: true }, { k: 'makeWheelbarrow', x: 129.4, z: 174.6, rot: -30, still: true },
     ],
   };
   let pop = null;
@@ -292,8 +321,8 @@ const LEVEL = (() => {
   }
   const TYPE = { name: 'Windmill Rise', fog: 0xbfe2ee, sky: 0x9fd8f5, tint: 0xffffff, base: 'g' };
   function build(room) {
-    const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak: CAST.tweak(L, tweak), extra: [...PALMS, ...LILIES] }); built.plants = pl;
-    const F = built.forest = MEADOWKIT.forest(L, { keep: [[34, 236, 40]] });     // a clearing where the postcard view stands
+    const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak: CAST.tweak(L, tweak), extra: [...PALMS, ...LILIES, ...GARDEN] }); built.plants = pl;
+    const F = built.forest = MEADOWKIT.forest(L, { keep: [[34, 236, 40], [180, 145, 17], [-12, 103, 17]] });     // a clearing where the postcard view stands
     const wm = built.windmill = MODELS.makeWindmill(); wm.position.set(MILL.x, MILL.y, MILL.z);   // the real windmill (22 m, its own balcony and rideable boards)
     // the shared finds (shared/finds.js): the three brass pins, the X, the teacher's clue, the drawbridge and its horn
     const FD = FINDS.start(L);
@@ -312,14 +341,18 @@ const LEVEL = (() => {
       J.set('rise.bridgeDown'); for (const d of decks) d.userData.play('lower'); setTimeout(lay, 2500);
       say('The drawbridge comes down! The road to Bramblewick is open.'); }, 'Blow', 'horn');
     built.finds = FD; built.decks = decks;
+    FD.boulder(PEN.x0 + 4, PEN.z1 - .4, { s: 1.7, rot: 20 }); FD.boulder(NOOK[4], NOOK[5], { s: 2.1, rot: 90 }); FD.model('makeSparkleRing', 158.8, NOOK[5]);       // cracked: three swings, or something hotter
+    const top = MEADOWKIT.prize(FD, L, PRIZE); built.prize = top;
     const folk = [VELLUM, BRAMBLE].map(n => FOLK.npc(L, n.make, n.x, n.z, n)).filter(Boolean);
     const NEW = CAST.finish(L, FD), FR = FD.room();
-    const R = LAND.room(L, { bed: 'amb_hilltop',   // sound: the hilltop wind; the windmill's sails creak; the cottage chimney crackles
+    const R = LAND.room(L, { chunk: 75, bed: 'amb_hilltop',   // sound: the hilltop wind; the windmill's sails creak; the cottage chimney crackles
       sounds: [{ k: 'spot_windmill', x: MILL.x, y: MILL.y + 12, z: MILL.z, ref: 7, max: 50 }, { k: 'spot_chimney', x: COTTAGE.x, y: 6, z: COTTAGE.z, ref: 2.5, max: 16 }],
-      solids: pl.solids, journey: 'rise', id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
-      exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6 }, { side: 'n', at: 81, w: 6 }], npcs: [...folk, ...NEW.npcs],
+      groundAt: (x, z) => onWall(Math.floor(x), Math.floor(z)) ? 'stone' : null,
+      solids: [...pl.solids, top.solid], journey: 'rise', id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
+      exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6, face: -113, pitch: .2 }, { side: 'n', at: 81, w: 6 }], npcs: [...folk, ...NEW.npcs],
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
       add: [pm, wm, F.mesh, ...pl.meshes, ...FR.add, ...NEW.add], grounds: [pm] });
+    built.hoist = MEADOWKIT.hoist(lift, LIFT.high + 4.4); built.hoist.set();
     pop = MEADOWKIT.populate(R, POP, (x, z) => LAND.surf(L, x, z));
     R.surfAt = (x, z) => { const b = boardAt(x, z); return b ? b.top : LAND.surf(L, x, z); };      // the boards are ground wherever they are
     return R;
@@ -328,7 +361,7 @@ const LEVEL = (() => {
   return {
     id: 'windmill-rise', name: 'Windmill Rise', subtitle: 'Level 2 · filled',
     room: () => ({ level: 'windmill-rise', format: 'pip-room', version: 1, id: 'windmill-rise', name: 'Windmill Rise', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { LAND.update(L, dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); FINDS.update(t, dt);
+    update: (dt, Wd) => { LAND.update(L, dt, Wd); if (Wd) { const q = Wd.pip.position; built.hoist?.set(Math.hypot(q.x - LIFT.x0, q.z - LIFT.z0) < 70); built.prize?.far(Math.hypot(q.x - PRIZE.x, q.z - PRIZE.z) > 80); } const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); FINDS.update(t, dt);
       if (built.windmill) built.windmill.userData.anim(built.windmill, t, false, dt); if (Wd) rideTick(Wd); if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
     ride,
     get built() { return built; },

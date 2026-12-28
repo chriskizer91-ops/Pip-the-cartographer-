@@ -58,5 +58,5 @@
     requestAnimationFrame(loop);
   }
   game.start(); requestAnimationFrame(loop);
-  window.COVE_TEST = window.LEVEL_TEST = { game, COVE: LEVEL, LEVEL, MODELS, ROOM, LAND, J, HUD, SHOP, GOALS, FINDS, SOUND: typeof SOUND !== 'undefined' ? SOUND : null, get stats() { return { tris, calls, fps }; } };
+  window.COVE_TEST = window.LEVEL_TEST = { game, COVE: LEVEL, LEVEL, MODELS, LIFE: typeof LIFE !== 'undefined' ? LIFE : null, ROOM, LAND, J, HUD, SHOP, GOALS, FINDS, SOUND: typeof SOUND !== 'undefined' ? SOUND : null, get stats() { return { tris, calls, fps }; } };
 }

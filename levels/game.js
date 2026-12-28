@@ -279,10 +279,11 @@
     if (!isTitle && J.saving() && (location.hash === '#back' || again) && backTo()) { /* he is back where he was */ }
     else if (arrive) { const W = game.world, e = (W.exits || []).find(x => x.side === arrive);
       if (e) { const [sw, sd] = W.size, m = e.at + e.w / 2, IN = 6, x = arrive === 'e' ? sw - IN : arrive === 'w' ? IN : m, z = arrive === 's' ? sd - IN : arrive === 'n' ? IN : m;
-        const face = { e: -Math.PI / 2, w: Math.PI / 2, n: 0, s: Math.PI }[arrive];
+        const face = e.face !== undefined ? e.face * Math.PI / 180 : { e: -Math.PI / 2, w: Math.PI / 2, n: 0, s: Math.PI }[arrive];   // (a level may turn him toward its best view)
         // the middle of the road, a few steps in; if something stands there, the nearest clear spot beside it
         const inX = arrive === 'e' ? -1 : arrive === 'w' ? 1 : 0, inZ = arrive === 's' ? -1 : arrive === 'n' ? 1 : 0; let ok = false;
-        for (const [a, b] of [[0, 0], [2, 0], [0, 1.5], [0, -1.5], [4, 0], [2, 2], [2, -2], [-2, 0], [6, 0], [6, 3], [6, -3]]) if ((ok = game.placeAt(x + inX * a + inZ * b, z + inZ * a + inX * b, face))) break; } }
+        for (const [a, b] of [[0, 0], [2, 0], [0, 1.5], [0, -1.5], [4, 0], [2, 2], [2, -2], [-2, 0], [6, 0], [6, 3], [6, -3]]) if ((ok = game.placeAt(x + inX * a + inZ * b, z + inZ * a + inX * b, face))) break;
+        if (ok) { game.cam.pitch = e.pitch ?? .3; game.world.openView = e.pitch !== undefined; } } }
     function nameCard() { card.innerHTML = `<b>${esc(ME.name)}</b>${ME.sub ? `<span>${esc(ME.sub)}</span>` : ''}`; card.classList.add('on'); setTimeout(() => card.classList.remove('on'), 2800); }
     // the best chest count for this level, kept for the Atlas
     setInterval(() => { const W = game.world; if (!W || !W.chests) return; const got = W.chests.filter(c => c.opened).length, tot = W.chests.length, old = SV.chests[CUR];
