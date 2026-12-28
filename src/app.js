@@ -202,7 +202,7 @@ function makeSword() {
    facet, the shadows that fall on it, and a soft warm rim on the edges that face away from the camera (as if the sun stood
    behind). uLit says how much light a model takes (0 = none, for glowing parts); SIT turns all of them up or down at once.
    bakeSit(material) adds it to any material made on the makePipBakeMat pattern (one with a uLit line). */
-const SIT = { uSit: { value: 1.9 }, uRim: { value: .55 }, uRimCol: { value: new THREE.Color(1, .74, .42) } };
+const SIT = { uSit: { value: 1.75 }, uRim: { value: 1.25 }, uRimCol: { value: new THREE.Color(1, .74, .42) } };
 function bakeSit(m) {
   const was = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
@@ -213,7 +213,7 @@ uniform float uSit, uRim; uniform vec3 uRimCol;
 vec3 sitIn(vec3 paint, vec3 lit, float k, vec3 n, vec3 v, vec3 sunV){
   vec3 c = mix(paint, lit, min(1., k * uSit)); float e = 1. - clamp(dot(n, v), 0., 1.);
   float away = smoothstep(-.1, .75, dot(n, normalize(sunV * .45 + vec3(0., .55, -.8))));
-  return c + (paint * .75 + .06) * uRimCol * (e * e * e * away * uRim * step(.01, k)); }`)
+  return c + (paint * .75 + .06) * uRimCol * (e * e * (.35 + .65 * e) * away * uRim * step(.01, k)); }`)
       .replace('mix(diffuseColor.rgb, outgoingLight, uLit)', `sitIn(diffuseColor.rgb, outgoingLight, uLit, normal, normalize(vViewPosition),
 #if NUM_DIR_LIGHTS > 0
 directionalLights[0].direction

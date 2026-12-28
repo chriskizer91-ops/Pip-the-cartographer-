@@ -176,20 +176,21 @@ const PIPMOTION = (() => {
     if (eX.dot(s.eX) < 0) eX.negate(); s.eX.copy(eX); s.eY.copy(eY); eZ.crossVectors(eX, eY);
     q1.setFromRotationMatrix(m4.makeBasis(eX, eY, eZ)); q.handL.multiplyQuaternions(q.armL, q.elbowL).invert().multiply(q1).multiply(BASEQ);
     // the legs: the boot's heel or toe touches down, so a tilted boot stays on top of the ground
-    for (const [S, i] of LEGS) { const fx = X[i] - X[27], fy = X[i + 1], fz = X[i + 2] - X[29], down = 1 - cl(fy / .22); let up = 0;
-      for (let n = 0; n < 3; n++) { reach(R['leg' + S], R.upG, R.loG, fx, fy - X[28] + up, fz, FORE, q['leg' + S], q['knee' + S]);
-        foot.set(0, -1, 0).applyQuaternion(q1.multiplyQuaternions(q['leg' + S], q['knee' + S])); const f = Math.atan2(-foot.z, -foot.y); up = down * (f > 0 ? .27 * Math.sin(f) : -.16 * Math.sin(f)); } }
+    for (const [S, i] of LEGS) { const fx = X[i] - X[27], fy = X[i + 1] - X[28], fz = X[i + 2] - X[29], down = 1 - st(.1, .3, X[i + 1]); let up = 0, on = 0;
+      for (let n = 0; n < 5; n++) { reach(R['leg' + S], R.upG, R.loG, fx, fy + up, fz + on, FORE, q['leg' + S], q['knee' + S]);
+        foot.set(0, -1, 0).applyQuaternion(q1.multiplyQuaternions(q['leg' + S], q['knee' + S])); const f = Math.atan2(-foot.z, -foot.y), g = Math.atan2(-fz - on, R.hipY - fy - up), a = f > 0 ? cl(f, 0, Math.max(0, g) * 1.5 + .1) : f, r = a > 0 ? .3 : -.17;   // rolling onto the toe or back on the heel, which stays where it is
+        up += (down * r * Math.sin(a) - up) * .7; on += (down * r * (1 - Math.cos(a)) - on) * .7; } }
   }
   const ARMS = [[-1, 'L', 9, 36], [1, 'R', 18, 37]], LEGS = [['L', 21], ['R', 24]];
 
   /* ---------- one Pip's own state ---------- */
   function init(u) {
     const J = u.J, s = { X: P_STAND.slice(), T: P_STAND.slice(), off: new Float32Array(N), bt: 1, bT: .001, key: 'go', n: 0, q: {}, pq: {}, sp: new Float32Array(24), sv: new Float32Array(24), eX: new V3(1, 0, 0), eY: new V3(0, .5, .8), bl0: new V3(0, .5, .8), bl1: new V3(0, .5, .8),
-      ph: 0, k: 0, r: 0, speed: 0, idle: 0, fid: null, fidT: 0, fidLast: -1, next: IDLE_WAIT, clk: Math.random() * 20, land: 0, landT: 9, air: false, vy: 0, ry: null, px: 0, pz: 0, om: 0, look: 0, lookT: 0, lx: 0, lz: 0, ly: 0, lw: 0, near: 0, edge: 0, edgeT: 0, ex: 0, ez: 0, skid: 9, sat: 0, props: {}, steps: 0, first: true, fit: 0, soft: 0 };
+      ph: 0, k: 0, r: 0, speed: 0, idle: 0, fid: null, fidT: 0, fidLast: -1, next: IDLE_WAIT, clk: Math.random() * 20, land: 0, landT: 9, air: false, vy: 0, ry: null, px: 0, pz: 0, om: 0, look: 0, lookT: 0, lx: 0, lz: 0, ly: 0, lw: 0, near: 0, edge: 0, edgeT: 0, ex: 0, ez: 0, skid: 9, sat: 0, props: {}, steps: 0, first: true, fit: 0, lift: 0, soft: 0 };
     for (const n of NAMES) { s.q[n] = new Q(); s.pq[n] = new Q(); }
     const P = n => J[n].userData.rest, up = n => P(n).clone(), rest = {};
     for (const S of ['L', 'R']) { rest['arm' + S] = up('arm' + S).add(P('body')); rest['up' + S] = up('elbow' + S); rest['lo' + S] = up('hand' + S); rest['leg' + S] = up('leg' + S); }
-    rest.upG = up('kneeL').setX(0); rest.loG = new V3(0, -(P('legL').y + P('kneeL').y), 0); s.rest = rest; u.steps = 0; return s;
+    rest.hipY = P('legL').y; rest.upG = up('kneeL').setX(0); rest.loG = new V3(0, -(P('legL').y + P('kneeL').y), 0); s.rest = rest; u.steps = 0; return s;
   }
   // springs: a value that chases its target and overshoots a little; that is the follow-through
   function spring(s, i, to, k, c, dt) { const n = dt > .02 ? 3 : 1, h = dt / n; for (let j = 0; j < n; j++) { s.sv[i] += ((to - s.sp[i]) * k - s.sv[i] * c) * h; s.sp[i] += s.sv[i] * h; } return s.sp[i]; }
@@ -209,21 +210,21 @@ const PIPMOTION = (() => {
   const STEP_MAX = .7;                                                      // the farthest a planted boot is carried under him, front to back
   function stride(v) { return .35 + .264 * v; }                             // metres for a left step and a right step: 1.3 m walking, 2.5 m running (he leaves the ground)
   function gait(s, X, v, k, r) {
-    const L = stride(v), D = Math.min(.64, STEP_MAX / L), S = D * L, ph = s.ph, c1 = Math.cos(TAU * ph), s1 = Math.sin(TAU * ph), mid = Math.cos(TAU * 2 * (ph - D / 2)), lift = mix(.13, .3, r);
+    const L = stride(v), D = Math.min(.64, STEP_MAX / L), S = D * L, ph = s.ph, c1 = Math.cos(TAU * ph), s1 = Math.sin(TAU * ph), mid = Math.cos(TAU * 2 * (ph - D / 2)), lift = mix(.13, .28, r);
     for (const [i, side, o] of [[21, -1, 0], [24, 1, .5]]) {
       const p = frac(ph + o); let y = 0, z;
       if (p < D) z = S * (.5 - p / D); else { const w = (p - D) / (1 - D), e = w * w * (3 - 2 * w); z = S * (-.5 + e) - r * .16 * Math.sin(PI * Math.min(1, w * 1.7)); y = lift * Math.sin(PI * Math.pow(w, .75)) * (1 - .25 * r * w); }
       const x = side * mix(.17, .1, r); X[i] = mix(X[i], x, k); X[i + 1] = mix(X[i + 1], y, k); X[i + 2] = mix(X[i + 2], z - .03 * r, k); }
     const add = (i, v2) => { X[i] += v2 * k; }, to = (i, v2) => { X[i] += (v2 - X[i]) * k; };
-    to(27, -mix(.035, .02, r) * Math.cos(TAU * (ph - D / 2))); to(28, r > .5 ? -.05 - .055 * mid * r : -.035 + .02 * mid * (1 - r)); to(29, .02 * r);
-    to(0, mix(.07, .26, r)); to(1, -mix(.16, .3, r) * c1); to(2, mix(.05, .04, r) * Math.cos(TAU * (ph - D / 2)));
-    to(3, -mix(.06, .24, r) + mix(.02, .045, r) * Math.cos(TAU * 2 * (ph - D / 2) - 1)); to(4, mix(.12, .24, r) * c1); to(5, -mix(.03, .03, r) * Math.cos(TAU * (ph - D / 2) - .6));
+    to(27, -mix(.035, .02, r) * Math.cos(TAU * (ph - D / 2))); to(28, mix(-.035 + .02 * mid, -.015 + .085 * Math.max(0, -mid - .15), r));                              // up between steps; on the step the whole of him squashes (below) to(29, .02 * r);
+    to(0, mix(.07, .3, r)); to(1, -mix(.16, .3, r) * c1); to(2, mix(.05, .04, r) * Math.cos(TAU * (ph - D / 2)));
+    to(3, -mix(.06, .27, r) + mix(.02, .045, r) * Math.cos(TAU * 2 * (ph - D / 2) - 1)); to(4, mix(.12, .24, r) * c1); to(5, -mix(.03, .03, r) * Math.cos(TAU * (ph - D / 2) - .6));
     to(6, mix(.05, -.25, r) + .06 * mid); to(7, mix(.16, .22, r) * s1);
     // free arm: swings long at a walk, pumps bent at a run
-    to(18, mix(.5, .46, r) - .05 * Math.abs(c1) * r); to(19, mix(.82, 1.02, r) + mix(.02, .14, r) * c1 * (r > .5 ? 1 : Math.sign(c1 || 1))); to(20, mix(.05, .06, r) + mix(.26, .36, r) * c1);
+    to(18, mix(.5, .52, r) - .03 * c1 * r); to(19, mix(.82 + .02 * Math.abs(c1), .97 + .09 * c1, r)); to(20, mix(.05, .1, r) + mix(.26, .29, r) * c1);
     // sword arm: low and easy at a walk; at a run the blade streams behind him, clear of his legs
     to(9, mix(-.52, -.62, r)); to(10, mix(.84, .98, r) - .05 * c1 * r); to(11, mix(.08, -.16, r) - mix(.16, .14, r) * c1);
-    to(12, mix(-.16, -.42, r)); to(13, mix(.28, .3, r) + .05 * s1); to(14, mix(.95, -.86, r)); to(34, -.3 * r); add(33, (r > .4 ? -.03 : -.012) * mid); to(37, .15 * r);
+    to(12, mix(-.16, -.42, r)); to(13, mix(.28, .3, r) + .05 * s1); to(14, mix(.95, -.86, r)); to(34, -.3 * r); add(33, -mix(.01, .05, r) * mid); to(37, .15 * r);
   }
 
   /* ---------- things he takes out: the map from his satchel, the spyglass ---------- */
@@ -366,7 +367,7 @@ const PIPMOTION = (() => {
     a1.set(0, BELLY, 0).applyQuaternion(rq); u.rig.position.set(-a1.x + Y[27], BELLY - a1.y + Y[28], -a1.z + Y[29]); if (!W && u.act === 'jump') u.rig.position.y += .9 * Math.sin(PI * cl((at - .08) / .6));
     { const p = J.head.position, q = J.head.userData.rest, k3 = cl(Y[38]); p.set(q.x, q.y - .3 * k3, q.z + .1 * k3); }                // curled up, his chin sinks into the scarf
     // the ball of a roll rests on the ground whichever way up he is
-    s.fit += ((A && A.ball ? 1 : 0) - s.fit) * Math.min(1, dt * 22); if (s.fit > .02) { let low = 9; const q = J.head.quaternion; u.rig.updateMatrix(); J.body.updateMatrix(); J.head.updateMatrix(); m4.multiplyMatrices(u.rig.matrix, J.body.matrix); for (const p of BALL_B) low = Math.min(low, a1.copy(p).applyMatrix4(m4).y); m4.multiply(J.head.matrix); for (const p of BALL_H) low = Math.min(low, a1.copy(p).applyMatrix4(m4).y); for (const [S2] of LEGS) { const L = J['leg' + S2], K = J['knee' + S2]; L.updateMatrix(); K.updateMatrix(); m4.multiplyMatrices(u.rig.matrix, L.matrix).multiply(K.matrix); for (const p of BALL_F) low = Math.min(low, a1.copy(p).applyMatrix4(m4).y); } u.rig.position.y -= low * s.fit; }
+    { const on = A && A.ball || (!air && Math.abs(wrap(Y[30])) > .25); s.fit += ((on ? 1 : 0) - s.fit) * Math.min(1, dt * (on ? 22 : 12)); } if (s.fit > .02) { let low = 9; const q = J.head.quaternion; u.rig.updateMatrix(); J.body.updateMatrix(); J.head.updateMatrix(); m4.multiplyMatrices(u.rig.matrix, J.body.matrix); for (const p of BALL_B) low = Math.min(low, a1.copy(p).applyMatrix4(m4).y); m4.multiply(J.head.matrix); for (const p of BALL_H) low = Math.min(low, a1.copy(p).applyMatrix4(m4).y); for (const [S2] of LEGS) { const L = J['leg' + S2], K = J['knee' + S2]; L.updateMatrix(); K.updateMatrix(); m4.multiplyMatrices(u.rig.matrix, L.matrix).multiply(K.matrix); for (const p of BALL_F) low = Math.min(low, a1.copy(p).applyMatrix4(m4).y); } const to = -low * s.fit, by = 13 * h; s.lift = cl(to, s.lift - by, s.lift + by); u.rig.position.y += s.lift; } else s.lift = 0;
     /* ---- the soft parts, what is in his paw, his face ---- */
     s.earP = Y[34]; s.earR = Y[35]; s.g = g; s.acc = lean; s.jig = jig; s.vf = vf; soften(u, s, dt, v, key);
     const F = s.fid && IDLES[s.fid], PR = A && A.prop ? [A.prop, st(.1, .25, at) * (1 - st(A.dur - .14, A.dur - .02, at))] : F && F.prop ? [F.prop, st(F.from, F.from + .3, s.fidT) * (1 - st(F.to - .25, F.to, s.fidT))] : null; props(u, s, PR && PR[0], PR ? PR[1] : 0, Y);
@@ -385,7 +386,7 @@ const PIPMOTION = (() => {
     // now and then one ear flicks
     s.flick = (s.flick ?? 3) - dt; if (s.flick < -.22) { s.flick = 2 + Math.random() * 5; s.flickL = Math.random() < .5; } const fl = s.flick < 0 && v < 1 ? Math.sin(s.flick * -28) * .28 : 0;
     const g = s.g ?? 1, push = -.028 * v - (s.acc || 0) * .9, fall = -(s.vf || 0) * .018, j = (s.jig || 0);
-    const p = cl((s.earP || 0) + spring(s, 4, (push * .7 - fall * .4 + j * .06) * g, 130, 9, dt), -2.2, .3), r = (s.earR || 0) + spring(s, 5, (fall * .5 + j * .03) * g, 110, 8, dt);
+    const p = cl((s.earP || 0) + spring(s, 4, (push * .7 - fall * .4 + j * .06) * g, 130, 9, dt), -2.2, .3), r = cl((s.earR || 0) + spring(s, 5, (fall * .4 + j * .03) * g, 110, 8, dt), -.25, .28);
     H.uSoftA.value.set(p + (s.flickL ? fl : 0), r + (s.flickL ? fl * .4 : 0), p + (s.flickL ? 0 : fl), -r - (s.flickL ? 0 : fl * .4));
     H.uSoftB.value.set(cl(spring(s, 6, (push * .6 - fall * .9 + j * .09) * g, 120, 7, dt), -.7, .5), cl(spring(s, 7, cl(-s.om * .03, -.25, .25) * g, 100, 7, dt), -.35, .35), 0, 0);
     B.uSoftA.value.set(cl(spring(s, 8, cl(-s.om * .012 + j * .02, -.1, .1), 90, 7, dt), -.12, .12), cl(spring(s, 9, .012 * v * .6 + j * .018 + fall * .06, 90, 7, dt), -.02, .1), 0, 0);
