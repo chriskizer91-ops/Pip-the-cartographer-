@@ -55,7 +55,7 @@ const LOOK = (() => {
     R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.06;
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.shadowMap.autoUpdate = false;
     hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 2); scene.add(hemi);
-    sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.bias = -.0007; sun.shadow.normalBias = .07; scene.add(sun, sun.target);
+    sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.bias = -.0011; sun.shadow.normalBias = .09; scene.add(sun, sun.target);
     dome = makeDome(); scene.add(dome);
     applyQuality(); setMood('rise');
   }
