@@ -466,7 +466,7 @@ const LEVEL = (() => {
       f.shell = true; f.m.visible = RB.state === 'grumpy'; return f; });
     built.shellHogs = shellHogs;
     const wake = say => {
-      if (J.has('amber.rootbackAwake')) return; J.set('amber.rootbackAwake'); RB.state = 'grumpy'; RB.mesh.userData.headWant = 0; RB.mesh.userData.play?.('stomp');
+      if (J.has('amber.rootbackAwake')) return; J.set('amber.rootbackAwake'); RB.state = 'grumpy'; RB.mesh.userData.headWant = 0; RB.mesh.userData.play?.('stomp'); FX.shake(.45); FX.burst('leaf', SLEEP.x, NORTH + 9, SLEEP.z, { n: 26, power: 2 }); FX.burst('dust', SLEEP.x, NORTH + .4, SLEEP.z, { n: 18, power: 2.4 });
       say('The hill stands up! Old Rootback is awake, and grumpy.');
       setTimeout(() => { for (const f of shellHogs) { f.m.visible = true; f.m.position.x = f.home.x; f.m.position.z = f.home.z; } say('Bramblehogs are nesting in his oak. Chase them off!'); }, 2800);
     };

@@ -1,6 +1,6 @@
 import asyncio, json, os
 from playwright.async_api import async_playwright
-FAKE = open('/home/claude/scripts/ld/route.py').read().split('FAKE = """')[1].split('"""')[0]
+FAKE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'route.py')).read().split('FAKE = """')[1].split('"""')[0]
 ARGS=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']
 async def main():
     async with async_playwright() as p:
@@ -8,7 +8,7 @@ async def main():
         for side, name in [(.8, 'lean left'), (-.8, 'lean right')]:
             pg = await b.new_page(viewport={'width': 412, 'height': 915})
             await pg.add_init_script(FAKE)
-            await pg.goto('http://localhost:8765/index.html', timeout=120000)
+            await pg.goto('http://localhost:' + os.environ.get('PORT', '8765') + '/index.html', timeout=120000)
             await pg.wait_for_function('window.COVE_TEST && COVE_TEST.game.world', timeout=120000, polling=500)
             r = await pg.evaluate("""async (side) => { window.__noRender = true; const g = COVE_TEST.game, W = g.world, P = W.pip.position, C = COVE_TEST.LEVEL, K = C.CART; W.intro = 1;
               const wait = ms => new Promise(r => setTimeout(r, ms));

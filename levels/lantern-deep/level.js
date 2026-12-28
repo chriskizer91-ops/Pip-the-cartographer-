@@ -199,7 +199,7 @@ const LEVEL = (() => {
       const s0 = CART.s, s1 = s0 + CART.dir * CART.v * dt;
       if (CART.tr === 0 && CART.dir > 0) {                                // the forks, going down: lean to take a siding
         const k = FORK_S.findIndex(f => s0 < f && s1 >= f);
-        if (k >= 0 && rider && (k === 0 ? CART.side > .45 : CART.side < -.45)) { CART.tr = k + 1; CART.s = s1 - FORK_S[k]; CART.log.push(['fork', k + 1]); }
+        if (k >= 0 && rider && (k === 0 ? CART.side > .62 : CART.side < -.62)) { CART.tr = k + 1; CART.s = s1 - FORK_S[k]; CART.log.push(['fork', k + 1]); }
         else CART.s = s1;
       } else CART.s = s1;
       if (CART.tr && CART.back && CART.s <= 0) { CART.s = FORK_S[CART.tr - 1] - CART.s; CART.tr = 0; CART.dir = 1; CART.back = false; }   // back up the siding onto the main track, and on down
@@ -237,7 +237,7 @@ const LEVEL = (() => {
      ROUTE: walking, with 'cart' (ride to where it stops), 'run' [x, z] (a running jump: double jump and, with the
      Gale Feather, glide) and 'hop' [x, z] (the same, for the glowcaps). The walk test (levels/lantern-deep
      route.py) plays them with the game's own moves. */
-  const ROUTE = [[START.x, START.z], [31, 22], 'cart', [205, 140], [LANTERN.x - 3, LANTERN.z], [216, 104], [216, 96], [216, 56], [HALL.x - 4, HALL.z + 4], [200, 24], [170, 16], [152, 16],
+  const ROUTE = [[START.x, START.z], [32.3, 22], 'cart', [205, 140], [LANTERN.x - 3, LANTERN.z], [216, 104], [216, 96], [216, 56], [HALL.x - 4, HALL.z + 4], [200, 24], [170, 16], [152, 16],
     ['run', [104, 16]], [80, 18], [56, 24], [36, 40], [30, 70], [28, 94], [28, 142], [46, 136], [52, 119], [64, 118],
     ['hop', [74, 115]], ['hop', [84.5, 107.5]], ['hop', [94, 98.5]], ['hop', [103, 91]], ['hop', [110.5, 85]], ['hop', [117, 80]], [126, 70]];
   // the way back from the island to the mine door, for the test: swim back is out, so the glowcaps, the beach, the south shore, up to the south caverns, the grove, the cart up
@@ -312,7 +312,7 @@ const LEVEL = (() => {
     built.coins = F.coins(COINS);
     for (const [x, z, y, rot] of CHESTS) F.chest(x, z, { y, rot });
     /* the Glowcap Lantern on its stone in the grove: walk up and take it (it goes into the bag for good: item.glowcap_lantern) */
-    const ped = F.model('makePedestal', LANTERN.x, LANTERN.z, { y: MID, s: 1.5, always: true }), lan = MODELS.makeGlowcapLantern(); lan.scale.setScalar(1.7); lan.position.y = 1.24;   // (his model hangs from its handle)
+    const ped = F.model('makePedestal', LANTERN.x, LANTERN.z, { y: MID, s: 1.5, always: true }), lan = MODELS.makeGlowcapLantern(); lan.scale.setScalar(1.7); lan.position.y = 1.08;   // (his model hangs from its handle)
     ped.userData.itemAnchor.add(lan); lan.visible = !J.has('item.glowcap_lantern'); built.lantern = lan;
     Object.defineProperty(F.hit(LANTERN.x, MID + 1, LANTERN.z, 2.7, ({ give }) => { if (!lan.visible) return; lan.visible = false; FX.burst('star', LANTERN.x, MID + 2.6, LANTERN.z, { n: 14, power: 1.2 }); give('glowcap_lantern'); }, 'Take'), 'off', { get: () => !lan.visible });
     // Grandcap, asleep by his chest and the first glowcap
