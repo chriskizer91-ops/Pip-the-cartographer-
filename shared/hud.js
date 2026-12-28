@@ -319,12 +319,12 @@ body:not(.touch) #toast{bottom:136px}
   /* ---------- the talking box ---------- */
   // where a head is, for someone who does not stand upright: how far down from the top of the model the picture's middle is and
   // half its height (in parts of the model's height), the turn, and how far forward the head reaches (in parts of its length)
-  const HEAD = { shellback: { at: .66, half: .4, turn: .7, fwd: .78 } };
+  const HEAD = { shellback: { at: .66, half: .4, turn: .7, fwd: .78 }, callisto: { at: .2, half: .17 }, europa: { at: .17, half: .17 } };
   const FACES = {};
   const HILLS = `<svg class="hills" viewBox="0 0 100 100"><polygon points="${STICK.poly(16, 50, .5)}" fill="#8fd3e0"/><path d="M0 0h100L60 34z" fill="#a9e0e6"/><path d="M4 62L26 40 44 58 70 34 96 62V74L50 80 4 74z" fill="#5fae9c"/><path d="M26 40L44 58 30 70 4 62z" fill="#7cc4a4"/><path d="M4 70L40 60 96 72 84 90 50 100 16 90z" fill="#7fae3f"/><path d="M40 60L96 72 84 90 50 100z" fill="#5f9234"/></svg>`;
   function portrait(n) {
     if (FACES[n.id]) return FACES[n.id]; const m = n.m; if (!loaded(m)) return null;
-    const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); m.rotation.y = r; const h = b.max.y - b.min.y, H = HEAD[n.id] || {}, half = h * (H.half ?? .27);
+    const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); m.rotation.y = r; const h = b.max.y - b.min.y, H = HEAD[String(n.id).split('.')[0]] || {}, half = h * (H.half ?? .27);
     const tn = H.turn ?? .42, c = game.snapshot(m, { px: 256, smooth: true, live: true, half, lookX: H.fwd ? Math.sin(tn) * (b.max.z - m.position.z) * H.fwd : 0, lookY: b.max.y - m.position.y - h * (H.at ?? .27), tilt: 6, turn: tn }); return FACES[n.id] = c;
   }
   let talk = null;
@@ -351,7 +351,8 @@ body:not(.touch) #toast{bottom:136px}
     if (shot.k0 <= 0 || !shotNpc) { if (W.shotCam === shot) W.shotCam = null; return; }
     const p = W.pip.position, q = shotNpc.m.position, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, my = Math.max(W.py, q.y), tall = innerHeight > innerWidth;
     if (on && !shot.dir) { shot.dir = [e[8] / l, e[10] / l]; } const [dx, dz] = shot.dir || [0, 1], far = tall ? 11.5 : 8.5;
-    shotP.set(mx + dx * far, my + 4.4, mz + dz * far); const g = W.surfAt(clamp(shotP.x, 0, W.size[0] - .01), clamp(shotP.z, 0, W.size[1] - .01)); if (g < 90) shotP.y = Math.max(shotP.y, g + 1.6);
+    // (closer in when a hill or the edge of the level stands behind Pip, rather than up over the top of it)
+    for (const f of [1, .8, .62, .48]) { shotP.set(mx + dx * far * f, my + 1 + 3.4 * f, mz + dz * far * f); const g = W.surfAt(clamp(shotP.x, 0, W.size[0] - .01), clamp(shotP.z, 0, W.size[1] - .01)); if (g > 90 || g + 1.4 < shotP.y || f < .5) break; }
     shotL.set(mx, my + (tall ? .1 : .5), mz); shot.k = smooth(shot.k0); shot.fog = 0; W.shotCam = shot; if (!on && shot.k0 <= .01) shot.dir = null;
   }
   let shotNpc = null;
@@ -361,7 +362,8 @@ body:not(.touch) #toast{bottom:136px}
   let hail = null, hailT = 0, hailN = null;
   function hailTick(dt, W) {
     if ((hailT -= dt) <= 0) { hailT = .3; hailN = null; let bd = 22; const p = W.pip.position;
-      for (const n of W.npcs || []) { if (!n.lines.length || !n.m.visible) continue; const d = Math.hypot(n.m.position.x - p.x, n.m.position.z - p.z);
+      for (const n of W.npcs || []) { const d = Math.hypot(n.m.position.x - p.x, n.m.position.z - p.z); n.m.userData.must = d < 16;   // (someone this close is always drawn, however full the picture is)
+        if (!n.lines.length || !n.m.visible) continue;
         if (d < 8 && n.hello && !n.waved) { n.waved = true; n.m.userData.play?.(n.hello); }
         const st = n.when && typeof J !== 'undefined' ? J.linesFor(n).key : 'first', fresh = n.told !== st && !(st === 'first' && has('met.' + n.id)); if (d < bd && fresh && Math.abs(n.m.position.y - W.py) < 14) { bd = d; hailN = n; } } }
     const on = hailN && !busy(); if (!on) { if (hail) hail.visible = false; return; }
