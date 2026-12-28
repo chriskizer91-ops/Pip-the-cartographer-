@@ -165,6 +165,14 @@ const LEVEL = (() => {
     cast: COVE1_CAST,
     ferry: { a: [166.5, 235.3], b: [196.7, 262], via: [[186, 237.5], [195.5, 251]], landA: [166.5, 225], landB: [204, 262] }
   });
+  /* Christopher's other folk and ruins (shared/cast.js): an overgrown gateway over the path at the foot of the third ramp,
+     and a broken wall along the highlands' brink, seen from all over the west bank. Europa the fox comes to Odo's yard once
+     Pip has met her at home. */
+  CAST.place(L, {
+    ruins: [{ k: 'gate', x: 70.5, z: 209.8, s: 1.15 }, { k: 'wall', x: 34, z: 115.5 }],
+    folk: [{ k: 'europa', id: 'europa.cove', x: 153, z: 127.5, lookAt: [146, 122], showIf: 'met.europa',
+      lines: ["There's my little fox! Odo lent me his washing line. Look how the dyes dry in this sun!", 'Fancy another colour?'], when: [{ if: 'met.europa.cove', lines: ['Fancy another colour?'] }] }]
+  });
   LAND.traps(L, { start: START });
 
   const TYPE = { name: 'Conch Cove Extended', fog: 0xbfcbe4, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };
@@ -199,7 +207,7 @@ const LEVEL = (() => {
     // plants keep clear of everything placed, so it can be seen
     const CLEAR = [...PINS.map(([x, z]) => [x, z, 4]), [SLUICE.x + 6, SLUICE.z, 9], ...CONCHS.map(([x, z]) => [x + 1, z, 3]), [CLAM.x, CLAM.z, 4], [DIG[0], DIG[1], 3],
       ...ALCOVES.map(a => [a[5], a[6], 4]), [212, 145.5, 3], [200.5, 224.5, 3], [211, 284.5, 3], [151, 131, 4], [130.8, 137.5, 3], [130.5, 131, 2.5], [4.5, 259.5, 2.5],
-      ...STACKS.map(([x, z]) => [x, z, 2]), [JETTY.x - 4, JETTY.z, 3], [MILLM.x, MILLM.z + 9, 5]];
+      ...STACKS.map(([x, z]) => [x, z, 2]), ...CAST.clear(L), [JETTY.x - 4, JETTY.z, 3], [MILLM.x, MILLM.z + 9, 5]];
     const pm = pieces(), pl = COVEKIT.plants(L, ROUTE, CLEAR); built.plants = pl;
     const F = FINDS.start(L), running = () => J.has('cove.millRunning');
     built.coins = F.coins(COINS);
@@ -217,7 +225,7 @@ const LEVEL = (() => {
     if (running()) gate.userData.setGate?.(1); water(running());
     F.hit(SLUICE.x + .26, gate.position.y, SLUICE.z - .8, 1.9, ({ say }) => {
       if (running()) { say('The sluice is open. Water runs down to the mill.'); return; }
-      gate.userData.play?.('open'); J.set('cove.millRunning'); water(true); millOn(true); say('The wheel turns! Water runs down the mill race.'); });
+      gate.userData.play?.('open'); J.set('cove.millRunning'); water(true); millOn(true); say('The wheel turns! Water runs down the mill race.'); }, 'Turn', 'turn');
     // the three conch posts: low, middle, high opens the giant clam
     const posts = CONCHS.map(([x, z]) => F.model('makeConchPost', x, z, { rot: 0 }));
     const NOTES = ['Hooo! A low note.', 'Hooo! A middle note.', 'Hooo! A high note.'];
@@ -226,11 +234,12 @@ const LEVEL = (() => {
     const hornItem = { k: 'conch_horn', m: horn, hidden: false, got: J.has('item.conch_horn') }; horn.visible = J.has('cove.clamOpen') && !hornItem.got;
     if (J.has('cove.clamOpen')) clam.userData.setOpen?.(1);
     let tune = [];
-    posts.forEach((p, i) => F.hit(p.position.x + 1.15, p.position.y, p.position.z, 1.8, ({ say }) => {
+    posts.forEach((p, i) => F.hit(p.position.x + 1.15, p.position.y, p.position.z, 1.8, ({ say, W: world }) => {
       p.userData.play?.('blow');
       if (J.has('cove.clamOpen')) { say(NOTES[i]); return; }
-      if (i === tune.length) { tune.push(i); say(NOTES[i]); } else { tune = i === 0 ? [0] : []; say(i === 0 ? NOTES[0] : 'The note fades away. That isn\'t the old tune.'); return; }
-      if (tune.length === 3) { J.set('cove.clamOpen'); clam.userData.play?.('open'); horn.visible = !hornItem.got; setTimeout(() => say('The giant clam opens!'), 1600); } }));
+      if (i === tune.length) { tune.push(i); say(NOTES[i]); } else { tune = i === 0 ? [0] : []; world.conchAt = tune.length; say(i === 0 ? NOTES[0] : 'The note fades away. That isn\'t the old tune.'); return; }
+      world.conchAt = tune.length;                            // (which post is next, for the goal pointer)
+      if (tune.length === 3) { J.set('cove.clamOpen'); clam.userData.play?.('open'); horn.visible = !hornItem.got; setTimeout(() => say('The giant clam opens!'), 1600); } }, 'Blow', 'horn'));
     // the stone arch footbridge (Bramble rests on it), the bucket lift, the jetty, the stepping blocks, the block stacks
     F.prop('makeArchBridge', ARCHB.x, ARCHB.z, { y: ARCHB.base, rot: 90, s: ARCHB.s });
     const cage = F.model('makeBucketLift', LIFTM.x, LIFTM.z, { y: LIFT.low, rot: 90, s: LIFTM.s });
@@ -247,13 +256,15 @@ const LEVEL = (() => {
     F.chest(212, 145.5, { rot: 0 });                       // up high: at the top of the lift
     F.chest(200.5, 224.5, { rot: -90 });                   // behind: the wall of block stacks at the east beach's end
     F.chest(211, 284.5, { rot: 180, hidden: true });       // hidden: at the far end of Hermit's Strand, it shows when Pip comes close
+    F.chest(47.5, 119, { rot: 0 });                        // behind the ruined wall, at the very brink
     F.model('makeSparkleRing', 26.5, 70.5, { y: 36.02 }); F.model('makeSparkleRing', 54.5, 248.5, { y: 3.02 });   // glints that hint
     built.F = F;
     J.on('cove.millRunning', () => millOn(true));
-    const R = F.room(), stackSolids = STACKS.map(([x, z]) => [x, z, 1.05]);
-    const rm = LAND.room(L, { chunk: 60, solids: [...pl.solids, ...stackSolids], foes: FOLKS.foes, npcs: FOLKS.npcs, journey: 'cove', id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
+    const NEW = CAST.finish(L, F), R = F.room(), stackSolids = STACKS.map(([x, z]) => [x, z, 1.05]);
+    const rm = LAND.room(L, { chunk: 60, solids: [...pl.solids, ...stackSolids], foes: FOLKS.foes, npcs: [...FOLKS.npcs, ...NEW.npcs], journey: 'cove', id: 'conch-cove-1', name: 'Conch Cove Extended', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 262, w: 6 }],
       items: [...R.items, hornItem], chests: R.chests, cracks: R.cracks, signs: R.signs, hits: R.hits, zones: R.zones, cull: R.cull,
-      add: [pm, ...pl.meshes, ...R.add, horn, COVEKIT.falls(FALLS, ARCH, REACH[0])], grounds: [pm],
+      forest: { kinds: [['makeCoconutPalm', 1.5], ['makeYoungPalm', 1.6], ['makeLeaningPalm', 1.5]] },
+      add: [pm, ...pl.meshes, ...R.add, ...NEW.add, horn, COVEKIT.falls(FALLS, ARCH, REACH[0])], grounds: [pm],
       // sound (shared/sound.js): the sea all round; the Great Arch's waterfall; the wheel splashing and the chimney once the mill runs
       bed: 'amb_seaside',
       sounds: [{ k: 'spot_waterfall', x: (FALLS.x0 + FALLS.x1) / 2, y: 34, z: ARCH.z1 + 4, ref: 7, max: 60 },
@@ -267,6 +278,7 @@ const LEVEL = (() => {
   LAND.register('conch-cove-1', build);
   return {
     id: 'conch-cove-1', name: 'Conch Cove Extended', subtitle: 'Level 1 · filled',
+    cast: ['fox', 'ruin_gate', 'ruin_wall'],
     textures: ['thornbug', 'flora', 'finds', 'builds'],   // groups made by shared code (the foes, the instanced rocks, chests, signposts); levels/build.py finds the rest
     room: () => ({ level: 'conch-cove-1', format: 'pip-room', version: 1, id: 'conch-cove-1', name: 'Conch Cove Extended', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update: (dt, Wd) => { LAND.update(L, dt, Wd); PLANTS.update(LAND.TIME.value); FINDS.update(LAND.TIME.value, dt);

@@ -130,6 +130,7 @@ const LEVEL = (() => {
     return LAND.room(L, { bed: 'amb_seaside',   // sound: the sea; the Great Arch's waterfall
       sounds: [{ k: 'spot_waterfall', x: (FALLS.x0 + FALLS.x1) / 2, y: FALLS.lip - 6, z: ARCH.z1 + 3, ref: 6, max: 50 }],
       solids: pl.solids, foes: FOLKS.foes, npcs: FOLKS.npcs, id: 'conch-cove', name: 'Conch Cove', type: TYPE, start: room.start || START, exits: [{ side: 'w', at: 103, w: 6 }],
+      forest: { kinds: [['makeCoconutPalm', 1.5], ['makeYoungPalm', 1.6], ['makeLeaningPalm', 1.5]] },
       add: [pm, ...pl.meshes, COVEKIT.falls(FALLS, ARCH, REACH[0]), COVEKIT.wheel({ ...WHEEL })], grounds: [pm] });
   }
   LAND.register('conch-cove', build);

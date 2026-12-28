@@ -130,6 +130,17 @@ const LEVEL = (() => {
   const penGap = (cx, cz) => cz > PEN.z1 - 1 && cx > PEN.x0 + 3 && cx < PEN.x0 + 5;          // the cracked bit of wall (a gap for now)
   LAND.block(L, (cx, cz) => penWall(cx, cz) && !penGap(cx, cz));
   const lift = LAND.lift(L, LIFT);
+  /* ---------------- Christopher's other folk and ruins (shared/cast.js) ----------------
+     The broken watchtower stands on the north-east ridge, over everything; an old breached wall lies in the east meadow.
+     Callisto the hare's race runs once round that meadow from the end of the south bridge; Europa the fox is by the
+     laundry in Pip's own garden. */
+  CAST.place(L, {
+    ruins: [{ k: 'tower', x: 147, z: 66, rot: 150, s: 1.15 }, { k: 'breach', x: 104.5, z: 170.5, rot: 14, s: .8 }],
+    folk: [
+      { k: 'callisto', x: 78.5, z: 166.5, lookAt: [71, 161], race: [[84, 169], [99, 164.5], [116, 160.5], [134, 159], [149, 158], [156.5, 164.5], [149, 171], [137, 168.5], [127, 165.5], [118.5, 173.5], [106, 179.5], [91, 174.5]] },
+      { k: 'europa', x: 16.5, z: 205.5, lookAt: [31, 203] }
+    ]
+  });
   LAND.traps(L, { start: START });
 
   /* ---------------- the grey boxes ---------------- */
@@ -226,14 +237,15 @@ const LEVEL = (() => {
            { if: 'item.spyglass', lines: ["Step on the worn patch when a sail comes round. It lifts you to the balcony.",
               "The old sheet draws our creek straight as a ruler. It never was."] }] };
   const BRAMBLE = { id: 'bramble', name: 'Bramble', make: 'makeBramble', x: 79.5, z: 32.5, face: Math.PI,   // at the raised drawbridge, locked out
-    hideIf: 'rise.bridgeDown',
     lines: ["Morning, young fox! Bramble's the name, and this pack is my shop.",
             "The bridge went up while I was out on my rounds. Locked out of my own town!",
             "Only the bridge horn lowers it, and that's lost in the cove somewhere. I'll go and look myself!"],
-    when: [{ if: 'item.conch_horn', lines: ["That's the bridge horn! Blow it right here and down she comes."] }] };
+    when: [{ if: 'rise.bridgeDown', lines: ["You did it! I'll catch my breath before the walk home.", "The pack's still open, if you've coins to spare."] },
+           { if: 'item.conch_horn', lines: ["That's the bridge horn! Blow it right here and down she comes."] }] };
   const POP = {
     coins: COINS,
-    chests: [{ x: 82.6, z: 96, y: MILL.y + MILL.deck, rot: 90 }, { x: 14, z: 38 }, { x: 155, z: 44, rot: 180 }, { x: HIDDEN.x, z: HIDDEN.z, rot: 90, hidden: true }],
+    chests: [{ x: 82.6, z: 96, y: MILL.y + MILL.deck, rot: 90 }, { x: 14, z: 38 }, { x: 155, z: 44, rot: 180 }, { x: HIDDEN.x, z: HIDDEN.z, rot: 90, hidden: true },
+      { x: 141.5, z: 71.5, rot: -45 }],
     foes: [
       { k: 'thornbug', x: 128, z: 96, patrol: [125, 91, 6, 10] },           // the turnip patch
       { k: 'thornbug', x: 90, z: 123, patrol: [86, 121, 8, 4] },            // asleep in the long grass
@@ -279,7 +291,7 @@ const LEVEL = (() => {
   }
   const TYPE = { name: 'Windmill Rise', fog: 0xbfe2ee, sky: 0x9fd8f5, tint: 0xffffff, base: 'g' };
   function build(room) {
-    const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak, extra: [...PALMS, ...LILIES] }); built.plants = pl;
+    const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak: CAST.tweak(L, tweak), extra: [...PALMS, ...LILIES] }); built.plants = pl;
     const F = built.forest = MEADOWKIT.forest(L, { keep: [[34, 236, 40]] });     // a clearing where the postcard view stands
     const wm = built.windmill = MODELS.makeWindmill(); wm.position.set(MILL.x, MILL.y, MILL.z);   // the real windmill (22 m, its own balcony and rideable boards)
     // the shared finds (shared/finds.js): the three brass pins, the X, the teacher's clue, the drawbridge and its horn
@@ -297,16 +309,16 @@ const LEVEL = (() => {
       if (down()) { say('Hooo! The horn echoes over the open bridge.'); return; }
       if (!J.has('item.conch_horn')) { say("The post's old conch only wheezes. The bridge horn would sound here."); return; }
       J.set('rise.bridgeDown'); for (const d of decks) d.userData.play('lower'); setTimeout(lay, 2500);
-      say('The drawbridge comes down! The road to Bramblewick is open.'); });
+      say('The drawbridge comes down! The road to Bramblewick is open.'); }, 'Blow', 'horn');
     built.finds = FD; built.decks = decks;
     const folk = [VELLUM, BRAMBLE].map(n => FOLK.npc(L, n.make, n.x, n.z, n)).filter(Boolean);
-    const FR = FD.room();
+    const NEW = CAST.finish(L, FD), FR = FD.room();
     const R = LAND.room(L, { bed: 'amb_hilltop',   // sound: the hilltop wind; the windmill's sails creak; the cottage chimney crackles
       sounds: [{ k: 'spot_windmill', x: MILL.x, y: MILL.y + 12, z: MILL.z, ref: 7, max: 50 }, { k: 'spot_chimney', x: COTTAGE.x, y: 6, z: COTTAGE.z, ref: 2.5, max: 16 }],
       solids: pl.solids, journey: 'rise', id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
-      exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6 }, { side: 'n', at: 81, w: 6 }], npcs: folk,
+      exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6 }, { side: 'n', at: 81, w: 6 }], npcs: [...folk, ...NEW.npcs],
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
-      add: [pm, wm, F.mesh, ...pl.meshes, ...FR.add], grounds: [pm] });
+      add: [pm, wm, F.mesh, ...pl.meshes, ...FR.add, ...NEW.add], grounds: [pm] });
     pop = MEADOWKIT.populate(R, POP, (x, z) => LAND.surf(L, x, z));
     R.surfAt = (x, z) => { const b = boardAt(x, z); return b ? b.top : LAND.surf(L, x, z); };      // the boards are ground wherever they are
     return R;
@@ -321,6 +333,7 @@ const LEVEL = (() => {
     get built() { return built; },
     get pop() { return pop; }, POP,
     get plants() { return built.plants; },
+    cast: ['hare', 'fox', 'ruin_tower', 'ruin_breach'],
     textures: ['finds', 'builds', 'flora', 'mere', 'homestead', 'survey'],   // groups the kits make here (chests, signs, trees, plants, foes, finds); levels/build.py finds the rest from the names above
     VIEWS: { postcard: { pos: [34, 30, 236], look: [92, 26, 92], fov: 42, hazeNear: 150, hazeFar: 800 }, windmill: { pos: [118, 34, 134], look: [90, 33, 100], fov: 50, hazeNear: 150, hazeFar: 800 },  scarecrows: { pos: [128, 24, 150], look: [110, 10, 126], fov: 50, hazeNear: 150, hazeFar: 800 }, bridge: { pos: [104, 22, 42], look: [84, 9, 16], fov: 50, hazeNear: 150, hazeFar: 800 }, top: { pos: [84, 400, 110], look: [84, 0, 110], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, PINS, MILL, LIFT, lift,

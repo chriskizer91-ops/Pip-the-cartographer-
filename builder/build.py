@@ -31,7 +31,7 @@ models = app[app.index(START):app.index(STOP)]
 m = re.search(r'const loader = new THREE\.TextureLoader\(\);\nfunction tex\(.*?\n}\n', app, re.S)
 if not m:
     fail('could not find the texture loader')
-EXPORTS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'makePip', 'pipPlay', 'makeThornbug', 'makeOak', 'makePine', 'makeBush', 'makeRock', 'tex']
+EXPORTS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'makePip', 'pipPlay', 'pipSetBlade', 'pipHold', 'pipMood', 'bakeSit', 'SIT', 'makeThornbug', 'makeOak', 'makePine', 'makeBush', 'makeRock', 'tex']
 for name in EXPORTS:
     if not re.search(r'(function|const|let|class)\s+' + name + r'\b', models + m.group(0)):
         fail('could not find ' + name)
@@ -46,6 +46,8 @@ art['types'] = {k: v for k, v in art['types'].items() if k in types}
 js = '\n'.join([
     "import * as THREE from 'three';",
     block,
+    open(os.path.join(ROOT, 'shared', 'pipmotion.js')).read(),
+    open(os.path.join(ROOT, 'shared', 'look.js')).read(),
     open(os.path.join(ROOT, 'shared', 'pieces.js')).read(),
     open(os.path.join(ROOT, 'shared', 'room.js')).read(),
     open(os.path.join(ROOT, 'shared', 'world.js')).read(),
@@ -57,7 +59,7 @@ js = '\n'.join([
 ])
 s = open(os.path.join(HERE, 'shell.html')).read()
 s = s.replace('__TEXJSON__', open(os.path.join(ROOT, 'src', 'tex.json')).read())
-s = s.replace('__ROOMART__', json.dumps(art))
+s = s.replace('__ROOMART__', json.dumps(art)).replace('window.__ROOMART = ', 'window.__LOOKART = ' + open(os.path.join(ROOT, 'shared', 'look-art.json')).read() + '; window.__ROOMART = ', 1)
 s = s.replace('__DEMO__', json.dumps(open(os.path.join(ROOT, 'rooms', 'dungeon-demo.room.json')).read()))
 s = s.replace('__THREEURL__', url)
 s = s.replace('__APPJS__', js)

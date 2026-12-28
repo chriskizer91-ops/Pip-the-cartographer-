@@ -56,7 +56,7 @@ const FOLK = (() => {
     if (typeof make === 'string') make = MODELS[make];
     const m = make(); m.position.set(x, o.y ?? at(L, x, z), z);
     const face = o.lookAt ? yawTo(x, z, o.lookAt[0], o.lookAt[1]) : (o.face || 0); m.rotation.y = face;
-    return { m, face, id: o.id, name: o.name, lines: o.lines || [], when: o.when, gives: o.gives, r: o.r ?? .7, talk: o.talk, look: o.look, hello: o.hello, gap: o.gap, still: o.still };
+    return { m, face, id: o.id, name: o.name, lines: o.lines || [], when: o.when, gives: o.gives, r: o.r ?? .7, talk: o.talk, look: o.look, hello: o.hello, gap: o.gap, still: o.still, shop: o.shop ?? o.id === 'bramble' };   // shop: his wares open once he has said his lines (shared/shop.js)
   }
 
   /* ---------- Shellback the ferry ---------- */

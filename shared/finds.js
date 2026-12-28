@@ -21,7 +21,8 @@
    F.dig(level, x, z)                        the X: shows once all three pins are planted; a swing digs up the
                                              Map Fragment (fragment.<level>)
    F.clue(level, name, x, z, { y, rot, toast })  the teacher's clue: stepping by it says the toast (clue.<level>)
-   F.hit(x, y, z, r, fn)                     something a swing works (fn(api) with api = { say, give, W })
+   F.hit(x, y, z, r, fn, label)              something a swing works (fn(api) with api = { say, give, W });
+                                             label: the word on its button when Pip is close ('Use' if left out)
    F.zone(x, y, z, r, enter, leave)          a place that does something when Pip steps in
    F.room()                                  everything, for LAND.room: { items, chests, cracks, signs, hits, zones, cull, add }
    FINDS.update(t, dt)                       every frame (after LAND.update): moves, coins, the X */
@@ -29,7 +30,7 @@ const FINDS = (() => {
   const V3 = THREE.Vector3;
   const live = [];   // { m, anim } for every moving model of the level being played
   let coinSet = null, digs = [];
-  const pins = [];   // where this level's survey pins stand, for the Atlas sheet (levels/game.js)
+  const pins = [], clues = [];   // where this level's survey pins and its teacher's clue stand, for the Atlas sheet and the goal pointer (shared/goals.js)
   const say0 = () => {};
 
   function trail(pts, every = 2.2) {
@@ -41,7 +42,7 @@ const FINDS = (() => {
   const ring = (x, z, r, n) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * 6.283) * r, z + Math.sin(k / n * 6.283) * r]);
 
   function start(L) {
-    live.length = 0; digs = []; pins.length = 0;
+    live.length = 0; digs = []; pins.length = 0; clues.length = 0;
     const at = (x, z, y) => y ?? LAND.surf(L, x, z);
     const items = [], chests = [], cracks = [], signs = [], hits = [], zones = [], cull = [], add = [], props = [];
     const place = (name, x, z, o = {}) => { const m = MODELS[name](); m.position.set(x, at(x, z, o.y), z); m.rotation.y = (o.rot || 0) * Math.PI / 180; if (o.s) m.scale.setScalar(o.s); return m; };
@@ -66,11 +67,12 @@ const FINDS = (() => {
       model(name, x, z, o = {}) { const m = place(name, x, z, o); live.push(m); (o.always ? add : cull).push(m); return m; },
       pin(level, n, x, z, o = {}) {
         const m = F.model('makeSurveyPin', x, z, o), flag = 'pin.' + level + '.' + n;
-        pins.push({ level, n, x, z });
+        pins.push({ level, n, x, y: m.position.y, z, flag });
         zones.push({ x, y: m.position.y, z, r: 1.6, enter: ({ say }) => {
           if (J.has(flag)) return;
           if (!J.has('item.spyglass')) { say("A brass survey pin. Your teacher's spyglass would fit it."); return; }
           J.set(flag); const k = J.pin(level); m.userData.play?.('plant');
+          if (typeof HUD !== 'undefined') { HUD.pin({ level, n, x, y: m.position.y, z, k }); return; }   // the big moment: the view lifts and the map inks itself in
           say(k >= 3 ? 'The third pin! The blot wipes away, and an X marks a spot on the map.' : 'The spyglass clicks onto the brass pin. The map inks in all round! (' + k + ' of 3)');
         } });
         return m;
@@ -79,15 +81,16 @@ const FINDS = (() => {
         const b = new MODELS.B(41); for (const a of [.785, -.785]) b.add(new THREE.BoxGeometry(1.5, .04, .28), 0x9a2a1a, { pos: [0, 0, 0], rot: [0, a, 0], vary: 0 });
         const m = b.mesh(MODELS.makeMat({ grain: 10 })); m.position.set(x, at(x, z) + .04, z); add.push(m);
         const d = { m, level, x, z, y: m.position.y }; digs.push(d);
-        hits.push({ x, y: d.y, z, r: 1.6, get off() { return !m.visible; }, hit: ({ give }) => { J.fragment(level); m.visible = false; give('map_fragment'); } });
+        hits.push({ x, y: d.y, z, r: 1.6, get off() { return !m.visible; }, label: 'Dig', icon: 'dig', hit: ({ give }) => { J.fragment(level); m.visible = false; give('map_fragment'); } });
         return m;
       },
       clue(level, name, x, z, o = {}) {
         const m = F.model(name, x, z, o);
+        clues.push({ level, x, y: m.position.y, z });
         zones.push({ x, y: m.position.y, z, r: 1.4, enter: ({ say }) => { if (J.has('clue.' + level)) return; J.clue(level); say(o.toast || "Your teacher's mark!"); } });
         return m;
       },
-      hit(x, y, z, r, fn) { const h = { x, y, z, r, hit: fn }; hits.push(h); return h; },
+      hit(x, y, z, r, fn, label, icon) { const h = { x, y, z, r, hit: fn, label, icon }; hits.push(h); return h; },
       zone(x, y, z, r, enter, leave) { const zn = { x, y, z, r, enter, leave }; zones.push(zn); return zn; },
       room() {
         const merged = props.length ? PLANTS.mergeModels(props.map(([name, x, z, o]) => ({ shape: 'model:' + name, x, y: at(x, z, o.y), z, rot: (o.rot || 0) * Math.PI / 180, s: o.s || 1 }))).meshes : [];
@@ -105,5 +108,5 @@ const FINDS = (() => {
       inst.instanceMatrix.needsUpdate = true; }
     for (const d of digs) d.m.visible = J.get('pins.' + d.level) >= 3 && !J.has('fragment.' + d.level);
   }
-  return { start, update, trail, ring, pins };
+  return { start, update, trail, ring, pins, clues, get digs() { return digs; } };
 })();

@@ -35,15 +35,31 @@
      happens if he lands where the level says there is no way out (W.trapAt), or falls 30 m. */
 /* the joystick: bottom left, only on touch screens. It reports x (right) and y (forward), each -1..1. */
 const STICK = (() => {
-  const CSS = `.pip-stick{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:136px;height:136px;border-radius:50%;
-background:radial-gradient(circle,#1b241740 0 55%,#1b241766 56% 100%);box-shadow:inset 0 0 0 3px #f5e7d366;touch-action:none;z-index:2}
-.pip-stick i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#fff8ee;box-shadow:0 4px 0 #0004;transition:background .12s}
-.pip-stick.run i{background:#e9741f}`;
+  const CSS = `.pip-stick{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:136px;height:136px;touch-action:none;z-index:2;opacity:.94;display:none;transition:opacity .2s}
+body.touch .pip-stick{display:block}
+.pip-stick>svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 3px #1b120866)}
+.pip-stick i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px}
+.pip-stick i svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 2px #1b120888)}
+.pip-stick.run i .face{fill:#e9741f}.pip-stick.run i .mark{stroke:#fff4e2}`;
+  // a ring of flat brass facets, lit from the upper left: the stick here and every round button of shared/hud.js wear it
+  const BRASS = [[92, 62, 22], [255, 226, 138]];
+  function bezel(n, R0, R1, turn = 0) { let o = '';
+    for (let i = 0; i < n; i++) { const a = (i + turn) / n * Math.PI * 2, b = (i + 1 + turn) / n * Math.PI * 2, m = (a + b) / 2, k = Math.max(0, Math.min(1, .46 - .5 * Math.sin(m + .7) + (i % 2 ? .07 : -.05)));
+      const c = BRASS[0].map((v, j) => Math.round(v + (BRASS[1][j] - v) * k)), P = (r, t) => (50 + Math.cos(t) * r).toFixed(2) + ' ' + (50 + Math.sin(t) * r).toFixed(2);
+      o += `<path d="M${P(R0, a)}L${P(R1, a)}L${P(R1, b)}L${P(R0, b)}Z" fill="rgb(${c})" stroke="rgb(${c})" stroke-width=".5"/>`; }
+    return o; }
+  const poly = (n, R, turn = 0) => Array.from({ length: n }, (_, i) => { const a = (i + turn) / n * Math.PI * 2; return (50 + Math.cos(a) * R).toFixed(2) + ',' + (50 + Math.sin(a) * R).toFixed(2); }).join(' ');
+  // the stick is a compass: brass rim, dark glass, four points; its knob is a parchment seal
+  const DIAL = `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${poly(16, 49.5, .5)}" fill="#2b1b0e"/>${bezel(16, 42, 48, .5)}<polygon points="${poly(16, 42, .5)}" fill="#2b1b0e" opacity=".58"/>${[0, 90, 180, 270].map(a => `<path d="M50 13l4.6 8.6h-9.2z" fill="${a ? '#f3e3bd' : '#ff8a3c'}" opacity=".95" transform="rotate(${a} 50 50)"/>`).join('')}</svg>`;
+  const KNOB = `<svg viewBox="0 0 100 100"><polygon points="${poly(12, 49, .5)}" fill="#2b1b0e"/>${bezel(12, 38, 46, .5)}<polygon class="face" points="${poly(12, 38, .5)}" fill="#f6e8c8"/><path class="mark" d="M50 32v36M32 50h36" stroke="#8a6236" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const coarse = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer: fine)').matches);
   function mount(wrap, set) {
-    const coarse = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-    if (!coarse || !wrap) return null;
+    if (!wrap) return null;
+    // a touch screen shows the stick and the buttons; a laptop does not, unless a finger touches its screen
+    document.body.classList.toggle('touch', coarse());
+    addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
     if (!document.getElementById('pip-stick-css')) { const s = document.createElement('style'); s.id = 'pip-stick-css'; s.textContent = CSS; document.head.append(s); }
-    const el = document.createElement('div'), knob = document.createElement('i'); el.className = 'pip-stick'; el.setAttribute('aria-label', 'Walk: lean to walk, push to the edge to run'); el.append(knob); wrap.append(el);
+    const el = document.createElement('div'), knob = document.createElement('i'); el.className = 'pip-stick'; el.setAttribute('aria-label', 'Walk: lean to walk, push to the edge to run'); el.innerHTML = DIAL; knob.innerHTML = KNOB; el.append(knob); wrap.append(el);
     const R = 52; let id = null;
     function move(e) {
       const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), L = Math.hypot(dx, dy), k = L > R ? R / L : 1;
@@ -56,11 +72,11 @@ background:radial-gradient(circle,#1b241740 0 55%,#1b241766 56% 100%);box-shadow
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     return el;
   }
-  return { mount };
+  return { mount, bezel, poly };
 })();
 const PLAY = (() => {
   const V3 = THREE.Vector3, sm = x => x * x * (3 - 2 * x);
-  const CAM_OFF = new V3(0, 7.5, 11), RES_H = 360, RES_W = 240;
+  const CAM_OFF = new V3(0, 7.5, 11);
   const WALK = 3.6, RUN = 8.2;                            // metres per second; walking is the old speed
   /* ---------- how Pip moves: the numbers, in metres and seconds ---------- */
   const GRAV = 34;                                        // how hard he is pulled down, m/s each second (stronger than before, so the big jump stays snappy)
@@ -76,24 +92,16 @@ const PLAY = (() => {
   const ROLL_V = 5.5, ROLL_OUT = .36;                     // a roll from standing; from this far into a roll (0.62 s long) Jump may cut it short
   const LUNGE_BRAKE = 14;                                 // an attack on the move slides to a stop (how fast it starts: shared/combat.js)
   const SAFE_T = .25, FALL_OUT = 30, POP_T = .4;          // on good ground this long = a safe spot; a fall this deep, or water, pops him back; the blink lasts this long
-  const CAM0 = { yaw: 0, pitch: Math.atan2(7.5, 11), dist: Math.hypot(7.5, 11) };   // the old fixed angle
-  const PITCH = [.12, 1.35], DIST = [5, 90];   // zoom out far enough to see a whole level (no minimap needed)
+  const CAM0 = { yaw: 0, pitch: .30, dist: 10.4 };          // a little above and behind Pip, low enough to see the hills and the sky
+  const PITCH = [.06, 1.35], DIST = [4.5, 90];   // zoom out far enough to see a whole level (no minimap needed)
   function create({ canvas, wrap, onTris, onHud, onMsg, onTravel, onEnter, onLeave }) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: /[?&]keep/.test(location.search) });
     renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
-    scene.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0));
-    const sun = new THREE.DirectionalLight(0xfff0d2, 2.4); sun.position.set(3, 6, 4); scene.add(sun);
-    const backdrop = new THREE.Group(); scene.add(backdrop);
-    const ray = new THREE.Raycaster(), tmpV = new V3(), segA = new V3(), segB = new V3();
+    LOOK.start({ renderer, scene, camera, canvas, wrap }); LOOK.onSize = () => resize();   // the sun, the sky and how sharp the picture is (shared/look.js)
+    const look = new V3(), ray = new THREE.Raycaster(), tmpV = new V3(), segA = new V3(), segB = new V3();
     let W = null, running = false, marker = null, last = 0, triAcc = 0, keys = new Set();
 
-    function band(url, radius, h, bottom, rep, alpha, order) {
-      const t = new THREE.TextureLoader().load(url); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
-      t.wrapS = THREE.RepeatWrapping; t.wrapT = alpha ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.repeat.set(rep, 1);
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, h, 24, 1, true), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, transparent: alpha, alphaTest: alpha ? .5 : 0 }));
-      m.position.y = bottom + h / 2; m.renderOrder = order; backdrop.add(m);
-    }
     function disposeAll(o) { o.traverse(c => { if (c.geometry) c.geometry.dispose(); }); }
 
     /* one journey: hearts, coins and finds carry from room to room, and so does what Pip already
@@ -107,44 +115,43 @@ const PLAY = (() => {
       if (arrive) { const x = WORLD.exitOn(r, arrive); spot = x ? ROOM.exitSpot(r, x) : ROOM.exitSpot(r, { side: arrive, at: (arrive === 'n' || arrive === 's' ? r.size[0] : r.size[1]) / 2 - 1, w: 2 }); }
       r.start = spot; load(r, ARTF, { intro }); S.visited.add(id); onEnter?.(id, e.room.name);
     }
+    // in a hand-made level the journey remembers coins, the number of hearts and what was already taken (shared/journey.js)
+    const KEEP = () => typeof J !== 'undefined' && !WORLDF;
     function load(room, ART, opts = {}) {
-      if (!S) S = fresh();
+      if (!S) { S = fresh(); if (KEEP()) { S.hearts = S.maxHearts = J.val('maxHearts', 3); S.coins = J.val('coins', 0); } }
       if (W) { scene.remove(W.group); disposeAll(W.group); }
-      backdrop.clear();
-      const A = ART.types[room.type] || ART.types.clover_meadow;
-      // backdrop bands sized so the pictures keep their shape: circumference / repeats / picture aspect
-      band(A.sky, 90, 90, -15, 2, false, -12);
-      band(A.mtn, 80, 2 * Math.PI * 80 / 3 / A.mtnAspect, -2.5, 3, true, -11);
-      band(A.hills, 70, 2 * Math.PI * 70 / 4 / A.hillsAspect * .9, -2.5, 4, true, -10);
       W = ROOM.build(room, ART);
-      scene.add(W.group); scene.background = new THREE.Color(W.type.sky); scene.fog = new THREE.Fog(W.type.fog, 26 * camK, 60 * camK); fogFit();
+      scene.add(W.group); W.moodType = room.type; LOOK.enter(W); fogFit();
       W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
       W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
-      W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
+      cam.yaw = W.pip.rotation.y + Math.PI; W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
       if (!(W.wetAt ? W.wetAt(W.pip.position.x, W.pip.position.z) : W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z)))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
-      W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 12), new THREE.MeshBasicMaterial({ color: 0x1b2417, transparent: true, opacity: .3, depthWrite: false }));
+      W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.44, 20), new THREE.MeshBasicMaterial({ color: 0x1a2a34, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       W.shadow.rotation.x = -Math.PI / 2; W.shadow.renderOrder = 2; W.shadow.position.set(W.pip.position.x, W.py + .04, W.pip.position.z); W.group.add(W.shadow);
-      Object.defineProperties(W, { hearts: { get: () => S.hearts, set: v => S.hearts = v }, coins: { get: () => S.coins, set: v => S.coins = v }, found: { get: () => S.found } });
+      Object.defineProperties(W, { hearts: { get: () => S.hearts, set: v => S.hearts = v }, maxHearts: { get: () => S.maxHearts, set: v => { S.maxHearts = v; if (KEEP()) J.put('maxHearts', v); } }, coins: { get: () => S.coins, set: v => { S.coins = v; if (KEEP()) J.put('coins', v); } }, found: { get: () => S.found } });
       // put back what this journey already changed here
       const done = S.done[W.id] ||= { items: [], chests: [], cracks: [] };
+      if (KEEP()) { for (const k of ['items', 'chests', 'cracks']) done[k] = J.taken(W.id, k, W[k].length);
+        W.chests.forEach((c, i) => { if (W.journey && J.has('chest.' + W.journey + '.' + i) && !done.chests.includes(i)) done.chests.push(i); });   // (saves from before `took`)
+        W.items.forEach((it, i) => { if (it.k !== 'coin' && J.has('item.' + it.k) && !done.items.includes(i)) done.items.push(i); });
+        for (const k of ['items', 'chests', 'cracks']) { const id = W.id, of = W[k].length, plain = done[k].push; done[k].push = function (i) { J.took(id, k, i, of); return plain.call(this, i); }; } }   // from here on, whatever is added is kept for good
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
-      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
+      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; if (c.hidden) c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
       W.done = done;
       FX.start(W, scene); COMBAT.start(W, { S: () => S, begin, want: readWant, say, give, hud, popBack, pushOut, crackHit, scene, camera });
-      hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); return W;
+      hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W); return W;
     }
-    /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
-       The camera keeps the test room's angle. On a screen narrower than the test room's (3:4), it backs
-       off along that same angle so you still see as much side to side. */
-    let camK = 1;
+    /* The picture fills the window; LOOK decides how sharp. Upright phones get a taller lens and stand a little farther
+       back, so Pip stays a good size and you still see to both sides. */
+    let camK = 1, portrait = false;
     function resize() {
       const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
-      const k = Math.max(RES_H / h, RES_W / w); renderer.setSize(Math.round(w * k), Math.round(h * k), false);
-      camera.aspect = w / h; camera.updateProjectionMatrix();
-      camK = THREE.MathUtils.clamp(.75 / camera.aspect, 1, 1.7);
+      const [rw, rh] = LOOK.size(w, h); renderer.setSize(rw, rh, false);
+      camera.aspect = w / h; portrait = camera.aspect < .8; camera.fov = THREE.MathUtils.clamp(43 + (1.5 - camera.aspect) * 15, 43, 58); camera.updateProjectionMatrix();
+      camK = THREE.MathUtils.clamp(1.18 / Math.sqrt(camera.aspect), .92, 1.42);
       if (W) fogFit();
     }
     new ResizeObserver(resize).observe(wrap);
@@ -152,11 +159,13 @@ const PLAY = (() => {
     /* ---------- the camera: turn round Pip, tilt, zoom ---------- */
     const cam = { ...CAM0 };
     const zoomK = () => Math.max(1, cam.dist / CAM0.dist);
-    // fog keeps the same distances past Pip at every zoom, so zooming out shows more of the room, not more fog
-    function fogFit() { if (!scene.fog) return; const z = zoomK(); scene.fog.near = 26 * camK * z; scene.fog.far = 60 * camK * z; camera.far = Math.max(200, scene.fog.far * 1.6); camera.updateProjectionMatrix(); }
-    function orbit(dYaw, dPitch) { cam.yaw += dYaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dPitch, PITCH[0], PITCH[1]); }
+    // the haze keeps its distance at every zoom, so zooming out shows more of the level, not more haze
+    function fogFit() { if (!scene.fog) return; const z = zoomK(), m = LOOK.mood; scene.fog.near = m.near + cam.dist * camK * .6 * z; scene.fog.far = m.far * Math.max(1, z * .7); camera.near = .25; camera.far = Math.max(620, scene.fog.far * 1.5); camera.updateProjectionMatrix(); }
+    function orbit(dYaw, dPitch) { handT = 1.6; cam.yaw += dYaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dPitch, PITCH[0], PITCH[1]); }
     function zoom(f) { cam.dist = THREE.MathUtils.clamp(cam.dist * f, DIST[0], DIST[1]); fogFit(); }
-    function resetCam() { Object.assign(cam, CAM0); fogFit(); }
+    function resetCam() { Object.assign(cam, CAM0); if (W) cam.yaw = W.pip.rotation.y + Math.PI; fogFit(); }
+    // Follow: the camera swings round behind Pip as he runs, unless a finger has just turned it. Free: only you turn it.
+    let camMode = 'follow', handT = 0; function setCamMode(m) { camMode = m === 'free' ? 'free' : 'follow'; }
 
     /* ---------- input ---------- */
     // the stick: x right, y forward, each -1..1; run when pushed past RUN_AT
@@ -204,7 +213,9 @@ const PLAY = (() => {
     // what the stick or the keys ask for right now, turned to match the camera (forward is away from it):
     // a direction along the ground, and whether it is a walk or a run
     const want = { x: 0, z: 0, on: false, run: false };
+    const busy = () => typeof HUD !== 'undefined' && HUD.busy();   // someone is talking, or a parchment is open: Pip stands still
     function readWant() {
+      if (busy()) { want.on = want.run = false; if (W) W.target = null; return want; }
       const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kf = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
       let ix = stick.x, iy = stick.y, mag = Math.min(1, Math.hypot(ix, iy)), run = mag > RUN_AT;
       if (kx || kf) { const n = Math.hypot(kx, kf); ix = kx / n; iy = kf / n; mag = 1; run = keyRun || keys.has('shift'); }
@@ -306,9 +317,13 @@ const PLAY = (() => {
     const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
     const hurt = from => COMBAT.hurt(from);
     function give(k) {
-      if (k === 'coins' || k === 'coins10') { const n = k === 'coins' ? 5 : 10; W.coins += n; say(n + ' coins!'); SND('find', { k }); }
-      else if (k === 'coin') { W.coins++; SND('coin'); }
-      else { SND('find', { k }); W.found.push(k); say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
+      const n = { coin: 1, coins: 5, coins10: 10 }[k];
+      if (n) { W.coins += n; if (k === 'coin') SND('coin'); else { if (typeof HUD === 'undefined') say(n + ' coins!'); SND('find', { k }); } }
+      else if (k === 'heart') {                                                  // one heart back; with every heart full it is worth coins instead
+        if (W.hearts < S.maxHearts) W.hearts++; else W.coins += 5;
+        SND('heart'); }
+      else if (k === 'heart_container') { W.maxHearts = Math.min(8, S.maxHearts + 1); W.hearts = S.maxHearts; SND('find', { k: 'heart' }); say('One more heart, for good!'); }
+      else { SND('find', { k }); W.found.push(k); if (typeof HUD !== 'undefined') HUD.found(k, NAMES[k] || k); else say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
     }
     // a cracked wall or boulder takes `n` blows (the sword 1, a dive 2, the Ember Acorn 3) and breaks at three
@@ -325,6 +340,33 @@ const PLAY = (() => {
       if (!marker) { const b = new MODELS.B(1); b.add(new THREE.RingGeometry(.25, .4, 6), 0xffe27a, { rot: [-Math.PI / 2, 0, 0], vary: 0 }); marker = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); }
       marker.position.copy(p).setY(.06); marker.userData.t = 0; W.group.add(marker);
     }
+
+    function openChest(c) { if (c.opened) return; c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); }
+    /* What the one context button offers right now (shared/hud.js shows it): the nearest person to talk to, sign to read,
+       chest to open, or thing a swing works. Pressing it turns Pip to it. Nothing while he is in the air or being chased. */
+    const faceTo = (x, z) => { W.pip.rotation.y = Math.atan2(x - W.pip.position.x, z - W.pip.position.z); W.vel.set(0, 0, 0); W.target = null; };
+    function nearby() {
+      if (W.air || W.pop || W.leaving || W.intro < 1 || W.respawn !== undefined || W.dashT > 0) return null;
+      const p = W.pip.position; let best = null, bd = 9;
+      const fx = Math.sin(W.pip.rotation.y), fz = Math.cos(W.pip.rotation.y);   // (with two things close by, the one he looks at wins)
+      const near = (d, y, label, x, z, act, icon) => { d += .9 - .9 * ((x - p.x) * fx + (z - p.z) * fz) / (Math.hypot(x - p.x, z - p.z) || 1); if (d < bd && Math.abs(y - W.py) < 2) { bd = d; best = { label, icon, act: () => { faceTo(x, z); act(); } }; } };
+      for (const n of W.npcs || []) { const q = n.m.position, d = Math.hypot(p.x - q.x, p.z - q.z);
+        if (n.m.visible && d < (n.talk || 2.8) && !n.moving && !n.ferry?.mv.rider) { const st = linesOf(n); if (n.shop && n.told === st.key && typeof SHOP !== 'undefined') near(d, q.y, 'Shop', q.x, q.z, () => SHOP.open(n)); else if (st.lines.length) near(d, q.y, 'Talk', q.x, q.z, () => talkTo(n)); } }
+      for (const sg of W.signs) { const d = Math.hypot(p.x - sg.x, p.z - sg.z); if (d < 1.9) near(d, W.surfAt(sg.x, sg.z), 'Read', sg.x, sg.z, () => readSign(sg)); }
+      for (const c of W.chests) { const q = c.m.position, d = Math.hypot(p.x - q.x, p.z - q.z); if (c.m.visible && !c.opened && d < 1.9) near(d, q.y, 'Open', q.x, q.z, () => openChest(c)); }
+      for (const h of W.hits || []) { const d = Math.hypot(p.x - h.x, p.z - h.z); if (!h.off && d < (h.r || 1.9)) near(d, h.y ?? W.py, h.label || 'Use', h.x, h.z, () => h.hit({ say, give, W }), h.icon); }
+      return best;
+    }
+    const linesOf = n => n.when && typeof J !== 'undefined' ? J.linesFor(n) : { key: 'first', lines: n.lines || [] };
+    // a talk: every line for now, one after another in the talking box; the first one said is `met`, and the gift comes after the last
+    function talkTo(n) {
+      const st = linesOf(n), u2 = n.m.userData; n.said = clockT;
+      HUD.talk({ name: n.name, id: n.id, npc: n, lines: st.lines,
+        line: k => { SND('sign', { gain: .8 }); if (k === 0 && n.id && typeof J !== 'undefined') J.met(n.id);
+          const act = k === 0 && n.hello && !n.waved ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (k === 0) n.waved = true; if (act) u2.play?.(act); },
+        done: () => { if (n.gives && st.key === 'first' && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) give(n.gives); n.told = linesOf(n).key; } });
+    }
+    function readSign(sg) { sg.said = clockT; const lines = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines : [sg.text]; if (!lines[0]) return; SND('sign'); HUD.talk({ sign: true, name: '', lines }); }
 
     /* ---------- the loop ---------- */
     function segDist(p, a, b) { const ab = tmpV.subVectors(b, a); const t = THREE.MathUtils.clamp(new V3().subVectors(p, a).dot(ab) / ab.lengthSq(), 0, 1); return p.distanceTo(a.clone().addScaledVector(ab, t)); }
@@ -370,7 +412,7 @@ const PLAY = (() => {
       if (W.knock) { W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
       // on the ground he steps up 0.55 m. In the air he gets onto a ledge once his feet have nearly cleared it (LIP);
       // while he is still above where he took off he also gets onto the small steps he could have walked up from there.
-      const reach = !W.air ? .55 : W.py >= W.takeY - .01 ? Math.max(LIP, W.takeY + .55 - W.py) : LIP;
+      const reach = !W.air ? .75 : W.py >= W.takeY - .01 ? Math.max(LIP, W.takeY + .55 - W.py) : LIP;
       // he goes there in hops of a quarter of a metre at most, each one checked against trees, chests and walls,
       // so that even on a slow frame a fast run or roll cannot slip through a wall
       const hops = W.pop ? 0 : Math.max(1, Math.ceil(Math.hypot(ax - x0, az - z0) / .25));   // (during a pop back he is held still)
@@ -411,7 +453,7 @@ const PLAY = (() => {
       // touching down on water, or where the level says there is no way out, sends him back
       if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
       // remember where he is once he has been on good, still ground for a quarter of a second
-      { const key = Math.floor(pip.position.x) + Math.floor(pip.position.z) * 4096, lifted = key === W.gKey && Math.abs(g0 - W.gLast) > 1e-4; W.gKey = key; W.gLast = g0;
+      { const gx = Math.floor(pip.position.x), gz = Math.floor(pip.position.z), key = gx + gz * 4096, gs = W.surfAt(gx, gz), lifted = key === W.gKey && Math.abs(gs - W.gLast) > 1e-4; W.gKey = key; W.gLast = gs;
         // (and not at the very brink: a third of a metre every way must also be dry ground with no drop)
         const px = pip.position.x, pz = pip.position.z, firm = (x, z) => !wetAt(x, z) && !W.trapAt?.(x, z) && W.surfAt(x, z) > g0 - .6;
         const good = !W.air && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && !W.onMover?.(px, pz) && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
@@ -422,7 +464,7 @@ const PLAY = (() => {
       W.running = spd > WALK + .5;
       pip.position.y = W.py;
       W.shadow.position.set(pip.position.x, g0 + .04, pip.position.z); W.shadow.scale.setScalar(THREE.MathUtils.clamp(1 - (W.py - g0) / 8, .5, 1));   // smaller the higher he is
-      for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; const tx = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines[0] : sg.text; if (tx) { say('The sign says: “' + tx + '”'); SND('sign'); } }
+      if (typeof HUD === 'undefined') for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; const tx = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines[0] : sg.text; if (tx) { say('The sign says: “' + tx + '”'); SND('sign'); } }
       for (const sp of W.spinners) sp.rotation.z += dt * 1.1;
       for (const f of W.flames) f.scale.set(1 + Math.sin(t * 17) * .08, 1 + Math.sin(t * 23 + 1) * .15, 1 + Math.sin(t * 19) * .08);
       W.water.offset.set(t * .025, Math.sin(t * .6) * .04);
@@ -467,17 +509,12 @@ const PLAY = (() => {
         tr.m.userData.spikes.position.y = -.48 + tr.up * .48 + (ph > 1.35 && ph < 1.75 ? Math.sin(t * 60) * .02 + .06 : 0);
         if (tr.up > .6 && Math.abs(pip.position.x - tr.x) < .62 && Math.abs(pip.position.z - tr.z) < .62 && W.py - tr.m.position.y < .5 && pip.userData.act !== 'roll' && !(W.dashT > 0)) hurt(new V3(tr.x, 0, tr.z));   // jumped clear over, or rolling: no hurt
       }
-      // the run cycle has one speed, so it plays faster the faster Pip goes: 1x at a walk, up to 1.9x at a full run
-      W.gait = (W.gait ?? t) + dt * (!moving ? 1 : 1 + .9 * THREE.MathUtils.clamp((spd - WALK) / (RUN - WALK), 0, 1));
-      // in the air the jump's pose follows the real jump: tucked on the way up, legs out on the way down
-      if (W.air && u.act === 'jump') u.actT = (W.vy > 0 ? .35 - .27 * Math.min(1, W.vy / JUMP_V) : .35 + .3 * Math.min(1, -W.vy / JUMP_V)) - dt;   // (anim adds dt back)
-      if (W.dashT > 0) W.gait += dt * 1.6;                                                              // legs blur in a dash
-      pip.userData.anim(pip, W.gait, moving, dt);
-      // the model's own jump lifts the body 0.9 m as a pretend hop. The jump is real now, so that lift is taken out again.
-      if (u.act === 'jump') u.rig.position.y = 0;
-      // the second jump is a forward flip round the belly (0.9 m up, the same point a roll turns round)
-      if (W.dashT > 0 && W.flip === undefined && u.act !== 'roll') u.rig.rotation.x += .35;                 // he leans into a dash
-      if (W.flip !== undefined) { W.flip += dt; const a = sm(Math.min(1, W.flip / .5)) * Math.PI * 2; u.rig.rotation.x = a; u.rig.position.set(0, .9 - .9 * Math.cos(a), -.9 * Math.sin(a)); if (W.flip >= .5) W.flip = undefined; }
+      // in the air the jump lasts as long as the real jump does (shared/pipmotion.js poses it from W.vy)
+      if (W.air && u.act === 'jump') u.actT = Math.min(u.actT, .6 - dt);
+      // what shared/pipmotion.js needs to pose him; it also counts his footfalls, and the step sounds follow those (W.gait)
+      u.W = W; u.speed = W.pop ? 0 : spd; u.steer = sp > 0 && !W.pop; u.sx = dx; u.sz = dz;
+      if (W.flip !== undefined) { W.flip += dt; if (W.flip >= .5) W.flip = undefined; }                  // the second jump's flip
+      u.anim(pip, t, moving, dt); W.gait = (u.steps + .01) * Math.PI / 9;
       COMBAT.dress(dt, t);                                                       // what the sword, shield, feather or a faint add to his pose, and the blade's trail
       // creatures and folk past the fog are not drawn or animated (they still think and move): a character is up to
       // 17 moving pieces, so a whole cove of them would cost 200 draws in a wide view where none of them can be seen
@@ -502,14 +539,7 @@ const PLAY = (() => {
         const m = n.m, dx = pip.position.x - m.position.x, dz = pip.position.z - m.position.z, dn = Math.hypot(dx, dz), u2 = m.userData;
         if (n.still) { /* it keeps its own heading (Shellback) */ }
         else if (dn < (n.look || 6) && Math.abs(W.py - m.position.y) < 3) turnTo(m, new V3(dx, 0, dz), Math.min(1, dt * 3)); else if (n.face !== undefined) turnTo(m, new V3(Math.sin(n.face), 0, Math.cos(n.face)), Math.min(1, dt * 1.5));
-        // which lines: the journey's flags pick them (shared/journey.js); a change of state starts again from its first line
-        const st = n.when && typeof J !== 'undefined' ? J.linesFor(n) : { key: 'first', lines: n.lines || [] };
-        if (st.key !== n.stKey) { n.stKey = st.key; n.next = 0; }
-        if (dn < (n.talk || 2.8) && Math.abs(W.py - m.position.y) < 2 && t - (n.said ?? -99) > (n.gap || 6) && st.lines.length) {
-          n.said = t; const k = n.next || 0; n.next = (k + 1) % st.lines.length; say(st.lines[k], n.name); SND('sign', { gain: .8 });
-          if (n.id && typeof J !== 'undefined') J.met(n.id);
-          if (n.gives && st.key === 'first' && k === st.lines.length - 1 && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) setTimeout(() => give(n.gives), 2200);   // handed over after the last first-time line
-          const act = k === 0 && n.hello ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (act) u2.play?.(act); }
+        // (talking is the context button's work: nearby() and talkTo() above; which lines, the journey's flags pick: shared/journey.js)
         n.tick?.(n, dt, t, dn, W);
         if (drawn(m)) u2.anim?.(m, t, !!n.moving, dt);
       }
@@ -520,7 +550,7 @@ const PLAY = (() => {
         COMBAT.strike();
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
-          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); } }
+          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) openChest(c); }
         // things a swing works: a crank, a conch to blow, the X to dig (W.hits: { x, y, z, r, hit() })
         for (const h of W.hits || []) { const d = new V3(h.x - pip.position.x, 0, h.z - pip.position.z);
           if (!h.off && d.length() < (h.r || 1.9) && (d.length() < .6 || d.normalize().dot(fwd) > .25) && Math.abs((h.y ?? W.py) - W.py) < (h.dy || 2.5)) h.hit({ say, give, W }); }
@@ -534,26 +564,37 @@ const PLAY = (() => {
       COMBAT.after(dt, t);                                                       // spores, coins that foes drop, items at work, dust and sparkles
       // follow camera, turned and zoomed by the player; on arrival it first swoops down from straight above, like the map coming to life
       // (a hop barely lifts the camera; a climb or a long fall is followed)
-      { const ck = Math.min(1, dt * (W.running ? 7 : 4)), cy = W.air && Math.abs(W.py - W.camPos.y) < 2 ? Math.min(1, dt * 1.2) : ck;
+      { const ck = Math.min(1, dt * (W.running ? 7 : 5)), cy = W.air && Math.abs(W.py - W.camPos.y) < 3 ? Math.min(1, dt * 1.4) : ck;
         W.camPos.x += (pip.position.x - W.camPos.x) * ck; W.camPos.z += (pip.position.z - W.camPos.z) * ck; W.camPos.y += (W.py - W.camPos.y) * cy; }
       for (const [kk, s] of [['q', 1], ['c', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
-      const cp = Math.cos(cam.pitch), R = cam.dist * camK;
-      camera.position.set(W.camPos.x + Math.sin(cam.yaw) * cp * R, W.camPos.y + Math.sin(cam.pitch) * R, W.camPos.z + Math.cos(cam.yaw) * cp * R);
-      // never inside the land: ride up over any hill between Pip and the camera
-      { let lift = 0; for (let f = 1; f > .2; f -= .075) { const x = W.camPos.x + (camera.position.x - W.camPos.x) * f, z = W.camPos.z + (camera.position.z - W.camPos.z) * f;
-          const s = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01));   // past the edge, the land carries on at the edge's height
-          if (s !== null && s < 90) { const gy = s + 1.6 - (W.camPos.y + (camera.position.y - W.camPos.y) * f); lift = Math.max(lift, gy / f); } }
-        W.camLift = THREE.MathUtils.lerp(W.camLift || 0, Math.max(0, lift), Math.min(1, dt * 6)); camera.position.y += W.camLift; }
-      const look = new V3(W.camPos.x, W.camPos.y + 1, W.camPos.z);
+      // swinging round behind him: only as far as he goes sideways across the picture, so walking toward you never spins the view
+      handT = Math.max(0, handT - dt);
+      if (camMode === 'follow' && !handT && !drag && spd > 1.2 && !W.pop) { const side = (vel.x * Math.cos(cam.yaw) - vel.z * Math.sin(cam.yaw)) / RUN; W.swing = THREE.MathUtils.lerp(W.swing || 0, side, Math.min(1, dt * 4)); } else W.swing = THREE.MathUtils.lerp(W.swing || 0, 0, Math.min(1, dt * 6));
+      cam.yaw -= W.swing * dt * (W.fighting ? .5 : 1.45);
+      { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cw = Math.cos(cam.yaw), R = cam.dist * camK;
+        // the point it looks at: Pip's chest, a little ahead of where he's going, and higher on an upright phone (his feet stay above the buttons)
+        W.lead ||= new V3(); W.lead.x += (vel.x * .16 - W.lead.x) * Math.min(1, dt * 2.5); W.lead.z += (vel.z * .16 - W.lead.z) * Math.min(1, dt * 2.5);
+        const near = Math.min(1, 14 / cam.dist), ox = W.camPos.x + W.lead.x * near, oy = W.camPos.y + (portrait ? 1.35 : 1.75), oz = W.camPos.z + W.lead.z * near;
+        // never inside the land: walk out from Pip toward the camera, and stop short of the first hill or wall; over the top if that is too close
+        let free = R, N = 12; for (let k = 2; k <= N; k++) { const f = R * k / N, x = ox + sy * cp * f, z = oz + cw * cp * f, h = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01)); if (h < 90 && h + .55 > oy + sp * f) { free = R * (k - 1) / N; break; } }
+        const want = Math.max(Math.min(R, 4.6), free); W.boom = W.boom === undefined ? want : THREE.MathUtils.lerp(W.boom, want, Math.min(1, dt * (want < W.boom ? 10 : 2.2)));
+        const B = W.boom, x = ox + sy * cp * B, z = oz + cw * cp * B; let y = oy + sp * B;
+        const gy = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01)); const up = gy < 90 ? Math.max(0, gy + .9 - y) : 0; W.camLift = THREE.MathUtils.lerp(W.camLift || 0, up, Math.min(1, dt * 7)); y += Math.max(up * .6, W.camLift);
+        camera.position.set(x, y, z); look.set(ox, oy + (portrait ? .35 : .1), oz); }
       if (W.intro < 1) {
         W.intro = Math.min(1, W.intro + dt / 1.9); const e = sm(sm(W.intro)), fh = Math.tan(camera.fov * Math.PI / 360);
         const H0 = Math.max(rd / 2 / fh, rw / 2 / (fh * camera.aspect)) * 1.08, P0 = new V3(rw / 2, H0, rd / 2 + H0 * .04), L0 = new V3(rw / 2, 0, rd / 2);
-        camera.far = Math.max(200, H0 * 1.5); camera.updateProjectionMatrix();
+        camera.far = Math.max(620, H0 * 1.5); camera.updateProjectionMatrix();
         camera.position.lerpVectors(P0, camera.position, e); look.lerpVectors(L0, look, e);
-        scene.fog.near = THREE.MathUtils.lerp(H0 * 2, 26 * camK * zoomK(), e); scene.fog.far = THREE.MathUtils.lerp(H0 * 3, 60 * camK * zoomK(), e);
+        const m = LOOK.mood; scene.fog.near = THREE.MathUtils.lerp(H0 * 2, m.near, e); scene.fog.far = THREE.MathUtils.lerp(H0 * 3, m.far, e);
         if (W.intro >= 1) fogFit();
       }
+      // a shot of its own for a moment (a planted pin, a talk): shared/hud.js sets W.shotCam = { pos, look, k (0..1), fog (metres) }
+      if (W.shotCam && W.shotCam.k > 0) { const c = W.shotCam; camera.position.lerp(c.pos, c.k); look.lerp(c.look, c.k);
+        if (c.fog && scene.fog) { fogFit(); scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, c.fog * .5, c.k); scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, c.fog, c.k); camera.far = Math.max(camera.far, scene.fog.far * 1.6); camera.updateProjectionMatrix(); W.shotFog = true; } }
+      else if (W.shotFog) { W.shotFog = false; fogFit(); }
       camera.lookAt(look);
+      LOOK.frame(dt, W.camPos, 30 + cam.dist * 1.1); if (typeof GRASS !== 'undefined') GRASS.frame(camera, W.camPos, pip.position);
       // trees in the sightline to Pip, or to the foe he's fighting, dither out; foes never fade
       segB.copy(pip.position).setY(W.py + 1.1); segA.copy(camera.position);
       const bugP = engaged ? engaged.m.position.clone().setY(engaged.m.position.y + .6) : null;
@@ -565,7 +606,6 @@ const PLAY = (() => {
         o.fade = THREE.MathUtils.lerp(o.fade, hide ? .28 : 1, Math.min(1, dt * 8)); o.mat.userData.u.uFade.value = o.fade;
       }
       if (marker && marker.parent) { marker.userData.t += dt; marker.scale.setScalar(1 + marker.userData.t * 1.5); if (marker.userData.t > .5) marker.removeFromParent(); }
-      backdrop.position.set(camera.position.x, 0, camera.position.z);
     }
     let clockT = 0;
     function tick(now) {
@@ -578,18 +618,27 @@ const PLAY = (() => {
     function start() { if (running) return; running = true; last = 0; resize(); requestAnimationFrame(tick); }
     function stop() { running = false; drag = null; ptrs.clear(); keys.clear(); keyRun = false; setStick(0, 0); wish = null; if (W) COMBAT.useEnd(); veil.style.opacity = 0; }
     /* a small picture of a model, for the builder's map and menus */
-    function snapshot(obj, { px = 96, half = 2, tilt = 90, lookY = 0 } = {}) {
-      const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l); s.add(obj);
-      const cam = new THREE.OrthographicCamera(-half, half, half, -half, .1, 100), a = tilt * Math.PI / 180;
-      cam.position.set(0, lookY + Math.sin(a) * 30, Math.cos(a) * 30); if (tilt > 89.9) cam.up.set(0, 0, -1); cam.lookAt(0, lookY, 0);
-      const rt = new THREE.WebGLRenderTarget(px, px); rt.texture.colorSpace = THREE.SRGBColorSpace; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(s, cam);
-      const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); renderer.setRenderTarget(null); rt.dispose();
-      const c = document.createElement('canvas'); c.width = c.height = px; const cx = c.getContext('2d'), id = cx.createImageData(px, px);
-      for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);   // flip: GL reads bottom-up
-      cx.putImageData(id, 0, 0); return c;
+    // half: half the picture's height in metres · tilt: how far from above (90 = straight down) · lookY: the height it looks at
+    // turn: turns the model (radians) · live: the model is standing in the world: it is borrowed for the picture and put back
+    const drawPlain = renderer.render.bind(renderer);   // (the page wraps renderer.render for its title and its special views)
+    function snapshot(obj, { px = 96, half = 2, tilt = 90, lookX = 0, lookY = 0, turn, live = false, smooth = false } = {}) {
+      const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l);
+      const was = live && { par: obj.parent, p: obj.position.clone(), r: obj.rotation.clone(), on: obj.children.map(c => c.visible) };
+      if (live) { obj.position.set(0, 0, 0); obj.children.forEach(c => { c.visible = true; }); } if (turn !== undefined) obj.rotation.y = turn; s.add(obj);
+      const cam = new THREE.OrthographicCamera(-half, half, half, -half, .1, 100), a = tilt * Math.PI / 180, big = smooth ? px * 2 : px;
+      cam.position.set(lookX, lookY + Math.sin(a) * 30, Math.cos(a) * 30); if (tilt > 89.9) cam.up.set(0, 0, -1); cam.lookAt(lookX, lookY, 0);
+      const rt = new THREE.WebGLRenderTarget(big, big); rt.texture.colorSpace = THREE.SRGBColorSpace; const shot = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); drawPlain(s, cam);
+      const buf = new Uint8Array(big * big * 4); renderer.readRenderTargetPixels(rt, 0, 0, big, big, buf); renderer.setRenderTarget(null); rt.dispose(); renderer.shadowMap.autoUpdate = shot;
+      if (live) { obj.position.copy(was.p); obj.rotation.copy(was.r); obj.children.forEach((c, i) => { c.visible = was.on[i]; }); was.par?.add(obj); }
+      let c = document.createElement('canvas'); c.width = c.height = big; const cx = c.getContext('2d'), id = cx.createImageData(big, big);
+      for (let y = 0; y < big; y++) id.data.set(buf.subarray((big - 1 - y) * big * 4, (big - y) * big * 4), y * big * 4);   // flip: GL reads bottom-up
+      cx.putImageData(id, 0, 0);
+      if (smooth) { const d = document.createElement('canvas'); d.width = d.height = px; const g = d.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, px, px); c = d; }   // drawn twice the size and shrunk, so the facets' edges are smooth
+      return c;
     }
     STICK.mount(wrap, setStick);
-    return { load, playWorld, start, stop, attack, roll, jump, dash, use: () => COMBAT.use(), useEnd: () => COMBAT.useEnd(), get combat() { return COMBAT; }, get fx() { return FX; }, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
+    return { load, playWorld, start, stop, attack, roll, jump, dash, use: () => COMBAT.use(), useEnd: () => COMBAT.useEnd(), get combat() { return COMBAT; }, get fx() { return FX; }, popBack, resize, snapshot, give, nearby, openChest, get running() { return running; }, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setCamMode, setStick };
   }
   return { create, CAM_OFF, CAM0, WALK, RUN, CLIMB, JUMP_H, AIR_H, DASH_V };
 })();

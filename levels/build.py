@@ -30,7 +30,7 @@ m = re.search(r'const loader = new THREE\.TextureLoader\(\);\nfunction tex\(.*?\
 if not m:
     fail('could not find the texture loader')
 # every model: each make… function and each …_LIST in the model section, so a new model needs no list edited here
-HELPERS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'pipPlay', 'tex']
+HELPERS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'pipPlay', 'pipSetBlade', 'pipHold', 'pipMood', 'bakeSit', 'SIT', 'tex']
 MAKES = re.findall(r'^function (make\w+)\s*\(', models, re.M)
 LISTS = re.findall(r'^(?:const|let|var) (\w+_LIST)\b', models, re.M)
 EXPORTS = HELPERS + [n for n in MAKES if n not in HELPERS] + LISTS
@@ -63,9 +63,10 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('coin-art.js', 'pieces.js', 'room.js', 'world.js', 'fx.js', 'play.js', 'combat.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
+SHARED = ('pipmotion.js', 'coin-art.js', 'look.js', 'pieces.js', 'room.js', 'world.js', 'fx.js', 'play.js', 'combat.js', 'land.js', 'grass.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'cast.js', 'sound.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
+shared_src.update({f: open(os.path.join(ROOT, 'shared', f)).read() for f in ('hud.js', 'goals.js', 'shop.js')})   # the screen: hearts, buttons, talking, goals, Bramble's shop
 
 # every model name the code asks for must exist, or the page would fail later with something unclear
 def asked(src):
@@ -108,9 +109,21 @@ unknown = sorted(g for g in want if not any(grp(k) == g for k in texall))
 if unknown:
     sys.exit('build.py: no texture group %s in src/tex.json (groups: %s)' % (', '.join(unknown), ', '.join(sorted({grp(k) for k in texall}))))
 texj = {k: v for k, v in texall.items() if grp(k) in want}
+# models from Christopher's other libraries (src/extra/<group>.json, made by tools/cast/): the blades on every page, and the
+# groups the level's own  cast: ['hare', …]  names
+named = re.search(r"\bcast:\s*\[([^\]]*)\]", level_src)
+for g in ['blades'] + (re.findall(r"['\"](\w+)['\"]", named.group(1)) if named else []):
+    f = os.path.join(ROOT, 'src', 'extra', g + '.json')
+    if not os.path.exists(f): sys.exit('build.py: no models group %s in src/extra (make it with tools/cast)' % g)
+    texj.update(json.load(open(f)))
 s = s.replace('__TEXJSON__', json.dumps(texj))
 print('textures: %s (%d KB of %d KB)' % (' '.join(sorted(want)), len(json.dumps(texj)) // 1024, len(json.dumps(texall)) // 1024))
 s = s.replace('__ROOMART__', json.dumps(art))
+# the painted skies, mountains and ground pictures for shared/look.js: all the tiles, and only this level's own mood
+look = json.load(open(os.path.join(ROOT, 'shared', 'look-art.json')))
+MOOD = {'conch-cove': 'cove', 'conch-cove-1': 'cove', 'windmill-rise': 'rise', 'mirrormere': 'mere', 'amberfall': 'amber', 'lantern-deep': 'dusk'}
+look['moods'] = {k: v for k, v in look['moods'].items() if k == MOOD.get(level, 'rise')}
+s = s.replace('window.__ROOMART = ', 'window.__LOOKART = ' + json.dumps(look) + '; window.__ROOMART = ', 1)
 
 # Sounds (shared/sound.js plays them; audio/sounds.json says which file is which moment). The page carries only what
 # this level uses: every effect, step and creature sound, the music, the level's background bed (its `bed: 'amb_…'`,
