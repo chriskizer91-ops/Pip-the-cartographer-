@@ -522,6 +522,7 @@ const COMBAT = (() => {
   function light() { if (!owned('glowcap_lantern') && !lantern.light) return; if (!lantern.light) lantern.light = new THREE.PointLight(0xffc890, 0, 16, 1.4); if (lantern.light.parent !== A.scene) A.scene.add(lantern.light); lantern.light.intensity = 0; }
   // an item's model is made as soon as Pip owns it, so its pictures are ready the first time he uses it
   let warmN = -1;
+  const models = () => ITEM.filter(it => owned(it.k)).map(it => model(it.k));   // for the warm-up drawing (shared/look.js)
   function warm() { let n = 0; for (const it of ITEM) if (owned(it.k)) { n++; model(it.k); } warmN = n; light(); }
   function use() {
     if (!W || W.intro < 1 || W.pop || W.respawn !== undefined || busy()) return false; const it = equipped(); if (!it) return false; useHeld = true; const pip = W.pip, p = pip.position;
@@ -652,6 +653,6 @@ const COMBAT = (() => {
   const dodged = kind => { dodgeT = 0; dodgeKind = kind; W.atk = null; W.airAtk = null; };
   function dashPose() { if (moves.dashatk) MODELS.pipPlay(W.pip, 'dashatk'); else { MODELS.pipPlay(W.pip, 'attack'); W.pip.userData.actT = .14; } FX.cut(); W.atk = { n: 8, t: 0, act: W.pip.userData.act, hit: 9, out: .28, dur: .45, push: 0, rate: 1, cut: false }; }
 
-  return { start, before, dress, foes, after, stomp, strike, dashStrike, dashPose, dodged, attack, swingDone, hurt, faint, blow, use, useEnd, items, equip, cycle, blade, blades: () => BLADES, setBlade, addBlade, owned, seek: () => W ? seek() : null, fuse, KIND, SOFT, hitFoe,
+  return { start, models, before, dress, foes, after, stomp, strike, dashStrike, dashPose, dodged, attack, swingDone, hurt, faint, blow, use, useEnd, items, equip, cycle, blade, blades: () => BLADES, setBlade, addBlade, owned, seek: () => W ? seek() : null, fuse, KIND, SOFT, hitFoe,
     get attackers() { return attackers; }, get strong() { return strong; }, get shots() { return shots; }, get drops() { return drops; } };
 })();

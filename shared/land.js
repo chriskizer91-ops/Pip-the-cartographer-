@@ -96,6 +96,12 @@ const LAND = (() => {
     const c = L.CY, u = clamp(px - x, 0, 1), v = clamp(pz - z, 0, 1), k = i * 4;
     return (c[k] * (1 - u) + c[k + 1] * u) * (1 - v) + (c[k + 2] * (1 - u) + c[k + 3] * u) * v;
   }
+  // the land as drawn at a point: no bridge, no house, and past the edge the hills there (for the camera, shared/view.js)
+  function landAt(L, px, pz) {
+    if (px < 0 || pz < 0 || px >= L.W || pz >= L.D) return skirtH(L, px, pz);
+    const x = Math.floor(px), z = Math.floor(pz), i = z * L.W + x; if (L.WET[i] || !shaped(L)) return L.G[i];
+    const c = L.CY, u = px - x, v = pz - z, k = i * 4; return (c[k] * (1 - u) + c[k + 1] * u) * (1 - v) + (c[k + 2] * (1 - u) + c[k + 3] * u) * v;
+  }
   function isWater(L, x, z) {
     if (x < 0 || z < 0 || x >= L.W || z >= L.D) return false; const i = z * L.W + x;
     if (!L.WET[i] || L.DECK[i]) return false;
@@ -208,8 +214,8 @@ const LAND = (() => {
   const CUTGLSL = `uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
-float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }`;
-  const CUTDO = '{ float f = vWP.y < uPipP.y - .7 || distance(vWP, uPipP) < 1.7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5 && vWP.y > uFoeP.y - .35) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }';
+float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(uCutR * 1.3, uCutR * .9, t); return (1. - smoothstep(r - .55, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)); }`;
+  const CUTDO = '{ float f = vWP.y < uPipP.y - .7 || distance(vWP, uPipP) < 1.7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5 && vWP.y > uFoeP.y - .35) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - f) discard; }';
   // cut stone: rows of blocks w wide and h tall, every row shifted; gives back (tint -1..1, seam 0..1, lit top edge 0..1)
   const BLOCKS = `float hb(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 blocks(vec2 p, float w, float h){ float r = floor(p.y / h); float x = p.x / w + hb(vec2(r, 3.)) * 7.; float c = floor(x); vec2 f = vec2(fract(x) * w, fract(p.y / h) * h); vec2 e = min(f, vec2(w, h) - f); float d = min(e.x, e.y), aa = fwidth(p.x) + fwidth(p.y);
@@ -571,6 +577,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     return { group: g, grounds, occluders: [], solids, foes: o.foes || [], npcs: o.npcs || [], pip, items: o.items || [], chests: (o.chests || []).map(c => ({ open: 0, opened: false, ...c })),
       traps: [], cracks: (o.cracks || []).map(k => ({ hits: 0, ...k })), exits: o.exits || [], hits: o.hits || [], zones: o.zones || [], cull: o.cull || [],
       bounces: [], signs: (o.signs || []).map(sg => ({ said: -99, ...sg })), spinners: [], flames: [], water: new THREE.Texture(),
+      landAt: (x, z) => landAt(L, x, z),
       surfAt: (x, z) => { const s = surf(L, x, z), mv = moverAt(L, x, z); return mv ? Math.max(s, mv.y) : s; },
       isWater: (x, z) => isWater(L, Math.floor(x), Math.floor(z)),
       wetAt: (x, z) => !moverAt(L, x, z) && isWater(L, Math.floor(x), Math.floor(z)),

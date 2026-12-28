@@ -33,10 +33,12 @@
    - Water is a wall while Pip is on the ground. In the air he can cross over it, and landing in it sends
      him back to the last safe spot he stood on (W.lastSafe) with a quick blink and no lost heart. The same
      happens if he lands where the level says there is no way out (W.trapAt), or falls 30 m. */
-/* the joystick: bottom left, only on touch screens. It reports x (right) and y (forward), each -1..1. */
+/* the joystick: bottom left, only on touch screens. It reports x (right) and y (forward), each -1..1. A thumb that lands
+   just beside it still takes hold of it (its ::before is a wider, unseen edge). */
 const STICK = (() => {
   const CSS = `.pip-stick{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:136px;height:136px;touch-action:none;z-index:2;opacity:.94;display:none;transition:opacity .2s}
 body.touch .pip-stick{display:block}
+.pip-stick::before{content:'';position:absolute;inset:-26px -22px -30px -30px;border-radius:40px}
 .pip-stick>svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 3px #1b120866)}
 .pip-stick i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px}
 .pip-stick i svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 2px #1b120888)}
@@ -53,6 +55,7 @@ body.touch .pip-stick{display:block}
   const DIAL = `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${poly(16, 49.5, .5)}" fill="#2b1b0e"/>${bezel(16, 42, 48, .5)}<polygon points="${poly(16, 42, .5)}" fill="#2b1b0e" opacity=".58"/>${[0, 90, 180, 270].map(a => `<path d="M50 13l4.6 8.6h-9.2z" fill="${a ? '#f3e3bd' : '#ff8a3c'}" opacity=".95" transform="rotate(${a} 50 50)"/>`).join('')}</svg>`;
   const KNOB = `<svg viewBox="0 0 100 100"><polygon points="${poly(12, 49, .5)}" fill="#2b1b0e"/>${bezel(12, 38, 46, .5)}<polygon class="face" points="${poly(12, 38, .5)}" fill="#f6e8c8"/><path class="mark" d="M50 32v36M32 50h36" stroke="#8a6236" stroke-width="5" stroke-linecap="round"/></svg>`;
   const coarse = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer: fine)').matches);
+  let letGo = null;
   function mount(wrap, set) {
     if (!wrap) return null;
     // a touch screen shows the stick and the buttons; a laptop does not, unless a finger touches its screen
@@ -67,12 +70,13 @@ body.touch .pip-stick{display:block}
       el.classList.toggle('run', Math.hypot(x, y) > .78); set(x, y);
     }
     function end(e) { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; el.classList.remove('run'); set(0, 0); }
-    el.addEventListener('pointerdown', e => { id = e.pointerId; el.setPointerCapture(id); move(e); e.preventDefault(); });
+    el.addEventListener('pointerdown', e => { if (id !== null && id !== e.pointerId && el.hasPointerCapture?.(id)) return; id = e.pointerId; try { el.setPointerCapture(id); } catch (x) { /* a finger that is already gone */ } move(e); e.preventDefault(); });
     el.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
+    letGo = () => { if (id !== null) end({ pointerId: id }); };   // the page lost the finger (a phone call, another app): the stick springs back
     return el;
   }
-  return { mount, bezel, poly };
+  return { mount, bezel, poly, letGo: () => letGo?.() };
 })();
 const PLAY = (() => {
   const V3 = THREE.Vector3, sm = x => x * x * (3 - 2 * x);
@@ -121,7 +125,7 @@ const PLAY = (() => {
       if (!S) { S = fresh(); if (KEEP()) { S.hearts = S.maxHearts = J.val('maxHearts', 3); S.coins = J.val('coins', 0); } }
       if (W) { scene.remove(W.group); disposeAll(W.group); }
       W = ROOM.build(room, ART);
-      scene.add(W.group); W.moodType = room.type; LOOK.enter(W); fogFit();
+      scene.add(W.group); W.moodType = room.type; LOOK.enter(W); if (W.landAt) VIEW.dress(W); fogFit();
       W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
       W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
@@ -146,10 +150,10 @@ const PLAY = (() => {
     }
     /* The picture fills the window; LOOK decides how sharp. Upright phones get a taller lens and stand a little farther
        back, so Pip stays a good size and you still see to both sides. */
-    let camK = 1, portrait = false;
+    const eyeO = {}; let camK = 1, portrait = false, stale = true;   // stale: the last picture is gone (a new size), so it must be drawn again even while the world waits
     function resize() {
       const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
-      const [rw, rh] = LOOK.size(w, h); renderer.setSize(rw, rh, false);
+      const [rw, rh] = LOOK.size(w, h); renderer.setSize(rw, rh, false); stale = true;
       camera.aspect = w / h; portrait = camera.aspect < .8; camera.fov = THREE.MathUtils.clamp(43 + (1.5 - camera.aspect) * 15, 43, 58); camera.updateProjectionMatrix();
       camK = THREE.MathUtils.clamp(1.18 / Math.sqrt(camera.aspect), .92, 1.42);
       if (W) fogFit();
@@ -163,7 +167,7 @@ const PLAY = (() => {
     function fogFit() { if (!scene.fog) return; const z = zoomK(), m = LOOK.mood; scene.fog.near = m.near + cam.dist * camK * .6 * z; scene.fog.far = m.far * Math.max(1, z * .7); camera.near = .25; camera.far = Math.max(620, scene.fog.far * 1.5); camera.updateProjectionMatrix(); }
     function orbit(dYaw, dPitch) { handT = 1.6; cam.yaw += dYaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dPitch, PITCH[0], PITCH[1]); }
     function zoom(f) { cam.dist = THREE.MathUtils.clamp(cam.dist * f, DIST[0], DIST[1]); fogFit(); }
-    function resetCam() { Object.assign(cam, CAM0); if (W) cam.yaw = W.pip.rotation.y + Math.PI; fogFit(); }
+    function resetCam() { Object.assign(cam, CAM0); if (W) { cam.yaw = W.pip.rotation.y + Math.PI; VIEW.snap(W); } fogFit(); }
     // Follow: the camera swings round behind Pip as he runs, unless a finger has just turned it. Free: only you turn it.
     let camMode = 'follow', handT = 0; function setCamMode(m) { camMode = m === 'free' ? 'free' : 'follow'; }
 
@@ -196,6 +200,7 @@ const PLAY = (() => {
     const up = e => {
       if (drag && drag.id === e.pointerId && !drag.moved && performance.now() - drag.t < 350 && W && W.intro >= 1) { const p = groundAt(e.clientX, e.clientY); if (p) { W.target = p; spawnMarker(p); } }
       ptrs.delete(e.pointerId); if (drag && drag.id === e.pointerId) drag = null; if (ptrs.size < 2) pinch0 = 0;
+      if (!drag && ptrs.size === 1) { const [id, a] = [...ptrs][0]; drag = { id, x0: a.x, y0: a.y, x: a.x, y: a.y, t: 0, moved: true }; }   // one finger lifted out of a pinch: the other goes on turning the view
     };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('wheel', e => { if (!running) return; e.preventDefault(); zoom(Math.exp(e.deltaY * .0012)); }, { passive: false });
@@ -209,7 +214,9 @@ const PLAY = (() => {
       if (k === '+' || k === '=') zoom(.85); if (k === '-' || k === '_') zoom(1 / .85);
     });
     addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (running && (k === 'e' || k === 'u')) COMBAT.useEnd(); keys.delete(k); if (!Object.keys(dirKeys).some(k => keys.has(k))) keyRun = false; });
-    addEventListener('blur', () => { keys.clear(); keyRun = false; if (running) COMBAT.useEnd(); });
+    // the page is left, or something covers it: every key and finger counts as let go
+    function letGo() { keys.clear(); keyRun = false; drag = null; pinch0 = 0; ptrs.clear(); STICK.letGo(); setStick(0, 0); if (running && W) COMBAT.useEnd(); }
+    addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
     // what the stick or the keys ask for right now, turned to match the camera (forward is away from it):
     // a direction along the ground, and whether it is a walk or a run
     const want = { x: 0, z: 0, on: false, run: false };
@@ -304,6 +311,13 @@ const PLAY = (() => {
     const wetAt = (x, z) => W.wetAt ? W.wetAt(x, z) : W.isWater(Math.floor(x), Math.floor(z));
     const goodSpot = s => s && !wetAt(s.x, s.z) && !W.onMover?.(s.x, s.z) && !W.trapAt?.(s.x, s.z) && Math.abs(W.surfAt(s.x, s.z) - s.y) < .1;
     function safeSpot() { for (const s of [W.lastSafe, ...W.safeLog.slice().reverse()]) if (goodSpot(s)) return s; const st = { x: W.start.x, y: W.surfAt(W.start.x, W.start.z), z: W.start.z }; return goodSpot(st) ? st : null; }
+    // puts him down somewhere else in the level, camera behind him, looking `face` way: an arrival by road, or back where he left off.
+    // False, and nothing moves, if he could not stand there (water, a wall, a tree, no way back to the path)
+    function placeAt(x, z, face = W.pip.rotation.y) {
+      if (!(x > .5 && z > .5 && x < W.size[0] - .5 && z < W.size[1] - .5)) return false; const y = W.surfAt(x, z);
+      if (y > 90 || wetAt(x, z) || solidAt(Math.floor(x), Math.floor(z)) || W.onMover?.(x, z) || W.trapAt?.(x, z) || W.solids.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + .3)) return false;
+      const p = W.pip; p.position.set(x, y, z); p.rotation.y = face; W.py = y; W.vy = 0; W.air = false; W.vel.set(0, 0, 0); W.target = W.knock = null; W.camPos.set(x, y, z); W.lead?.set(0, 0, 0); VIEW.snap(W); W.exitCool = 2.5; cam.yaw = face + Math.PI; W.lastSafe = { x, y, z }; W.safeLog.length = 0; return true;
+    }
     const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.', faint: 'Pip comes round, good as new. Nothing lost!' };
     function popBack(why = 'trap') {
       if (!W || W.pop) return false; const to = safeSpot(); if (!to) return false;
@@ -430,7 +444,7 @@ const PLAY = (() => {
       if (W.pop) {
         // the pop back: the view blinks to cream, Pip is moved while nothing can be seen, the view clears again
         const P = W.pop; P.t += dt; if (P.why === 'water' && !P.moved) W.py -= dt * 1.6;                 // he sinks a little into the water first
-        if (!P.moved && P.t >= POP_T / 2) { P.moved = true; pip.position.set(P.to.x, 0, P.to.z); W.py = W.surfAt(P.to.x, P.to.z); W.air = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; W.safeT = 0; u.act = null; W.camPos.set(P.to.x, W.py, P.to.z); }
+        if (!P.moved && P.t >= POP_T / 2) { P.moved = true; pip.position.set(P.to.x, 0, P.to.z); W.py = W.surfAt(P.to.x, P.to.z); W.air = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; W.safeT = 0; u.act = null; W.camPos.set(P.to.x, W.py, P.to.z); W.lead?.set(0, 0, 0); VIEW.snap(W); }
         veil.style.opacity = Math.max(0, 1 - Math.abs(P.t - POP_T / 2) / (POP_T / 2)).toFixed(2);
         if (P.t >= POP_T) { W.pop = null; veil.style.opacity = 0; }
       }
@@ -571,15 +585,13 @@ const PLAY = (() => {
       handT = Math.max(0, handT - dt);
       if (camMode === 'follow' && !handT && !drag && spd > 1.2 && !W.pop) { const side = (vel.x * Math.cos(cam.yaw) - vel.z * Math.sin(cam.yaw)) / RUN; W.swing = THREE.MathUtils.lerp(W.swing || 0, side, Math.min(1, dt * 4)); } else W.swing = THREE.MathUtils.lerp(W.swing || 0, 0, Math.min(1, dt * 6));
       cam.yaw -= W.swing * dt * (W.fighting ? .5 : 1.45);
-      { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cw = Math.cos(cam.yaw), R = cam.dist * camK;
+      { const R = cam.dist * camK;
         // the point it looks at: Pip's chest, a little ahead of where he's going, and higher on an upright phone (his feet stay above the buttons)
         W.lead ||= new V3(); W.lead.x += (vel.x * .16 - W.lead.x) * Math.min(1, dt * 2.5); W.lead.z += (vel.z * .16 - W.lead.z) * Math.min(1, dt * 2.5);
         const near = Math.min(1, 14 / cam.dist), ox = W.camPos.x + W.lead.x * near, oy = W.camPos.y + (portrait ? 1.35 : 1.75), oz = W.camPos.z + W.lead.z * near;
-        // never inside the land: walk out from Pip toward the camera, and stop short of the first hill or wall; over the top if that is too close
-        let free = R, N = 12; for (let k = 2; k <= N; k++) { const f = R * k / N, x = ox + sy * cp * f, z = oz + cw * cp * f, h = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01)); if (h < 90 && h + .55 > oy + sp * f) { free = R * (k - 1) / N; break; } }
-        const want = Math.max(Math.min(R, 4.6), free); W.boom = W.boom === undefined ? want : THREE.MathUtils.lerp(W.boom, want, Math.min(1, dt * (want < W.boom ? 10 : 2.2)));
-        const B = W.boom, x = ox + sy * cp * B, z = oz + cw * cp * B; let y = oy + sp * B;
-        const gy = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01)); const up = gy < 90 ? Math.max(0, gy + .9 - y) : 0; W.camLift = THREE.MathUtils.lerp(W.camLift || 0, up, Math.min(1, dt * 7)); y += Math.max(up * .6, W.camLift);
+        // where it may stand: over what is behind him, never inside it, toward an open side, with the foe in view (shared/view.js)
+        const E = W.fighting && W.engaged && W.engaged.m.position, hand = !!drag || handT > 0 || keys.has('q') || keys.has('c'), v = VIEW.follow(W, cam, Object.assign(eyeO, { x: ox, y: oy, z: oz, yaw: cam.yaw, pitch: cam.pitch, R, dt, follow: camMode === 'follow' && !hand && !W.pop && !busy(), foe: E, half: Math.tan(camera.fov * Math.PI / 360) * camera.aspect * R, moving: spd > 1.2 }));
+        const cp2 = Math.cos(v.pitch), x = ox + Math.sin(v.yaw) * cp2 * v.dist, y = oy + Math.sin(v.pitch) * v.dist, z = oz + Math.cos(v.yaw) * cp2 * v.dist;
         camera.position.set(x, y, z); look.set(ox, oy + (portrait ? .35 : .1), oz); }
       if (W.intro < 1) {
         W.intro = Math.min(1, W.intro + dt / 1.9); const e = sm(sm(W.intro)), fh = Math.tan(camera.fov * Math.PI / 360);
@@ -608,8 +620,20 @@ const PLAY = (() => {
       if (marker && marker.parent) { marker.userData.t += dt; marker.scale.setScalar(1 + marker.userData.t * 1.5); if (marker.userData.t > .5) marker.removeFromParent(); }
     }
     let clockT = 0;
+    // before the first picture (levels/page.js, behind the loading sheet): everything drawn once, and every face for the talking box taken
+    // tick: moves the level's own parts one step, so whatever moves by itself (sails, wheels) is known and left out of the camera's block picture
+    async function warm(tick) {
+      const at = new Map(), key = o => { const e = o.matrixWorld.elements; return e[0] + e[1] * 3 + e[2] * 7 + e[8] * 11 + e[12] * 13 + e[13] * 17 + e[14] * 19; };
+      W.group.updateMatrixWorld(true); W.group.traverse(o => { if (o.isMesh) at.set(o, key(o)); }); for (let i = 0; i < 3; i++) tick?.(1 / 30, W); W.group.updateMatrixWorld(true);
+      const moving = new Set(); for (const [o, k] of at) if (key(o) !== k) moving.add(o); VIEW.build(W, moving); VIEW.snap(W); await new Promise(r => setTimeout(r, 0));
+      await LOOK.warm(COMBAT.models()); if (typeof HUD === 'undefined') return;
+      for (const n of W.npcs || []) if (n.id && !FACED.has(n.id)) { FACED.add(n.id); try { n.m.userData.anim?.(n.m, .4, false, 1 / 60); HUD.portrait(n); } catch (e) { /* it is taken when they talk */ } await new Promise(r => setTimeout(r, 0)); }
+    }
+    const FACED = new Set();
     function tick(now) {
       if (!running) return;
+      // a parchment covers the view: nothing moves and nothing is drawn behind it (the last picture stays), so the phone rests too
+      if (typeof HUD !== 'undefined' && HUD.still()) { last = now; if (stale) { stale = false; renderer.render(scene, camera); } requestAnimationFrame(tick); return; }
       const real = Math.min(.05, (now - (last || now)) / 1000), dt = FX.timeScale(real); last = now; clockT += dt;   // hit-stop and slow motion
       step(dt, clockT); FX.update(real, camera); camera.position.add(FX.shakeVec); if (typeof SOUND !== 'undefined') SOUND.tick(dt, W, camera); renderer.render(scene, camera);
       triAcc += dt; if (triAcc > .5) { triAcc = 0; onTris?.(renderer.info.render.triangles, renderer.info.render.calls); }
@@ -638,7 +662,7 @@ const PLAY = (() => {
       return c;
     }
     STICK.mount(wrap, setStick);
-    return { load, playWorld, start, stop, attack, roll, jump, dash, use: () => COMBAT.use(), useEnd: () => COMBAT.useEnd(), get combat() { return COMBAT; }, get fx() { return FX; }, popBack, resize, snapshot, give, nearby, openChest, get running() { return running; }, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setCamMode, setStick };
+    return { load, playWorld, warm, redraw: () => { stale = true; LOOK.fresh(); }, placeAt, start, stop, attack, roll, jump, dash, use: () => COMBAT.use(), useEnd: () => COMBAT.useEnd(), get combat() { return COMBAT; }, get fx() { return FX; }, popBack, resize, snapshot, give, nearby, openChest, get running() { return running; }, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setCamMode, setStick };
   }
   return { create, CAM_OFF, CAM0, WALK, RUN, CLIMB, JUMP_H, AIR_H, DASH_V };
 })();

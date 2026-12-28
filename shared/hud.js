@@ -20,6 +20,7 @@
      HUD.pin({ level, n, x, y, z, k })       a survey pin planted: the view lifts and the map inks itself in
      HUD.hold(name, on)                      something else is open over the game (the Atlas, the shop)
      HUD.busy()                              true while any of these is open: Pip stands still, foes wait
+     HUD.still()                             true while a parchment covers the view: the whole world waits
      HUD.pic(key, px)                        a picture of an item's own 3D model (a canvas), or null until it is ready
      HUD.setPointer(on)                      the goal pointer, from Options
 
@@ -507,6 +508,9 @@ body:not(.touch) #toast{bottom:136px}
   /* ---------- every frame ---------- */
   const holds = new Set();
   const busy = () => !!talk || !!pinS || holds.size > 0;
+  // a parchment lies over the whole view (the Atlas, the options, the shop): the world itself stands still behind it, lifts, races and all.
+  // (Not while someone talks or a pin is planted, and not behind the title: there it goes on living.)
+  const still = () => (holds.has('game') && !document.body.classList.contains('gTitle')) || holds.has('shop') || holds.has('dark');
   function hold(name, on) { if (on) holds.add(name); else holds.delete(name); if (on && game) { closeRing(); game.setStick(0, 0); showPrompt(null); } }
   let hints = 0, hintSave = 0, lastW = null;
   function update(dt, W, cam) {
@@ -520,7 +524,7 @@ body:not(.touch) #toast{bottom:136px}
     // the words on the buttons, and a laptop's keys, for the first minute of a journey
     if (hints < 60) { if (!busy()) hints += dt; if ((hintSave += dt) > 5) { hintSave = 0; if (typeof J !== 'undefined') J.put('hints', Math.round(hints)); } } root.classList.toggle('hints', hints < 60);
   }
-  return { mount, update, hud, say, found, talk: talkOpen, prompt: p => { own = p; promptT = 0; }, goal, plan, boss, pin, hold, busy, pic, shoot, loaded, copy, portrait, inkSheet, icon, seal, torn, heartSvg, act, PAPER,
+  return { mount, update, hud, say, found, talk: talkOpen, prompt: p => { own = p; promptT = 0; }, goal, plan, boss, pin, hold, busy, still, pic, shoot, loaded, copy, portrait, inkSheet, icon, seal, torn, heartSvg, act, PAPER,
     setPointer(on) { pointer = on; if (root) $('pipGoal').hidden = !on || !goalNow; }, get pointer() { return pointer; },
     get state() { return { talk: talk && { name: talk.name, k: talk.k, n: talk.lines.length, text: talk.text }, prompt: prompt && prompt.label, goal: goalNow, toast: $('toast')?.classList.contains('on') ? $('toast').textContent : null, queue: Q.length, pin: pinS && +pinS.t.toFixed(2), items: items.map(i => i.k), found: foundT > 0 ? $('pipFound').querySelector('b').textContent : null }; } };
 })();

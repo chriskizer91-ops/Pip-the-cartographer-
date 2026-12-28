@@ -34,7 +34,7 @@ const LOOK = (() => {
   const askQ = typeof location !== 'undefined' && (location.search.match(/[?&]look=(\w+)/) || [])[1]; if (askQ) quality = askQ;
   // shared by every shader that needs the light: the ground, the water, the grass
   const U = { uSunDir: { value: new V3(-.6, .7, .4).normalize() }, uSunC: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: new THREE.Color() }, uGrassA: { value: new THREE.Color() }, uGrassB: { value: new THREE.Color() }, uGlowC: { value: new THREE.Color() }, uClock: { value: 0 }, uCaveK: { value: 0 } };
-  const coarse = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  const COARSE = typeof matchMedia !== 'undefined' ? matchMedia('(pointer: coarse)') : null, coarse = () => !!COARSE && COARSE.matches;   // (kept, not asked anew every picture)
 
   /* ---------- three.js's own haze and shadow, retuned once for everything ----------
      Haze: eases in and never quite covers a thing, so far hills stay readable shapes. Shadow: four samples blended (crisp
@@ -141,7 +141,23 @@ void main() { vec3 d = normalize(vD); float az = atan(d.x, -d.z) / 6.2831853 + .
     // phones redraw the shadows every other picture: nothing moves far in 16 ms
     if (quality !== 'light' && !coarse() || beat++ % 2 === 0) R.shadowMap.needsUpdate = true;
   }
-  if (typeof window !== "undefined") window.LOOK_TEST = { get sun() { return sun; }, Frustum: THREE.Frustum };
-  return { start, enter, dress, frame, size, setMood, setQuality, MOODS, U, ART,
+  /* ---------- the warm-up, behind the loading sheet ----------
+     The first time a thing is seen, the phone has to build its shaders and send its shape and paint to the graphics chip:
+     that is the hitch when the first foe or the first spark appears. So everything in the level, hidden things and effects
+     too, is drawn once in a few dots in the corner. extra: models that are not in the scene yet (items, blades). */
+  async function warm(extra = []) {
+    const was = [], put = new THREE.Group(); for (const m of extra) if (!m.parent) put.add(m); scene.add(put);
+    scene.traverse(o => { if (o === scene || o.isLight) return; was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    const back = () => { for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } for (const m of put.children.slice()) put.remove(m); put.removeFromParent(); };
+    try {
+      // the shaders are built side by side where the browser can, for a few seconds at most
+      if (R.compileAsync) await Promise.race([R.compileAsync(scene, camera).catch(() => {}), new Promise(r => setTimeout(r, 6000))]);
+      const s = new THREE.Vector4(); R.getViewport(s); R.setViewport(0, 0, 4, 4); const once = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = true; R.render(scene, camera); R.shadowMap.needsUpdate = once; R.setViewport(s);
+    } finally { back(); }
+  }
+  // after the graphics chip was lost and came back: the shadows' picture is made anew
+  function fresh() { if (sun) { sun.shadow.map?.dispose(); sun.shadow.map = null; } R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; }
+  if (typeof window !== "undefined") window.LOOK_TEST = { get sun() { return sun; }, Frustum: THREE.Frustum, Raycaster: THREE.Raycaster };
+  return { start, enter, warm, fresh, dress, frame, size, setMood, setQuality, MOODS, U, ART,
     get quality() { return quality; }, get scale() { return scale; }, get mood() { return mood; }, get moodId() { return moodId; }, get sun() { return sun; }, get hemi() { return hemi; }, get dome() { return dome; }, set onSize(f) { onSize = f; } };
 })();
