@@ -226,7 +226,8 @@ vec3 blocks(vec2 p, float w, float h){ float r = floor(p.y / h); float x = p.x /
 varying vec3 vWP; uniform float uAmt; ${CUTGLSL}
 ${tex ? 'varying vec3 vT; uniform mediump sampler2DArray uTiles; uniform vec3 uAvg[16];' : ''}${sway ? 'varying float vSw; uniform vec3 uSunDir, uSunC;' : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-${tex ? `if (vT.x > -.5) { float t = floor(vT.x + .5); vec3 av = uAvg[int(t)], tx = texture(uTiles, vec3(vT.yz, t)).rgb; if (t > 14.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.5, .4, .1))), d, .35); tx = vec3(.43, .235, .12) * mix(vec3(1.), d, .55); av = vec3(.43, .235, .12); } diffuseColor.rgb *= mix(av, tx, .85); }` : ''}
+${tex ? `if (vT.x > -.5) { float t = floor(vT.x + .5); vec3 av = uAvg[int(t)], tx = texture(uTiles, vec3(vT.yz, t)).rgb; if (t > 13.5 && t < 14.5) { vec3 d = tx / max(av, vec3(.02)); av = vec3(.14, .21, .28); tx = av * mix(vec3(dot(d, vec3(.2, .5, .3))), d, .45); }
+  if (t > 14.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.5, .4, .1))), d, .35); tx = vec3(.43, .235, .12) * mix(vec3(1.), d, .55); av = vec3(.43, .235, .12); } diffuseColor.rgb *= mix(av, tx, .85); }` : ''}
 ${cut ? CUTDO : ''}`)
         // leaves let some of the sun through: a glow on the side away from it
         .replace('#include <opaque_fragment>', (sway ? 'outgoingLight += diffuseColor.rgb * uSunC * (.22 * clamp(vSw, 0., 1.) * pow(max(0., dot(normalize(vWP - cameraPosition), uSunDir)) , 2.));\n' : '') + '#include <opaque_fragment>');
@@ -252,7 +253,7 @@ ${cut ? CUTDO : ''}`)
     const splat = new THREE.DataTexture(px, W, D, THREE.RGBAFormat); splat.magFilter = splat.minFilter = THREE.LinearFilter; splat.needsUpdate = true;
     L.paint = { chan, T, one, list, splat };
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const u = { uTiles: { value: tiles() }, uAvg: { value: AVG }, uSplat: { value: splat }, uNoise: { value: noise() }, uSize: { value: new THREE.Vector2(W, D) },
+    const lit = GLOWS.length > 0, u = { ...(lit ? { uGlowMap: { value: glowMap(L) } } : {}), uTiles: { value: tiles() }, uAvg: { value: AVG }, uSplat: { value: splat }, uNoise: { value: noise() }, uSize: { value: new THREE.Vector2(W, D) },
       uCh: { value: Array.from({ length: 5 }, (_, k) => new THREE.Vector4(list[k] ?? 0, size[k] ?? 5, list[k] === TILE.grass ? 1 : 0, 0)) }, uTint: { value: Array.from({ length: 5 }, (_, k) => new THREE.Vector3(...(T[k] || [1, 1, 1]))) } };
     m.userData.u = u;
     m.onBeforeCompile = sh => {
@@ -260,7 +261,7 @@ ${cut ? CUTDO : ''}`)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; attribute vec3 tinfo; varying vec3 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vT = tinfo;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP; varying vec3 vT; ${CUTGLSL}
-uniform mediump sampler2DArray uTiles; uniform vec3 uAvg[16]; uniform sampler2D uSplat, uNoise; uniform vec2 uSize; uniform vec4 uCh[5]; uniform vec3 uTint[5], uGrassA, uGrassB; uniform float uClock, uCaveK;
+uniform mediump sampler2DArray uTiles; uniform vec3 uAvg[16]; uniform sampler2D uSplat, uNoise; uniform vec2 uSize; uniform vec4 uCh[5]; uniform vec3 uTint[5], uGrassA, uGrassB; uniform float uClock, uCaveK; ${lit ? 'uniform sampler2D uGlowMap;' : ''}
 ${BLOCKS}
 vec3 paint(int c, vec3 t, vec4 n) { vec4 k = uCh[c]; vec3 a = uAvg[int(k.x)], d = t / max(a, vec3(.02)); if (k.z > .5) d = mix(vec3(dot(d, vec3(.25, .6, .15))), d, .35);
   if (k.z > .5) { vec3 g = mix(uGrassB, uGrassA, smoothstep(.18, .8, n.x * .75 + n.y * .35)); return g * uTint[c] * mix(vec3(1.), d, .42); }   // grass: sunny and deep patches, his clover painting as detail
@@ -289,18 +290,39 @@ vec3 paint(int c, vec3 t, vec4 n) { vec4 k = uCh[c]; vec3 a = uAvg[int(k.x)], d 
     bool rock = (t > 9.5 && t < 10.5) || t > 13.5;                             // banded cliff or cave rock: big slabs; sandstone: cut blocks; earth: none
     vec3 bl = t > 6.5 && t < 7.5 ? vec3(0.) : rock ? blocks(p + n.xy * 1.2, 2.7, 1.9) : blocks(p, 1.5, .82); float st = rock ? .5 : .8;
     bool sandst = t > 1.5 && t < 2.5; if (sandst) { a = mix(a, vec3(.71, .41, .17), .7); d = mix(vec3(dot(d, vec3(.3, .5, .2))), d, .3); }
-    if (t > 10.5 && t < 11.5) a *= vec3(1.1, 1.15, 1.);
+    if (t > 13.5 && t < 14.5) { a = vec3(.075, .12, .165); d = mix(vec3(dot(d, vec3(.2, .5, .3))), d, .45); }   // cave rock: his painting, hushed to slate and teal
     vec3 c = a * mix(vec3(1.), d, rock ? .7 : sandst ? .16 : .34) * (1. + .17 * bl.x * st) * (1. - .46 * bl.y * st) * (1. + .2 * bl.z * st);
     c *= mix(vec3(1.), vec3(1.06, .97, .86), .5 + .5 * sin(bl.x * 9.)) * (.86 + .3 * n.x);
     float foot = clamp(vT.y / 1.7, 0., 1.), head = clamp(vT.z / .9, 0., 1.); c *= mix(.62, 1., foot);           // darker at the foot
     c = mix(c, uGrassB * .8, (1. - head) * .35 * (1. - uCaveK) * step(.3, n.y));                                // green stain under the grass
     diffuseColor.rgb *= 2. * c; }
   float cl = texture2D(uNoise, vWP.xz * .0042 + uClock * vec2(.0016, .0007)).z; diffuseColor.rgb *= mix(1., .8, smoothstep(.55, .72, cl) * (1. - uCaveK));   // cloud shadows drift over
+  diffuseColor.rgb *= mix(vec3(1.), vec3(1.75, 1.95, 2.5), uCaveK);
+  ${lit ? 'vec3 gm = texture2D(uGlowMap, vWP.xz / uSize).rgb; totalEmissiveRadiance += diffuseColor.rgb * gm * gm * 2.2 * (mode > 1.5 ? .7 : 1.);' : ''}
 }
 ${CUTDO}`);
     };
     { const ob = m.onBeforeCompile; m.onBeforeCompile = sh => { ob(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (vT.x > .5 && vT.x < 1.5) normal = normalize(mix(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz, .6));'); }; }
-    m.customProgramCacheKey = () => 'ground2'; return m;
+    m.customProgramCacheKey = () => 'ground2' + (lit ? 'g' : ''); return m;
+  }
+  /* glowing things: LAND.glow(x, y, z, r, colour, strength) while a level builds its pieces. The ground and the rock round
+     each one are lit by it (worked into a small map of the level, so a hundred lights cost nothing), and each has a soft halo. */
+  let GLOWS = [];
+  function glow(x, y, z, r, hex, k = 1, halo = 1) { GLOWS.push({ x, y, z, r, hex, k, halo }); }
+  function glowMap(L) {
+    const { W, D } = L, f = new Float32Array(W * D * 3), px = new Uint8Array(W * D * 4), c = new THREE.Color();
+    for (const g of GLOWS) { c.set(g.hex); const R = g.r * 1.6; for (let z = Math.max(0, Math.floor(g.z - R)); z < Math.min(D, g.z + R); z++) for (let x = Math.max(0, Math.floor(g.x - R)); x < Math.min(W, g.x + R); x++) { const d = Math.hypot(x + .5 - g.x, z + .5 - g.z) / R; if (d >= 1) continue; const v = (1 - d) * (1 - d) * g.k, o = (z * W + x) * 3; f[o] += c.r * v; f[o + 1] += c.g * v; f[o + 2] += c.b * v; } }
+    for (let i = 0; i < W * D; i++) for (let q = 0; q < 3; q++) px[i * 4 + q] = Math.min(255, Math.sqrt(Math.min(1, f[i * 3 + q] / 2)) * 255);
+    const t = new THREE.DataTexture(px, W, D, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  }
+  function halos() {
+    const list = GLOWS.filter(g => g.halo > 0); if (!list.length) return null; const g = new THREE.BufferGeometry(), P = [], C = [], S = [], c = new THREE.Color();
+    for (const q of list) { c.set(q.hex); P.push(q.x, q.y, q.z); C.push(c.r, c.g, c.b); S.push(q.r * .62 * q.halo); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('sz', new THREE.Float32BufferAttribute(S, 1));
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uClock: LOOK.U.uClock, uH: { value: 900 } },
+      vertexShader: 'attribute vec3 col; attribute float sz; varying vec3 vC; uniform float uClock, uH; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); float d = -p.z; vC = col * smoothstep(1.5, 5., d) * smoothstep(130., 60., d) * (.86 + .14 * sin(uClock * 1.7 + position.x)); gl_Position = projectionMatrix * p; gl_PointSize = clamp(sz * uH * projectionMatrix[1][1] / max(d, .1), 0., 700.); }',
+      fragmentShader: 'varying vec3 vC; void main() { float d = length(gl_PointCoord - .5) * 2.; float a = max(0., 1. - d); gl_FragColor = vec4(vC * (a * a * .62), 1.); }' }));
+    m.onBeforeRender = r => { m.material.uniforms.uH.value = r.domElement.height / 2; }; m.frustumCulled = false; m.renderOrder = 4; m.name = 'halos'; return m;
   }
   const LOOK_OF = k => LAND_LOOK[k] || LAND_LOOK[1];
   /* water: deep teal away from the shore, clear and pale by it, white lace where it touches land, slow facets that catch the
@@ -522,6 +544,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
         for (const q of waters) { arr.set(q.attributes[a].array, o2); o2 += q.attributes[a].array.length; } w.setAttribute(a, new THREE.BufferAttribute(arr, is, A0.normalized)); }
       w.computeBoundingSphere(); const m = new THREE.Mesh(w, waterM); m.renderOrder = 1; m.userData.cast = false; m.receiveShadow = true; m.name = 'water'; g.add(m); grounds.push(m); }
     if (o.skirt !== false) { const m = new THREE.Mesh(skirtGeo(L), landM); m.userData.cast = false; m.name = 'hills'; g.add(m); }
+    { const h = halos(); if (h) g.add(h); GLOWS = []; }
     const lawn = o.grass === false ? null : GRASS.build(L, o.grass || {}); if (lawn) g.add(lawn);
     for (const lf of L.lifts) {
       const P = [], C = []; boxTo(P, C, lf.x0, -.5, lf.z0, lf.x1, 0, lf.z1, 0xa06a36);
@@ -586,5 +609,5 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     if (!ROOM.build.__land) { const plain = ROOM.build; ROOM.build = (r, ART) => LEVELS[r.level] ? LEVELS[r.level](r, ART) : plain(r, ART); ROOM.build.__land = true; }
   }
   return { TIME, quadT, boxT, KIND, TILE, LOOK: LAND_LOOK, TOP, SIDE, WATER, FOAM, BLOCK, CHUNK, clamp, h1, inPoly, segT, lineDist, lineX, wob, create, I, each, walls, ramps, paths, walk, deck, block, lift, mover, link,
-    surf, isWater, trapAt, traps, trapPatches, mat, quadTo, boxTo, geo, room, update, register, fall, skirtH, shaped, noise, tiles, AVG, waterMat, groundMat, Pile, CUTGLSL };
+    surf, isWater, trapAt, traps, trapPatches, mat, quadTo, boxTo, geo, room, update, register, fall, glow, skirtH, shaped, noise, tiles, AVG, waterMat, groundMat, Pile, CUTGLSL };
 })();

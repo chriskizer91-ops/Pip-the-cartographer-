@@ -27,12 +27,13 @@ const LEVEL = (() => {
   const I = (x, z) => z * W + x, each = fn => LAND.each(L, fn), BLOCK = LAND.BLOCK, deg = Math.PI / 180;
   // how the cave is drawn: blue-grey banded rock, dark dry floor, wet shore, trodden paths and their rims of glowing moss
   const look = o => { LAND.LOOK.push(o); return LAND.LOOK.length - 1; };
-  const ROCK = look({ top: [LAND.TILE.cliff, 0x6c779c, 6], side: [LAND.TILE.cliff, 0x77819f, 7] });
-  const FLOORK = look({ top: [LAND.TILE.dirt, 0x8d93b4, 4], side: [LAND.TILE.cliff, 0x8089aa, 7], courses: true });
-  const WETK = look({ top: [LAND.TILE.wet, 0x8fb2c4, 4], side: [LAND.TILE.cliff, 0x7d8eac, 7] });
-  const PATHK = look({ top: [LAND.TILE.dirt, 0xa8a4b4, 3], side: [LAND.TILE.cliff, 0x8089aa, 7] });
-  const MOSSK = look({ top: [LAND.TILE.water, 0xc8fff0, 3], side: [LAND.TILE.cliff, 0x8089aa, 7] });
-  const ISLEK = look({ top: [LAND.TILE.block, 0xb8c8ff, 4], side: [LAND.TILE.cliff, 0xa8b4d8, 7], courses: true });
+  const CAVE = [LAND.TILE.cave, 0xcfd8ff, 6];
+  const ROCK = look({ top: [LAND.TILE.soil, 0xb8c4ff, 4], side: CAVE });
+  const FLOORK = look({ top: [LAND.TILE.soil, 0xc8d8ff, 4.5], side: CAVE });
+  const WETK = look({ top: [LAND.TILE.dirt, 0x3f7890, 4], side: CAVE });
+  const PATHK = look({ top: [LAND.TILE.dirt, 0x6d6f98, 3.4], side: CAVE });
+  const MOSSK = look({ top: [LAND.TILE.water, 0xc8fff0, 3], side: CAVE });
+  const ISLEK = look({ top: [LAND.TILE.cobble, 0xa8b8f0, 4], side: CAVE });
 
   /* ---------------- the plan, in metres ---------------- */
   const LAKE = 0, SHORE = 2, MID = 12, WEST = 20, HIGH = 24, MINE = 40, ISLE = 3, POCKET = 14, PILLAR = 14, RIM = 56;
@@ -269,7 +270,7 @@ const LEVEL = (() => {
     // the south caverns: Digby's camp, the root curtain, the unseen bridge's pillar
     K.digby(at(84, 192), 84, 192, MID);
     K.roots(at(101, 227), 98.2, 104, 227, MID, MID + 4.2);
-    F.prism(at(PIL.x, PIL.z), PIL.x, PIL.z, PIL.r + .6, PIL.r, SHORE - .5, PILLAR, 8, K.C.rock, [LAND.TILE.cliff, 6], false);
+    F.prism(at(PIL.x, PIL.z), PIL.x, PIL.z, PIL.r + .6, PIL.r, SHORE - .5, PILLAR, 8, K.C.rock, [LAND.TILE.cave, 6], false);
     // glowcap clusters and moss along the shore and the caverns (decoration)
     for (let k = 0; k < 90; k++) { const x = 8 + h1(k, 11) * 232, z = 8 + h1(11, k) * 236, i = I(Math.floor(x), Math.floor(z)); if (!FLOOR[i] || WET[i] || WALK[i] >= BLOCK || KD[i] === PATHK) continue; K.smallCaps(gl(x, z), x, z, WALK[i], 2 + (k % 3)); }
     // the chests
