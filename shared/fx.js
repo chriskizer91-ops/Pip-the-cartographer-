@@ -9,7 +9,7 @@
      FX.shakeVec                            the camera adds this to its place
 
      FX.burst(kind, x, y, z, { n, dir, power, size, color, spread })
-         spark dust poof leaf splash coin heart ember star ink spore wind       dir: { x, z } leans the burst that way
+         spark dust poof leaf splash coin heart ember star ink spore wind flash       dir: { x, z } leans the burst that way
      FX.ring(x, y, z, { r0, r1, life, color, alpha, w, fill })   a ring on the ground that opens (or closes) and fades
      FX.slash(tip, hilt, tint)              call every frame of a swing with the blade's two ends: the trail follows them
      FX.cut()                               a new swing: the old trail is let go
@@ -20,12 +20,12 @@
    Drawn for this one frame only (call again next frame to keep it):
      FX.mark(x, y, z, r, w, color, alpha)              a ring on the ground (w = r fills it): where a blow will land
      FX.blob(pool, x, y, z, sx, sy, sz, color, glow, ry, rx, face)    one shard, puff or heart; face = turned to the camera
-     FX.pips(x, y, z, n, max)                          a foe's health, as a row of little diamonds */
+     FX.pips(x, y, z, n, max, size)                         a foe's health, as a row of little diamonds */
 const FX = (() => {
   const V3 = THREE.Vector3, Q = THREE.Quaternion;
   const CALM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
-  const col = new THREE.Color(), m4 = new THREE.Matrix4(), q = new Q(), q2 = new Q(), eul = new THREE.Euler(), p3 = new V3(), s3 = new V3(), d3 = new V3(), UP = new V3(0, 1, 0);
+  const col = new THREE.Color(), m4 = new THREE.Matrix4(), q = new Q(), q2 = new Q(), eul = new THREE.Euler(), p3 = new V3(), s3 = new V3(), d3 = new V3(), UP = new V3(0, 1, 0), Z = new V3(0, 0, 1), qz = new Q();
   let group = null, W = null, t = 0;
 
   /* ---------- the batches ---------- */
@@ -44,7 +44,7 @@ const FX = (() => {
     glow.setUsage(THREE.DynamicDrawUsage); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aGlow', glow);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false; mesh.visible = false; mesh.count = 0;
-    const live = []; for (let i = 0; i < max; i++) live.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, s: 1, sx: 1, sy: 1, sz: 1, g: 0, drag: 0, rx: 0, ry: 0, wx: 0, wy: 0, r: 1, gr: 1, b: 1, glow: 0, floor: -1e9, streak: false, grow: 0, sway: 0 });
+    const live = []; for (let i = 0; i < max; i++) live.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, s: 1, sx: 1, sy: 1, sz: 1, g: 0, drag: 0, rx: 0, ry: 0, wx: 0, wy: 0, r: 1, gr: 1, b: 1, glow: 0, floor: -1e9, streak: false, grow: 0, sway: 0, face: false });
     const once = []; for (let i = 0; i < now; i++) once.push({ x: 0, y: 0, z: 0, sx: 1, sy: 1, sz: 1, r: 1, g: 1, b: 1, glow: 0, ry: 0, rx: 0, face: false });
     return { mesh, glow, live, once, nOnce: 0, next: 0, busy: 0 };
   }
@@ -104,7 +104,7 @@ const FX = (() => {
   /* ---------- pieces ---------- */
   function piece(p, x, y, z, vx, vy, vz, life, s, hex, glow, g, drag) {
     const o = p.live[p.next]; p.next = (p.next + 1) % p.live.length;
-    o.on = true; o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz; o.age = 0; o.life = life; o.s = s; o.sx = o.sy = o.sz = 1; o.g = g; o.drag = drag; o.glow = glow; o.streak = false; o.grow = 0; o.sway = 0; o.floor = -1e9;
+    o.on = true; o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz; o.age = 0; o.life = life; o.s = s; o.sx = o.sy = o.sz = 1; o.g = g; o.drag = drag; o.glow = glow; o.streak = false; o.grow = 0; o.sway = 0; o.face = false; o.floor = -1e9;
     o.rx = rnd(6.3); o.ry = rnd(6.3); o.wx = rnd(9, -9); o.wy = rnd(9, -9); col.setHex(hex); const v = rnd(1.12, .88); o.r = col.r * v; o.gr = col.g * v; o.b = col.b * v; return o;
   }
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -115,6 +115,9 @@ const FX = (() => {
     switch (kind) {
       case 'spark':   // a hit: bright streaks thrown out, most of them the way the blow went
         n = o.n ?? 9; for (let i = 0; i < n; i++) { const a = rnd(6.283), sp = rnd(9, 4) * pw, up = rnd(5, -1) * pw, e = piece(P.shard, x, y, z, Math.cos(a) * sp + dx * 5 * pw, up, Math.sin(a) * sp + dz * 5 * pw, rnd(.3, .16), rnd(.13, .07) * sz, i % 3 ? c() : 0xffffff, 1, 10, 5); e.streak = true; e.sx = e.sz = .42; e.sy = 3; }
+        break;
+      case 'flash':   // the bright cross where a blow lands, turned to the camera
+        for (let i = 0; i < 4; i++) { const e = piece(P.shard, x, y, z, 0, 0, 0, .13, sz, i < 2 ? 0xffffff : 0xfff0b0, 1, 0, 0), a = i < 2 ? i * 1.571 + .5 : i * 1.571 + 1.28; e.face = true; e.rx = a; e.sx = i < 2 ? .13 : .1; e.sy = i < 2 ? 1.05 : .55; e.sz = .1; }
         break;
       case 'dust':
         n = o.n ?? 4; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rnd(.9), sp = rnd(2.6, 1.1) * pw, off = .1 + .12 * pw, e = piece(P.puff, x + Math.cos(a) * off, y + .08, z + Math.sin(a) * off, Math.cos(a) * sp + dx * pw, rnd(1, .3) * Math.min(1.6, pw), Math.sin(a) * sp + dz * pw, rnd(.5, .3), rnd(.2, .1) * sz, c(), .25, .6, 4); e.grow = .5; }
@@ -165,11 +168,11 @@ const FX = (() => {
     const p = P && P[k]; if (!p || p.nOnce >= p.once.length) return; const e = p.once[p.nOnce++]; e.x = x; e.y = y; e.z = z; e.sx = sx; e.sy = sy; e.sz = sz; e.glow = glow; e.ry = ry; e.rx = rx; e.face = face; col.setHex(hex); e.r = col.r; e.g = col.g; e.b = col.b;
   }
   const right = new V3(1, 0, 0), toCam = new V3(0, 0, 1);
-  function pips(x, y, z, n, max) {
-    const gap = max > 4 ? .3 : .36;
+  function pips(x, y, z, n, max, s = 1) {
+    const gap = (max > 4 ? .3 : .36) * s;
     for (let i = 0; i < max; i++) { const k = (i - (max - 1) / 2) * gap, on = n > i + .01, px = x + right.x * k, py = y + right.y * k, pz = z + right.z * k;
-      blob('shard', px, py, pz, .17, .21, .03, 0x2a1c14, 1, 0, 0, true);
-      if (on) blob('shard', px + toCam.x * .06, py + toCam.y * .06, pz + toCam.z * .06, .115, .15, .05, n < i + 1 ? 0xffb03a : 0xff5a48, 1, 0, 0, true); }
+      blob('shard', px, py, pz, .17 * s, .21 * s, .03, 0x2a1c14, 1, 0, 0, true);
+      if (on) blob('shard', px + toCam.x * .06, py + toCam.y * .06, pz + toCam.z * .06, .115 * s, .15 * s, .05, n < i + 1 ? 0xffb03a : 0xff5a48, 1, 0, 0, true); }
   }
   function slash(tip, hilt, hex) {
     if (hex !== undefined) tint.setHex(hex);
@@ -196,9 +199,9 @@ const FX = (() => {
     for (const o of live) {
       if (!o.on) continue; o.age += dt; if (o.age >= o.life) { o.on = false; continue; }
       const f = Math.max(0, 1 - o.drag * dt); o.vx *= f; o.vz *= f; o.vy = o.vy * (o.drag > 3 ? f : 1) - o.g * dt; if (o.sway && o.vy < -1.1) o.vy = -1.1;
-      o.x += (o.vx + (o.sway ? Math.sin(o.age * 6 + o.ry) * o.sway * .4 : 0)) * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.rx += o.wx * dt; o.ry += o.wy * dt;
+      o.x += (o.vx + (o.sway ? Math.sin(o.age * 6 + o.ry) * o.sway * .4 : 0)) * dt; o.y += o.vy * dt; o.z += o.vz * dt; if (!o.face) { o.rx += o.wx * dt; o.ry += o.wy * dt; }
       const k = o.age / o.life, s = o.s * (o.grow ? (.6 + o.grow * 1.6 * Math.min(1, k * 3)) * Math.sqrt(Math.max(0, 1 - k)) : k < .5 ? 1 : 1 - (k - .5) * 2);
-      if (o.streak) { d3.set(o.vx, o.vy, o.vz); if (d3.lengthSq() > .01) q.setFromUnitVectors(UP, d3.normalize()); else q.identity(); } else { eul.set(o.rx, o.ry, 0); q.setFromEuler(eul); }
+      if (o.face) q.copy(camQ).multiply(qz.setFromAxisAngle(Z, o.rx)); else if (o.streak) { d3.set(o.vx, o.vy, o.vz); if (d3.lengthSq() > .01) q.setFromUnitVectors(UP, d3.normalize()); else q.identity(); } else { eul.set(o.rx, o.ry, 0); q.setFromEuler(eul); }
       m4.compose(p3.set(o.x, o.y, o.z), q, s3.set(o.sx * s, o.sy * s, o.sz * s)); m4.toArray(M, n * 16); C[n * 3] = o.r; C[n * 3 + 1] = o.gr; C[n * 3 + 2] = o.b; G[n] = o.glow; n++;
     }
     for (let i = 0; i < p.nOnce; i++) { const o = once[i];

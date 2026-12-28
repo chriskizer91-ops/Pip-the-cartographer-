@@ -99,7 +99,8 @@ const UPPER = (() => {
   // the room play.js plays asks these (wetAt, wetCell and onMover are what shared/play.js asks since the populate brief's part 1)
   function plug(U, R) {
     const mv = R.onMover;
-    Object.assign(R, { layered: true, surfAt: (x, z) => surf(U, x, z), isWater: (x, z) => isWater(U, x, z), wetCell: (x, z) => isWater(U, x, z), wetAt: (x, z) => wetAt(U, x, z),
+    Object.assign(R, { layered: (x0, z0, x1, z1) => { for (let z = Math.floor(z0); z <= z1; z++) for (let x = Math.floor(x0); x <= x1; x++) if (U.ups.has(z * U.L.W + x)) return true; return false; },   // is there a walkway over (or in) this box?
+      surfAt: (x, z) => surf(U, x, z), isWater: (x, z) => isWater(U, x, z), wetCell: (x, z) => isWater(U, x, z), wetAt: (x, z) => wetAt(U, x, z),
       onMover: (x, z) => onMover(U, x, z) || !!(mv && mv(x, z)), trapAt: (x, z) => trapAt(U, x, z) });
     return R;
   }

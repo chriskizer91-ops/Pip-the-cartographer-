@@ -209,7 +209,7 @@ const LAND = (() => {
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
 float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }`;
-  const CUTDO = '{ float f = vWP.y < uPipP.y - .7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }';
+  const CUTDO = '{ float f = vWP.y < uPipP.y - .7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5 && vWP.y > uFoeP.y - .35) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }';
   // cut stone: rows of blocks w wide and h tall, every row shifted; gives back (tint -1..1, seam 0..1, lit top edge 0..1)
   const BLOCKS = `float hb(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 blocks(vec2 p, float w, float h){ float r = floor(p.y / h); float x = p.x / w + hb(vec2(r, 3.)) * 7.; float c = floor(x); vec2 f = vec2(fract(x) * w, fract(p.y / h) * h); vec2 e = min(f, vec2(w, h) - f); float d = min(e.x, e.y), aa = fwidth(p.x) + fwidth(p.y);
