@@ -2,7 +2,7 @@
    every chest and person on ground he can reach, and Pip walked through the cove's gateway with the real stick.
      node tools/tests/cast/place.js <dist> */
 const K = require('../../shots/kit.js');
-const OLD = { 'index.html': 1634, 'conch-cove-1.html': 2, 'mirrormere.html': 0, 'amberfall.html': 0, 'lantern-deep.html': 0 };   // trap squares before any of this was placed
+const OLD = { 'index.html': 1634, 'conch-cove.html': 6, 'conch-cove-1.html': 2, 'mirrormere.html': 0, 'amberfall.html': 0, 'lantern-deep.html': 0 };   // trap squares before any of this was placed
 (async () => { const dist = process.argv[2], s = await K.serve(dist); let bad = 0;
   for (const page of Object.keys(OLD)) { const g = await K.open(s, page + '?flags=met.europa#play'); await g.run(5);
     const r = await g.eval(`(() => { const V = LEVEL_TEST.LEVEL, W = LEVEL_TEST.game.world, w = V.W, at = (x, z) => Math.floor(z) * w + Math.floor(x), S = W.start, out = { traps: V.trapPatches().reduce((a, p) => a + p.squares, 0), route: 0, things: [] }, C = V.L && V.L.ruins, R = V.ROUTE.filter(p => Array.isArray(p) && typeof p[0] === 'number');

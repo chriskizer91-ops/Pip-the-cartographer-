@@ -1,34 +1,73 @@
 /* ======================= levels/cove-kit.js =======================
-   The pieces of Conch Cove, shared by Level 0 (conch-cove) and Level 1 (conch-cove-1): the Great Arch, the
-   waterfall, the stone bridge, the watermill and its wheel, the sluice and flume, the lift tower, conch posts
-   and survey pins. Blocks at the right size, textured with Christopher's tiles (stone, plaster, roof tiles,
-   planks), until the model builder's real models arrive (docs/models-epic.md on epic-models).
+   What Conch Cove's two levels share (Level 0 conch-cove, Level 1 conch-cove-1): the Great Arch and its vines, the
+   waterfall, the plank bridge, what grows there and who lives there. The mill, the bridge, the lift, the conch posts and
+   the rest are Christopher's own models (src/app.js), placed by each level.
 
-   Every piece draws into a sink, s = COVEKIT.sink(), so a level merges all its pieces into one mesh:
-   COVEKIT.piecesMesh(s). The texture is laid in world space: [tile, metres per tile]. */
+     COVEKIT.rockArch(L, ARCH, { foot, vines })   the Great Arch: [rock, vines]
+     COVEKIT.falls(FALLS, ARCH, y)                the fall under it, down to the pool at y
+     COVEKIT.plants(L, route, clear, more)        everything green
+     COVEKIT.folk(L, at)                          the cove's people and creatures
+   Boxes (planks, stone) draw into a sink, s = COVEKIT.sink(); COVEKIT.piecesMesh(s) makes them one mesh. */
 const COVEKIT = (() => {
-  const { quadT, boxT, geo, mat, TILE, LOOK, KIND } = LAND;
-  const ROCKX = [TILE.block, 8], STONEX = [TILE.block, 3], PLASTERX = [TILE.plaster, 4], ROOFX = [TILE.roof, 3], WOODX = [TILE.plank, 2];
-  const ROCK = LOOK[KIND.rock].side[1], STONE = 0xd8d2cc, WOOD = 0xe0c0a0, PLASTER = 0xffffff, ROOF = 0xffffff, BRASS = 0xe0aa3a, SHELL = 0xf2a4a4, PLAIN = 0xa9a295;
+  const { boxT, geo, mat, TILE, LOOK, KIND } = LAND;
+  const WOODX = [TILE.plank, 2], STONE = 0xd8d2cc, WOOD = 0xe0c0a0;
   const sink = () => ({ P: [], C: [], T: [] });
   const box = (s, x0, y0, z0, x1, y1, z1, hex, tex, bottom) => boxT(s.P, s.C, s.T, x0, y0, z0, x1, y1, z1, hex, tex, bottom);
-  const quad = (s, a, b, c, d, hex, k, tex) => quadT(s.P, s.C, s.T, a, b, c, d, hex, k, tex);
-  // the Great Arch: a deck of rock over the opening, with stepped corners so the opening reads round
-  function arch(s, A) {
-    box(s, A.x0, A.soffit, A.z0, A.x1, A.top, A.z1, ROCK, ROCKX);
-    const w = (A.x1 - A.x0) / 18;
-    for (const [k, dy] of [[3.2, 5], [1.8, 10], [.9, 15]]) { box(s, A.x0, A.soffit - dy, A.z0, A.x0 + k * w, A.soffit, A.z1, ROCK, ROCKX); box(s, A.x1 - k * w, A.soffit - dy, A.z0, A.x1, A.soffit, A.z1, ROCK, ROCKX); }
+  /* the Great Arch: one mass of craggy, banded cliff over the falls, cut with the same rock, grass and light as the land
+     (it wears L.landM, so it is one with the cliffs either side). A: { x0, x1, z0, z1, top (what Pip walks on), soffit (the
+     crown of the opening) }; foot: how deep its legs go. Returns [the rock, its vines]: two draws. */
+  function rockArch(L, A, { foot = A.soffit - 22, vines = 30 } = {}) {
+    const h1 = LAND.h1, p = new LAND.Pile(9000), mode = 2 + TILE.cliff, col = new THREE.Color(LOOK[KIND.rock].side[1]), rgb = [col.r, col.g, col.b], sm = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+    const cx = (A.x0 + A.x1) / 2, half = (A.x1 - A.x0) / 2, R = half * .755, H = R * 1.08, spring = A.soffit - H, ROW = 1.64;
+    // the columns, left to right: the two legs, and between them the span over the opening
+    const cols = []; { const nl = Math.max(2, Math.round((half - R) / 1.1)), ns = Math.round(R * 2 / 1.05); for (let i = 0; i < nl; i++) cols.push(-half + (half - R) * i / nl); for (let i = 0; i <= ns; i++) cols.push(-Math.cos(i / ns * Math.PI) * R * .35 + (-R + 2 * R * i / ns) * .65); for (let i = 1; i <= nl; i++) cols.push(R + (half - R) * i / nl); }
+    const over = x => spring + H * Math.sqrt(Math.max(0, 1 - (x / R) ** 2)), inside = x => Math.abs(x) < R - 1e-4;
+    // how far the rock stands out at (x, y): slow swells, then courses that jut and draw back; nothing at the two ends, where it meets the cliff
+    const juts = (x, y, k) => { const e = sm((half - Math.abs(x)) / 1.6), q = Math.floor(x / 2.3 + 40 + h1(k, 4) * 1.5); return e * (.8 + .55 * h1(k * 1.7, 2) + .75 * h1(q, k * 1.3) + .35 * Math.sin(x * .55 + k)); };
+    const at = (i, y, k, front) => { const x = cols[i], end = i === 0 || i === cols.length - 1, fl = y < spring ? 2.1 * ((spring - y) / (spring - foot)) ** 1.6 : 0, leg = inside(x) ? 0 : Math.sign(x) * fl * (half - Math.abs(x)) / (half - R), top = y > A.top - .3, j = end ? 0 : .32;
+      return [cx + x - leg + (h1(i * 3.1, k) - .5) * 2 * j, y + (top || end ? 0 : (h1(i, k * 2.3) - .5) * .5), front ? A.z1 + (top ? .12 : juts(x, y, k)) : A.z0 - (top ? .1 : juts(x, y, k + 50) * .5)]; };
+    const column = (i, front) => { const x = cols[i], lo = inside(x) ? over(x) : foot, out = [at(i, lo, inside(x) ? 900 + i : -9, front)]; for (let k = Math.ceil(foot / ROW); k * ROW < A.top - .5; k++) if (k * ROW > lo + .45) out.push(at(i, k * ROW, k, front)); out.push(at(i, A.top, 999, front)); return out; };
+    const tri = (a, b, c, v) => p.tri(...a, ...b, ...c, ...rgb, v, v, v, mode, a[1] - foot, A.top - a[1], b[1] - foot, A.top - b[1], c[1] - foot, A.top - c[1]);
+    const strip = (a, b, lit) => { let i = 0, k = 0; const v = () => lit * (.9 + .24 * h1(a[i][0] * 7 + a[i][1], b[k][1] * 3 + i)); while (i < a.length - 1 || k < b.length - 1) { if (k >= b.length - 1 || (i < a.length - 1 && a[i + 1][1] <= b[k + 1][1])) { tri(a[i], b[k], a[i + 1], v()); i++; } else { tri(a[i], b[k], b[k + 1], v()); k++; } } };
+    // a lip of grass along a ledge: a soft overhang, then blades hanging (as the land's own edges have)
+    const g = (a, b, c, ka, kb, kc) => p.tri(...a, ...b, ...c, 1, 1, 1, ka, kb, kc, 1, 0, 0, 0, 0, 0, 0);
+    const lip = (a, b, dz, long, seed) => { const A2 = [a[0], a[1] - .06, a[2] + dz], B2 = [b[0], b[1] - .06, b[2] + dz]; if (dz > 0) { g(a, A2, B2, 1.02, 1.12, 1.12); g(a, B2, b, 1.02, 1.12, 1.02); } else { g(a, B2, A2, 1.02, 1.12, 1.12); g(a, b, B2, 1.02, 1.02, 1.12); }
+      for (let t = 0; t < 5; t++) { const l = q => A2.map((v, i) => v + (B2[i] - v) * q), P0 = l(t / 5 - .03), P1 = l((t + 1) / 5 + .03), M = l((t + .5) / 5 + (h1(seed, t) - .5) * .1), k = .82 + .34 * h1(t * 3 + seed, 5); M[1] -= long * (.35 + h1(seed * 1.3 + t, 2)); M[2] -= dz * .2; if (dz > 0) g(P0, M, P1, k * 1.12, k * .86, k * 1.12); else g(P0, P1, M, k * 1.12, k * 1.12, k * .86); } };
+    const n = cols.length, F = [], B = []; for (let i = 0; i < n; i++) { F.push(column(i, true)); B.push(column(i, false)); }
+    for (let i = 0; i < n - 1; i++) { let fa = F[i], fb = F[i + 1], ba = B[i], bb = B[i + 1];
+      // where a leg ends and the span begins, the span's side starts at the spring of the arch
+      const cut = (c, y) => { let k = c.findIndex(v => v[1] > y); return k <= 0 ? c : c.slice(k - 1); }; if (inside(cols[i + 1]) && !inside(cols[i])) { fa = cut(fa, spring); ba = cut(ba, spring); } if (inside(cols[i]) && !inside(cols[i + 1])) { fb = cut(fb, spring); bb = cut(bb, spring); }
+      strip(fa, fb, 1); strip(bb, ba, .94);
+      // the top, in the grass Pip walks on, and its shaggy edges
+      const a = F[i][F[i].length - 1], b = F[i + 1][F[i + 1].length - 1], c = B[i + 1][B[i + 1].length - 1], d = B[i][B[i].length - 1], N = 4, m = (u, v, q) => u.map((w, k) => w + (v[k] - w) * q);
+      for (let q = 0; q < N; q++) { const a0 = m(a, d, q / N), b0 = m(b, c, q / N), a1 = m(a, d, (q + 1) / N), b1 = m(b, c, (q + 1) / N), k = .92 + .16 * h1(i, q); p.tri(...a0, ...b0, ...b1, 1, 1, 1, k, k, k, 0, 0, 0, 0, 0, 0, 0); p.tri(...a0, ...b1, ...a1, 1, 1, 1, k * 1.05, k * 1.05, k * 1.05, 0, 0, 0, 0, 0, 0, 0); }
+      lip(a, b, .62, .8, i); lip(d, c, -.4, .5, i + 60);
+      // grass on the ledges that jut farthest
+      for (let k = 1; k < Math.min(F[i].length, F[i + 1].length) - 2; k++) { const u = F[i][k], v = F[i + 1][k], w = F[i][k + 1]; if (Math.abs(u[1] - v[1]) < 1 && u[2] - w[2] > .45 && h1(i, k * 7) > .35) lip([u[0], u[1] + .12, w[2] - .1], [v[0], v[1] + .12, Math.min(w[2], v[2]) - .1], u[2] - w[2] + .35, .5, i * 9 + k); } }
+    // the underside: up one leg, over, and down the other, from the front to the back
+    const edge = []; { const il = cols.findIndex(inside) - 1, ir = cols.length - 1 - il, leg = (i, up) => { const f = F[i], b = B[i], o = []; for (let k = 0; k < f.length && f[k][1] < spring + 1.2; k++) o.push([f[k], b[Math.min(k, b.length - 1)]]); return up ? o : o.reverse(); }; edge.push(...leg(il, true)); for (let i = il + 1; i < ir; i++) edge.push([F[i][0], B[i][0]]); edge.push(...leg(ir, false)); }
+    const Z = 5, soft = (s, k) => { const [f, b] = edge[s], t = k / Z, v = f.map((w, q) => w + (b[q] - w) * t); if (k > 0 && k < Z) { v[0] += (h1(s, k * 3) - .5) * .8; v[1] += (h1(s * 2, k) - .5) * .9; } return v; };
+    for (let s = 0; s < edge.length - 1; s++) for (let k = 0; k < Z; k++) { const a = soft(s, k + 1), b = soft(s + 1, k + 1), c = soft(s + 1, k), d = soft(s, k), v = .74 + .2 * h1(s, k); tri(a, b, c, v); tri(a, c, d, v * 1.06); }
+    const rock = new THREE.Mesh(p.geo(), L.landM ||= LAND.groundMat(L)); rock.userData.cast = true; rock.name = 'arch';
+    // vines: from the lip in front, and a few from the crown
+    const spots = []; for (let j = 0; j < vines; j++) { const i = 1 + Math.floor(h1(j, 77) * (n - 3)), a = F[i][F[i].length - 1], crown = j % 4 === 3 && inside(cols[i]), q = crown ? F[i][0] : a; spots.push([q[0] + h1(j, 5) - .5, q[1] - .05, crown ? q[2] - .5 - h1(j, 8) * 3 : q[2] + .75 + h1(j, 6) * .4, crown ? 1.5 + 3 * h1(j, 3) : 2 + 6.5 * h1(j, 3) ** 1.6]); }
+    return [rock, vineMesh(spots)];
+  }
+  /* hanging vines, one draw: [[x, y (where each hangs from), z, how long], ...]. Heart-shaped leaves in pairs down a cord */
+  function vineMesh(spots) {
+    const P = [], C = [], S = [], c = new THREE.Color(), h1 = LAND.h1, GREEN = [0x5f9a34, 0x7db53e, 0x4b842f, 0x93c04a];
+    const t = (a, b, d, hex, k, s) => { c.set(hex).multiplyScalar(k); for (const v of [a, b, d]) { P.push(...v); C.push(c.r, c.g, c.b); S.push(s); } };
+    spots.forEach(([x, y, z, len], j) => { const n = Math.max(3, Math.round(len / .34)), bend = q => [x + Math.sin(q * 5 + j) * .16 * q * 2, y - len * q, z + Math.sin(q * 4 + j * 2) * .1];
+      for (let i = 0; i < n; i++) { const q0 = i / n, q1 = (i + 1) / n, a = bend(q0), b = bend(q1), sw = Math.min(1.4, q0 * len * .16), turn = h1(i, j) * 6.28, side = i % 2 ? 1 : -1, s = (.3 + .22 * h1(j, i)) * (1 - .45 * q0), dx = Math.cos(turn * .25 + (side > 0 ? 0 : 3.1)), dz = .35 + .5 * h1(i, j + 3), hex = GREEN[(i + j) % 4], k = .85 + .3 * h1(j * 3, i);
+        t([a[0] - .03, a[1], a[2]], [a[0] + .03, a[1], a[2]], b, 0x5b6a2c, .8, sw);
+        const m = [a[0] + dx * s * .8, a[1] + .02, a[2] + dz * s * .8], tip = [a[0] + dx * s * 1.5, a[1] - s * 1.1, a[2] + dz * s * .9], l = [a[0] + dx * s * .3, a[1] - s * .75, a[2] + dz * s * .7];
+        t(a, l, tip, hex, k * .86, sw); t(a, tip, m, hex, k * 1.12, sw); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('sway', new THREE.Float32BufferAttribute(S, 1)); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, LAND.mat({ sway: true, side: THREE.DoubleSide, cut: false })); m.name = 'vines'; return m;
   }
   // the waterfall: a pale sheet from the lip down to the pool, and a half ring of foam where it lands (its own see-through mesh)
   function falls(F, A, poolY) {
     return LAND.fall(F.x0 + .3, A.z0 + .15, F.x1 - .3, A.z0 + .15, F.lip, poolY, { bulge: .9 });
-  }
-  // the stone bridge: piers on each bank, a slab, low parapets. B: { x0, x1, z0, z1, top, foot }
-  function bridge(s, B) {
-    const bt = B.top, foot = B.foot ?? bt - 7;
-    box(s, B.x0, foot, B.z0, B.x0 + 3.5, bt - .6, B.z1, STONE, STONEX); box(s, B.x1 - 3.5, foot, B.z0, B.x1, bt - .6, B.z1, STONE, STONEX);
-    box(s, B.x0 + 3, bt - 1.6, B.z0, B.x1 - 3, bt - .6, B.z1, STONE, STONEX); box(s, B.x0, bt - .6, B.z0, B.x1, bt, B.z1, STONE, [TILE.cobble, 2]);
-    for (const z of [B.z0 - .3, B.z1]) box(s, B.x0 + .5, bt, z, B.x1 - .5, bt + 1.1, z + .3, STONE, STONEX);
   }
   // a plank bridge on two trestles, with rope rails. B: { x0, x1, z0, z1, top, foot }
   function planks(s, B) {
@@ -36,52 +75,7 @@ const COVEKIT = (() => {
     for (const x of [B.x0 + 7, B.x1 - 7]) box(s, x - .4, B.foot, B.z0 + .3, x + .4, B.top - .4, B.z1 - .3, WOOD, WOODX);
     for (const z of [B.z0 - .15, B.z1]) box(s, B.x0, B.top + .9, z, B.x1, B.top + 1.05, z + .15, 0x8a5a2e);
   }
-  // the watermill: plaster walls, a tiled gable roof, a stone chimney, a plank door. M: { x0, x1, z0, z1, y, eave, ridge }
-  function mill(s, M) {
-    box(s, M.x0, M.y, M.z0, M.x1, M.eave, M.z1, PLASTER, PLASTERX, false);
-    const rz = (M.z0 + M.z1) / 2, e = .7;
-    quad(s, [M.x0 - e, M.eave - .4, M.z1 + e], [M.x1 + e, M.eave - .4, M.z1 + e], [M.x1 + e, M.ridge, rz], [M.x0 - e, M.ridge, rz], ROOF, 1, ROOFX);
-    quad(s, [M.x1 + e, M.eave - .4, M.z0 - e], [M.x0 - e, M.eave - .4, M.z0 - e], [M.x0 - e, M.ridge, rz], [M.x1 + e, M.ridge, rz], ROOF, .82, ROOFX);
-    quad(s, [M.x1, M.eave, M.z1], [M.x1, M.eave, M.z0], [M.x1, M.ridge - .3, rz], [M.x1, M.ridge - .3, rz], PLASTER, .92, PLASTERX);   // gable ends
-    quad(s, [M.x0, M.eave, M.z0], [M.x0, M.eave, M.z1], [M.x0, M.ridge - .3, rz], [M.x0, M.ridge - .3, rz], PLASTER, .88, PLASTERX);
-    box(s, M.x1 - 3, M.eave + 1, M.z0 + 2, M.x1 - 1.4, M.ridge + 2.5, M.z0 + 3.6, STONE, [TILE.block, 2]);
-    box(s, M.x0 + 1.5, M.y, M.z1, M.x0 + 3.3, M.y + 3.2, M.z1 + .15, WOOD, WOODX);
-  }
-  // the sluice gate in a wall and a wooden flume on posts along a list of [x, y, z] points. groundAt(x, z) gives where posts stand.
-  function flume(s, FL, groundAt) {
-    const g = FL[0]; box(s, g[0] - 1.5, g[1] - 2, g[2] - 1, g[0] + 1.5, g[1] + 2, g[2] + .2, WOOD, WOODX);
-    for (let k = 0; k < FL.length - 1; k++) {
-      const fa = FL[k], fb = FL[k + 1], n = Math.max(2, Math.round(Math.hypot(fb[0] - fa[0], fb[2] - fa[2]) / 3));
-      for (let j = 0; j < n; j++) {
-        const t0 = j / n, t1 = (j + 1) / n, p0 = fa.map((v, q) => v + (fb[q] - v) * t0), p1 = fa.map((v, q) => v + (fb[q] - v) * t1);
-        const dx = p1[0] - p0[0], dz = p1[2] - p0[2], L = Math.hypot(dx, dz), sx = -dz / L * .7, sz = dx / L * .7;
-        quad(s, [p0[0] - sx, p0[1], p0[2] - sz], [p0[0] + sx, p0[1], p0[2] + sz], [p1[0] + sx, p1[1], p1[2] + sz], [p1[0] - sx, p1[1], p1[2] - sz], WOOD, 1.05, WOODX);
-        quad(s, [p0[0] + sx, p0[1] - .5, p0[2] + sz], [p0[0] - sx, p0[1] - .5, p0[2] - sz], [p1[0] - sx, p1[1] - .5, p1[2] - sz], [p1[0] + sx, p1[1] - .5, p1[2] + sz], WOOD, .7, WOODX);
-        if (j % 2 === 1) box(s, p1[0] - .2, groundAt(p1[0], p1[2]) - .5, p1[2] - .2, p1[0] + .2, p1[1] - .5, p1[2] + .2, WOOD, WOODX, false);
-      }
-    }
-  }
-  // the lift tower: two tall posts and a beam over the platform
-  function liftTower(s, lf) {
-    for (const x of [lf.x0 - .3, lf.x1 + .05]) box(s, x, lf.low, lf.z0 - .3, x + .3, lf.high + 3, lf.z0, WOOD, WOODX, false);
-    box(s, lf.x0 - .3, lf.high + 2.6, lf.z0 - .3, lf.x1 + .35, lf.high + 3.2, lf.z0, WOOD, WOODX);
-  }
-  // a conch post: a tall post, an arm, a pink shell hanging
-  function conch(s, x, y, z) {
-    box(s, x - .2, y, z - .2, x + .2, y + 4.2, z + .2, WOOD, WOODX, false); box(s, x - .2, y + 3.8, z - .2, x + 1.5, y + 4.2, z + .2, WOOD, WOODX);
-    box(s, x + 1.0, y + 2.4, z - .3, x + 1.6, y + 3.3, z + .3, SHELL);
-  }
-  // a survey pin: a brass spike on a stone foot
-  function pin(s, x, y, z) { box(s, x - .45, y, z - .45, x + .45, y + .25, z + .45, PLAIN); box(s, x - .12, y + .25, z - .12, x + .12, y + 1.6, z + .12, BRASS); }
   function stone(s, x0, y0, z0, x1, y1, z1) { box(s, x0, y0, z0, x1, y1, z1, STONE, [TILE.block, 2]); }
-  // the mill wheel, its own mesh so it can turn (Day 8). Wh: { x, y, z, r }
-  function wheel(Wh) {
-    const b = new MODELS.B(41), W1 = 0x8a5a2e, W2 = 0x6a3f1e;
-    b.add(new THREE.TorusGeometry(Wh.r - .25, .25, 4, 16), W1, {});
-    b.add(new THREE.CylinderGeometry(.45, .45, 1.4, 8), W2, { rot: [Math.PI / 2, 0, 0] });
-    for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2; b.add(new THREE.BoxGeometry(.25, Wh.r * 2 - .4, .25), W2, { rot: [0, 0, a] }); b.add(new THREE.BoxGeometry(.9, .2, 1.2), W1, { pos: [Math.cos(a) * Wh.r, Math.sin(a) * Wh.r, 0], rot: [0, 0, a] }); }
-    const m = b.mesh(MODELS.makeMat({ grain: 9 })); m.position.set(Wh.x, Wh.y, Wh.z + .6); return m;
-  }
   const piecesMesh = s => new THREE.Mesh(geo(s.P, s.C, s.T), mat({ grain: 3, tex: true }));
   /* what grows in the cove, and where (shared/plants.js). Each rule: a shape, how far apart to try, and the chance
      given the facts about the square (f.k kind, f.water / f.path / f.cliff / f.edge metres to water, the sandy path,
@@ -106,7 +100,7 @@ const COVEKIT = (() => {
     { shape: 'rock', every: 5, size: [.7, 1.5], p: f => f.rim ? .03 : f.cliff < 3 ? .15 : .03 }
   ];
   // grow the cove's plants on a level's land, keeping clear of its route: returns { meshes, solids, tris, counts }
-  const plants = (L, route, clear) => PLANTS.build(L, PLANTS.scatter(L, PLANT_RULES, { route, clear }));   // clear: [[x, z, r]] spots to keep free
+  const plants = (L, route, clear, more = []) => PLANTS.build(L, [...PLANTS.scatter(L, PLANT_RULES, { route, clear }), ...more.map(([shape, x, z, s = 1, rot = 0, solid]) => ({ shape: 'model:' + shape, x, y: LAND.surf(L, x, z), z, s, rot: rot * Math.PI / 180, solid }))]);   // clear: [[x, z, r]] spots to keep free; more: [[model, x, z, size, turn, solid]] planted by hand
 
   /* ---------------- the folk of the cove (shared/folk.js) ----------------
      Who lives here, as the level plan says: Thornbugs on the terraces, Snapclaw crabs that sit as sandstone blocks
@@ -137,5 +131,5 @@ const COVEKIT = (() => {
     return { foes, npcs: npcs.filter(Boolean) };
   }
 
-  return { folk, CAST, plants, PLANT_RULES, sink, arch, falls, bridge, planks, mill, flume, liftTower, conch, pin, stone, wheel, piecesMesh };
+  return { folk, CAST, plants, PLANT_RULES, sink, rockArch, vineMesh, falls, planks, stone, piecesMesh };
 })();

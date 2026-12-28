@@ -31,18 +31,18 @@ const GOALS = (() => {
   function road(from, to) { if (!G() || from === to) return null; const seen = new Set([from]), q = [[from, null]];
     while (q.length) { const [id, first] = q.shift(); for (const [side, l] of Object.entries(LV(id).links || {})) { if (seen.has(l.to) || !LV(l.to) || !LV(l.to).file || (l.needs && !h(l.needs))) continue; const f = first || side; if (l.to === to) return f; seen.add(l.to); q.push([l.to, f]); } }
     return null; }
-  function exitAt(W, side) { const e = (W.exits || []).find(x => x.side === side); if (!e) return null; const m = e.at + e.w / 2, [w, d] = W.size, [x, z] = side === 'n' ? [m, 1] : side === 's' ? [m, d - 1] : side === 'w' ? [1, m] : [w - 1, m]; return pt(x, z, W); }
+  // (a side may have two ways out: the nearer one)
+  function exitAt(W, side) { const p = W.pip.position, [w, d] = W.size; let best = null; for (const e of W.exits || []) { if (e.side !== side) continue; const m = e.at + e.w / 2, [x, z] = side === 'n' ? [m, 1] : side === 's' ? [m, d - 1] : side === 'w' ? [1, m] : [w - 1, m], k = Math.hypot(x - p.x, z - p.z); if (!best || k < best[0]) best = [k, x, z]; } return best && pt(best[1], best[2], W); }
   function onward(W, text, to) { const side = road(cur(W), to), t = side && exitAt(W, side); return t && { text, target: t }; }
   const cur = W => G() ? G().cur : W.id;
   const THE = { 'windmill-rise': 'Windmill Rise', 'conch-cove-1': 'the cove', mirrormere: 'Mirrormere', amberfall: 'Amberfall' };
 
   function pick(W) {
+    if (typeof LEVEL !== 'undefined' && LEVEL.goal) return LEVEL.goal(W, onward);   // the first lesson knows its own next step, and when to say nothing (levels/conch-cove)
     const j = W.journey, folk = (W.npcs || []).filter(n => n.id && n.name && n.lines.length);
     const giver = folk.find(n => n.gives && !h('item.' + n.gives)); if (giver) return { text: 'Talk to ' + giver.name, target: giver.m.position };
     const first = folk.find(n => n.offer === undefined);   // (not someone who is only there for a race or a dye)
-    if (first && !h('met.' + first.id)) return { text: (j ? 'Talk to ' : 'Say hello to ') + first.name, target: first.m.position };
-    if (!j) { const near = folk.find(n => !h('met.' + n.id)); if (near) return { text: 'Say hello to ' + near.name, target: near.m.position };
-      return onward(W, 'Take the west road home', 'windmill-rise') || { text: 'Explore the cove' }; }
+    if (first && !h('met.' + first.id)) return { text: 'Talk to ' + first.name, target: first.m.position };
     const pins = typeof FINDS !== 'undefined' ? FINDS.pins.filter(p => p.level === j) : [], left = pins.filter(p => !h(p.flag));
     if (left.length && !h('item.spyglass')) return onward(W, 'The spyglass is at home, with Aunt Vellum', 'windmill-rise');
     if (left.length) return { text: `Plant the ${['first', 'second', 'third'][Math.max(0, 3 - left.length)] || 'next'} survey pin`, target: left[0], pin: true };

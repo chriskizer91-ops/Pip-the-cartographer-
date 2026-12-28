@@ -1,0 +1,40 @@
+/* The first lesson (levels/conch-cove), played start to finish by a robot thumb, by the clock:
+   - every hint comes up at its own place, in order, and goes once it is done; the great conch ends it; the rim path leaves
+   - then the page is opened again: coins, the chest and the lessons are remembered, and no hint is ever shown twice
+   - then somebody who runs straight through without doing any of it: nothing holds him up
+     node tools/tests/lesson/play.js <built game folder> [folder for pictures] [phone | laptop]     exits 1 if anything is wrong */
+const K = require('../../shots/kit.js'), path = require('path'), [dist, out, size = 'phone'] = process.argv.slice(2);
+let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? 'ok    ' : 'FAIL  ') + m); };
+const LIB = `window.R = (() => { const G = LEVEL_TEST.game, W = G.world, P = W.pip.position, T = LEVEL_TEST.LEVEL.TEACH, log = []; let t = 0, last = null, lg = null, lt = null;
+  const st = () => { const e = document.getElementById('lesson'), on = e && e.classList.contains('on') ? T.now : null; if (on !== last) { last = on; if (on) log.push([+t.toFixed(1), 'hint', on, e.textContent]); } const s = LEVEL_TEST.HUD.state, g = s.goal && s.goal.text, m = s.toast; if (g !== lg) { lg = g; if (g) log.push([+t.toFixed(1), 'goal', g]); } if (m !== lt) { lt = m; if (m) log.push([+t.toFixed(1), 'say', m]); } };
+  const step = n => { for (let i = 0; i < n; i++) { __frame(); t += 1 / 60; st(); } };
+  const stick = (x, z, k) => { const y = G.cam.yaw, sy = Math.sin(y), cy = Math.cos(y); G.setStick((x * cy - z * sy) * k, (-x * sy - z * cy) * k); };
+  const go = (x, z, k = 1, o = {}) => { let n = 0; while (Math.hypot(P.x - x, P.z - z) > (o.r || .7)) { const d = Math.hypot(x - P.x, z - P.z); stick((x - P.x) / d, (z - P.z) / d, k); if (o.each) o.each(n, d); step(1); if (++n > 60 * 12) { log.push([+t.toFixed(1), 'STUCK', x, z, P.x, P.z, W.py]); break; } } if (!o.keep) G.setStick(0, 0); };
+  const press = () => { const b = document.getElementById('promptBtn'); if (!b.classList.contains('on')) return false; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return true; };
+  const talk = () => { for (let i = 0; i < 40 && LEVEL_TEST.HUD.state.talk; i++) { step(70); document.getElementById('pipTalk').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); step(4); } };
+  return { G, W, P, log, step, go, press, talk, get t() { return t; } }; })(); window.__noRender = true; 0`;
+(async () => { const s = await K.serve(dist), open = flags => K.open(s, 'conch-cove.html' + flags + '#play', { size }); let g = await open(''); await g.eval(LIB);
+  const E = js => g.eval(js + '; 0'), shot = async n => { if (!out) return; await g.run(2); await g.shot(path.join(out, n + '_' + size + '.png')); await E('window.__noRender = true'); };
+  await E('R.step(100)'); await shot('01open'); await E('R.step(230)'); await shot('02walk'); await E('R.go(12.4, 108, .6); R.step(110)'); await shot('03look');
+  await E('for (let i = 0; i < 40; i++) { R.G.orbit(.02, 0); R.step(1); } R.step(120)'); await shot('04run'); await E('R.go(14.5, 104.5); R.go(14.5, 95.4); R.go(21.6, 95); R.step(60)'); await shot('05roll');
+  await E('R.go(24.5, 94.6); R.go(24.5, 92, 1, { keep: 1 }); R.G.roll(); R.go(24.6, 86); R.step(70)'); await shot('06jump');
+  await E('let up = 0; R.go(25.6, 77.8, 1, { each: () => { if (!up && R.P.z < 83.6) { up = 1; R.G.jump(); } } }); R.step(70)'); await shot('07double');
+  await E('R.go(30.6, 75.4); R.go(30.6, 71, 1, { r: .4, each: n => { if (n === 2 || n === 24) R.G.jump(); } }); R.step(60)'); await shot('08chest'); await E('R.go(30.6, 71); R.step(20)'); ok(await g.eval('R.press()'), 'the chest on the step offers Open');
+  await E('R.step(150); R.go(31.5, 66.2); R.step(40)'); await shot('09fight');
+  await E('{ const f = R.W.foes[0]; for (let k = 0; k < 14 && f.poof === undefined && f.m.visible; k++) { const q = f.m.position; if (Math.hypot(q.x - R.P.x, q.z - R.P.z) > 2) R.go(q.x, q.z, 1, { r: 2 }); R.G.attack(); R.step(16); } } R.step(60)');
+  ok(await g.eval('!R.W.foes[0].m.visible || R.W.foes[0].poof !== undefined'), 'the gentle Thornbug is beaten, with ' + await g.eval('R.W.hearts') + ' of 3 hearts left');
+  await E('R.go(44, 60); R.go(50.4, 60); R.step(30)'); await shot('10talk'); await E('R.go(54.6, 60.2); R.step(20)'); ok(await g.eval('R.press()'), 'Bramble offers Talk'); await E('R.step(60)'); await shot('11talking'); await E('R.talk(); R.step(40)');
+  await E('R.go(66, 60); R.go(69.5, 56.6); R.step(40)'); await shot('12dash'); await E('R.go(70.5, 54, 1, { keep: 1 }); R.G.dash(); R.go(70.3, 47.6); R.step(20)'); ok(await g.eval('R.press()'), 'Odo offers Talk'); await E('R.talk(); R.go(74, 41); R.go(76, 38.4); R.step(50)'); await shot('13lift');
+  await E('R.go(82.5, 30.5, .5, { r: .5 }); R.step(200)'); await shot('14ride'); await E('R.step(150); R.go(88, 30.5); R.go(91, 10); R.go(90, 5.6); R.go(68, 5.6); R.step(20)'); await shot('15rim'); await E('R.go(55, 5.8); R.step(40)'); await shot('16conch');
+  await E('R.go(49.4, 7.4, .6); R.step(20)'); ok(await g.eval('R.press()'), 'the great conch offers Blow'); for (const [n, f] of [['17a', 50], ['17b', 110], ['17c', 150]]) { await E('R.step(' + f + ')'); await shot(n); }
+  await E('R.step(200)'); ok(await g.eval('!LEVEL_TEST.HUD.busy() && !R.W.shotCam'), 'the view comes back to Pip'); await shot('18home'); await E('R.go(38, 6.5); R.go(20, 6.5); R.go(6, 6.5); R.step(10)'); await shot('19exit');
+  const log = await g.eval('R.log'), WANT = 'walk look run roll jump double chest fight talk dash lift conch'.split(' '), seen = log.filter(l => l[1] === 'hint').map(l => l[2]).filter((k, i, a) => a.indexOf(k) === i), secs = await g.eval('R.t');
+  for (const l of log) console.log('      ' + l.join('  ')); ok(!log.some(l => l[1] === 'STUCK'), 'never stuck'); ok(WANT.filter(k => !seen.includes(k)).length <= 1, 'hints shown: ' + seen.join(' ')); ok(await g.eval(`${JSON.stringify(WANT)}.every(k => LEVEL_TEST.J.has('lesson.' + k))`), 'every lesson is learnt and remembered');
+  const coins = await g.eval('R.W.coins'), took = await g.eval('R.W.items.filter(i => i.got).length'), all = await g.eval('R.W.items.length'); console.log('      ' + Math.round(secs) + ' s without stopping to look, ' + took + ' of ' + all + ' coins on the way, ' + coins + ' held');
+  let left = ''; g.pg.on('framenavigated', f => { left = f.url(); }); await E('R.go(.2, 6.5, .5, { r: .4 })').catch(() => {}); await g.pg.waitForTimeout(3200); ok(/index\.html/.test(left), 'the rim path leads home to Windmill Rise (' + left.replace(/.*\//, '') + ')');
+  // opened again, with the same save
+  await g.pg.goto(`http://127.0.0.1:${s.port}/conch-cove.html#play`); await g.pg.waitForFunction('window.LEVEL_TEST && LEVEL_TEST.game.world', null, { polling: 100 }); await E('window.__manual = true'); await E(LIB);
+  ok(await g.eval('R.W.items.filter(i => i.got).length') >= took && await g.eval('R.W.coins') >= coins && await g.eval('R.W.chests[0].opened && !R.W.chests[1].opened'), 'opened again: the coins and the chest taken stay taken'); await E('R.step(400); R.go(14.5, 104.5); R.go(14.5, 95.4); R.go(21.6, 95); R.step(60)'); ok(!(await g.eval('R.log')).some(l => l[1] === 'hint'), 'opened again: no hint comes twice'); ok(!g.errs.length, 'no errors ' + g.errs.join(' | ').slice(0, 300)); await g.close();
+  // somebody who only walks on, over the planks and past everyone
+  g = await open('?flags='); await g.eval(LIB); await E("{ const V = LEVEL_TEST.LEVEL; R.W.foes.forEach(f => { f.m.visible = false; }); for (const p of V.ROUTE.slice(1)) { if (p === 'lift') { let n = 0; while (V.lift.state !== 'top' && n++ < 900) R.step(1); } else R.go(p[0], p[1], 1, { r: .8 }); } }"); const l2 = await g.eval('R.log'); ok(!l2.some(l => l[1] === 'STUCK') && await g.eval('R.W.py > 35'), 'running straight past it all: on the arch after ' + Math.round(await g.eval('R.t')) + ' s, no jump needed'); await g.close();
+  await s.close(); console.log(bad ? bad + ' FAILED' : 'all passed'); process.exit(bad ? 1 : 0); })();
