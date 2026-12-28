@@ -348,14 +348,30 @@ body:not(.touch) #toast{bottom:136px}
       if (T.n < T.text.length) { T.t += dt * CPS; let n = T.n; while (T.t >= 1 && n < T.text.length) { const ch = T.text[n++]; T.t -= /[.!?]/.test(ch) ? 9 : ch === ',' ? 5 : 1; } if (n !== T.n) { T.n = n; type(n); if (n >= T.text.length) $('pipTalk').querySelector('.next').classList.add('on'); } } }
     // the camera leans in a little on the two of them, and back out again; they stand in the upper half, clear of the box
     if (pinS) return; const on = T && T.npc ? 1 : 0; if (on) shotNpc = T.npc; shot.k0 = clamp((shot.k0 || 0) + (on ? dt / .7 : -dt / .5), 0, 1);
-    if (shot.k0 <= 0 || !shotNpc) { if (W.shotCam === shot) W.shotCam = null; return; }
+    if (shot.k0 <= 0 || !shotNpc) { if (W.shotCam === shot) { W.shotCam = null; const sw = W.pip.userData.J.sword; if (sw) sw.visible = true; } return; }
     const p = W.pip.position, q = shotNpc.m.position, e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, my = Math.max(W.py, q.y), tall = innerHeight > innerWidth;
-    if (on && !shot.dir) { shot.dir = [e[8] / l, e[10] / l]; } const [dx, dz] = shot.dir || [0, 1], far = tall ? 11.5 : 8.5;
-    // (closer in when a hill or the edge of the level stands behind Pip, rather than up over the top of it)
-    for (const f of [1, .8, .62, .48]) { shotP.set(mx + dx * far * f, my + 1 + 3.4 * f, mz + dz * far * f); const g = W.surfAt(clamp(shotP.x, 0, W.size[0] - .01), clamp(shotP.z, 0, W.size[1] - .01)); if (g > 90 || g + 1.4 < shotP.y || f < .5) break; }
+    if (on && !shot.dir) sideOf(W, p, q, mx, my, mz, [e[8] / l, e[10] / l], tall); const [dx, dz, far] = shot.dir || [0, 1, 8], up = .62;
+    shotP.set(mx + dx * far, my + 1.3 + far * .2 * up, mz + dz * far); { const g = W.surfAt(clamp(shotP.x, 0, W.size[0] - .01), clamp(shotP.z, 0, W.size[1] - .01)); if (g < 90) shotP.y = Math.max(shotP.y, g + 1); }
+    // they turn to each other, and Pip puts his sword away
+    { const sw = W.pip.userData.J.sword; if (sw) sw.visible = !on; }
+    if (on) { const y = Math.atan2(q.x - p.x, q.z - p.z), r = W.pip.rotation; r.y += Math.atan2(Math.sin(y - r.y), Math.cos(y - r.y)) * Math.min(1, dt * 9); }
     shotL.set(mx, my + (tall ? .1 : .5), mz); shot.k = smooth(shot.k0); shot.fog = 0; W.shotCam = shot; if (!on && shot.k0 <= .01) shot.dir = null;
   }
   let shotNpc = null;
+  /* where to stand to see both of them: past Pip's shoulder, to whichever side is open and nearest to where the camera
+     already was. A side is open when neither land nor anything solid stands between it and either face. */
+  const see = new THREE.Raycaster(), sA = new V3(), sB = new V3();
+  function sideOf(W, p, q, mx, my, mz, now, tall) {
+    const ax = p.x - q.x, az = p.z - q.z, base = Math.atan2(ax, az), solid = []; W.group.traverseVisible(o => { if (!o.isMesh || o.name === 'grass' || o.name === 'water' || o.isInstancedMesh && o.frustumCulled === false || o.material.transparent) return; for (let k = o; k; k = k.parent) if (k === W.pip || k === shotNpc.m) return; solid.push(o); });
+    let best = null; const R = tall ? 8.6 : 6.6;
+    for (const f of [1, .78, .6]) { for (const t of [.85, -.85, 1.15, -1.15, .5, -.5, 1.5, -1.5]) { const a = base + t, dx = Math.sin(a), dz = Math.cos(a), far = R * f, x = mx + dx * far, y = my + 1.3 + far * .124, z = mz + dz * far; let open = 2;
+        if (x < 1 || z < 1 || x > W.size[0] - 1 || z > W.size[1] - 1) continue;
+        for (const t2 of [1, .75, .5, .3]) { const g = W.surfAt(mx + dx * far * t2, mz + dz * far * t2); if (g > my + 1.1 + far * t2 * .124) open = 0; } if (!open) continue;
+        sA.set(x, y, z); for (const w of [p, q]) { sB.set(w.x, (w === p ? W.py : q.y) + 1.9, w.z).sub(sA); const d = sB.length(); see.set(sA, sB.normalize()); see.far = d - .4; if (see.intersectObjects(solid, false).length) open--; }
+        const score = open * 10 + (dx * now[0] + dz * now[1]) * 1.2 - Math.abs(Math.abs(t) - .85) * 1.5; if (!best || score > best[0]) best = [score, dx, dz, far, open]; }
+      if (best && best[4] === 2) break; }
+    shot.dir = best ? best.slice(1, 4) : [...now, R * .6];
+  }
   const quiet = on => { root.classList.toggle('quiet', on); document.body.classList.toggle('quiet', on); game.setStick(0, 0); };
 
   /* ---------- a hail: a small golden "!" over someone Pip has not spoken to yet ---------- */
