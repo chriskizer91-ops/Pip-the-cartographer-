@@ -101,7 +101,8 @@ names = (set(re.findall(r'\b(make[A-Z]\w*)\b', src_for)) | asked(src_for)) & set
 want = groups_of({'makePip'} | names) | {'thornbug', 'charms', 'relics'}   # and the items Pip may carry anywhere, with the foe every level has
 listed = re.search(r'textures:\s*\[([^\]]*)\]', level_src)
 if listed:
-    want |= set(re.findall(r"""['"]([a-z]+)['"]""", listed.group(1)))
+    want |= set(x for x in re.findall(r"""['"]([a-z]+)['"]""", listed.group(1)) if not x.startswith('make'))
+    want |= groups_of(set(re.findall(r"""['"](make\w+)['"]""", listed.group(1))))   # a maker's name brings everything that model needs
 grp = lambda k: re.match(r'[a-z]+', k).group(0)
 unknown = sorted(g for g in want if not any(grp(k) == g for k in texall))
 if unknown:

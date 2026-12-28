@@ -538,7 +538,7 @@ const LEVEL = (() => {
   return {
     id: 'amberfall', name: 'Amberfall', subtitle: 'Level 4 · filled', journey: 'amber',
     cast: ['hare', 'ruin_stump'],
-    textures: ['thornbug', 'flora', 'finds', 'builds', 'charms', 'puffcapmesh'],   // groups made by shared code (Thornbugs, the instanced rocks, chests and boulders, signposts), the Gale Feather's, and the Puffcap's mesh data (the tracer misses it); levels/build.py finds the rest
+    textures: ['thornbug', 'flora', 'finds', 'builds', 'charms', 'makeBramblehog', 'makePuffcap', 'puffcapmesh'],   // groups made by shared code (Thornbugs, the instanced rocks, chests and boulders, signposts), the Gale Feather's, and the Puffcap's mesh data (the tracer misses it); levels/build.py finds the rest
     room: () => ({ level: 'amberfall', format: 'pip-room', version: 1, id: 'amberfall', name: 'Amberfall', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update,
     get plants() { return built.plants; }, get built() { return built; },
