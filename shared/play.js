@@ -117,9 +117,7 @@ const PLAY = (() => {
     /* one journey: hearts, coins and finds carry from room to room, and so does what Pip already
        picked up, opened or broke in each room he has been in */
     let S = null, WORLDF = null, ARTF = null;
-    // (in a hand-made level the journey remembers coins, the number of hearts and what was already taken: shared/journey.js)
-    const KEEP = () => typeof J !== 'undefined' && !WORLDF;
-    const fresh = () => { const max = KEEP() ? J.val('maxHearts', 3) : 3; return { hearts: max, maxHearts: max, coins: KEEP() ? J.val('coins', 0) : 0, found: [], visited: new Set(), done: {} }; };
+    const fresh = () => ({ hearts: 3, maxHearts: 3, coins: 0, found: [], visited: new Set(), done: {} });
     function playWorld(world, roomId, art) { WORLDF = world; ARTF = art; S = fresh(); enter(roomId, null, true); }
     function enter(id, arrive, intro) {
       const e = WORLD.byId(WORLDF, id), r = JSON.parse(JSON.stringify(e.room));
@@ -127,8 +125,10 @@ const PLAY = (() => {
       if (arrive) { const x = WORLD.exitOn(r, arrive); spot = x ? ROOM.exitSpot(r, x) : ROOM.exitSpot(r, { side: arrive, at: (arrive === 'n' || arrive === 's' ? r.size[0] : r.size[1]) / 2 - 1, w: 2 }); }
       r.start = spot; load(r, ARTF, { intro }); S.visited.add(id); onEnter?.(id, e.room.name);
     }
+    // in a hand-made level the journey remembers coins, the number of hearts and what was already taken (shared/journey.js)
+    const KEEP = () => typeof J !== 'undefined' && !WORLDF;
     function load(room, ART, opts = {}) {
-      if (!S) S = fresh();
+      if (!S) { S = fresh(); if (KEEP()) { S.hearts = S.maxHearts = J.val('maxHearts', 3); S.coins = J.val('coins', 0); } }
       if (W) { scene.remove(W.group); disposeAll(W.group); }
       backdrop.clear();
       const A = ART.types[room.type] || ART.types.clover_meadow;
@@ -226,6 +226,7 @@ const PLAY = (() => {
     // what the stick or the keys ask for right now, turned to match the camera (forward is away from it):
     // a direction along the ground, and whether it is a walk or a run
     const want = { x: 0, z: 0, on: false, run: false };
+    const busy = () => typeof HUD !== 'undefined' && HUD.busy();   // someone is talking, or a parchment is open: Pip stands still
     function readWant() {
       if (busy()) { want.on = want.run = false; if (W) W.target = null; return want; }
       const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kf = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
@@ -243,7 +244,7 @@ const PLAY = (() => {
          a landing                   -> anything
        A hurt flinch or a victory wave cannot be cut short. */
     function begin(what) {
-      if (!W || W.intro < 1 || W.pop || W.respawn !== undefined || busy()) return false;
+      if (!W || W.intro < 1 || W.pop || W.respawn !== undefined) return false;
       const pip = W.pip, u = pip.userData, act = u.act, at = u.actT, w = readWant();
       const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = act === 'attack' && at >= ATK_OUT, hop = act === 'jump';
       if (what === 'jump') {
@@ -287,7 +288,7 @@ const PLAY = (() => {
     }
     // a button pressed a moment too early is remembered for a short time and done as soon as Pip can
     let wish = null;
-    function press(what) { wish = begin(what) ? null : { what, t: what === 'jump' ? BUFFER : .18 }; }
+    function press(what) { if (busy()) return; wish = begin(what) ? null : { what, t: what === 'jump' ? BUFFER : .18 }; }
     // Attack twice quickly, or Attack during a dash: a dash attack (a burst forward with the sword out, hitting whatever it meets)
     let lastAtk = -9;
     function attack() {
@@ -296,8 +297,7 @@ const PLAY = (() => {
       press('attack');
     }
     const roll = () => press('roll'), jump = () => press('jump'), dash = () => press('dash');
-    const hud = () => onHud?.({ hearts: W.hearts, max: S.maxHearts, coins: W.coins, found: W.found.slice() });
-    const busy = () => typeof HUD !== 'undefined' && HUD.busy();   // someone is talking, or a parchment is open: Pip stands still
+    const hud = () => onHud?.({ hearts: W.hearts, maxHearts: S.maxHearts || 3, coins: W.coins, found: W.found.slice() });
     const say = (m, who) => onMsg?.(m, who);   // who: the speaker's name, shown above the line (lines never start with it)
     // sounds (shared/sound.js): a moment by name from audio/sounds.json; nothing happens on a page without sound
     const SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
@@ -346,9 +346,9 @@ const PLAY = (() => {
       if (W.hearts <= 0) { W.hearts = 0; W.respawn = .6; say('Ouch! Pip gets back up where he came in'); }
       hud();
     }
-    const COINS = { coin: 1, coins: 5, coins10: 10 };
     function give(k) {
-      if (COINS[k]) { W.coins += COINS[k]; if (k === 'coin') SND('coin'); else { if (typeof HUD === 'undefined') say(COINS[k] + ' coins!'); SND('find', { k }); } }
+      const n = { coin: 1, coins: 5, coins10: 10 }[k];
+      if (n) { W.coins += n; if (k === 'coin') SND('coin'); else { if (typeof HUD === 'undefined') say(n + ' coins!'); SND('find', { k }); } }
       else if (k === 'heart') {                                                  // one heart back; with every heart full it is worth coins instead
         if (W.hearts < S.maxHearts) W.hearts++; else W.coins += 5;
         SND('heart'); }
@@ -356,6 +356,11 @@ const PLAY = (() => {
       else { SND('find', { k }); W.found.push(k); if (typeof HUD !== 'undefined') HUD.found(k, NAMES[k] || k); else say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
     }
+    function spawnMarker(p) {
+      if (!marker) { const b = new MODELS.B(1); b.add(new THREE.RingGeometry(.25, .4, 6), 0xffe27a, { rot: [-Math.PI / 2, 0, 0], vary: 0 }); marker = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); }
+      marker.position.copy(p).setY(.06); marker.userData.t = 0; W.group.add(marker);
+    }
+
     function openChest(c) { if (c.opened) return; c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); }
     /* What the one context button offers right now (shared/hud.js shows it): the nearest person to talk to, sign to read,
        chest to open, or thing a swing works. Pressing it turns Pip to it. Nothing while he is in the air or being chased. */
@@ -382,10 +387,6 @@ const PLAY = (() => {
         done: () => { if (n.gives && st.key === 'first' && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) give(n.gives); n.told = linesOf(n).key; } });
     }
     function readSign(sg) { sg.said = clockT; const lines = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines : [sg.text]; if (!lines[0]) return; SND('sign'); HUD.talk({ sign: true, name: '', lines }); }
-    function spawnMarker(p) {
-      if (!marker) { const b = new MODELS.B(1); b.add(new THREE.RingGeometry(.25, .4, 6), 0xffe27a, { rot: [-Math.PI / 2, 0, 0], vary: 0 }); marker = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); }
-      marker.position.copy(p).setY(.06); marker.userData.t = 0; W.group.add(marker);
-    }
 
     /* ---------- the loop ---------- */
     function segDist(p, a, b) { const ab = tmpV.subVectors(b, a); const t = THREE.MathUtils.clamp(new V3().subVectors(p, a).dot(ab) / ab.lengthSq(), 0, 1); return p.distanceTo(a.clone().addScaledVector(ab, t)); }
@@ -423,7 +424,7 @@ const PLAY = (() => {
       }
       else ease(vel, 0, 0, (act === 'attack' ? LUNGE_BRAKE : BRAKE) * dt);                                // no push on the stick: stop (an attack's lunge slides a little)
       W.ouch = Math.max(0, W.ouch - dt);
-      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); W.py = W.surfAt(W.start.x, W.start.z); W.air = false; W.vy = 0; vel.set(0, 0, 0); W.airJumps = 1; W.flip = undefined; S.hearts = S.maxHearts; hud(); W.camPos.copy(pip.position).setY(W.py); W.target = null; W.knock = null; } }
+      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); W.py = W.surfAt(W.start.x, W.start.z); W.air = false; W.vy = 0; vel.set(0, 0, 0); W.airJumps = 1; W.flip = undefined; S.hearts = 3; hud(); W.camPos.copy(pip.position).setY(W.py); W.target = null; W.knock = null; } }
       // (ax, az) is where he would get to this frame with nothing in the way: his own speed, plus any knock back
       const x0 = pip.position.x, z0 = pip.position.z, ax = x0 + (vel.x + (W.knock ? W.knock.x : 0)) * dt, az = z0 + (vel.z + (W.knock ? W.knock.z : 0)) * dt;
       if (W.knock) { W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
@@ -586,7 +587,7 @@ const PLAY = (() => {
         if (drawn(bug)) bug.userData.anim(bug, t, bm, dt);
         if (bug.visible && dp < best) { best = dp; engaged = f; }
       }
-      // the folk who live here: they turn to Pip when he comes near and wait to be spoken to
+      // the folk who live here: they turn to Pip when he comes near and say their lines one at a time
       for (const n of W.npcs || []) {
         const m = n.m, dx = pip.position.x - m.position.x, dz = pip.position.z - m.position.z, dn = Math.hypot(dx, dz), u2 = m.userData;
         if (n.still) { /* it keeps its own heading (Shellback) */ }
