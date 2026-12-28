@@ -148,7 +148,7 @@ const PLAY = (() => {
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
       done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; if (c.hidden) c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
-      W.done = done; if (typeof GLIDE !== 'undefined') GLIDE.fill(W);             // the places only the sky dash reaches (shared/glide.js)
+      W.done = done; if (typeof GLIDE !== 'undefined') GLIDE.fill(W); if (typeof DRAW !== 'undefined') DRAW.fill(W);             // the places only the sky dash reaches (shared/glide.js)
       FX.start(W, scene); COMBAT.start(W, { S: () => S, begin, want: readWant, say, give, hud, popBack, pushOut, crackHit, scene, camera });
       hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W, cam); if (typeof LIFE !== 'undefined') LIFE.enter(W); return W;
     }
@@ -334,7 +334,7 @@ const PLAY = (() => {
       if (W.ownIntro) { W.ownIntro = false; W.opening = W.shotCam = null; document.body.classList.remove('card'); }   // the opening shot is for the start only
       const p = W.pip; p.position.set(x, y, z); p.rotation.y = face; W.py = y; W.vy = 0; W.air = false; W.vel.set(0, 0, 0); W.target = W.knock = null; W.camPos.set(x, y, z); W.lead?.set(0, 0, 0); VIEW.snap(W); W.exitCool = 2.5; cam.yaw = face + Math.PI; W.lastSafe = { x, y, z }; W.safeLog.length = 0; return true;
     }
-    const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.', faint: 'Pip comes round, good as new. Nothing lost!' };
+    const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', blank: 'Nothing is drawn there yet. Back to the bank.', fall: 'A long way down! Back to the path.', faint: 'Pip comes round, good as new. Nothing lost!' };
     function popBack(why = 'trap') {
       if (!W || W.pop) return false; const to = safeSpot(); if (!to) return false;
       W.pop = { t: 0, to: { x: to.x, y: to.y, z: to.z }, why, moved: false }; W.target = null; W.knock = null; wish = null; if (why === 'water') SND('splash');
@@ -495,7 +495,7 @@ const PLAY = (() => {
         if (!W.air && !W.airAtk && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; SND('bounce'); if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
       }
       // touching down on water, or where the level says there is no way out, sends him back
-      if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
+      if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack(W.blankAt?.(pip.position.x, pip.position.z) ? 'blank' : 'water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
       // remember where he is once he has been on good, still ground for a quarter of a second
       { const gx = Math.floor(pip.position.x), gz = Math.floor(pip.position.z), key = gx + gz * 4096, gs = W.surfAt(gx, gz), lifted = key === W.gKey && Math.abs(gs - W.gLast) > 1e-4; W.gKey = key; W.gLast = gs;
         // (and not at the very brink: a third of a metre every way must also be dry ground with no drop)
@@ -539,7 +539,7 @@ const PLAY = (() => {
         it.m.rotation.y += dt * 2.2; it.m.position.y = it.m.userData.y0 + Math.sin(t * 3 + it.m.position.x) * .06;
         if (it.m.visible && d < .9 && (!it.sky || Math.abs(it.m.userData.y0 - W.py) < 2.6)) { it.got = true; it.m.visible = false; if (!it.sky) W.done.items.push(W.items.indexOf(it)); give(it.k); }
       }
-      if (typeof GLIDE !== 'undefined') GLIDE.tick(dt, W);
+      if (typeof GLIDE !== 'undefined') GLIDE.tick(dt, W); if (typeof DRAW !== 'undefined') DRAW.tick(dt, W);
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
         if (c.hidden && !c.m.visible && d < 2.6) { c.m.visible = true; say('A hidden chest!'); SND('sign'); }

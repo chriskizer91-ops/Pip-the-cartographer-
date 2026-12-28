@@ -39,6 +39,9 @@ const LEVEL = (() => {
   const CREEK = [[26, 72], [28, 92], [32, 112], [40, 132], [52, 150], [66, 166], [84, 180], [100, 192], [112, 198]];
   const STREAM = [[24, 52], [25, 64], [26, 74]];                             // from the shelf pond to the shelf edge
   const SPRING = { x: 24, z: 46, rx: 9, rz: 7, y: 17 }, POND = { x: 118, z: 199, rx: 14, rz: 8, y: .5 };
+  // the lake nobody drew (shared/draw.js): bare paper past the duck pond, up to the south-east walls, until a bridge is drawn over it.
+  // Its two islets are farther from the shore than Pip's best jump (15.5 m)
+  const LAKE = [[101, 215], [102.5, 203], [108, 193], [116, 186.5], [128, 184.5], [141, 185], [149, 190], [155, 193.5], [163, 194], [163, 215]], ISLES = [[131, 206.3, 4.4, 2], [150, 208.6, 3.1, 2]];
   const YARD = { x0: 8, x1: 38, z0: 180, z1: 212, gate: [194, 199] };        // Pip's garden, walled, the gate on the east
   const COTTAGE = { x: 22, z: 190 };
   const MILL = { x: 90, z: 96, y: 24, rIn: 5.6, rOut: 8.3, deck: 7.61 };     // the real windmill (22 m); its balcony ring is the floor at deck
@@ -118,6 +121,7 @@ const LEVEL = (() => {
     if (inPoly(cx, cz, SHELF) && lineDist(cx, cz, STREAM) < 1.6) lvl = SPRING.y;
     if (((cx - SPRING.x) / SPRING.rx) ** 2 + ((cz - SPRING.z) / SPRING.rz) ** 2 < 1) lvl = SPRING.y;
     if (((cx - POND.x) / POND.rx) ** 2 + ((cz - POND.z) / POND.rz) ** 2 < 1) lvl = POND.y;
+    if (inPoly(cx, cz, LAKE)) { lvl = POND.y; for (const [ix, iz, r, h] of ISLES) if (Math.hypot(cx - ix, cz - iz) < r + wob(Math.atan2(cz - iz, cx - ix) * 6, 5) * .3) { lvl = -1; G[i] = h; KD[i] = KIND.grass; } }
     if (lvl >= 0) { G[i] = lvl; WET[i] = 1; KD[i] = KIND.grass; }
   });
   { const [x0, z0, x1, z1] = NOOK; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = I(x, z); G[i] = MEADOW(161, 185.5); KD[i] = KIND.rock; WET[i] = 0; } }
@@ -153,6 +157,8 @@ const LEVEL = (() => {
       { k: 'europa', x: 16.5, z: 205.5, lookAt: [31, 203] }
     ]
   });
+  DRAW.lake(L, 'windmill-rise', { box: [106, 178, 160, 216], y: POND.y, wet: (cx, cz) => inPoly(cx, cz, LAKE), board: [124, 181.6, 180], ink: 42,
+    chests: [[131, 208, 'coins25'], [150, 209.2, 'coins25']], after: () => LAND.traps(L, { start: START }) });
   GLIDE.stones(L, 'windmill-rise');                                    // the sky stones (shared/glide.js)
   LAND.traps(L, { start: START });
 
@@ -200,7 +206,7 @@ const LEVEL = (() => {
   const tweak = sp => {
     if ((sp.shape === 'willow' || sp.shape === 'cattails') && sp.z < 34) return null;                // not on the gorge's lip
     if (sp.x > 42 && sp.x < 73 && sp.z > 193 && (sp.solid || (sp.x > 57.5 && sp.x < 62.5 && sp.z > 203.5 && sp.z < 208.5))) return null;   // the lookout stays bare
-    if (Math.hypot(sp.x - NOOK[4], sp.z - NOOK[5]) < 4) return null;
+    if (Math.hypot(sp.x - NOOK[4], sp.z - NOOK[5]) < 4 || Math.hypot(sp.x - 124, sp.z - 181) < 4.5 || (sp.solid && ISLES.some(([x, z, r]) => Math.hypot(sp.x - x, sp.z - z) < r + 1))) return null;
     if (inYard(sp) && sp.solid) return null;                                                         // keep the garden open
     const orchard = sp.x > 122 && sp.z > 84 && sp.z < 142;
     if (sp.shape === 'apple' && !orchard) return null;                                               // apples only in the orchard
@@ -211,7 +217,7 @@ const LEVEL = (() => {
     if (LAND.isWater(L, Math.floor(x), Math.floor(z))) LILIES.push({ shape: 'lilypad', x, y: POND.y + .02, z, rot: a, s: 1.4 + (k * .37 % 1) * 1.2 }); }   // the duck pond's lily pads
   const PALMS = [[156, 139, 'model:makeCoconutPalm'], [161, 153, 'model:makeYoungPalm']].map(([x, z, shape]) => ({ shape, x, y: G[I(x, z)], z, rot: x, s: 1, solid: .45 }));   // the first two palms (the real Palms group), by the east road
   // the garden's own plants: an apple tree, and flowers under the wall and by the door; and a few round the well and out toward the nook
-  const GARDEN = [['apple', 32.6, 209.6, 1.05, .35], ['bush', 12, 184, 1], ['bush', 28.6, 188.6, .9], ['bush', 34.6, 191.6, .9], ['bush', 34.4, 201.6, 1.05], ['bush', 10.8, 209, 1.1], ['bush', 120.8, 175, 1], ['bush', 127.8, 170.4, .85], ['bush', 141, 188.4, 1.1], ...[[121.4, 170.4], [122.6, 169.6], [126, 174.4], [127.2, 173.4], [120.4, 172.6], [139.6, 187], [142.4, 187.2], [140.2, 190], [143, 189.6]].map(([x, z], k) => ['flowers', x, z, 1.3 + (k % 3) * .25]), ...[[27, 186], [27.8, 190.5], [16, 195.6], [15.2, 196.4], [26, 195.6], [35, 193], [35.2, 200.2], [33.4, 202.4], [30, 209.6], [27.5, 210], [12, 207.4], [10, 196], [10.2, 192], [33, 183], [36, 188]].map(([x, z], k) => ['flowers', x, z, 1.2 + (k % 3) * .2])]
+  const GARDEN = [['apple', 32.6, 209.6, 1.05, .35], ['bush', 12, 184, 1], ['bush', 28.6, 188.6, .9], ['bush', 34.6, 191.6, .9], ['bush', 34.4, 201.6, 1.05], ['bush', 10.8, 209, 1.1], ['bush', 120.8, 175, 1], ['bush', 127.8, 170.4, .85], ['bush', 143, 179.4, 1.1], ...[[121.4, 170.4], [122.6, 169.6], [126, 174.4], [127.2, 173.4], [120.4, 172.6], [139.6, 187], [142.4, 187.2], [140.2, 190], [143, 189.6]].map(([x, z], k) => ['flowers', x, z, 1.3 + (k % 3) * .25]), ...[[27, 186], [27.8, 190.5], [16, 195.6], [15.2, 196.4], [26, 195.6], [35, 193], [35.2, 200.2], [33.4, 202.4], [30, 209.6], [27.5, 210], [12, 207.4], [10, 196], [10.2, 192], [33, 183], [36, 188]].map(([x, z], k) => ['flowers', x, z, 1.2 + (k % 3) * .2])]
     .map(([shape, x, z, s, solid]) => ({ shape, x, y: G[I(Math.floor(x), Math.floor(z))], z, rot: x * 1.7 + z, s, solid }));
   /* ---------------- who and what is here (populate) ----------------
      Coins lead up the spiral and reward every high place; chests on the balcony, the spring shelf and the ridge's
@@ -282,7 +288,7 @@ const LEVEL = (() => {
       { k: 'thornbug', x: 145, z: 137, patrol: [140, 134, 10, 6] },
       { k: 'thornbug', x: 78, z: 36, patrol: [70, 32, 16, 8] },             // the north meadow, by the drawbridge
       { k: 'thornbug', x: 16, z: 61, patrol: [10, 56, 12, 10] },            // the spring shelf
-      { k: 'thornbug', x: 136, z: 181, patrol: [130, 176, 12, 10] }         // by the well
+      { k: 'thornbug', x: 139, z: 177, patrol: [134, 173, 12, 8] }         // by the well
     ],
     signs: SIGNS,
     bounces: [{ x: 90, z: 122, s: 1.8 }],
@@ -297,7 +303,7 @@ const LEVEL = (() => {
       { k: 'makeHaystack', x: 101, z: 89, rot: 20, solid: 1.4, still: true }, { k: 'makeHaystack', x: 79, z: 104, rot: 70, solid: 1.4, still: true },
       { k: 'makeHaystack', x: 60, z: 41, rot: 10, solid: 1.4, still: true }, { k: 'makeHaystack', x: 64.5, z: 45, rot: 50, s: .85, solid: 1.2, still: true },
       { k: 'makeWheelbarrow', x: 30, z: 184, rot: 35, still: true },
-      { k: 'makeHaystack', x: 143.6, z: 185.6, rot: 40, s: .9, solid: 1.25, still: true }, { k: 'makeWheelbarrow', x: 129.4, z: 174.6, rot: -30, still: true },
+      { k: 'makeHaystack', x: 146.6, z: 181.6, rot: 40, s: .9, solid: 1.25, still: true }, { k: 'makeWheelbarrow', x: 129.4, z: 174.6, rot: -30, still: true },
     ],
   };
   let pop = null;
@@ -321,7 +327,8 @@ const LEVEL = (() => {
   }
   const TYPE = { name: 'Windmill Rise', fog: 0xbfe2ee, sky: 0x9fd8f5, tint: 0xffffff, base: 'g' };
   function build(room) {
-    const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak: CAST.tweak(L, tweak), extra: [...PALMS, ...LILIES, ...GARDEN] }); built.plants = pl;
+    const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak: CAST.tweak(L, tweak), extra: [...PALMS, ...GARDEN] }); built.plants = pl;
+    built.lilies = PLANTS.build(L, LILIES).meshes;                        // on their own: there are none on bare paper, they come with the water (shared/draw.js)
     const F = built.forest = MEADOWKIT.forest(L, { keep: [[34, 236, 40], [180, 145, 17], [-12, 103, 17]] });     // a clearing where the postcard view stands
     const wm = built.windmill = MODELS.makeWindmill(); wm.position.set(MILL.x, MILL.y, MILL.z);   // the real windmill (22 m, its own balcony and rideable boards)
     // the shared finds (shared/finds.js): the three brass pins, the X, the teacher's clue, the drawbridge and its horn
@@ -351,7 +358,7 @@ const LEVEL = (() => {
       solids: [...pl.solids, top.solid], journey: 'rise', id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
       exits: [{ side: 'w', at: 100, w: 6 }, { side: 'e', at: 142, w: 6, face: -113, pitch: .2 }, { side: 'n', at: 81, w: 6 }], npcs: [...folk, ...NEW.npcs],
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
-      add: [pm, wm, F.mesh, ...pl.meshes, ...FR.add, ...NEW.add], grounds: [pm] });
+      add: [pm, wm, F.mesh, ...pl.meshes, ...built.lilies, ...FR.add, ...NEW.add], grounds: [pm] });
     built.hoist = MEADOWKIT.hoist(lift, LIFT.high + 4.4); built.hoist.set();
     pop = MEADOWKIT.populate(R, POP, (x, z) => LAND.surf(L, x, z));
     R.surfAt = (x, z) => { const b = boardAt(x, z); return b ? b.top : LAND.surf(L, x, z); };      // the boards are ground wherever they are
@@ -362,7 +369,7 @@ const LEVEL = (() => {
     id: 'windmill-rise', name: 'Windmill Rise', subtitle: 'Level 2 · filled',
     room: () => ({ level: 'windmill-rise', format: 'pip-room', version: 1, id: 'windmill-rise', name: 'Windmill Rise', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update: (dt, Wd) => { LAND.update(L, dt, Wd); if (Wd) { const q = Wd.pip.position; built.hoist?.set(Math.hypot(q.x - LIFT.x0, q.z - LIFT.z0) < 70); built.prize?.far(Math.hypot(q.x - PRIZE.x, q.z - PRIZE.z) > 80); } const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); FINDS.update(t, dt);
-      if (built.windmill) built.windmill.userData.anim(built.windmill, t, false, dt); if (Wd) rideTick(Wd); if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
+      if (built.windmill) built.windmill.userData.anim(built.windmill, t, false, dt); if (Wd) rideTick(Wd); for (const m of built.lilies || []) m.visible = !DRAW.blank('windmill-rise'); if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
     ride,
     get built() { return built; },
     get pop() { return pop; }, POP,
