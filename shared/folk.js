@@ -1,7 +1,10 @@
 /* ======================= shared/folk.js =======================
    The creatures and characters of a hand-made level, in the shapes shared/play.js plays:
 
-     FOLK.foe(L, 'thornbug2', x, z, { r })        a foe that wanders a patrol box (r metres each way) and chases Pip
+     FOLK.foe(L, 'thornbug2', x, z, { r })        a foe that wanders a patrol box (r metres each way) and fights Pip when
+                                                  he comes near. Kinds: thornbug2, snapclaw, bramblehog, puffcap, mosslug,
+                                                  glimmerwing, pondskater (it lives on water). How each one fights, its
+                                                  health and its size: COMBAT.KIND in shared/combat.js
      FOLK.snapclaw(L, x, z, { face, r })          Snapclaw: a hermit crab that sits as a plain sandstone block until Pip
                                                   comes close, then pops out, scuttles sideways and pinches. Its stone
                                                   front shrugs off hits: get round behind it (a roll or a dash).
@@ -22,7 +25,12 @@ const FOLK = (() => {
   // the foe kinds levels use, added to ROOM.FOES so play.js can poof and bring them back (scale 1: the baked models are true size)
   Object.assign(ROOM.FOES, {
     thornbug2: { name: 'Thornbug', make: MODELS.makeThornbug2, scale: 1, reach: 1.3 },
-    snapclaw: { name: 'Snapclaw', make: MODELS.makeSnapclaw, scale: 1, reach: 1.4 }
+    snapclaw: { name: 'Snapclaw', make: MODELS.makeSnapclaw, scale: 1, reach: 1.4 },
+    bramblehog: { name: 'Bramblehog', make: MODELS.makeBramblehog, scale: 1, reach: 1.2 },
+    puffcap: { name: 'Puffcap', make: MODELS.makePuffcap, scale: 1, reach: 1.2 },
+    mosslug: { name: 'Mosslug', make: MODELS.makeMosslug, scale: 1, reach: 1.4 },
+    glimmerwing: { name: 'Glimmerwing', make: MODELS.makeGlimmerwing, scale: 1, reach: 1.2 },
+    pondskater: { name: 'Pondskater', make: MODELS.makePondskater, scale: 1, reach: 1.4 }
   });
   const at = (L, x, z) => LAND.surf(L, x, z);
   const yawTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
@@ -33,48 +41,11 @@ const FOLK = (() => {
     return { k, m, mat: null, home: new V3(x, 0, z), patrol: o.patrol || [x - r, z - r, 2 * r, 2 * r], goal: new V3(x, 0, z), wait: Math.random() * 2, vel: null, hits: 0 };
   }
 
-  /* ---------- Snapclaw ---------- */
-  const WAKE = 3.6, SCUTTLE = 1.7, CLOSE = 1.2, PINCH_AT = 2.1, BITE = 2.4;
+  /* ---------- Snapclaw: starts as a plain sandstone block, facing its own way (how it wakes and fights: COMBAT.KIND.snapclaw) ---------- */
   function snapclaw(L, x, z, o = {}) {
-    const f = foe(L, 'snapclaw', x, z, { r: o.r ?? 4, face: o.face ?? 0 });
-    f.face = o.face ?? 0; f.guardSay = 'Clink! Its stone shell is too hard from the front. Get round behind it!';
-    f.reset = f => { f.st = 'tucked'; f.T = 0; f.pinchT = undefined; f.m.rotation.y = f.face; f.m.userData.setTucked?.(true); };
-    f.reset(f);
-    f.brain = snapBrain;
-    // the stone block is its front: a hit from in front (or on a tucked block) clinks, and wakes it
-    f.guard = (f, d) => { if (f.st === 'tucked' || f.st === 'home') { wake(f); return true; }
-      const ry = f.m.rotation.y, fwX = Math.sin(ry), fwZ = Math.cos(ry), l = Math.hypot(d.x, d.z) || 1;
-      return (fwX * -d.x + fwZ * -d.z) / l > .45; };
-    return f;
-  }
-  function wake(f) { f.st = 'pop'; f.T = 0; f.m.userData.setTucked?.(false); f.m.userData.play?.('popout'); }
-  function snapBrain(f, dt, c) {
-    const m = f.m, u = m.userData, level = Math.abs(c.W.py - m.position.y) < 2.2;
-    f.T += dt; f.cd = Math.max(0, (f.cd || 0) - dt);
-    if (f.st === 'tucked') { if (c.dp < WAKE && level) wake(f); return false; }
-    if (f.st === 'pop') { c.turnTo(m, c.toPip, Math.min(1, dt * 2)); if (f.T > .7) { f.st = 'out'; f.T = 0; f.sw = Math.random() < .5 ? 1 : -1; } return false; }
-    if (f.st === 'home') {
-      const v = new V3(f.home.x - m.position.x, 0, f.home.z - m.position.z), d = v.length();
-      if (c.dp < WAKE && level) { f.st = 'out'; f.T = 0; return false; }
-      if (d < .25) { m.rotation.y += Math.atan2(Math.sin(f.face - m.rotation.y), Math.cos(f.face - m.rotation.y)) * Math.min(1, dt * 4);
-        if (Math.abs(Math.sin(f.face - m.rotation.y)) < .05) { f.st = 'tucked'; u.setTucked?.(true); } return false; }
-      c.turnTo(m, new V3(v.z, 0, -v.x), Math.min(1, dt * 3)); m.position.addScaledVector(v.normalize(), 1.3 * dt); return true;   // sideways, the crab way
-    }
-    // out: the stone front turns toward Pip, but slowly, so a roll or a dash gets round it
-    if (c.dp > 9 || !c.near || !level) { f.away = (f.away || 0) + dt; if (f.away > 2.5) { f.st = 'home'; f.away = 0; } } else f.away = 0;
-    c.turnTo(m, c.toPip, Math.min(1, dt * 1.6));
-    const ry = m.rotation.y, fw = new V3(Math.sin(ry), 0, Math.cos(ry)), side = new V3(fw.z, 0, -fw.x);
-    if (f.pinchT !== undefined) {
-      f.pinchT += dt;
-      if (f.pinchT > .38 && !f.bit) { f.bit = true; const toP = c.toPip.clone().normalize();
-        if (c.dp < BITE && fw.dot(toP) > .4 && Math.abs(c.W.py - m.position.y) < 1.2 && !(c.W.dashT > 0) && c.pip.userData.act !== 'roll') c.hurt(m.position); }
-      if (f.pinchT > 1.1) f.pinchT = undefined;   // the claws come back slowly: a moment to get behind it
-      return false;
-    }
-    if (c.dp < PINCH_AT && f.cd <= 0 && level) { f.pinchT = 0; f.bit = false; f.cd = 1.8; u.play?.('pinch'); return false; }
-    if (f.T > 1.3) { f.T = 0; f.sw = -(f.sw || 1); }   // scuttle one way, then the other
-    const v = side.multiplyScalar(f.sw * SCUTTLE); if (c.dp > PINCH_AT + .2) v.addScaledVector(c.toPip.clone().normalize(), CLOSE);
-    m.position.addScaledVector(v, dt); return true;
+    const f = foe(L, 'snapclaw', x, z, { r: o.r ?? 4, face: o.face ?? 0 }); f.face = o.face ?? 0;
+    f.reset = f => { f.st = 'tucked'; f.T = 0; f.m.rotation.y = f.face; f.m.userData.setTucked?.(true); };
+    f.reset(f); return f;
   }
 
   /* ---------- people ---------- */

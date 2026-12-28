@@ -253,9 +253,6 @@ const MEADOWKIT = (() => {
     o.userData.anim = (obj, t) => { m.position.y = Math.sin(t * 1.3) * .02; };
     return o;
   }
-  // the real models in their place: the Mosslug as a foe play.js can run (its hit flash goes through the model's own setFlash)
-  ROOM.FOES.mosslug ||= { name: 'Mosslug', make: () => mk('Mosslug')(), scale: 1, reach: 1.4 };
-  ROOM.FOES.pondskater ||= { name: 'Pondskater', make: () => mk('Pondskater')(), scale: 1, reach: 1.4 };
   const FINDS = { thistle_shield: 'ThistleShield', star_compass: 'StarCompass', ember_acorn: 'EmberAcorn', gale_feather: 'GaleFeather', glowcap_lantern: 'GlowcapLantern',
     spyglass: 'Spyglass', map_fragment: 'MapCorner' };
 
@@ -299,11 +296,9 @@ const MEADOWKIT = (() => {
       const ch = { m, holds: c.holds || 'coins', hidden: !!c.hidden, open: 0, opened: false }; R.chests.push(ch); out.chests.push(ch);
     }
     for (const f of spec.foes || []) {
-      const F = ROOM.FOES[f.k], m = F.make(); let fm;
-      if (f.k === 'thornbug') { fm = MODELS.makeMat({ grain: 14, amt: .2 }); m.traverse(o => { if (o.isMesh) o.material = fm; }); }
-      else fm = { emissive: { setRGB: r => m.userData.setFlash?.(r > 0 ? .9 : 0) } };                 // play.js flashes foes through mat.emissive
+      const k = f.k === 'thornbug' ? 'thornbug2' : f.k, F = ROOM.FOES[k], m = F.make();               // the painted Thornbug, as in every other level
       m.position.set(f.x, surf(f.x, f.z), f.z); m.scale.setScalar(F.scale); g.add(m);
-      R.foes.push({ k: f.k, m, mat: fm, home: new V3(f.x, 0, f.z), patrol: f.patrol, goal: new V3(f.x, 0, f.z), wait: 0, vel: null, hits: 0 });
+      R.foes.push({ k, m, mat: null, home: new V3(f.x, 0, f.z), patrol: f.patrol, goal: new V3(f.x, 0, f.z), wait: 0, vel: null, hits: 0 });
     }
     const statics = [];
     for (const s of spec.signs || []) { R.signs.push({ x: s.x, z: s.z, text: s.text, said: -99 }); const m = mk('Signpost')(); m.position.set(s.x, surf(s.x, s.z), s.z); m.rotation.y = (s.rot || 0) * Math.PI / 180; statics.push(m); R.solids.push([s.x, s.z, .3]); }

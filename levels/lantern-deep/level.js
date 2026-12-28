@@ -317,15 +317,13 @@ const LEVEL = (() => {
     });
     darkened = true;
   }
-  /* the Gale Feather's glide (a stand-in until the shared one): after the double jump, falling, Pip floats down slowly */
-  const GLIDE = 2.6, hasFeather = () => typeof J === 'undefined' || J.has('item.gale_feather');
   function update(dt, Wd) {
     UPPER.update(U, Wd);
     LAND.update(L, dt, Wd);
     if (!Wd) return;
     if (!darkened) darken(Wd);
     cart(dt, Wd);
-    if (Wd.air && !Wd.pop && Wd.airJumps === 0 && !(Wd.dashT > 0) && Wd.vy < -GLIDE && hasFeather()) Wd.vy = -GLIDE;
+    Wd.autoGlide = true;   // the Gale Feather opens by itself after the double jump here (shared/combat.js): the way on is a glide
   }
   return {
     id: 'lantern-deep', name: 'Lantern Deep', subtitle: 'Level 5 · grey-box',

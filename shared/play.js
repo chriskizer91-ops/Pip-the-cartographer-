@@ -8,8 +8,8 @@
      on the view to turn the camera round Pip and tilt it; pinch to zoom. A quick tap still walks Pip there.
      The page's Roll, Jump and Attack buttons call roll(), jump() and attack() here.
    - Laptop: WASD or the arrow keys walk; tap a direction twice quickly and hold it to run (Shift also runs).
-     Space jumps, J attacks (twice quickly = dash attack), K rolls, L dashes. Drag with the mouse to turn the camera, mouse wheel (or + and -) to
-     zoom, Q and E turn it too.
+     Space jumps, J attacks, K rolls, L dashes, E (or U) uses the item in hand (hold it for the shield and the feather),
+     R changes the item. Drag with the mouse to turn the camera, mouse wheel (or + and -) to zoom, Q and C turn it too.
    Walking is relative to the camera: "up" on the stick is always away from the camera.
 
    How Pip moves (Dec 2026, "get the walking mechanics down"):
@@ -23,9 +23,9 @@
      onto is 2.85 m with one jump and 5.6 m with two (PLAY.CLIMB), so a cliff that must stop him needs to be
      6 m or more. A 4 m terrace face can be double-jumped. He clears any creature with one jump.
    - Dash (the Dash button, or L): a burst at 18 m/s for 0.22 s, about 4 m, on the ground or once in the air
-     (level, no drop). It can start out of a walk, run, jump, the end of a roll or a landed hit. Attack twice
-     quickly, or Attack during a dash, is a dash attack: a burst forward with the sword that hits everything
-     it meets, as two hits at once.
+     (level, no drop). It can start out of a walk, run, jump, the end of a roll or a landed hit. Attack during
+     a dash (or twice quickly with nothing near) is a dash attack: a burst forward with the sword that hits
+     everything it meets, as two hits at once. The combo, the dive, dodges, foes and items: shared/combat.js.
    - Moves chain. Jump while walking or running. Roll out of a run and keep the speed; point the stick to
      roll that way. Jump out of the second half of a roll. Attack while running is a short lunge. Once the
      sword has hit, Roll or Jump cuts the swing short, and so does simply walking away.
@@ -70,13 +70,11 @@ const PLAY = (() => {
   const JUMP_V = Math.sqrt(2 * GRAV * JUMP_H), AIR_V = Math.sqrt(2 * GRAV * AIR_H);   // the take-off speeds that give those heights
   const CLIMB = { one: JUMP_H + LIP, two: JUMP_H + AIR_H + LIP };   // the highest ledge he can get onto: 2.85 m with one jump, 5.6 m with two
   const DASH_V = 18, DASH_T = .22, DASH_CD = .45;         // Dash: a burst at 18 m/s for 0.22 s (about 4 m), then a short wait before the next
-  const TAP2 = .32;                                       // Attack pressed twice within this = a dash attack
   const ACCEL = 55, BRAKE = 60, TURN = 85;                // speeding up, stopping, turning right round: each takes about 0.15 to 0.2 s at a run
   const AIR_ACCEL = 10;                                   // steering in the air is gentle
   const COYOTE = .1, BUFFER = .12;                        // Jump still works this long after walking off a ledge; a Jump pressed this early still counts
   const ROLL_V = 5.5, ROLL_OUT = .36;                     // a roll from standing; from this far into a roll (0.62 s long) Jump may cut it short
-  const HIT_T = .26, ATK_OUT = .3;                        // the sword hits; a moment later Roll, Jump or walking away may cut the swing short
-  const LUNGE = .7, LUNGE_BRAKE = 14;                     // an attack on the move keeps this much of the speed and slides to a stop
+  const LUNGE_BRAKE = 14;                                 // an attack on the move slides to a stop (how fast it starts: shared/combat.js)
   const SAFE_T = .25, FALL_OUT = 30, POP_T = .4;          // on good ground this long = a safe spot; a fall this deep, or water, pops him back; the blink lasts this long
   const CAM0 = { yaw: 0, pitch: Math.atan2(7.5, 11), dist: Math.hypot(7.5, 11) };   // the old fixed angle
   const PITCH = [.12, 1.35], DIST = [5, 90];   // zoom out far enough to see a whole level (no minimap needed)
@@ -101,7 +99,7 @@ const PLAY = (() => {
     /* one journey: hearts, coins and finds carry from room to room, and so does what Pip already
        picked up, opened or broke in each room he has been in */
     let S = null, WORLDF = null, ARTF = null;
-    const fresh = () => ({ hearts: 3, coins: 0, found: [], visited: new Set(), done: {} });
+    const fresh = () => ({ hearts: 3, maxHearts: 3, coins: 0, found: [], visited: new Set(), done: {} });
     function playWorld(world, roomId, art) { WORLDF = world; ARTF = art; S = fresh(); enter(roomId, null, true); }
     function enter(id, arrive, intro) {
       const e = WORLD.byId(WORLDF, id), r = JSON.parse(JSON.stringify(e.room));
@@ -134,7 +132,9 @@ const PLAY = (() => {
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
       done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
-      W.done = done; hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); return W;
+      W.done = done;
+      FX.start(W, scene); COMBAT.start(W, { S: () => S, begin, want: readWant, say, give, hud, popBack, pushOut, crackHit, scene, camera });
+      hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); return W;
     }
     /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
        The camera keeps the test room's angle. On a screen narrower than the test room's (3:4), it backs
@@ -195,12 +195,12 @@ const PLAY = (() => {
       if (dirKeys[k] && !e.repeat) { const now = performance.now(); if (lastTap.dir === dirKeys[k] && now - lastTap.t < 300) keyRun = true; lastTap = { dir: dirKeys[k], t: now }; if (k.startsWith('arrow')) e.preventDefault(); }
       keys.add(k);
       // one press, one move: a held key does not repeat it
-      if (!e.repeat) { if (k === 'j') attack(); if (k === ' ') jump(); if (k === 'k') roll(); if (k === 'l') dash(); }
+      if (!e.repeat) { if (k === 'j') attack(); if (k === ' ') jump(); if (k === 'k') roll(); if (k === 'l') dash(); if (k === 'e' || k === 'u') COMBAT.use(); if (k === 'r') COMBAT.cycle(); }
       if (k === ' ') e.preventDefault();
       if (k === '+' || k === '=') zoom(.85); if (k === '-' || k === '_') zoom(1 / .85);
     });
-    addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (!Object.keys(dirKeys).some(k => keys.has(k))) keyRun = false; });
-    addEventListener('blur', () => { keys.clear(); keyRun = false; });
+    addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (running && (k === 'e' || k === 'u')) COMBAT.useEnd(); keys.delete(k); if (!Object.keys(dirKeys).some(k => keys.has(k))) keyRun = false; });
+    addEventListener('blur', () => { keys.clear(); keyRun = false; if (running) COMBAT.useEnd(); });
     // what the stick or the keys ask for right now, turned to match the camera (forward is away from it):
     // a direction along the ground, and whether it is a walk or a run
     const want = { x: 0, z: 0, on: false, run: false };
@@ -220,9 +220,9 @@ const PLAY = (() => {
          a landing                   -> anything
        A hurt flinch or a victory wave cannot be cut short. */
     function begin(what) {
-      if (!W || W.intro < 1 || W.pop || W.respawn !== undefined) return false;
+      if (!W || W.intro < 1 || W.pop || W.respawn !== undefined || W.airAtk) return false;
       const pip = W.pip, u = pip.userData, act = u.act, at = u.actT, w = readWant();
-      const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = act === 'attack' && at >= ATK_OUT, hop = act === 'jump';
+      const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = COMBAT.swingDone(), hop = !!COMBAT.SOFT[act];
       if (what === 'jump') {
         if (act && !hop && !rollEnd && !hitDone) return false;
         if (!W.air || W.coyote > 0) { W.vy = JUMP_V; W.airJumps = 1; W.takeY = W.py; W.flip = undefined; }   // off the ground (or just off a ledge)
@@ -233,7 +233,7 @@ const PLAY = (() => {
       if (what === 'dash' || what === 'dashAttack') {
         // a burst of speed the way the stick points (or the way he faces), on the ground or once in the air.
         // It may start from anything a jump may start from, and from an attack that has just begun (that is the dash attack).
-        const atkStart = what === 'dashAttack' && (act === 'attack' || W.dashT > 0);   // the dash attack: out of an attack just begun, or out of a dash already going
+        const atkStart = what === 'dashAttack' && (!!W.atk || W.dashT > 0);   // the dash attack: out of an attack just begun, or out of a dash already going
         if (W.dashCd > 0 && !atkStart) return false;
         if (act && !hop && !rollEnd && !hitDone && !atkStart) return false;
         if (W.air && W.airDash <= 0 && !atkStart) return false;
@@ -243,37 +243,25 @@ const PLAY = (() => {
         W.dashT = DASH_T; W.dashCd = DASH_CD; W.target = null; W.flip = undefined;
         if (W.air) { W.airDash--; W.vy = 0; }                                       // in the air it goes level, no drop, no rise
         W.dashAtk = what === 'dashAttack'; W.dashId++;
-        if (W.dashAtk) { MODELS.pipPlay(pip, 'attack'); W.hitAt = undefined; SND('swing'); }
-        else if (act !== 'jump') u.act = null;
+        W.hitAt = undefined;
+        if (W.dashAtk) { COMBAT.dashPose(); SND('swing'); }
+        else { COMBAT.dodged('dash'); if (act !== 'jump') u.act = null; }
         return true;
       }
       if (what === 'roll') {
         if (W.air || (act && !hop && !hitDone)) return false;                       // no roll in the air
         if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);                            // roll the way the stick points, else the way he faces
         W.rollV = THREE.MathUtils.clamp(Math.hypot(W.vel.x, W.vel.z), ROLL_V, RUN); // out of a run the roll keeps the run's speed
-        MODELS.pipPlay(pip, 'roll'); SND('roll'); return true;
-      }
-      if (what === 'attack') {
-        if (act && !hop) return false;
-        if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);
-        // on the move it is a lunge: he keeps most of his speed, straight ahead, and slides to a stop as the sword lands
-        if (!W.air) { const s = Math.min(RUN, Math.hypot(W.vel.x, W.vel.z)) * LUNGE; W.vel.set(Math.sin(pip.rotation.y) * s, 0, Math.cos(pip.rotation.y) * s); }
-        W.target = null; MODELS.pipPlay(pip, 'attack'); W.hitAt = HIT_T; SND('swing'); return true;
+        COMBAT.dodged('roll'); W.hitAt = undefined; MODELS.pipPlay(pip, 'roll'); SND('roll'); return true;
       }
       return false;
     }
     // a button pressed a moment too early is remembered for a short time and done as soon as Pip can
     let wish = null;
     function press(what) { wish = begin(what) ? null : { what, t: what === 'jump' ? BUFFER : .18 }; }
-    // Attack twice quickly, or Attack during a dash: a dash attack (a burst forward with the sword out, hitting whatever it meets)
-    let lastAtk = -9;
-    function attack() {
-      const now = clockT, again = now - lastAtk < TAP2; lastAtk = now;   // timed on the game's own clock
-      if (W && (again || W.dashT > 0) && !W.dashAtk && begin('dashAttack')) { wish = null; return; }
-      press('attack');
-    }
+    const attack = () => COMBAT.attack();   // the combo, the dash attack and the dive (shared/combat.js)
     const roll = () => press('roll'), jump = () => press('jump'), dash = () => press('dash');
-    const hud = () => onHud?.({ hearts: W.hearts, coins: W.coins, found: W.found.slice() });
+    const hud = () => onHud?.({ hearts: W.hearts, maxHearts: S.maxHearts || 3, coins: W.coins, found: W.found.slice() });
     const say = (m, who) => onMsg?.(m, who);   // who: the speaker's name, shown above the line (lines never start with it)
     // sounds (shared/sound.js): a moment by name from audio/sounds.json; nothing happens on a page without sound
     const SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
@@ -305,7 +293,7 @@ const PLAY = (() => {
     const wetAt = (x, z) => W.wetAt ? W.wetAt(x, z) : W.isWater(Math.floor(x), Math.floor(z));
     const goodSpot = s => s && !wetAt(s.x, s.z) && !W.onMover?.(s.x, s.z) && !W.trapAt?.(s.x, s.z) && Math.abs(W.surfAt(s.x, s.z) - s.y) < .1;
     function safeSpot() { for (const s of [W.lastSafe, ...W.safeLog.slice().reverse()]) if (goodSpot(s)) return s; const st = { x: W.start.x, y: W.surfAt(W.start.x, W.start.z), z: W.start.z }; return goodSpot(st) ? st : null; }
-    const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.' };
+    const POP_SAY = { water: 'Splash! Pip hops back onto dry land.', trap: 'No way out down there. Back to the path.', fall: 'A long way down! Back to the path.', faint: 'Pip comes round, good as new. Nothing lost!' };
     function popBack(why = 'trap') {
       if (!W || W.pop) return false; const to = safeSpot(); if (!to) return false;
       W.pop = { t: 0, to: { x: to.x, y: to.y, z: to.z }, why, moved: false }; W.target = null; W.knock = null; wish = null; if (why === 'water') SND('splash');
@@ -316,18 +304,23 @@ const PLAY = (() => {
     const folkView = new THREE.Frustum(), folkBall = new THREE.Sphere(new V3(), 2.6), tmpM = new THREE.Matrix4();
     let folkBudget = 32, folkUsed = 0; const DRAW_CAP = 76;
     const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
-    function hurt(from) {
-      if (W.ouch > 0) return; W.hearts--; W.ouch = 1.2; MODELS.pipPlay(W.pip, 'hurt'); W.vel.set(0, 0, 0); SND('hurt');
-      const k = new V3().subVectors(W.pip.position, from).setY(0); if (k.lengthSq() < 1e-4) k.set(0, 0, 1); W.knock = k.normalize().multiplyScalar(5);
-      if (W.hearts <= 0) { W.hearts = 0; W.respawn = .6; say('Ouch! Pip gets back up where he came in'); }
-      hud();
-    }
+    const hurt = from => COMBAT.hurt(from);
     function give(k) {
       if (k === 'coins' || k === 'coins10') { const n = k === 'coins' ? 5 : 10; W.coins += n; say(n + ' coins!'); SND('find', { k }); }
       else if (k === 'coin') { W.coins++; SND('coin'); }
       else { SND('find', { k }); W.found.push(k); say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
     }
+    // a cracked wall or boulder takes `n` blows (the sword 1, a dive 2, the Ember Acorn 3) and breaks at three
+    function crackHit(k, n) {
+      if (!k.m.parent || k.crumble !== undefined) return; k.hits += n; k.shake = .25; SND(k.hits >= 3 ? 'wall_break' : 'clink');
+      const x = k.cx ?? k.x + .5, z = k.cz ?? k.z + .5, y = W.surfAt(pipAt(x, W.size[0]), pipAt(z, W.size[1])), y0 = Math.abs(y - W.py) < 3 ? y : W.py;
+      FX.burst('dust', x, y0 + .8, z, { n: 3 + 2 * n, power: 1.5, color: 0xcfc8ba }); FX.shake(k.hits >= 3 ? .2 : .06);
+      if (k.hits < 3) return;
+      k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); k.m.userData.play?.('break'); FX.burst('poof', x, y0 + .8, z, { n: 12, power: 1.4 });
+      if (!W.saidSecret) { W.saidSecret = true; say(k.m.userData.play ? 'The cracked boulder breaks apart. Something was behind it!' : 'The cracked wall broke. A secret way!'); }
+    }
+    const pipAt = (v, m) => THREE.MathUtils.clamp(v, .1, m - .1);
     function spawnMarker(p) {
       if (!marker) { const b = new MODELS.B(1); b.add(new THREE.RingGeometry(.25, .4, 6), 0xffe27a, { rot: [-Math.PI / 2, 0, 0], vary: 0 }); marker = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); }
       marker.position.copy(p).setY(.06); marker.userData.t = 0; W.group.add(marker);
@@ -341,9 +334,10 @@ const PLAY = (() => {
     function step(dt, t) {
       const pip = W.pip, u = pip.userData, vel = W.vel, [rw, rd] = W.size;
       if (wish && (begin(wish.what) || (wish.t -= dt) <= 0)) wish = null;      // try the remembered button press again
-      const act = u.act, at = u.actT;
+      COMBAT.before(dt);                                                         // presses, the swing's clock, the dive, the glide and the shield
+      const act = u.act, at = u.actT, soft = !!COMBAT.SOFT[act], swung = COMBAT.swingDone();
       const fwdV = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
-      if (act && act !== 'roll' && act !== 'jump') W.target = null;
+      if (act && act !== 'roll' && !soft) W.target = null;
       // where Pip is asked to go: the stick or the keys first, else the tapped spot. (dx, dz) is the way, sp the speed.
       const w = readWant(); let dx = 0, dz = 0, sp = 0;
       if (w.on) { W.target = null; dx = w.x; dz = w.z; sp = w.run ? RUN : WALK; }
@@ -352,24 +346,25 @@ const PLAY = (() => {
         if (L > .15) { dx = tx / L; dz = tz / L; sp = Math.min(WALK, L * 10); } else W.target = null;
       }
       // he is free to steer when no move is playing, during a jump, and once an attack has hit
-      const free = !act || act === 'jump' || (act === 'attack' && at >= ATK_OUT);
+      const free = !W.airAtk && (!act || soft || swung);
+      if (W.blocking) sp = Math.min(sp, WALK * .5); else if (W.gliding && sp) sp = RUN;
       W.dashCd = Math.max(0, W.dashCd - dt);
       if (W.dashT > 0) {
         // a dash goes straight at full speed; when it ends he carries on at a run if the stick is held, else he slows as usual
         W.dashT -= dt; if (W.air) W.vy = 0;
         if (W.dashT <= 0) { W.dashT = 0; W.dashAtk = false; const s = Math.hypot(vel.x, vel.z), k = (sp ? RUN : WALK) / (s || 1); vel.multiplyScalar(Math.min(1, k)); }
       }
-      if (W.pop) vel.set(0, 0, 0);
+      if (W.pop || W.respawn !== undefined) vel.set(0, 0, 0);
       else if (W.dashT > 0) { /* dashing: speed is held */ }
       else if (act === 'roll') vel.copy(fwdV).multiplyScalar(W.rollV);                                   // a roll goes straight, at the speed it started with
-      else if (W.air) { if (sp && free) { ease(vel, dx * sp, dz * sp, AIR_ACCEL * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 8)); } }   // in the air he keeps his speed; the stick only nudges it
+      else if (W.air) { if (sp && free) { ease(vel, dx * sp, dz * sp, (W.gliding ? 18 : AIR_ACCEL) * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 8)); } }   // in the air he keeps his speed; the stick only nudges it
       else if (sp && free) {
         ease(vel, dx * sp, dz * sp, (vel.x * dx + vel.z * dz < 0 ? TURN : ACCEL) * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 14));
-        if (act === 'attack') u.actT += dt * 2;                                                         // walking away after a hit hurries the rest of the swing
+        if (W.atk && swung) u.actT += dt * 2;                                                           // walking away after a hit hurries the rest of the swing
       }
-      else ease(vel, 0, 0, (act === 'attack' ? LUNGE_BRAKE : BRAKE) * dt);                                // no push on the stick: stop (an attack's lunge slides a little)
+      else ease(vel, 0, 0, (W.atk || act === 'attack' ? LUNGE_BRAKE : BRAKE) * dt);                                // no push on the stick: stop (an attack's lunge slides a little)
       W.ouch = Math.max(0, W.ouch - dt);
-      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); W.py = W.surfAt(W.start.x, W.start.z); W.air = false; W.vy = 0; vel.set(0, 0, 0); W.airJumps = 1; W.flip = undefined; S.hearts = 3; hud(); W.camPos.copy(pip.position).setY(W.py); W.target = null; W.knock = null; } }
+      if (W.respawn !== undefined) COMBAT.faint(dt);
       // (ax, az) is where he would get to this frame with nothing in the way: his own speed, plus any knock back
       const x0 = pip.position.x, z0 = pip.position.z, ax = x0 + (vel.x + (W.knock ? W.knock.x : 0)) * dt, az = z0 + (vel.z + (W.knock ? W.knock.z : 0)) * dt;
       if (W.knock) { W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
@@ -401,17 +396,10 @@ const PLAY = (() => {
         W.coyote = Math.max(0, W.coyote - dt); W.airT += dt;
         const g = W.dashT > 0 ? 0 : GRAV;                                                                // an air dash goes level
         W.py += W.vy * dt - .5 * g * dt * dt; W.vy -= g * dt;                                            // the same jump height at any frame rate
-        // squash: coming down onto a foe's back bounces Pip up off it (the museum's 8.5 m/s), and beats a small foe.
-        // A hard shell (Snapclaw) takes no harm: a clink, and he still bounces off.
-        if (W.vy < -1) for (const f of W.foes) { const fm = f.m; if (!fm.visible || f.poof !== undefined || f.squashed > 0) continue;
-          const top = fm.position.y + (f.top || 1.1) * (fm.scale.y || 1), h = W.py - fm.position.y;
-          if (Math.hypot(pip.position.x - fm.position.x, pip.position.z - fm.position.z) < .95 * Math.max(1, fm.scale.x) && h > .25 && W.py <= top + .15) {
-            W.vy = 8.5; W.py = Math.max(W.py, top); W.airJumps = 1; W.takeY = W.py; f.squashed = .3; f.flash = .2;
-            if (f.guard) { SND('clink'); fm.userData.play?.('hurt'); } else { SND('squash'); fm.userData.play?.('hurt'); f.hits = 0; f.poof = .35; SND('foe_poof'); }
-            break; } }
+        COMBAT.stomp();                                                                                  // coming down onto a foe's back bounces him up off it
         if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { SND('land', { vy: W.vy }); W.air = false; W.vy = 0; W.airJumps = 1; W.airDash = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
         else if (!u.act && W.airT > .2) MODELS.pipPlay(pip, 'jump');                                     // a long drop uses the jump's falling pose
-        if (W.lastSafe && W.py < W.lastSafe.y - FALL_OUT) popBack('fall');
+        if (W.lastSafe && W.py < Math.min(W.lastSafe.y, W.glideY ?? 1e9) - FALL_OUT) popBack('fall');   // (a glide is no fall)
       }
       else if (g0 < W.py - .6) { W.air = true; W.vy = 0; W.coyote = COYOTE; W.airT = 0; W.takeY = W.py; }   // walked off a ledge: Jump still works for a moment
       else W.py += (g0 - W.py) * Math.min(1, dt * 14);
@@ -490,10 +478,11 @@ const PLAY = (() => {
       // the second jump is a forward flip round the belly (0.9 m up, the same point a roll turns round)
       if (W.dashT > 0 && W.flip === undefined && u.act !== 'roll') u.rig.rotation.x += .35;                 // he leans into a dash
       if (W.flip !== undefined) { W.flip += dt; const a = sm(Math.min(1, W.flip / .5)) * Math.PI * 2; u.rig.rotation.x = a; u.rig.position.set(0, .9 - .9 * Math.cos(a), -.9 * Math.sin(a)); if (W.flip >= .5) W.flip = undefined; }
+      COMBAT.dress(dt, t);                                                       // what the sword, shield, feather or a faint add to his pose, and the blade's trail
       // creatures and folk past the fog are not drawn or animated (they still think and move): a character is up to
       // 17 moving pieces, so a whole cove of them would cost 200 draws in a wide view where none of them can be seen
       // (decided as each picture is drawn, from the camera actually drawing it, so a postcard or vista camera counts too)
-      const drawn = m => m.userData.seen !== false;
+      const drawn = m => m.userData.seen !== false;   // (a foe that is fighting Pip is always drawn: userData.must)
       //  and at most FOLK_DRAWS draws of them, nearest first, so zooming right out over a crowded cove stays under budget
       //  (only the ones inside the picture count: the rest are skipped anyway)
       scene.onBeforeRender = (r, sc, cam) => { const far = Math.min(sc.fog ? sc.fog.far + 4 : 1e9, FOLK_FAR); let used = 0;
@@ -501,37 +490,13 @@ const PLAY = (() => {
         const all = [...W.foes.filter(f => f.m.visible).map(f => f.m), ...(W.npcs || []).map(n => n.m), ...(W.cull || []).filter(m => m.visible && m.parent), ...W.chests.filter(c => c.m.visible && !c.m.userData.hinge).map(c => c.m), ...W.cracks.filter(k => k.m.parent && k.m.userData.play).map(k => k.m)].map(m => [cam.position.distanceTo(m.position), m]).sort((a, b) => a[0] - b[0]);
         for (const [d, m] of all) { const n = m.userData.draws ??= (() => { let k = 0; m.traverse(o => { if (o.isMesh) k++; }); return k; })();
           folkBall.center.copy(m.position).y += 1.2;
-          const on = d < far && folkView.intersectsSphere(folkBall) && used + n <= folkBudget; if (on) used += n;
+          const on = d < far && folkView.intersectsSphere(folkBall) && (m.userData.must || used + n <= folkBudget); if (on) used += n;
           if (on !== m.userData.seen) { m.userData.seen = on; for (const c of m.children) c.visible = on; } }
         folkUsed = used; };
       // the folk get what the rest of the picture leaves under the draw budget (measured on the last picture), at most FOLK_DRAWS
       scene.onAfterRender = r => { folkBudget = THREE.MathUtils.clamp(DRAW_CAP - (r.info.render.calls - folkUsed), 0, FOLK_DRAWS); };
-      // Thornbugs: wander inside the patrol box, chase Pip when he comes close, give up when he leaves the box
-      let engaged = null, best = 7;
-      for (const f of W.foes) {
-        const bug = f.m, ox = bug.position.x, oz = bug.position.z, [px, pz, pw, pd] = f.patrol, toPip = new V3().subVectors(pip.position, bug.position).setY(0), dp = toPip.length();
-        const near = pip.position.x > px - 3 && pip.position.x < px + pw + 3 && pip.position.z > pz - 3 && pip.position.z < pz + pd + 3;
-        let bm = false, face = null;
-        if (f.brain) { if (bug.visible && !f.vel && f.poof === undefined) bm = f.brain(f, dt, { t, pip, W, toPip, dp, near, hurt, say, turnTo }); }   // a foe with its own way of acting (Snapclaw)
-        else if (!bug.visible || f.vel) { /* stunned or gone */ }
-        else if (dp < 6 && near) { face = toPip; if (!f.chasing) { f.chasing = true; SND('foe_alert'); } if (dp > 2.4) { bug.position.addScaledVector(toPip.clone().normalize(), 1.4 * dt); bm = true; } }
-        else { f.chasing = false; f.wait -= dt; const gv = new V3().subVectors(f.goal, bug.position).setY(0);
-          if (gv.length() < .3) { if (f.wait <= 0) { f.goal.set(px + .8 + Math.random() * (pw - 1.6), 0, pz + .8 + Math.random() * (pd - 1.6)); f.wait = 1.5 + Math.random() * 2; } }
-          else { bug.position.addScaledVector(gv.normalize(), 1.1 * dt); face = gv; bm = true; } }
-        if (face) turnTo(bug, face, Math.min(1, dt * 5));
-        if (f.vel) { bug.position.addScaledVector(f.vel, dt); f.vel.multiplyScalar(Math.max(0, 1 - dt * 6)); if (f.vel.length() < .05) f.vel = null; }
-        bug.position.x = THREE.MathUtils.clamp(bug.position.x, px, px + pw); bug.position.z = THREE.MathUtils.clamp(bug.position.z, pz, pz + pd); pushOut(bug.position, .6, bug.position.y, .55);
-        // never off a ledge or into water: a foe stays on the ground it lives on (and a wanderer picks a new spot)
-        if (Math.abs(W.surfAt(bug.position.x, bug.position.z) - W.surfAt(ox, oz)) > .6 || (W.wetAt ? W.wetAt(bug.position.x, bug.position.z) : W.isWater(Math.floor(bug.position.x), Math.floor(bug.position.z)))) {
-          bug.position.x = ox; bug.position.z = oz; f.goal.set(ox, 0, oz); if (f.vel) f.vel = null; }
-        bug.position.y += (W.surfAt(bug.position.x, bug.position.z) - bug.position.y) * Math.min(1, dt * 10);
-        f.flash = Math.max(0, (f.flash || 0) - dt); if (f.squashed > 0) f.squashed -= dt;
-        if (f.mat) f.mat.emissive.setRGB(f.flash > 0 ? .9 : 0, f.flash > 0 ? .25 : 0, f.flash > 0 ? .1 : 0); else bug.userData.setFlash?.(f.flash > 0 ? 1 : 0);   // baked models flash themselves
-        if (f.poof !== undefined) { f.poof -= dt; bug.scale.setScalar(Math.max(.01, ROOM.FOES[f.k].scale * f.poof / .35)); if (f.poof <= 0) { f.poof = undefined; bug.visible = false; f.respawn = 4; MODELS.pipPlay(pip, 'victory'); } }
-        if (f.respawn !== undefined) { f.respawn -= dt; if (f.respawn <= 0) { f.respawn = undefined; bug.position.copy(f.home); f.goal.copy(f.home); bug.scale.setScalar(ROOM.FOES[f.k].scale); bug.visible = true; f.reset?.(f); } }
-        if (drawn(bug)) bug.userData.anim(bug, t, bm, dt);
-        if (bug.visible && dp < best) { best = dp; engaged = f; }
-      }
+      // the foes: how each kind thinks and fights is in shared/combat.js. The nearest one with its eye on Pip comes back
+      const engaged = COMBAT.foes(dt, t);
       // the folk who live here: they turn to Pip when he comes near and say their lines one at a time
       for (const n of W.npcs || []) {
         const m = n.m, dx = pip.position.x - m.position.x, dz = pip.position.z - m.position.z, dn = Math.hypot(dx, dz), u2 = m.userData;
@@ -548,17 +513,11 @@ const PLAY = (() => {
         n.tick?.(n, dt, t, dn, W);
         if (drawn(m)) u2.anim?.(m, t, !!n.moving, dt);
       }
-      // a foe with a hard front (Snapclaw's stone shell) shrugs off a hit from in front: a clink and a little push back for Pip
-      function guarded(f, d) { if (!f.guard?.(f, d)) return false; f.hurt = 0; SND('clink'); W.knock = d.clone().setY(0).normalize().multiplyScalar(-4); f.m.userData.play?.('hurt');
-        if (!W.told.guard) { W.told.guard = true; say(f.guardSay || 'Clink! Too hard from the front. Get behind it!'); } return true; }
-      // sword hits: knockback, flash, three hits and it poofs
-      // a dash attack hits every foe it passes, once each: a strong hit (it counts as two) that knocks them well back
-      if (W.dashAtk && W.dashT > 0) for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
-        if (f.m.visible && f.poof === undefined && f.dashHit !== W.dashId && d.length() < 2.2 && Math.abs(f.m.position.y - W.py) < 3) { f.dashHit = W.dashId; if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(11); f.flash = .2; f.hits += 2; SND('sword_hit'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; SND('foe_poof'); } } }
+      // the sword lands: on foes (shared/combat.js), then on whatever else a swing works
+      if (W.dashAtk && W.dashT > 0) COMBAT.dashStrike();
       if (W.hitAt !== undefined) { W.hitAt -= dt; if (W.hitAt <= 0) { W.hitAt = undefined;
         const fwd = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
-        for (const f of W.foes) { const d = new V3().subVectors(f.m.position, pip.position).setY(0);
-          if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; f.m.userData.play?.('hurt'); SND('sword_hit'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; SND('foe_poof'); } } }
+        COMBAT.strike();
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
           if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); } }
@@ -567,18 +526,17 @@ const PLAY = (() => {
           if (!h.off && d.length() < (h.r || 1.9) && (d.length() < .6 || d.normalize().dot(fwd) > .25) && Math.abs((h.y ?? W.py) - W.py) < (h.dy || 2.5)) h.hit({ say, give, W }); }
         // three swings break a cracked wall and open the way
         for (const k of W.cracks) { if (!k.m.parent || k.crumble !== undefined) continue; const d = new V3((k.cx ?? k.x + .5) - pip.position.x, 0, (k.cz ?? k.z + .5) - pip.position.z);
-          if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25; SND(k.hits >= 3 ? 'wall_break' : 'clink');
-            if (k.hits >= 3) { k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); k.m.userData.play?.('break');
-              if (!W.saidSecret) { W.saidSecret = true; say(k.m.userData.play ? 'The cracked boulder breaks apart. Something was behind it!' : 'The cracked wall broke. A secret way!'); } } } } } }
+          if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) crackHit(k, 1); } } }
       for (const k of W.cracks) {
         if (k.shake > 0) { k.shake -= dt; k.m.position.x = (k.cx ?? 0) + Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
         if (k.crumble !== undefined && k.m.parent) { k.crumble -= dt; if (k.m.userData.play) k.m.userData.anim?.(k.m, t, false, dt); else k.m.scale.set(1, Math.max(.01, k.crumble / .4), 1); if (k.crumble <= 0) k.m.removeFromParent(); }
       }
+      COMBAT.after(dt, t);                                                       // spores, coins that foes drop, items at work, dust and sparkles
       // follow camera, turned and zoomed by the player; on arrival it first swoops down from straight above, like the map coming to life
       // (a hop barely lifts the camera; a climb or a long fall is followed)
       { const ck = Math.min(1, dt * (W.running ? 7 : 4)), cy = W.air && Math.abs(W.py - W.camPos.y) < 2 ? Math.min(1, dt * 1.2) : ck;
         W.camPos.x += (pip.position.x - W.camPos.x) * ck; W.camPos.z += (pip.position.z - W.camPos.z) * ck; W.camPos.y += (W.py - W.camPos.y) * cy; }
-      for (const [kk, s] of [['q', 1], ['e', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
+      for (const [kk, s] of [['q', 1], ['c', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
       const cp = Math.cos(cam.pitch), R = cam.dist * camK;
       camera.position.set(W.camPos.x + Math.sin(cam.yaw) * cp * R, W.camPos.y + Math.sin(cam.pitch) * R, W.camPos.z + Math.cos(cam.yaw) * cp * R);
       // never inside the land: ride up over any hill between Pip and the camera
@@ -612,13 +570,13 @@ const PLAY = (() => {
     let clockT = 0;
     function tick(now) {
       if (!running) return;
-      const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; clockT += dt;
-      step(dt, clockT); if (typeof SOUND !== 'undefined') SOUND.tick(dt, W, camera); renderer.render(scene, camera);
+      const real = Math.min(.05, (now - (last || now)) / 1000), dt = FX.timeScale(real); last = now; clockT += dt;   // hit-stop and slow motion
+      step(dt, clockT); FX.update(real, camera); camera.position.add(FX.shakeVec); if (typeof SOUND !== 'undefined') SOUND.tick(dt, W, camera); renderer.render(scene, camera);
       triAcc += dt; if (triAcc > .5) { triAcc = 0; onTris?.(renderer.info.render.triangles, renderer.info.render.calls); }
       requestAnimationFrame(tick);
     }
     function start() { if (running) return; running = true; last = 0; resize(); requestAnimationFrame(tick); }
-    function stop() { running = false; drag = null; ptrs.clear(); keys.clear(); keyRun = false; setStick(0, 0); wish = null; veil.style.opacity = 0; }
+    function stop() { running = false; drag = null; ptrs.clear(); keys.clear(); keyRun = false; setStick(0, 0); wish = null; if (W) COMBAT.useEnd(); veil.style.opacity = 0; }
     /* a small picture of a model, for the builder's map and menus */
     function snapshot(obj, { px = 96, half = 2, tilt = 90, lookY = 0 } = {}) {
       const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l); s.add(obj);
@@ -631,7 +589,7 @@ const PLAY = (() => {
       cx.putImageData(id, 0, 0); return c;
     }
     STICK.mount(wrap, setStick);
-    return { load, playWorld, start, stop, attack, roll, jump, dash, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
+    return { load, playWorld, start, stop, attack, roll, jump, dash, use: () => COMBAT.use(), useEnd: () => COMBAT.useEnd(), get combat() { return COMBAT; }, get fx() { return FX; }, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
   }
   return { create, CAM_OFF, CAM0, WALK, RUN, CLIMB, JUMP_H, AIR_H, DASH_V };
 })();

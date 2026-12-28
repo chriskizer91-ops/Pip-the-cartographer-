@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('coin-art.js', 'pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
+SHARED = ('coin-art.js', 'pieces.js', 'room.js', 'world.js', 'fx.js', 'play.js', 'combat.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 
@@ -97,7 +97,7 @@ s = s.replace('__TITLE__', (title.group(1) + ' · ' + title.group(2)) if title e
 texall = json.load(open(os.path.join(ROOT, 'src', 'tex.json')))
 src_for = level_src + ''.join(v for k, v in kits.items() if re.search(r'const (\w+) = ', v) and re.search(r'\b' + re.search(r'const (\w+) = ', v).group(1) + r'\b', level_src))
 names = (set(re.findall(r'\b(make[A-Z]\w*)\b', src_for)) | asked(src_for)) & set(BODY)
-want = groups_of({'makePip'} | names)
+want = groups_of({'makePip'} | names) | {'thornbug', 'charms', 'relics'}   # and the items Pip may carry anywhere, with the foe every level has
 listed = re.search(r'textures:\s*\[([^\]]*)\]', level_src)
 if listed:
     want |= set(re.findall(r"""['"]([a-z]+)['"]""", listed.group(1)))

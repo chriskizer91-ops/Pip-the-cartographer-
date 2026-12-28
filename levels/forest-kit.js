@@ -238,71 +238,12 @@ const FORESTKIT = (() => {
   }
 
   /* ---------------- the forest's foes (claude/pip-populate-brief.md, Level 4) ----------------
-     Real models (src/app.js); brains in the shape shared/play.js runs (as FOLK.snapclaw's).
-     FORESTKIT.hog(L, x, z, { r })    Bramblehog: wanders; when Pip comes close it bristles (telegraph), curls into
-                                      a prickly ball and rolls at him, then uncurls and rests. Rolled up, a swing
-                                      just clinks off it: hit it while it rests.
-     FORESTKIT.puff(L, x, z, { r })   Puffcap: keeps about 3.6 m from Pip (where its spore lands), turns to him and
-                                      lobs a spore; Pip is hurt if he's still standing where it comes down. */
-  const V3 = () => new THREE.Vector3();
-  let kinds = false;
-  function foeKinds() { if (kinds) return; kinds = true;
-    Object.assign(ROOM.FOES, { bramblehog: { name: 'Bramblehog', make: MODELS.makeBramblehog, scale: 1, reach: 1.2 }, puffcap: { name: 'Puffcap', make: MODELS.makePuffcap, scale: 1, reach: 1.2 } }); }
-  // wander inside the patrol box, as play.js does for a Thornbug (returns whether it moved)
-  function wander(f, dt, c, speed) {
-    const m = f.m, [px, pz, pw, pd] = f.patrol; f.wait -= dt;
-    const gx = f.goal.x - m.position.x, gz = f.goal.z - m.position.z, gl = Math.hypot(gx, gz);
-    if (gl < .3) { if (f.wait <= 0) { f.goal.set(px + .6 + Math.random() * Math.max(0, pw - 1.2), 0, pz + .6 + Math.random() * Math.max(0, pd - 1.2)); f.wait = 1.5 + Math.random() * 2; } return false; }
-    const v = new THREE.Vector3(gx / gl, 0, gz / gl); c.turnTo(m, v, Math.min(1, dt * 5)); m.position.addScaledVector(v, speed * dt); return true;
-  }
-  const ROLL = 7, ROLL_T = 1.1;
-  function hogBrain(f, dt, c) {
-    const m = f.m, u = m.userData, level = Math.abs(c.W.py - m.position.y) < 2; f.T += dt; f.cd = Math.max(0, f.cd - dt);
-    if (f.st === 'tele') { c.turnTo(m, c.toPip, Math.min(1, dt * 6)); if (f.T > .7) { f.st = 'roll'; f.T = 0; f.dir = c.toPip.clone().setY(0).normalize(); u.play?.('roll'); } return false; }
-    if (f.st === 'roll') {
-      m.position.addScaledVector(f.dir, ROLL * dt);
-      if (c.dp < 1.3 && level && !(c.W.dashT > 0) && c.pip.userData.act !== 'roll') { c.hurt(m.position); f.T = ROLL_T; }
-      if (f.T >= ROLL_T) { f.st = 'rest'; f.T = 0; u.play?.('uncurl'); }
-      return true;
-    }
-    if (f.st === 'rest') { if (f.T > 1.4) { f.st = 'walk'; f.T = 0; } return false; }
-    if (c.near && c.dp < 7 && c.dp > 1.5 && level && f.cd <= 0 && f.m.visible) { f.st = 'tele'; f.T = 0; f.cd = 3.2; u.play?.('telegraph'); return false; }
-    return wander(f, dt, c, 1.2);
-  }
-  function hog(L, x, z, o = {}) {
-    foeKinds(); const f = FOLK.foe(L, 'bramblehog', x, z, { r: o.r ?? 4 });
-    Object.assign(f, { st: 'walk', T: 0, cd: 0, brain: hogBrain, guardSay: "Ouch! It's all prickles when it's rolled up. Hit it while it rests." });
-    f.guard = f => f.st === 'roll' || f.st === 'tele';
-    f.reset = f => { f.st = 'walk'; f.T = 0; f.m.userData.play?.('uncurl'); };
-    return f;
-  }
-  const SPORE = 3.6, SPORE_T = 1.05;   // the spore lands 3.6 m in front of the cap, about a second after it leaves
-  function puffBrain(f, dt, c) {
-    const m = f.m, u = m.userData, level = Math.abs(c.W.py - m.position.y) < 1.6; f.cd = Math.max(0, f.cd - dt);
-    if (f.lob !== undefined) {
-      f.lob += dt;
-      if (!f.landed && f.lob > .36 + SPORE_T) { f.landed = true; const p = c.pip.position;
-        if (Math.hypot(p.x - f.spot.x, p.z - f.spot.z) < 1.4 && Math.abs(c.W.py - f.spot.y) < 1.5 && !(c.W.dashT > 0) && c.pip.userData.act !== 'roll') c.hurt(f.spot); }
-      if (f.lob > 1.6) f.lob = undefined;
-      return false;
-    }
-    if (c.near && c.dp < 7 && level) {
-      c.turnTo(m, c.toPip, Math.min(1, dt * 4));
-      const fw = new THREE.Vector3(Math.sin(m.rotation.y), 0, Math.cos(m.rotation.y)), aim = fw.dot(c.toPip.clone().setY(0).normalize());
-      if (c.dp > 2.6 && c.dp < 4.8 && aim > .94 && f.cd <= 0) { u.play?.('lob'); f.lob = 0; f.landed = false; f.cd = 2.6;
-        f.spot = m.position.clone().addScaledVector(fw, SPORE); return false; }
-      const away = c.dp < 2.6 ? -1 : c.dp > 4.8 ? 1 : 0;   // waddle to where its spore lands on him
-      if (away) { m.position.addScaledVector(c.toPip.clone().setY(0).normalize(), away * .9 * dt); return true; }
-      return false;
-    }
-    return wander(f, dt, c, .7);
-  }
-  function puff(L, x, z, o = {}) {
-    foeKinds(); const f = FOLK.foe(L, 'puffcap', x, z, { r: o.r ?? 3 });
-    Object.assign(f, { cd: 1 + Math.random(), lob: undefined, brain: puffBrain });
-    f.reset = f => { f.lob = undefined; };
-    return f;
-  }
+     Real models (src/app.js); how they fight is in shared/combat.js (COMBAT.KIND).
+     FORESTKIT.hog(L, x, z, { r })    Bramblehog: bristles, curls into a prickly ball and rolls at Pip in a line, dizzy
+                                      if it runs into a wall. Rolled up, a swing just clinks off it.
+     FORESTKIT.puff(L, x, z, { r })   Puffcap: keeps its distance and lobs a spore; a ring shows where it will land. */
+  const hog = (L, x, z, o = {}) => FOLK.foe(L, 'bramblehog', x, z, { r: o.r ?? 4 });
+  const puff = (L, x, z, o = {}) => FOLK.foe(L, 'puffcap', x, z, { r: o.r ?? 3 });
   // a smashable bramble wall (a crack: solid until three swings), drawn as its own mesh so it can go
   function crackWall(x0, z0, x1, z1, floor) {
     const s = { P: [], C: [], T: [] }; brambleWall(s, x0, z0, x1, z1, floor, true);
