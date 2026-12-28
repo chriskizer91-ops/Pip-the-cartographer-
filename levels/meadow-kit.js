@@ -249,6 +249,7 @@ const MEADOWKIT = (() => {
       vertexShader: 'varying float vH; varying float vA; void main() { vH = position.y / 16.4; vec3 n = normalize(normalMatrix * vec3(normal.x, 0., normal.z)); vec4 p = modelViewMatrix * vec4(position, 1.); vA = abs(dot(n, normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
       fragmentShader: 'varying float vH; varying float vA; uniform float uT; void main() { float a = pow(max(0., 1. - vH), 1.6) * smoothstep(0., .06, vH) * vA * vA * (.34 + .06 * sin(uT * 1.6)); gl_FragColor = vec4(vec3(1., .8, .36) * a, 1.); }' })); beam.userData.noShadow = true; beam.name = 'prize light'; ped.add(beam);
     const out = { ped, thing, beam, solid: [o.x, o.z, .55 * (o.s || 1)], refresh() { const got = J.has(o.flag), on = !o.ready || o.ready(); ped.visible = got || on; thing.visible = beam.visible = !got && on; } };
+    out.far = v => { ped.children.forEach(c => { if (c !== beam) c.visible = !v; }); beam.visible = !J.has(o.flag) && (!o.ready || o.ready()); };   // from far off only its light is drawn
     out.refresh(); FD.zone(o.x, y, o.z, 1.9 * (o.s || 1), ({ give }) => { if (J.has(o.flag) || (o.ready && !o.ready())) return; J.set(o.flag); out.refresh(); FX.burst('star', o.x, y + 1.8, o.z, { n: 12, power: 1.2 }); FX.ring(o.x, y + .06, o.z, { r0: .4, r1: 3, life: .7, color: 0xffd870, alpha: .8, w: .3 }); if (o.line) say(o.line); give(o.k); });
     return out;
   }
@@ -258,7 +259,7 @@ const MEADOWKIT = (() => {
     for (const s of [0, 1]) { timber(P, C, [s * w, -.28, -.15], [s * w, -.28, d + .15], .22, .24, { k: .95 }); for (const t of [0, 1]) { timber(P, C, [s * w, -.5, t * d], [s * w, .34, t * d], .2, .2, { k: 1.1 }); knot(P, C, [s * w, .14, t * d], .2, .14); } }
     const m = lf.mesh; m.geometry.dispose(); m.geometry = geo(P, C, P.T); m.geometry.translate(lf.x0, 0, lf.z0); m.material = mat({ tex: true });
     const R = [], Q = [], cx = (lf.x0 + lf.x1) / 2, cz = (lf.z0 + lf.z1) / 2; for (const a of [lf.x0, lf.x1]) for (const b of [lf.z0, lf.z1]) rope(R, Q, [a, 0, b], [cx, 1, cz], 0, .035, ROPE, 1);
-    const ropes = new THREE.Mesh(geo(R, Q, R.T), mat({ tex: true })); m.add(ropes); return { set() { ropes.position.y = .2; ropes.scale.y = Math.max(.5, beamY - lf.y - .2); } };
+    const ropes = new THREE.Mesh(geo(R, Q, R.T), mat({ tex: true })); ropes.userData.cast = false; m.add(ropes); return { set(near = true) { ropes.visible = near; ropes.position.y = .2; ropes.scale.y = Math.max(.5, beamY - lf.y - .2); } };
   }
 
   /* ---------------- plants for meadows and wetlands ----------------

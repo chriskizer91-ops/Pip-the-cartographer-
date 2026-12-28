@@ -344,7 +344,7 @@ const LEVEL = (() => {
     const top = MEADOWKIT.prize(FD, L, PRIZE); built.prize = top;
     const folk = [VELLUM, BRAMBLE].map(n => FOLK.npc(L, n.make, n.x, n.z, n)).filter(Boolean);
     const NEW = CAST.finish(L, FD), FR = FD.room();
-    const R = LAND.room(L, { bed: 'amb_hilltop',   // sound: the hilltop wind; the windmill's sails creak; the cottage chimney crackles
+    const R = LAND.room(L, { chunk: 75, bed: 'amb_hilltop',   // sound: the hilltop wind; the windmill's sails creak; the cottage chimney crackles
       sounds: [{ k: 'spot_windmill', x: MILL.x, y: MILL.y + 12, z: MILL.z, ref: 7, max: 50 }, { k: 'spot_chimney', x: COTTAGE.x, y: 6, z: COTTAGE.z, ref: 2.5, max: 16 }],
       groundAt: (x, z) => onWall(Math.floor(x), Math.floor(z)) ? 'stone' : null,
       solids: [...pl.solids, top.solid], journey: 'rise', id: 'windmill-rise', name: 'Windmill Rise', type: TYPE, start: room.start || START,
@@ -360,7 +360,7 @@ const LEVEL = (() => {
   return {
     id: 'windmill-rise', name: 'Windmill Rise', subtitle: 'Level 2 · filled',
     room: () => ({ level: 'windmill-rise', format: 'pip-room', version: 1, id: 'windmill-rise', name: 'Windmill Rise', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { LAND.update(L, dt, Wd); built.hoist?.set(); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); FINDS.update(t, dt);
+    update: (dt, Wd) => { LAND.update(L, dt, Wd); if (Wd) { const q = Wd.pip.position; built.hoist?.set(Math.hypot(q.x - LIFT.x0, q.z - LIFT.z0) < 70); built.prize?.far(Math.hypot(q.x - PRIZE.x, q.z - PRIZE.z) > 80); } const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); FINDS.update(t, dt);
       if (built.windmill) built.windmill.userData.anim(built.windmill, t, false, dt); if (Wd) rideTick(Wd); if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
     ride,
     get built() { return built; },

@@ -250,7 +250,8 @@ const LEVEL = (() => {
   ];
   const nook = sp => NOOKS.some(n => Math.hypot(sp.x - n[4], sp.z - n[5]) < 4);
   const docks = RAFTS.flatMap(r => [r.a, r.b]).concat([[BELL.x, BELL.z], [70.5, 126.5]]);
-  const tweak = sp => nook(sp) ? null : sp.solid && (isleE(sp.x, sp.z) < 1.1 || docks.some(([x, z]) => Math.hypot(sp.x - x, sp.z - z) < 5)) ? null : sp;   // keep the isle and the docks clear
+  const tweak = sp => nook(sp) || (sp.solid && sp.x > 8 && sp.x < 27 && sp.z < 22) ? null :   // (the way in from the north looks out over the whole mere)
+     sp.solid && (isleE(sp.x, sp.z) < 1.1 || docks.some(([x, z]) => Math.hypot(sp.x - x, sp.z - z) < 5)) ? null : sp;   // keep the isle and the docks clear
   const GREAT = { shape: 'willow', x: 94, y: G[I(94, 78)], z: 78, rot: 1, s: 1.6, solid: .7 };       // the great willow
   const LILIES = []; for (let k = 0; k < 40; k++) { const x = 26 + h1(k, 3) * 52, z = 172 + h1(3, k) * 42; if (inPoly(x, z, SHALLOWS) && Math.hypot(x - FROG.x, z - FROG.z) > 5) LILIES.push({ shape: 'lilypad', x, y: WATER + .02, z, rot: h1(k, 7) * 6.28, s: (.6 + h1(k, k) * .6) / .467 }); }
   PADS.forEach(([x, z], k) => LILIES.push({ shape: 'lilypad', x, y: WATER + .03, z, rot: k * 1.57 + .8, s: 2.9 }));   // the choir's pads
@@ -348,8 +349,8 @@ const LEVEL = (() => {
   function sing(k, loud = 1) { const m = CH.frogs[k]; m.userData.v = 1; FX.ring(PADS[k][0], WATER + .05, PADS[k][1], { r0: .8, r1: 1.2 + 1.5 * loud, life: .6, color: FROGC[k], alpha: .9, w: .3 }); if (typeof SOUND !== 'undefined') SOUND.ev('bounce', { rate: [1, 1.19, 1.5, .84][k], gain: .55 * loud }); }
   function choir(dt, Wd, t) {
     if (!Wd || !CH.frogs.length) return; const p = Wd.pip.position, d = Math.hypot(p.x - FROG.x, p.z - FROG.z), done = J.has('mere.choir');
-    CH.frogs.forEach((m, k) => { const u = m.userData; u.v = Math.max(0, u.v - dt * 1.9); const e = Math.sin(u.v * Math.PI); m.visible = d < 90; m.scale.set(1 + .22 * e, 1 + .34 * e, 1 + .22 * e); m.position.y = WATER + .1 + .3 * e + .02 * Math.sin(t * 1.6 + k); });
-    const pr = built.prize; if (pr) { CH.up = Math.min(1, CH.up + (done ? dt * .7 : 0)); const e = CH.up * CH.up * (3 - 2 * CH.up); pr.ped.position.y = WATER + .05 - 2.6 * (1 - e); }
+    CH.frogs.forEach((m, k) => { const u = m.userData; u.v = Math.max(0, u.v - dt * 1.9); const e = Math.sin(u.v * Math.PI); m.visible = d < 45; m.scale.set(1 + .22 * e, 1 + .34 * e, 1 + .22 * e); m.position.y = WATER + .1 + .3 * e + .02 * Math.sin(t * 1.6 + k); });
+    const pr = built.prize; if (pr) { pr.far(d > 80); CH.up = Math.min(1, CH.up + (done ? dt * .7 : 0)); const e = CH.up * CH.up * (3 - 2 * CH.up); pr.ped.position.y = WATER + .05 - 2.6 * (1 - e); }
     if (d > 13) { CH.t = 0; CH.note = -1; if (d > 20) CH.step = 0; return; }
     if (done) { CH.t += dt; if (CH.t > 1.1) { CH.t = 0; CH.note = (CH.note + 1) % 7; if (CH.note < 4) sing(SONG[CH.note], .35); } return; }
     const on = Wd.air ? -1 : PADS.findIndex(([x, z]) => Math.hypot(p.x - x, p.z - z) < 1.1);
@@ -377,7 +378,7 @@ const LEVEL = (() => {
     const gift = built.prize = MEADOWKIT.prize(FD, L, { ...PRIZE, ready: () => J.has('mere.choir') }), frogs = choirFrogs();
     const folk = [FENNIMORE].map(n => FOLK.npc(L, n.make, n.x, n.z, { ...n, y: DECK_Y })).filter(Boolean);
     const NEW = CAST.finish(L, FD), FR = FD.room();
-    const R = LAND.room(L, { bed: 'amb_creek',   // sound: the lake and reeds; Heron's Weir pours over its crest
+    const R = LAND.room(L, { chunk: 75, bed: 'amb_creek',   // sound: the lake and reeds; Heron's Weir pours over its crest
       sounds: [{ k: 'spot_waterfall', x: (CREST.x0 + CREST.x1) / 2, y: HIGH - 2, z: CREST.z1 + 1, ref: 6, max: 45 }],
       solids: pl.solids, journey: 'mere', id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START, npcs: [...folk, ...NEW.npcs],
       exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6, face: 24, pitch: .2 }],
