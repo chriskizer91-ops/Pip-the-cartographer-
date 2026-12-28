@@ -23,7 +23,7 @@
      onto is 2.85 m with one jump and 5.6 m with two (PLAY.CLIMB), so a cliff that must stop him needs to be
      6 m or more. A 4 m terrace face can be double-jumped. He clears any creature with one jump.
    - Dash (the Dash button, or L): a burst at 18 m/s for 0.22 s, about 4 m, on the ground or once in the air
-     (level, no drop). It can start out of a walk, run, jump, the end of a roll or a landed hit. Attack during
+     (level, no drop). Keep pressing Dash and he keeps flying level (the sky dash). It can start out of a walk, run, jump, the end of a roll or a landed hit. Attack during
      a dash (or twice quickly with nothing near) is a dash attack: a burst forward with the sword that hits
      everything it meets, as two hits at once. The combo, the dive, dodges, foes and items: shared/combat.js.
    - Moves chain. Jump while walking or running. Roll out of a run and keep the speed; point the stick to
@@ -86,6 +86,7 @@ const PLAY = (() => {
   const JUMP_V = Math.sqrt(2 * GRAV * JUMP_H), AIR_V = Math.sqrt(2 * GRAV * AIR_H);   // the take-off speeds that give those heights
   const CLIMB = { one: JUMP_H + LIP, two: JUMP_H + AIR_H + LIP };   // the highest ledge he can get onto: 2.85 m with one jump, 5.6 m with two
   const DASH_V = 18, DASH_T = .22, DASH_CD = .45;         // Dash: a burst at 18 m/s for 0.22 s (about 4 m), then a short wait before the next
+  const SKY = .3;                                         // the sky dash: press Dash again this soon after an air dash and it goes on
   const ACCEL = 55, BRAKE = 60, TURN = 85;                // speeding up, stopping, turning right round: each takes about 0.15 to 0.2 s at a run
   const AIR_ACCEL = 10;                                   // steering in the air is gentle
   const COYOTE = .1, BUFFER = .12;                        // Jump still works this long after walking off a ledge; a Jump pressed this early still counts
@@ -124,7 +125,7 @@ const PLAY = (() => {
       scene.add(W.group); W.moodType = room.type; LOOK.enter(W); fogFit();
       W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
-      W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
+      W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.skyT = 9; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
       cam.yaw = W.pip.rotation.y + Math.PI; W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
       if (!(W.wetAt ? W.wetAt(W.pip.position.x, W.pip.position.z) : W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z)))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
@@ -245,14 +246,20 @@ const PLAY = (() => {
         // a burst of speed the way the stick points (or the way he faces), on the ground or once in the air.
         // It may start from anything a jump may start from, and from an attack that has just begun (that is the dash attack).
         const atkStart = what === 'dashAttack' && (!!W.atk || W.dashT > 0);   // the dash attack: out of an attack just begun, or out of a dash already going
-        if (W.dashCd > 0 && !atkStart) return false;
-        if (act && !hop && !rollEnd && !hitDone && !atkStart) return false;
-        if (W.air && W.airDash <= 0 && !atkStart) return false;
+        // the sky dash (Christopher: an old glitch he wants kept, as the way to special spots): once Pip has dashed in the
+        // air, pressing Dash again and again keeps him flying level, for as long as the presses keep coming. Attack is not
+        // part of it: in the air it is the dive, or the dash attack during a dash.
+        const sky = what === 'dash' && W.air && W.airDash <= 0 && W.skyT < SKY;
+        if (sky && W.dashT > .08) return false;                                     // a little early: the press is remembered and follows on without a dip
+        if (W.dashCd > 0 && !atkStart && !sky) return false;
+        if (act && !hop && !rollEnd && !hitDone && !atkStart && !sky) return false;
+        if (W.air && W.airDash <= 0 && !atkStart && !sky) return false;
         if (w.on) pip.rotation.y = Math.atan2(w.x, w.z);
         const sp = what === 'dashAttack' ? DASH_V * 1.1 : DASH_V;
         W.vel.set(Math.sin(pip.rotation.y) * sp, 0, Math.cos(pip.rotation.y) * sp);
         W.dashT = DASH_T; W.dashCd = DASH_CD; W.target = null; W.flip = undefined;
-        if (W.air) { W.airDash--; W.vy = 0; }                                       // in the air it goes level, no drop, no rise
+        if (W.air) { W.airDash--; W.vy = 0; W.skyT = 0; }                             // in the air it goes level, no drop, no rise
+        if (sky) FX.ring(pip.position.x, W.py + .7, pip.position.z, { r0: .25, r1: 1.15, life: .28, color: 0xcff6ff, w: .22 });
         W.dashAtk = what === 'dashAttack'; W.dashId++;
         W.hitAt = undefined;
         if (W.dashAtk) { COMBAT.dashPose(); SND('swing'); }
@@ -390,7 +397,7 @@ const PLAY = (() => {
       // he is free to steer when no move is playing, during a jump, and once an attack has hit
       const free = !W.airAtk && (!act || soft || swung);
       if (W.blocking) sp = Math.min(sp, WALK * .5); else if (W.gliding && sp) sp = RUN;
-      W.dashCd = Math.max(0, W.dashCd - dt);
+      W.dashCd = Math.max(0, W.dashCd - dt); if (W.dashT <= 0 || !W.air) W.skyT += dt;
       if (W.dashT > 0) {
         // a dash goes straight at full speed; when it ends he carries on at a run if the stick is held, else he slows as usual
         W.dashT -= dt; if (W.air) W.vy = 0;
