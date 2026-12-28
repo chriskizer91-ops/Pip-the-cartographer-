@@ -176,7 +176,7 @@ const LEVEL = (() => {
   LAND.deck(L, RAFT.x - 1.4, RAFT.z - 1.5, RAFT.x + 1.4, RAFT.z + 1.5, POND_Y + .46);                     // the log raft moored at its end
   for (const [x, z] of PADS) LAND.deck(L, x - 1.2, z - 1.2, x + 1.2, z + 1.2, POND_Y + .17);              // big lily pads, a hop apart, out to the lodge
   each((x, z, cx, cz, i) => { if ((Math.abs(cx - RAFT.x) < 1.4 && Math.abs(cz - RAFT.z) < 1.5) || PADS.some(([px, pz]) => Math.abs(cx - px) < 1.2 && Math.abs(cz - pz) < 1.2)) SKIP[i] = 1; });   // cut off on purpose, like the lodge
-  each((x, z, cx, cz, i) => { if (!FLOOR[i] && nearIn(cx, cz) < 52 && cz > 330) WALK[i] = BLOCK; });                 // the low walls round the way in
+  each((x, z, cx, cz, i) => { if (!FLOOR[i] && nearIn(cx, cz) < 62 && cz > 325) WALK[i] = BLOCK; });                 // the low walls round the way in
   const blk = (x0, z0, x1, z1) => { for (let z = Math.max(0, Math.floor(z0)); z < Math.min(D, Math.ceil(z1)); z++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, Math.ceil(x1)); x++) WALK[I(x, z)] = BLOCK; };
   const blkR = (cx, cz, r) => { for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (x >= 0 && z >= 0 && x < W && z < D && Math.hypot(x + .5 - cx, z + .5 - cz) < r) WALK[I(x, z)] = BLOCK; };
   for (const t of [GAT, TR, TW, TH, C1, C2, C3, C5, ...TRUNKS]) blkR(t.x, t.z, t.r);

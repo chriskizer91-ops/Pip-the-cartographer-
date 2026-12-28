@@ -32,7 +32,7 @@ const FORESTKIT = (() => {
   let PM = null;
   function pieceMat() {
     if (PM) return PM; PM = mat({ grain: 3, tex: true }); const was = PM.onBeforeCompile;
-    PM.onBeforeCompile = sh => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('if (t > 14.5) {', 'if (t > 4.5 && t < 5.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.45, .45, .1))), d, .3); av = vec3(.46, .265, .13); tx = av * mix(vec3(1.), d, .55); }\n  if (t > 7.5 && t < 8.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.45, .45, .1))), d, .35); av = vec3(.5, .22, .1); tx = av * d; }\n  if (t > 14.5) {'); };
+    PM.onBeforeCompile = sh => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('if (t > 14.5) {', 'if (t > 4.5 && t < 5.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.45, .45, .1))), d, .3); av = vec3(.46, .265, .13); tx = av * mix(vec3(1.), d, .55); }\n  if (t > 7.5 && t < 8.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.45, .45, .1))), d, .35); av = vec3(.5, .22, .1); tx = av * d; }\n  if (t > 13.5 && t < 14.5) { vec3 g = tx / max(av, vec3(.02)); av = vec3(.40, .365, .41); tx = av * mix(vec3(1.), g, .75); }\n  if (t > 14.5) {'); };
     PM.customProgramCacheKey = () => 'forestpiece'; return PM;
   }
   const P = (cx, cz, a, r, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
@@ -75,6 +75,7 @@ const FORESTKIT = (() => {
   const vadd = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mixv = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const _m = new THREE.Color(), mixHex = (a, b, t) => { _c.set(a); _m.set(b); return _c.lerp(_m, t).getHex(); };
   // a triangle or a four-cornered face with its own place on a picture (tile -1: plain colour)
   function triUV(s, a, b, c, hex, k, tile, ua, ub, uc) { _c.set(hex).multiplyScalar(k); s.P.push(...a, ...b, ...c); for (const u of [ua, ub, uc]) { s.C.push(_c.r, _c.g, _c.b); s.T.push(tile, u[0], u[1]); } }
   function quadUV(s, a, b, c, d, hex, k, tile, ua, ub, uc, ud) { triUV(s, a, b, c, hex, k, tile, ua, ub, uc); triUV(s, a, c, d, hex, k, tile, ua, uc, ud); }
@@ -506,5 +507,5 @@ const FORESTKIT = (() => {
   }
   return { bark, root, clump, hog, puff, crackWall, nest, plantRules, C, sinks, pieceMat, box, quad, tri, prism, annulus, obox, crown, trunk, ringDeck, ropeBridge, fungusSteps, greatTree, innerRamp, branch, brambleWall, thicket, den, mushroom,
     hollowLog, leafPile, stump, gnawed, amberTree, logPile, logRound, lookout, burntGate, dam, lodge, stones, deck, fallenLog, doorway, shafts, fallSheet, motes, slim, slimRoom, brackets, moss,
-    beam, tube, rope, rock, leaf, boards, spokes, railing, quadUV, triUV, boxy, line3, vadd, vsub, cross, dot, unit, mixv, rnd };
+    beam, tube, rope, rock, leaf, boards, spokes, railing, quadUV, triUV, boxy, line3, vadd, vsub, cross, dot, unit, mixv, mixHex, rnd };
 })();
