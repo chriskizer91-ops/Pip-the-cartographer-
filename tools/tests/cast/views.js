@@ -13,6 +13,7 @@ const V = {
 };
 // looked at from anywhere, not from behind Pip: name: [page, camera, look at, fov]
 const FREE = {
+  f_europa: ['index.html', [21.5, 5.6, 208], [16.5, 4.4, 205.4], 40], f_callisto: ['index.html', [73.5, 7, 164], [78.5, 5.9, 166.5], 40], f_callistoamber: ['amberfall.html', [105, 6.5, 354], [110.5, 5.7, 357], 40], f_europacove: ['conch-cove-1.html', [146, 26.5, 124], [153, 25.6, 127.6], 38],
   f_tower: ['index.html', [112, 27, 92], [147, 27, 66], 45], f_towernear: ['index.html', [131, 24, 80], [147, 27, 65], 60], f_towerlow: ['index.html', [60, 14, 150], [120, 24, 84], 50], f_breach: ['index.html', [96, 9, 186], [106, 7, 168], 45], f_race: ['index.html', [70, 13, 182], [112, 5, 166], 50],
   f_gate: ['conch-cove-1.html', [62, 13, 232], [71, 16, 208], 50], f_gate2: ['conch-cove-1.html', [84, 17, 226], [70, 15, 208], 50], f_wall: ['conch-cove-1.html', [70, 24, 152], [48, 39, 116], 50], f_wall2: ['conch-cove-1.html', [30, 42, 134], [47, 38, 114], 55],
   f_mere: ['mirrormere.html', [150, 9, 102], [126, 9, 56], 50], f_mere2: ['mirrormere.html', [152, 7, 60], [126, 8, 54], 50], f_oak: ['mirrormere.html', [212, 8, 232], [192, 12, 206], 55],

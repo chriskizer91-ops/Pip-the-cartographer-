@@ -142,7 +142,7 @@ const PLAY = (() => {
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
       W.done = done;
       FX.start(W, scene); COMBAT.start(W, { S: () => S, begin, want: readWant, say, give, hud, popBack, pushOut, crackHit, scene, camera });
-      hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W); return W;
+      hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W, cam); return W;
     }
     /* The picture fills the window; LOOK decides how sharp. Upright phones get a taller lens and stand a little farther
        back, so Pip stays a good size and you still see to both sides. */
