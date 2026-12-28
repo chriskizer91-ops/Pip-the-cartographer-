@@ -100,3 +100,17 @@ Third level builder, branch `levels-3`. The plan agreed with Christopher on Dec 
 13. **For the hub, story:**
     - Lantern Deep expects the Gale Feather, so it comes after Amberfall in the journey. A player who reaches it without the feather can ride the cart and get the lantern but can't cross the chasm.
     - The cave needs its story section (Digby's lines, the echo stones' map reveal, Grandcap's fight) before the populate stage.
+
+## Built for real (Dec 28, 2026). Still marked "still being built"
+
+- **`levels/cave-kit.js`** is rebuilt after Christopher's cave sheet (`art/reference/epic/K6_cave_kit.png`): rock spikes and hanging spikes,
+  crystals in a nest of rocks, glowcaps with bright gills, the timber mine door with a basket of embers, the plank cart, rails on trestles
+  with stone feet, the Vault's round door (stone, brass, light), Digby's camp, the gate, the broken wall, bridges of light, the moonbeam.
+- **Grandcap** sleeps by the first glowcap: a Puffcap as big as a house, breathing. His fight is still to come.
+- **The Glowcap Lantern** (the real model on the real pedestal) can be taken: the button says Take, and it goes into the bag (`item.glowcap_lantern`).
+- **Real chests** (six, ten coins each), about 120 coins along the main path, four Puffcaps in the grove, ferns, glimmering specks in the air.
+- The ground is dark flags with living moss along the trodden paths.
+- **The cart:** leaning has to be a little more on purpose (0.62 m from the middle, was 0.45), because Pip walking straight up to the cart
+  stopped just far enough right to be taken down the side track.
+- **Still stand-ins:** the lantern's bridges are always there, the gate and the broken wall are open, the echo stones do nothing yet, Digby is away.
+- **Tests:** `route.py` (three routes), `forks.py`, and `node levels/lantern-deep/tests/take.js <built game>` for the lantern and the chests.

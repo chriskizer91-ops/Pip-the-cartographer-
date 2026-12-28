@@ -343,7 +343,7 @@ const LEVEL = (() => {
   // the canopy tops out below the Great Tree's crown deck
   const topOf = (t, floor) => t.top ?? Math.min(floor + 44 + LAND.h1(t.x, t.z) * 10, GAT.crownY - 4);
   function pieces() {
-    const K = FORESTKIT, S = K.sinks(), at = S.at;
+    const K = FORESTKIT, S = K.sinks(96), at = S.at;
     K.greatTree(at(GAT.x, GAT.z), { ...GAT, doors: [{ a: 30, y: 40 }, { a: 75, y: 48 }], open: [[angTo(GAT, TW), 8]] }, clear);
     K.fungusSteps(at(GAT.x, GAT.z), GAT.x, GAT.z, GAT.r, GAT.r + 3.5, 90, 300, gatSpiral, 35);
     K.innerRamp(at(GAT.x, GAT.z), GAT.x, GAT.z, 6, 10, 30, -315, gatInner, 18);
@@ -524,7 +524,7 @@ const LEVEL = (() => {
       add: [...pm, ...pl.meshes, ...RR.add, ...NEW.add, RB.mesh, sh, falls, built.motes], grounds: [...pm, RB.mesh] });
     R.bounces.push(...bouncers);
     if (lift.mesh) lift.mesh.visible = false;                                    // the real cage is the lift; the grey plate stays only as the floor Pip stands on
-    built.R = R; built.lawn = FORESTKIT.slimRoom(L, R, .42);
+    built.R = R; built.lawn = FORESTKIT.slimRoom(L, R, .3);
     return UPPER.plug(U, R);
   }
   LAND.register('amberfall', build);

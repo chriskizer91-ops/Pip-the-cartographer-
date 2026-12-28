@@ -173,8 +173,8 @@ const FORESTKIT = (() => {
   function trunk(s, t, floor, clear) {
     const top = t.top ?? floor + 44 + rnd(t.x, t.z) * 10, r = t.r, n = 10;
     const fl = t.flare ?? 1.45;                       // a trunk with stairs round it keeps its foot slim, so the first steps show
-    const turn = rnd(t.x, 1); bark(s, t.x, t.z, r * fl, r * 1.02, floor - 1, floor + 4.5, n - 2, 0xc08a62, turn, false, .09);
-    bark(s, t.x, t.z, r * 1.02, r * .86, floor + 4.5, top, n - 2, t.col || 0xcf9a70, turn, true, .07);
+    const turn = rnd(t.x, 1); bark(s, t.x, t.z, r * fl, r * 1.02, floor - 1, floor + 5.1, n - 2, 0xc08a62, turn, false, .09);
+    bark(s, t.x, t.z, r * 1.02, r * .86, floor + 4.2, top, n - 2, t.col || 0xcf9a70, turn, true, .07);
     if (!t.stairs) for (let j = 0; j < 6; j++) root(s, t.x, t.z, j / 6 * Math.PI * 2 + rnd(t.z, j) * .7, r * 1.15, r * (.55 + .5 * rnd(j, t.x)), floor, 0xb98058, .8 + r * .1);
     // boughs reaching up into the leaves
     if (!t.bare) for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + turn, y = top - 9 + rnd(j, t.z) * 3, R = r * 1.7; const q = (d, h) => [t.x + Math.cos(a + h * .02) * d, h, t.z + Math.sin(a + h * .02) * d]; tube(s, [q(r * .6, y - 1.5), q(r * 1.1, y + .6), q(R * .95, y + 3.4), q(R * 1.1, y + 6)], [r * .26, r * .19, r * .13, r * .05], 7, 0xb98058, { tile: TILE.bark, S: 5 }); }
@@ -247,8 +247,8 @@ const FORESTKIT = (() => {
   // the Great Amber Tree: a red-bark trunk to the crown deck, doors, the hollow's ramp inside (seen through the dither), a gold crown round the deck
   function greatTree(s, T, clear) {
     const { x, z, r, floor, crownY } = T;
-    bark(s, x, z, r * 1.07, r * 1.01, floor - 1, floor + 5, 13, 0xd08868, .1, false, .045);
-    bark(s, x, z, r * 1.01, r * .97, floor + 5, crownY - 1.2, 13, 0xe09a78, .1, false, .04);
+    bark(s, x, z, r * 1.07, r * 1.01, floor - 1, floor + 5.6, 13, 0xd08868, .1, false, .045);
+    bark(s, x, z, r * 1.01, r * .97, floor + 4.7, crownY - 1.2, 13, 0xe09a78, .1, false, .04);
     for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + .2; root(s, x, z, a, r * 1.16, 3.2, floor, 0xc07a5c, 1.5); }
     for (const d of T.doors) doorway(s, x, z, r + .55, d.a * Math.PI / 180, d.y);
     // the crown deck: long boards cut to a circle, beams under it, a rope rail; the gold crown round it, open in the middle so Pip stands under the sky
@@ -283,7 +283,8 @@ const FORESTKIT = (() => {
     const wx = (x1 - x0) / 2, wz = (z1 - z0) / 2, alongX = x1 - x0 > z1 - z0, W0 = Math.min(wx, wz), cols = smash ? [0xb8663e, 0x9a5030, 0xd08a50] : [0x7f9a48, 0x66823c, 0x96ab54];
     for (let j = 0; j < n; j++) { const t = (j + .5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, k = rnd(x, z);
       clump(s, x, floor + h + .1, z, alongX ? 1.5 : W0 + .25, .75 + k * .5, alongX ? W0 + .25 : 1.5, cols, j + Math.round(x), 8, 0);
-      for (const side of [-1, 1]) for (const up of [0, 1]) { const q = rnd(x * side + up * 7, z + side), o = q - .5 + up * 1.1; clump(s, alongX ? x + o : x + side * (W0 - .1), floor + .75 + up * 2.2 + q * .6, alongX ? z + side * (W0 - .1) : z + o, alongX ? 1.35 : .5, 1.3, alongX ? .5 : 1.35, cols, j * 3 + side + up, 5, 0); } }
+      for (const side of [-1, 1]) for (const up of [0, 1]) { const q = rnd(x * side + up * 7, z + side), o = q - .5 + up * 1.1; clump(s, alongX ? x + o : x + side * (W0 - .1), floor + .75 + up * 2.2 + q * .6, alongX ? z + side * (W0 - .1) : z + o, alongX ? 1.35 : .5, 1.3, alongX ? .5 : 1.35, cols, j * 3 + side + up, 7, 0); } }
+    for (const e of [0, 1]) for (const up of [0, 1]) { const q = rnd(x0 + e, z0 + up); clump(s, alongX ? (e ? x1 - .2 : x0 + .2) : x0 + wx + (q - .5) * .6, floor + .9 + up * 2.2, alongX ? z0 + wz + (q - .5) * .6 : (e ? z1 - .2 : z0 + .2), alongX ? .55 : W0 + .1, 1.4, alongX ? W0 + .1 : .55, cols, e * 5 + up, 8, 0); }
     // the canes: thick thorny stems looping out of the hedge and back
     const L = Math.max(x1 - x0, z1 - z0), at = (u, o, y) => alongX ? [x0 + u, floor + y, (z0 + z1) / 2 + o] : [(x0 + x1) / 2 + o, floor + y, z0 + u], cane = smash ? 0x8a5434 : 0x6a5a34;
     for (const side of [-1, 1]) { const m = Math.max(1, Math.round(L / 4.5)); for (let j = 0; j < m; j++) { const u = (j + .3 + .4 * rnd(j, x0 + side)) * L / m, w = 1.3 + .8 * rnd(z0, j), q = rnd(j + x0, side + z0), pts = [at(u - w, side * (W0 - .1), .2 + q), at(u - w * .5, side * (W0 + .5), 1.7 + q), at(u + w * .2, side * (W0 + .62), 2.7 + q * .8), at(u + w, side * (W0 - .05), 2.2 + q)];
@@ -438,7 +439,7 @@ const FORESTKIT = (() => {
   /* fewer triangles for the same picture: a big still mesh is sorted into squares of `cell` metres, and each time it is drawn
      (into the picture, or into the shadows round Pip) only the run of squares that can be seen is sent. slim(mesh) or slim([meshes]) */
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
-  function slim(m, cell = 24) {
+  function slim(m, cell = 16) {
     if (Array.isArray(m)) { m.forEach(q => slim(q, cell)); return m; }
     const g = m.geometry, p = g.attributes.position; if (!p || g.index || m.isInstancedMesh || g.isInstancedBufferGeometry || p.count < 6000 || m.userData.slim) return m; m.userData.slim = true;
     const n = p.count / 3, A = p.array, cells = new Map(), of = new Int32Array(n);
