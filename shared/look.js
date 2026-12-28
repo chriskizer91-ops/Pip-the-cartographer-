@@ -98,15 +98,13 @@ void main() { vec3 d = normalize(vD); float az = atan(d.x, -d.z) / 6.2831853 + .
   }
 
   /* ---------- dressing models for the light ----------
-     Christopher's models carry their own painted light, and were drawn almost unlit (uLit .3). Now the sun and the shade
-     fall on them too, but the paint still leads. Everything casts a shadow except see-through things, glows and the land itself. */
+     How much of the sun and the shade falls on Christopher's painted models is set in src/app.js (SIT). Here, everything casts a shadow except see-through things, glows and the land itself. */
   const seen = new WeakSet();
-  const LIT = .62;
   function dress(root) {
     root.traverse(o => { if (!o.isMesh || o.userData.noShadow) return; const ms = Array.isArray(o.material) ? o.material : [o.material];
       let solid = true;
       for (const m of ms) { if (m.transparent || m.isShaderMaterial || m.isMeshBasicMaterial || m.blending === THREE.AdditiveBlending || m.depthWrite === false) solid = false;
-        if (seen.has(m)) continue; seen.add(m); const u = m.userData.u; if (u && u.uLit && u.uLit.value < LIT && !m.userData.ownLight) u.uLit.value = LIT; }
+        if (seen.has(m)) continue; seen.add(m); }
       if (o.userData.cast !== undefined) o.castShadow = o.userData.cast; else if (solid) o.castShadow = true;
       if (solid) o.receiveShadow = true; });
   }
