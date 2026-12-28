@@ -291,10 +291,15 @@ const PLAY = (() => {
       if (!over && (W.wetCell ? W.wetCell(x, z) : W.isWater(x, z))) return true; return feet !== undefined && W.surfAt(x, z) > feet + reach; };
     function pushOut(p, rad, feet, reach, over) {
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
+      // coming down onto a slope: the drawn ground under him may be lower than its square's own height. He is over it, not in it
+      const lid = over && feet !== undefined && W.surfAt(p.x, p.z) <= feet + reach ? W.surfAt(cx, cz) + .01 : -1e9;
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-        const x = cx + i, z = cz + j; if (x < 0 || z < 0 || x >= W.size[0] || z >= W.size[1] || !solidAt(x, z, feet, reach, over)) continue;
+        const x = cx + i, z = cz + j; if (lid > -1e8 && lid < 90 && W.surfAt(x, z) <= lid && W.walls[z]?.[x] === '.') continue; if (x < 0 || z < 0 || x >= W.size[0] || z >= W.size[1] || !solidAt(x, z, feet, reach, over)) continue;
         const nx = THREE.MathUtils.clamp(p.x, x, x + 1), nz = THREE.MathUtils.clamp(p.z, z, z + 1), dx = p.x - nx, dz = p.z - nz, dd = Math.hypot(dx, dz);
-        if (dd < rad) { if (dd > 1e-5) { p.x = nx + dx / dd * rad; p.z = nz + dz / dd * rad; } else { p.z = z + 1 + rad; } }
+        if (dd < rad) { if (dd > 1e-5) { p.x = nx + dx / dd * rad; p.z = nz + dz / dd * rad; }
+          else { // his middle is inside a solid square (a ferry has just left it, or it closed on him): out by the nearest open side, never through what is behind
+            let b = 9, bx = 0, bz = 0; for (const [ax, az, e] of [[-1, 0, p.x - x], [1, 0, x + 1 - p.x], [0, -1, p.z - z], [0, 1, z + 1 - p.z]]) if (e < b && !solidAt(x + ax, z + az, feet, reach, over)) { b = e; bx = ax; bz = az; }
+            if (b < 9) { if (bx) p.x = bx < 0 ? x - rad : x + 1 + rad; else p.z = bz < 0 ? z - rad : z + 1 + rad; } } }
       }
     }
     /* ---------- the safe return ----------

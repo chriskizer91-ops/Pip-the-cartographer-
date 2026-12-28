@@ -46,7 +46,7 @@ const COMBAT = (() => {
   const dv = new V3(), tv = new V3(), tv2 = new V3(), hiltV = new V3(), tipV = new V3();
 
   /* ====================== what Pip carries ====================== */
-  const BLADES = [{ k: 'clover_blade', name: 'Clover Blade', power: 1, reach: 2.9, tint: 0x86e88a }];
+  const BLADES = [{ k: 'clover_blade', name: 'Clover Blade', power: 1, reach: 2.9, speed: 1, tint: 0x86e88a }];
   const ITEM = [
     { k: 'thistle_shield', name: 'Thistle Shield', make: 'makeThistleShield', cd: .25, hint: 'Hold to block. Raise it just in time and the foe bounces off!' },
     { k: 'gale_feather', name: 'Gale Feather', make: 'makeGaleFeather', cd: 1.1, hint: 'Hold in the air to glide. On the ground it blows foes back.' },
@@ -146,7 +146,8 @@ const COMBAT = (() => {
       const ahead = W.surfAt(pip.position.x + sx * 1.1, pip.position.z + sz * 1.1); if (ahead < W.py - .8) s = Math.min(s, 1.6);
       W.vel.set(sx * s, 0, sz * s); }
     W.target = null; const u = pip.userData; play(['attack', 'attack2', 'attack3'][n], 'attack');
-    W.atk = { n, t: 0, act: u.act, hit: C.hit, out: C.out, dur: C.dur, push: C.push, rate: moves.attack2 ? 1 : C.rate, cut: true }; W.hitAt = C.hit; combo = n; FX.cut(); SND('swing');
+    const q = clamp(b.speed || 1, .6, 1.6);   // a quick knife or a heavy sword: the whole cut goes at the blade's own speed
+    W.atk = { n, t: 0, act: u.act, hit: C.hit / q, out: C.out / q, dur: C.dur / q, push: C.push * (b.speed < 1 ? 1.25 : 1), rate: (moves.attack2 ? 1 : C.rate) * q, cut: true }; W.hitAt = W.atk.hit; combo = n; FX.cut(); SND('swing');
   }
   // a move that is not a cut but holds him the same way (a throw, a gust)
   function gesture(name, out, dur) { play(name, 'attack'); const u = W.pip.userData; W.atk = { n: 9, t: 0, act: u.act, hit: 9, out, dur, push: 0, rate: moves[name] ? 1 : 1.5, cut: false }; W.hitAt = undefined; }
