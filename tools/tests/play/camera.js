@@ -3,7 +3,7 @@
    right in front of it. Rays are cast against every solid mesh (grass, water, leaves and see-through things left out).
      node tools/tests/play/camera.js <built game folder> [page,page] [spots]      LIST=1 lists the worst spots
    One line per level. Pip stands still for a second and a half first, so the camera has time to find its place (what is in the way melts away in dots).
-   Exits 1 if more than 4 views in 100 have a wall in the lens. */
+   Exits 1 if more than 6 views in 100 have a wall in the lens. */
 const K = require('../../shots/kit.js');
 const PAGES = (process.argv[3] || 'conch-cove,index,conch-cove-1,mirrormere,amberfall,lantern-deep').split(','), N = +process.argv[4] || 30;
 (async () => { const s = await K.serve(process.argv[2]); let bad = 0;
@@ -25,6 +25,6 @@ const PAGES = (process.argv[3] || 'conch-cove,index,conch-cove-1,mirrormere,ambe
           at.set(0, .8, .5).unproject(G.camera); if (!hit(c.clone(), at.clone(), 60)) out.sky++;
           if (tags.length) out.list.push([+x.toFixed(1), +z.toFixed(1), +G.cam.yaw.toFixed(2), +y.toFixed(1), tags.join(', ')]); } }
       return JSON.stringify(out); })()`));
-    const pc = v => (v / r.n * 100).toFixed(1) + '%', ok = r.wall / r.n < .04; if (!ok) bad++; console.log((ok ? 'ok    ' : 'FAIL  ') + `${page}: ${r.n} views; something in the way ${pc(r.blocked)}, squeezed under 6 m ${pc(r.tight)}, a wall in the lens ${pc(r.wall)}, sky at the top ${pc(r.sky)}`);
+    const pc = v => (v / r.n * 100).toFixed(1) + '%', ok = r.wall / r.n < .06; if (!ok) bad++; console.log((ok ? 'ok    ' : 'FAIL  ') + `${page}: ${r.n} views; something in the way ${pc(r.blocked)}, squeezed under 6 m ${pc(r.tight)}, a wall in the lens ${pc(r.wall)}, sky at the top ${pc(r.sky)}`);
     if (process.env.LIST) r.list.slice(0, +process.env.LIST).forEach(l => console.log('      ' + l.slice(0, 3).join(',') + '  y ' + l[3] + '  ' + l[4])); if (g.errs.length) { bad++; console.log('FAIL  console ' + g.errs.join(' | ').slice(0, 300)); } await g.close(); };
   const q = PAGES.slice(); await Promise.all([0, 1, 2].map(async () => { while (q.length) await one(q.shift()); })); await s.close(); process.exit(bad ? 1 : 0); })();

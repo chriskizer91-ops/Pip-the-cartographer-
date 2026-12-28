@@ -47,6 +47,13 @@ Guard optional globals: `typeof HUD !== 'undefined' && HUD.x(...)`.
   `glide` (loops while `pip.userData.gliding`), `plant` (1.2, spyglass on the pin), `read` (1.0), `land` (0.22), and the old
   `roll jump hurt victory`. A missing name must fall back to `attack` or do nothing, never crash.
   `pip.userData.J.sword.userData.tip` and `.hilt` are Object3Ds at the blade's ends (for the trail).
+- **VIEW** (`shared/view.js`): where the camera may stand. `VIEW.build` makes a coarse block picture of everything built in a
+  level behind the loading sheet, so new pieces need nothing special: buildings, bridges and giant trunks turn the camera,
+  anything with leaves or sway melts away in dots (`ROOM.seeThrough`, given to every still model in a level on its own).
+- **Loading**: `levels/shell.html` shows a parchment (`BOOT`) until the land is built, its pictures are in and everything has
+  been drawn once (`LOOK.warm`). While a parchment covers the view (`HUD.still()`) the world stands still and is not drawn.
+- **Playtests**: `tools/tests/play/*.js` (feet, camera, walk, tumble, fightview, hands, hearts, roads, options, speed): each
+  says at its top how to run it and prints one line per check.
 - **Tests**: `tools/shots/kit.js` opens a built page, steps frames by hand and takes pictures. Build with
   `python3 game/build.py ./three.module.js <your out folder>` and copy `levels/three.module.js` into that folder.
 

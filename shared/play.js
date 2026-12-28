@@ -38,7 +38,7 @@
 const STICK = (() => {
   const CSS = `.pip-stick{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:136px;height:136px;touch-action:none;z-index:2;opacity:.94;display:none;transition:opacity .2s}
 body.touch .pip-stick{display:block}
-.pip-stick::before{content:'';position:absolute;inset:-26px -22px -30px -30px;border-radius:40px}
+.pip-stick::before{content:'';position:absolute;inset:-26px -8px -30px -30px;border-radius:40px}
 .pip-stick>svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 3px #1b120866)}
 .pip-stick i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px}
 .pip-stick i svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 2px #1b120888)}
@@ -645,7 +645,7 @@ const PLAY = (() => {
     function tick(now) {
       if (!running) return;
       // a parchment covers the view: nothing moves and nothing is drawn behind it (the last picture stays), so the phone rests too
-      if (typeof HUD !== 'undefined' && HUD.still()) { last = now; if (stale) { stale = false; renderer.render(scene, camera); } requestAnimationFrame(tick); return; }
+      if (typeof HUD !== 'undefined' && HUD.still()) { last = now; if (stale) { stale = false; renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); } requestAnimationFrame(tick); return; }
       const real = Math.min(.05, (now - (last || now)) / 1000), dt = FX.timeScale(real); last = now; clockT += dt;   // hit-stop and slow motion
       step(dt, clockT); FX.update(real, camera); camera.position.add(FX.shakeVec); if (typeof SOUND !== 'undefined') SOUND.tick(dt, W, camera); renderer.render(scene, camera);
       triAcc += dt; if (triAcc > .5) { triAcc = 0; onTris?.(renderer.info.render.triangles, renderer.info.render.calls); }
