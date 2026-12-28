@@ -7,10 +7,12 @@
      Clover Bun    every heart full again
      Trail Map     every chest still shut in this level shows as a gold mark on the goal compass, for this visit
      the blades    BLADES (shared/cast.js): [{ k, name, price, power, reach, make, line }]; COMBAT.setBlade(k) puts one in
-                   Pip's paw. Bought blades are kept (own.blade.<k> in the journey) and can be swapped here for nothing.
+                   Pip's paw. Bought blades are kept (blade.<k> in the journey) and can be swapped here for nothing.
+                   SHOP.arm(W) puts the one he carries back in his paw as each level opens.
 
-   The levels hold about 800 coins in all (Windmill Rise 124, Conch Cove 189, Mirrormere 162, Amberfall 323, counting
-   chests), so a player who looks around can afford every other thing here by the end of Mirrormere, and never all of it.
+   What there is to spend: the levels hold about 800 coins lying about and in chests (Windmill Rise 124, Conch Cove 189,
+   Mirrormere 162, Amberfall 323), and foes drop a few each. The five hearts cost 800 and the blades more again, so the
+   first heart comes within one level, a blade or two by Mirrormere, and the last heart only to someone who really looks.
    The models are photographed as they turn (24 small pictures each, a couple a frame), so an open shop costs nothing to draw. */
 const SHOP = (() => {
   const $ = id => document.getElementById(id), V3 = THREE.Vector3, SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
@@ -43,15 +45,20 @@ const SHOP = (() => {
 
   /* ---------- the list ---------- */
   const blades = () => typeof BLADES !== 'undefined' ? BLADES : typeof CAST !== 'undefined' && CAST.BLADES || [];
-  const inHand = () => typeof COMBAT !== 'undefined' && COMBAT.blade ? (COMBAT.blade() || {}).k : null;
-  const owns = b => !b.price || J.has('own.blade.' + b.k) || inHand() === b.k;
+  const plain = k => String(k || 'clover').replace(/_blade$/, '');   // (the first blade is 'clover' to one file and 'clover_blade' to another)
+  const inHand = () => typeof COMBAT !== 'undefined' && COMBAT.blade ? plain((COMBAT.blade() || {}).k) : plain(null);
+  const owns = b => !b.price || J.has('blade.' + b.k);
+  // the fight (shared/combat.js) is told of every blade: a reach given as a part of the first blade's is turned into metres
+  function arm(W) { if (typeof COMBAT !== 'undefined') for (const b of blades()) if (b.price) COMBAT.addBlade?.({ ...b, reach: b.reach < 2.3 ? b.reach * 2.9 : b.reach }); paw(W, inHand()); }
+  const paw = (W, k) => { if (typeof CAST !== 'undefined') CAST.setBlade?.(W.pip, k); };
+  function wield(W, b) { if (typeof COMBAT !== 'undefined') { arm(W); if (COMBAT.setBlade?.(b.k) === false) COMBAT.setBlade(b.k + '_blade'); } paw(W, b.k); }
   function wares(W) {
     const out = [], n = W.maxHearts - 3;
     out.push({ k: 'honey', name: 'Heart Honey', line: n < HONEY.length ? 'One more heart, for good.' : 'Pip has every heart there is.', price: HONEY[n], gone: n >= HONEY.length ? 'All yours' : null, make: MAKE.honey,
       buy: () => { W.maxHearts = Math.min(MAX, W.maxHearts + 1); W.hearts = W.maxHearts; SND('heart'); } });
-    for (const b of blades()) { if (!b.price && b.k !== inHand() && !owns(b)) continue; const own = owns(b), held = inHand() === b.k;
+    for (const b of blades()) { const own = owns(b), held = inHand() === plain(b.k);
       out.push({ k: 'blade.' + b.k, name: b.name, line: b.line || '', price: own ? 0 : b.price, gone: held ? 'In hand' : null, own, blade: b, make: () => lean(typeof b.make === 'function' ? b.make() : MODELS[b.make]()),
-        buy: () => { J.set('own.blade.' + b.k); if (typeof COMBAT !== 'undefined') COMBAT.setBlade?.(b.k); SND('find', { k: 'blade' }); } }); }
+        buy: () => { if (b.price) J.set('blade.' + b.k); wield(W, b); SND('find', { k: 'blade' }); MODELS.pipPlay(W.pip, 'victory'); } }); }
     out.push({ k: 'bun', name: 'Clover Bun', line: 'Fills every heart.', price: 8, gone: W.hearts >= W.maxHearts ? 'Hearts full' : null, make: MAKE.bun, buy: () => { W.hearts = W.maxHearts; SND('heart'); } });
     if (W.chests.length) { const shut = W.chests.filter(c => !c.opened).length; out.push({ k: 'trail', name: 'Trail Map', line: shut ? `Marks the ${shut === 1 ? 'last chest' : shut + ' chests'} still shut here on your compass, for this visit.` : 'Every chest here is open already.', price: 15, gone: W.trailMap ? 'On your compass' : shut ? null : 'None left', make: MAKE.trail, buy: () => { W.trailMap = true; SND('map_draw'); } }); }
     return out;
@@ -77,7 +84,7 @@ const SHOP = (() => {
 #pipShop .ware{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 10px 12px;background:#fdf5e0;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
 #pipShop .ware canvas{width:118px;height:118px;display:block}#pipShop .ware .plate{position:absolute;left:50%;top:86px;width:104px;height:30px;margin-left:-52px;background:radial-gradient(closest-side,#7a4a2255,#0000)}#pipShop .ware canvas{position:relative}
 #pipShop .ware b{font:400 23px/1.05 'IM Fell English SC',Georgia,serif;margin-top:2px}#pipShop .ware p{margin:4px 0 10px;font-size:16px;line-height:1.25;color:#4a3018;flex:1;text-wrap:balance}
-#pipShop .stat{display:flex;gap:12px;margin:-4px 0 10px;font-size:15px;font-weight:600;color:#6b4a2b}#pipShop .stat i{display:inline-block;width:8px;height:12px;margin-left:2px;background:#d8bf8a;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}#pipShop .stat i.on{background:#d9621a}
+#pipShop .stat{display:grid;grid-template-columns:auto auto;gap:1px 9px;margin:-4px 0 10px;text-align:left;line-height:1.25;font-size:15px;font-weight:600;color:#6b4a2b}#pipShop .stat i{display:inline-block;width:8px;height:12px;margin-left:2px;background:#d8bf8a;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}#pipShop .stat i.on{background:#d9621a}
 #pipShop .buy{width:100%;min-height:50px;border:0;cursor:pointer;font:600 20px/1 Fredoka,system-ui,sans-serif;color:#fff8ea;background:linear-gradient(170deg,#ef8630 50%,#d9621a 50%);clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%);display:flex;align-items:center;justify-content:center;gap:8px;text-shadow:0 1px 0 #7a2f08}
 #pipShop .buy:active{transform:translateY(2px)}#pipShop .buy:focus-visible,#pipShop .x:focus-visible{outline:3px solid #2f9c8c;outline-offset:-3px}
 #pipShop .buy.poor{background:#e3d2a8;color:#6b4a2b;text-shadow:none;font-size:17px;flex-direction:column;gap:3px}#pipShop .buy.poor small{font-size:15px;font-weight:500}#pipShop .buy.poor span{display:flex;align-items:center;gap:6px}
@@ -114,7 +121,7 @@ const SHOP = (() => {
     const box = el.querySelector('.list'), keep = box.scrollTop;
     box.innerHTML = list.map((w, i) => { const poor = !w.gone && !w.own && w.price > W.coins, cl = w.gone ? 'gone' : poor ? 'poor' : w.own ? 'take' : '';
       const face = w.gone ? w.gone : w.own ? 'Take it up' : poor ? `<span><i class="pipCoin"></i>${w.price}</span><small>${w.price - W.coins} more to go</small>` : `<i class="pipCoin"></i>${w.price}`;
-      return `<div class="ware" data-k="${w.k}"><i class="plate"></i><canvas width="${PX}" height="${PX}"></canvas><b>${w.name}</b><p>${w.line}</p>${w.blade ? `<div class="stat"><span>Power ${pips(rank(w.blade, 'power'))}</span><span>Reach ${pips(rank(w.blade, 'reach'))}</span></div>` : ''}<button class="buy ${cl}" data-i="${i}" ${w.gone ? 'disabled' : ''} aria-label="${w.gone || (w.own ? 'Take up the ' : 'Buy ') + w.name + (w.own ? '' : ' for ' + w.price + ' coins')}">${face}</button></div>`; }).join('');
+      return `<div class="ware" data-k="${w.k}"><i class="plate"></i><canvas width="${PX}" height="${PX}"></canvas><b>${w.name}</b><p>${w.line}</p>${w.blade ? `<div class="stat"><span>Power</span><span>${pips(rank(w.blade, 'power'))}</span><span>Reach</span><span>${pips(rank(w.blade, 'reach'))}</span></div>` : ''}<button class="buy ${cl}" data-i="${i}" ${w.gone ? 'disabled' : ''} aria-label="${w.gone || (w.own ? 'Take up the ' : 'Buy ') + w.name + (w.own ? '' : ' for ' + w.price + ' coins')}">${face}</button></div>`; }).join('');
     box.scrollTop = keep; paint();
   }
   function buy(w, card) {
@@ -131,5 +138,5 @@ const SHOP = (() => {
     const c = GAME.world.coins; if (shownCoins !== c) { shownCoins += Math.sign(c - shownCoins) * Math.max(1, Math.min(Math.abs(c - shownCoins), Math.round(Math.abs(c - shownCoins) * .12))); el.querySelector('.cc').textContent = shownCoins; }
     raf = requestAnimationFrame(frame);
   }
-  return { open, close, wares, MAKE, get on() { return !!el && el.classList.contains('on'); }, strips: STRIP };
+  return { open, close, wares, arm, MAKE, get on() { return !!el && el.classList.contains('on'); }, strips: STRIP };
 })();

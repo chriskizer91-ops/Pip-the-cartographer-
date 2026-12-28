@@ -151,7 +151,8 @@ const PLAY = (() => {
       const done = S.done[W.id] ||= { items: [], chests: [], cracks: [] };
       if (KEEP()) { for (const k of ['items', 'chests', 'cracks']) done[k] = J.taken(W.id, k, W[k].length);
         W.chests.forEach((c, i) => { if (W.journey && J.has('chest.' + W.journey + '.' + i) && !done.chests.includes(i)) done.chests.push(i); });   // (saves from before `took`)
-        W.items.forEach((it, i) => { if (it.k !== 'coin' && J.has('item.' + it.k) && !done.items.includes(i)) done.items.push(i); }); }
+        W.items.forEach((it, i) => { if (it.k !== 'coin' && J.has('item.' + it.k) && !done.items.includes(i)) done.items.push(i); });
+        for (const k of ['items', 'chests', 'cracks']) { const id = W.id, of = W[k].length, plain = done[k].push; done[k].push = function (i) { J.took(id, k, i, of); return plain.call(this, i); }; } }   // from here on, whatever is added is kept for good
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
       done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; if (c.hidden) c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
@@ -297,8 +298,6 @@ const PLAY = (() => {
     const roll = () => press('roll'), jump = () => press('jump'), dash = () => press('dash');
     const hud = () => onHud?.({ hearts: W.hearts, max: S.maxHearts, coins: W.coins, found: W.found.slice() });
     const busy = () => typeof HUD !== 'undefined' && HUD.busy();   // someone is talking, or a parchment is open: Pip stands still
-    // something in this level is taken for good (kept in the journey when there is one)
-    const took = (what, i) => { if (i < 0 || W.done[what].includes(i)) return; W.done[what].push(i); if (KEEP()) J.took(W.id, what, i, W[what].length); };
     const say = (m, who) => onMsg?.(m, who);   // who: the speaker's name, shown above the line (lines never start with it)
     // sounds (shared/sound.js): a moment by name from audio/sounds.json; nothing happens on a page without sound
     const SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
@@ -357,7 +356,7 @@ const PLAY = (() => {
       else { SND('find', { k }); W.found.push(k); if (typeof HUD !== 'undefined') HUD.found(k, NAMES[k] || k); else say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
     }
-    function openChest(c) { if (c.opened) return; c.opened = true; took('chests', W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); }
+    function openChest(c) { if (c.opened) return; c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); }
     /* What the one context button offers right now (shared/hud.js shows it): the nearest person to talk to, sign to read,
        chest to open, or thing a swing works. Pressing it turns Pip to it. Nothing while he is in the air or being chased. */
     const faceTo = (x, z) => { W.pip.rotation.y = Math.atan2(x - W.pip.position.x, z - W.pip.position.z); W.vel.set(0, 0, 0); W.target = null; };
@@ -380,7 +379,7 @@ const PLAY = (() => {
       HUD.talk({ name: n.name, id: n.id, npc: n, lines: st.lines,
         line: k => { SND('sign', { gain: .8 }); if (k === 0 && n.id && typeof J !== 'undefined') J.met(n.id);
           const act = k === 0 && n.hello && !n.waved ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (k === 0) n.waved = true; if (act) u2.play?.(act); },
-        done: () => { n.told = st.key; if (n.gives && st.key === 'first' && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) give(n.gives); } });
+        done: () => { if (n.gives && st.key === 'first' && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) give(n.gives); n.told = linesOf(n).key; } });
     }
     function readSign(sg) { sg.said = clockT; const lines = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines : [sg.text]; if (!lines[0]) return; SND('sign'); HUD.talk({ sign: true, name: '', lines }); }
     function spawnMarker(p) {
@@ -518,7 +517,7 @@ const PLAY = (() => {
         if (it.hidden && !it.m.visible && d < 2.6) { it.m.visible = true; it.pop = 0; say('Something was hidden here!'); SND('sign'); }
         if (it.pop !== undefined) { it.pop = Math.min(1, it.pop + dt * 3); it.m.scale.setScalar(sm(it.pop)); if (it.pop >= 1) it.pop = undefined; }
         it.m.rotation.y += dt * 2.2; it.m.position.y = it.m.userData.y0 + Math.sin(t * 3 + it.m.position.x) * .06;
-        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; took('items', W.items.indexOf(it)); give(it.k); }
+        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; W.done.items.push(W.items.indexOf(it)); give(it.k); }
       }
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
@@ -616,7 +615,7 @@ const PLAY = (() => {
         // three swings break a cracked wall and open the way
         for (const k of W.cracks) { if (!k.m.parent || k.crumble !== undefined) continue; const d = new V3((k.cx ?? k.x + .5) - pip.position.x, 0, (k.cz ?? k.z + .5) - pip.position.z);
           if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25; SND(k.hits >= 3 ? 'wall_break' : 'clink');
-            if (k.hits >= 3) { k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; took('cracks', W.cracks.indexOf(k)); k.m.userData.play?.('break');
+            if (k.hits >= 3) { k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); k.m.userData.play?.('break');
               if (!W.saidSecret) { W.saidSecret = true; say(k.m.userData.play ? 'The cracked boulder breaks apart. Something was behind it!' : 'The cracked wall broke. A secret way!'); } } } } } }
       for (const k of W.cracks) {
         if (k.shake > 0) { k.shake -= dt; k.m.position.x = (k.cx ?? 0) + Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }

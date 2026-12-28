@@ -1,6 +1,6 @@
 /* ======================= shared/goals.js =======================
    What to do next: picks one sensible goal for the level Pip is in, from the journey's flags and from what the level
-   really holds, and gives it to the pointer (HUD.goal). In order:
+   really holds, and gives it to the pointer (HUD.plan). In order:
      1  someone here who has something to give Pip (Aunt Vellum and the spyglass)
      2  the first person of a level, if Pip has never met them
      3  the next survey pin not planted yet
@@ -61,9 +61,9 @@ const GOALS = (() => {
   function tick(dt, W) {
     if (typeof J === 'undefined' || (wait -= dt) > 0 || (T -= dt) > 0) return; T = .5;
     // a pin once aimed at stays the goal, unless Pip has come much closer to another
-    const g = pick(W); if (!g) { key = ''; HUD.goal(null); return; }
+    const g = pick(W); if (!g) { key = ''; HUD.plan(null); return; }
     if (g.pin) { const p = W.pip.position, left = FINDS.pins.filter(q => q.level === W.journey && !h(q.flag)), D = q => Math.hypot(q.x - p.x, q.z - p.z); const near = left.reduce((a, b) => D(b) < D(a) ? b : a, left[0]); if (D(near) < 26) g.target = near; }
-    HUD.goal(g.text, g.target ? { x: g.target.x, y: g.target.y, z: g.target.z } : null);
+    HUD.plan(g.text, g.target ? { x: g.target.x, y: g.target.y, z: g.target.z } : null);
   }
-  return { pick, enter, tick, road };
+  return { pick, enter, tick, road, again: () => { T = 0; } };
 })();

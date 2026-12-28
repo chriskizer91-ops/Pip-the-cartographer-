@@ -14,7 +14,8 @@
                                              npc: the W.npcs entry, for the portrait and the camera. sign: a wooden sign
      HUD.prompt(null | { label, act, icon }) the one context button. The game sets it by itself from game.nearby();
                                              a level may set its own, which stays until it is set to null
-     HUD.goal(text, target)                  the goal and where it is ({ x, y, z }); null hides the pointer
+     HUD.goal(text, target)                  a goal of your own and where it is ({ x, y, z }), until HUD.goal(null). The
+                                             journey's own goals (shared/goals.js) use HUD.plan, and wait behind it
      HUD.boss(null | { name, k })            a foe's name and how much of it is left (1 to 0)
      HUD.pin({ level, n, x, y, z, k })       a survey pin planted: the view lifts and the map inks itself in
      HUD.hold(name, on)                      something else is open over the game (the Atlas, the shop)
@@ -48,6 +49,8 @@ const HUD = (() => {
     shop: fill('M15 17h18l7 14-6 11H14L8 31z', '#c98a4a') + fill('M24 17h9l7 14-6 11H24z', K.wood) + ink('M15 17h18l7 14-6 11H14L8 31z') + fill('M13 7l5 3 6-4 6 4 5-3-3.5 10h-15z', '#e0a964') + ink('M13 7l5 3 6-4 6 4 5-3-3.5 10h-15z') + `<circle cx="24" cy="30" r="6.8" fill="${K.gold}" stroke="${K.i}" stroke-width="2.2"/>` + fill('M24 25.6l1.3 2.8 3 .3-2.3 2 .7 3-2.7-1.6-2.7 1.6.7-3-2.3-2 3-.3z', '#fff1c4'),
     dig: ink('M10 10l28 28M38 10L10 38', 9) + `<path d="M10 10l28 28M38 10L10 38" stroke="${K.red}" stroke-width="4.8" stroke-linecap="round"/>`,
     horn: fill('M43 10L42 34 28 30 12 35 6 41 5 36 10 27 24 18z', '#f8d3c8') + fill('M42 34L28 30 12 35 6 41 5 36 26 26z', '#e39c92') + ink('M43 10L42 34 28 30 12 35 6 41 5 36 10 27 24 18z') + ink('M24 18l4 12M16 23l3 9.5M43 10q-8 10-1 24', 2.2),
+    race: fill('M12 6h4v38h-4z', K.wood) + ink('M12 6h4v38h-4z') + fill('M16 8l24 4-7 7 7 8-24 2z', '#f08a35') + fill('M16 18l17 1 7 8-24 2z', '#d9621a') + ink('M16 8l24 4-7 7 7 8-24 2z'),
+    'dye scarf': fill('M24 5Q38 22 38 30a14 14 0 0 1-28 0Q10 22 24 5z', K.teal) + fill('M24 5Q38 22 38 30a14 14 0 0 1-14 14z', K.tealD) + ink('M24 5Q38 22 38 30a14 14 0 0 1-28 0Q10 22 24 5z') + ink('M17 30q1 6 6 7', 2.6, 'style="stroke:#fff4dc"'),
     turn: `<path d="M24 24L24 9" stroke="${K.i}" stroke-width="8" stroke-linecap="round"/><path d="M24 24L24 9" stroke="${K.gold}" stroke-width="3.8" stroke-linecap="round"/><polygon points="${STICK.poly(8, 28, .5).split(' ').map(p => p.split(',').map(v => (24 + (v - 50) * .3).toFixed(1)).join(',')).join(' ')}" fill="${K.wood}" stroke="${K.i}" stroke-width="2.4"/>` + ink('M39 15A17.5 17.5 0 1 1 34 9.5', 3) + fill('M31 4l9 3-6 7z', K.i),
     use: fill('M15 25V11q0-3 3-3t3 3V8q0-3 3-3t3 3v4q0-3 3-3t3 3v5q0-2.5 2.5-2.5T38 17v13q0 13-13 13-8 0-11-7l-5-9q2-4 6-2z', K.cream) + ink('M15 27V11q0-3 3-3t3 3v11M21 14V8q0-3 3-3t3 3v13M27 12q0-3 3-3t3 3v10M33 17q0-2.5 2.5-2.5T38 17v13q0 13-13 13-8 0-11-7l-5-9q2-4 6 0'),
     map: fill('M5 12l12-5v29L5 41z', K.cream) + fill('M17 7l14 6v29l-14-6z', '#e3cc9c') + fill('M31 13l12-5v29l-12 5z', K.cream) + ink('M5 12l12-5 14 6 12-5v29l-12 5-14-6-12 5zM17 7v29M31 13v29') + `<path d="M10 31q4-9 10-5t12-7" fill="none" stroke="${K.red}" stroke-width="2.6" stroke-dasharray="3.2 3.2" stroke-linecap="round"/>` + ink('M34.5 17.5l4 4M38.5 17.5l-4 4', 2.4),
@@ -120,18 +123,18 @@ body.gTitle #pipHud,body.still #pipHud{display:none}
 #pad button::before{content:'';position:absolute;inset:-5px;border-radius:50%}
 #pad button.down{transform:scale(.9);filter:drop-shadow(0 1px 1px #1b120873)}
 #pad button.shut .ic,#pad button.shut canvas{opacity:.38}
-#atkBtn{--s:92px;--x:62px;--y:68px}#jumpBtn{--s:70px;--x:158px;--y:46px}#rollBtn{--s:62px;--x:150px;--y:120px}#dashBtn{--s:62px;--x:96px;--y:163px}#itemBtn{--s:62px;--x:41px;--y:175px}
+#atkBtn{--s:92px;--x:62px;--y:68px}#jumpBtn{--s:70px;--x:158px;--y:46px}#rollBtn{--s:62px;--x:150px;--y:120px}#dashBtn{--s:62px;--x:96px;--y:163px}#itemBtn{--s:62px;--x:40px;--y:199px}
 #pad #atkBtn .ic{width:61%;height:61%}
 #pad em{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);font-style:normal;font-size:15px;font-weight:600;line-height:1;color:#fff6e0;-webkit-text-stroke:4px #2b1b0e;paint-order:stroke fill;opacity:0;transition:opacity .8s;pointer-events:none}
 #pipHud.hints #pad em{opacity:1}
 #itemBtn canvas,.ringIt canvas{position:absolute;left:50%;top:50%;width:66%;height:66%;transform:translate(-50%,-50%)}
-#itemBtn[hidden]{display:none}#itemBtn .more{position:absolute;right:1px;top:1px;width:20px;height:20px;border-radius:50%;background:#2b1b0e;color:#fff6e0;font-size:15px;font-weight:600;line-height:20px;text-align:center}
+#itemBtn::after{content:'';position:absolute;inset:11%;border-radius:50%;background:conic-gradient(#2b1b0e8c var(--cool,0%),#0000 0);pointer-events:none}#itemBtn.live .seal{filter:brightness(1.12) saturate(1.3)}#itemBtn[hidden]{display:none}#itemBtn .more{position:absolute;right:1px;top:1px;width:20px;height:20px;border-radius:50%;background:#2b1b0e;color:#fff6e0;font-size:15px;font-weight:600;line-height:20px;text-align:center}
 #itemRing{position:absolute;inset:0;z-index:4;pointer-events:auto;display:none;background:#1b120855}#itemRing.on{display:block}
-#pipHud .ringIt{width:66px;height:66px;animation:rIn .22s cubic-bezier(.2,1.5,.4,1) backwards;filter:drop-shadow(0 4px 3px #1b120880)}
-#pipHud .ringIt span{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:15px;font-weight:600;white-space:nowrap;color:#fff6e0;-webkit-text-stroke:4px #2b1b0e;paint-order:stroke fill}
+#pipHud .ringIt{width:76px;height:76px;animation:rIn .22s cubic-bezier(.2,1.5,.4,1) backwards;filter:drop-shadow(0 4px 3px #1b120880)}
+#pipHud .ringIt span{position:absolute;top:calc(100% - 3px);left:50%;transform:translateX(-50%);font-size:17px;font-weight:600;white-space:nowrap;color:#fff6e0;-webkit-text-stroke:4px #2b1b0e;paint-order:stroke fill}
 @keyframes rIn{0%{transform:scale(.2);opacity:0}}
 /* the one context button */
-#pipHud #promptBtn{right:calc(12px + var(--sr));bottom:calc(222px + var(--sb));min-height:58px;display:flex;align-items:center;gap:9px;padding:6px 24px 6px 10px;font-size:21px;font-weight:600;color:var(--ink);--torn:${torn(5, 8, 4)};transition:opacity .16s,transform .16s;opacity:0;transform:translateY(8px) scale(.92);visibility:hidden}
+#pipHud #promptBtn{right:calc(12px + var(--sr));bottom:calc(242px + var(--sb));min-height:58px;display:flex;align-items:center;gap:9px;padding:6px 24px 6px 10px;font-size:21px;font-weight:600;color:var(--ink);--torn:${torn(5, 8, 4)};transition:opacity .16s,transform .16s;opacity:0;transform:translateY(8px) scale(.92);visibility:hidden}
 #pipHud #promptBtn.on{opacity:1;transform:none;visibility:visible;animation:pBob 1.5s ease-in-out infinite .3s}
 #promptBtn .rnd{position:relative;width:50px;height:50px;flex:none}#pipHud #promptBtn .ic{width:60%;height:60%}
 @keyframes pBob{50%{transform:translateY(-4px)}}
@@ -139,7 +142,7 @@ body:not(.touch) #pipHud #promptBtn{right:auto;left:50%;bottom:64px;margin-left:
 kbd{font:600 15px/1 Fredoka,system-ui,sans-serif;display:inline-block;min-width:25px;padding:5px 7px;text-align:center;border-radius:5px;background:#2f1d10;color:#fff4dc;box-shadow:0 2px 0 #0006}
 body.touch #promptBtn kbd{display:none}
 /* short lines */
-#toast{position:absolute;left:50%;bottom:calc(292px + var(--sb));transform:translate(-50%,8px);max-width:min(86vw,480px);width:max-content;padding:11px 22px 12px;font-size:18px;font-weight:500;line-height:1.3;text-align:center;text-wrap:balance;opacity:0;transition:opacity .22s,transform .22s;--torn:${torn(9, 14, 4)}}
+#toast{position:absolute;left:50%;bottom:calc(312px + var(--sb));transform:translate(-50%,8px);max-width:min(86vw,480px);width:max-content;padding:11px 22px 12px;font-size:18px;font-weight:500;line-height:1.3;text-align:center;text-wrap:balance;opacity:0;transition:opacity .22s,transform .22s;--torn:${torn(9, 14, 4)}}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast b{display:block;font:400 19px 'IM Fell English SC',Georgia,serif;color:#9a4b12}
 body:not(.touch) #toast{bottom:136px}
 /* a key item found */
@@ -147,7 +150,7 @@ body:not(.touch) #toast{bottom:136px}
 #pipFound.on{opacity:1;transform:translate(-50%,0)}#pipFound .pic{height:132px;position:relative}#pipFound .pic canvas{height:100%;animation:fBob 2.4s ease-in-out infinite}@keyframes fBob{50%{transform:translateY(-6px)}}
 #pipFound .pic::before{content:'';position:absolute;left:50%;top:50%;width:170px;height:170px;transform:translate(-50%,-50%);background:repeating-conic-gradient(#f2c14a66 0 10deg,#0000 0 30deg);border-radius:50%;animation:fSpin 14s linear infinite;-webkit-mask:radial-gradient(#000 30%,#0000 70%);mask:radial-gradient(#000 30%,#0000 70%)}@keyframes fSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 #pipFound canvas{position:relative}
-#pipFound b{display:block;font:400 28px/1.1 'IM Fell English SC',Georgia,serif;margin-top:4px}#pipFound span{display:block;font-size:17px;line-height:1.35;margin-top:5px;color:#4a3018}
+#pipFound b{display:block;font:400 28px/1.1 'IM Fell English SC',Georgia,serif;margin-top:4px}#pipFound span{display:block;font-size:17px;line-height:1.35;margin-top:5px;color:#4a3018;text-wrap:balance}
 /* the talking box */
 #pipTalk{position:absolute;inset:0;pointer-events:auto;display:none;touch-action:none;cursor:pointer}#pipTalk.on{display:block}
 #pipTalk .box{position:absolute;left:50%;bottom:calc(16px + var(--sb));width:min(calc(100vw - 20px),680px);margin-left:calc(min(calc(100vw - 20px),680px)/-2);min-height:148px;padding:34px 24px 26px;--torn:${torn(31, 22, 7, 5)};animation:tUp .24s cubic-bezier(.2,1.2,.4,1)}
@@ -160,7 +163,7 @@ body:not(.touch) #toast{bottom:136px}
 #pipTalk .next{position:absolute;right:20px;bottom:16px;width:22px;height:16px;opacity:0;z-index:2}#pipTalk .next.on{opacity:1;animation:nBob .8s ease-in-out infinite}@keyframes nBob{50%{transform:translateY(4px)}}
 #pipTalk .dots{position:absolute;left:0;right:0;bottom:17px;display:flex;justify-content:center;gap:7px}#pipTalk .dots i{width:7px;height:7px;transform:rotate(45deg);border:1.5px solid #8a6236}#pipTalk .dots i.on{background:#8a6236}
 #pipTalk.sign .face,#pipTalk.sign .who{display:none}#pipTalk.sign .box{width:min(calc(100vw - 44px),520px);margin-left:calc(min(calc(100vw - 44px),520px)/-2);text-align:center;min-height:0;padding:26px 30px 34px;filter:drop-shadow(0 3px 0 #4a2a10) drop-shadow(0 6px 9px #1b12085c)}
-#pipTalk.sign .box::before{background:repeating-linear-gradient(178deg,#c98a4a 0 26px,#b87838 26px 52px)}#pipTalk.sign .box::after{border-color:#5d351688}#pipTalk.sign .txt{font:400 24px/1.3 'IM Fell English SC',Georgia,serif;min-height:0;color:#2b1608}
+#pipTalk.sign .box::before{background:repeating-linear-gradient(178deg,#e2b06c 0 26px,#d6a05a 26px 52px)}#pipTalk.sign .box::after{border-color:#5d351688}#pipTalk.sign .txt{font:400 24px/1.3 'IM Fell English SC',Georgia,serif;min-height:0;color:#2b1608}
 /* a pin planted */
 #pipPin{position:absolute;inset:0;pointer-events:auto;display:none}#pipPin.on{display:block}
 #pipPin .card{position:absolute;left:50%;bottom:calc(26px + var(--sb));width:min(76vw,310px);margin-left:calc(min(76vw,310px)/-2);padding:16px 16px 16px;text-align:center;--torn:${torn(41, 16, 18, 5)}}
@@ -172,11 +175,12 @@ body:not(.touch) #toast{bottom:136px}
 #pipKeys{position:absolute;left:0;right:0;bottom:18px;display:none;justify-content:center;gap:16px;font-size:16px;font-weight:600;color:#fff6e0;opacity:0;transition:opacity .8s}
 #pipKeys span{-webkit-text-stroke:4px #2b1b0e;paint-order:stroke fill}#pipKeys kbd{-webkit-text-stroke:0;margin-right:5px}body:not(.touch) #pipKeys{display:flex}#pipHud.hints #pipKeys{opacity:1}
 /* out of the way while someone talks */
+#pipHud.ringing #toast,#pipHud.ringing #promptBtn,#pipHud.ringing #pipGoal,#pipHud.ringing #pipBoss{opacity:0!important}
 #pipHud.quiet #pad,#pipHud.quiet #promptBtn,#pipHud.quiet #pipGoal,#pipHud.quiet #pipKeys,#pipHud.quiet #toast{opacity:0!important;pointer-events:none;visibility:hidden}
 #pipHud.quiet button:not(.live){pointer-events:none}body.quiet .pip-stick{opacity:0;pointer-events:none}
 #gMap{transition:opacity .2s}body.quiet #gMap,body.quiet #gCard{opacity:0!important;pointer-events:none}body.quiet #gCard{transition:opacity .2s!important}
 @media (max-width:359px){#pad{transform:scale(.88);transform-origin:100% 100%}}
-@media (max-height:520px){#toast{bottom:calc(14px + var(--sb));max-width:min(calc(100vw - 480px),480px)}#pipHud #promptBtn{bottom:calc(218px + var(--sb))}
+@media (max-height:520px){#toast{bottom:calc(14px + var(--sb));max-width:min(calc(100vw - 480px),480px)}#pipHud #promptBtn{bottom:calc(240px + var(--sb))}
 #pipFound{top:calc(10px + var(--st));padding:10px 18px 14px}#pipFound .pic{height:96px}
 #pipTalk .box{min-height:122px;padding:26px 30px 24px 146px}#pipTalk .face{bottom:12px;left:18px;width:118px;height:118px}#pipTalk .who{left:142px}#pipTalk.sign .box{padding:24px 30px 34px}
 }
@@ -193,7 +197,7 @@ body:not(.touch) #toast{bottom:136px}
     root.innerHTML = `<div id="pipTL"><div id="hearts" role="img"></div><div id="coinBox"><i class="pipCoin"></i><span id="coins" aria-label="Coins">0</span><span id="coinPlus"></span></div></div>
 <div id="pipGoal" hidden><button id="goalDial" aria-label="Your goal">${dialSvg()}</button><div id="goalDist"></div><div id="goalText" class="parch" role="status"></div></div>
 <div id="pipBoss" hidden><b></b><div><i></i></div></div>
-<div id="pipKeys">${[['W A S D', 'move'], ['Shift', 'run'], ['Space', 'jump'], ['J', 'sword'], ['K', 'roll'], ['L', 'dash']].map(([k, t]) => `<div><kbd>${k}</kbd><span>${t}</span></div>`).join('')}</div>
+<div id="pipKeys">${[['W A S D', 'move'], ['Shift', 'run'], ['Space', 'jump'], ['J', 'sword'], ['K', 'roll'], ['L', 'dash'], ['E', 'item']].map(([k, t]) => `<div${t === 'item' ? ' id="keyItem" hidden' : ''}><kbd>${k}</kbd><span>${t}</span></div>`).join('')}</div>
 <div id="toast" class="parch" role="status"></div><div id="pipFound" class="parch" role="status"><div class="pic"></div><b></b><span></span></div>
 <div id="pad">${btn('atkBtn', 'or', 'sword', 'Attack', 'Attack')}${btn('jumpBtn', 'paper', 'jump', 'Jump', 'Jump')}${btn('rollBtn', 'paper', 'roll', 'Roll', 'Roll')}${btn('dashBtn', 'paper', 'dash', 'Dash', 'Dash')}
 <button id="itemBtn" aria-label="Use item. Flick up to choose another" hidden>${seal('teal')}<span class="pic">${icon('item')}</span><span class="more" hidden></span></button></div>
@@ -209,7 +213,7 @@ body:not(.touch) #toast{bottom:136px}
 
   /* ---------- hearts and coins ---------- */
   function hud(h) {
-    const el = $('hearts'); if (!el) return; const max = h.max || 3, was = hudWas || h;
+    const el = $('hearts'); if (!el) return; const max = h.max || h.maxHearts || 3, was = hudWas || h;
     if (el.children.length !== max) { el.innerHTML = Array.from({ length: max }, () => '<i></i>').join(''); [...el.children].forEach(c => { c._on = undefined; }); }
     [...el.children].forEach((c, i) => { const on = i < h.hearts; if (c._on === on) return; const first = c._on === undefined; c._on = on; c.innerHTML = heartSvg(on); c.className = on ? 'on' : '';
       if (hudWas && (!first || i >= (was.max || 3))) { void c.offsetWidth; c.classList.add(on ? 'gain' : 'lost'); } });
@@ -218,7 +222,7 @@ body:not(.touch) #toast{bottom:136px}
       if (Math.abs(plusN) > 1) { $('coinPlus').textContent = (plusN > 0 ? '+' : '−') + Math.abs(plusN); $('coinPlus').classList.add('on'); }
       const b = $('coinBox'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
     if (!hudWas) { coinShown = h.coins; $('coins').textContent = h.coins; }
-    hudWas = { ...h };
+    hudWas = { ...h, max };
     if (typeof J !== 'undefined' && h.coins >= 40 && !J.has('told.shop') && has('met.bramble')) { J.set('told.shop'); say('That\'s 40 coins. Bramble\'s pack is worth a look!'); }
   }
   function counters(dt) {
@@ -228,7 +232,7 @@ body:not(.touch) #toast{bottom:136px}
   }
 
   /* ---------- the buttons ---------- */
-  const down = (el, fn, up) => { el.addEventListener('pointerdown', e => { e.preventDefault(); if (busy()) return; el.setPointerCapture?.(e.pointerId); el.classList.add('down'); fn(e); });
+  const down = (el, fn, up) => { el.addEventListener('pointerdown', e => { e.preventDefault(); if (busy()) return; try { el.setPointerCapture(e.pointerId); } catch (x) { /* a pointer that is already gone */ } el.classList.add('down'); fn(e); });
     const end = e => { if (!el.classList.contains('down')) return; el.classList.remove('down'); up?.(e); }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end); el.addEventListener('contextmenu', e => e.preventDefault()); };
   const foeNear = () => { const W = game.world, p = W.pip.position; for (const f of W.foes) if (f.m.visible && f.poof === undefined && Math.hypot(f.m.position.x - p.x, f.m.position.z - p.z) < 5 && Math.abs(f.m.position.y - p.y) < 3) return true; return false; };
   // Attack talks, reads and opens too, when there is nobody to fight. (A chest or a post is worked by the swing itself.)
@@ -259,20 +263,21 @@ body:not(.touch) #toast{bottom:136px}
     }, true);
   }
   function openRing() { const d = itemDown; if (d) { d.done = true; if (d.hold) game.useEnd?.(); } if (items.length < 2) return; $('itemBtn').classList.remove('down');
-    const r = $('itemRing'), n = items.length, R = Math.max(96, n * 26), w = innerWidth, b = $('itemBtn').getBoundingClientRect(), cx = document.body.classList.contains('touch') ? w - (b.left + b.width / 2) : w / 2, cy = document.body.classList.contains('touch') ? innerHeight - (b.top + b.height / 2) : innerHeight * .4;
-    r.innerHTML = items.map((it, i) => { const a = (n < 2 ? .75 : .5 + i / (n - 1) * .56) * Math.PI; return `<button class="ringIt live" data-k="${it.k}" aria-label="${it.name}" style="right:${(cx - Math.cos(a) * R - 33).toFixed(0)}px;bottom:${(cy + Math.sin(a) * R - 33).toFixed(0)}px;animation-delay:${i * 35}ms">${seal(cur && it.k === cur.k ? 'or' : 'paper')}<span style="position:absolute;inset:0;transform:none;left:0" data-pic="${it.k}"></span><span>${it.name}</span></button>`; }).join('');
-    r.classList.add('on'); fillPics(); }
-  function closeRing() { $('itemRing').classList.remove('on'); }
+    // a ring round Pip, in the middle of the view, clear of both thumbs
+    const r = $('itemRing'), n = items.length, w = innerWidth, h = innerHeight, R = Math.min(150, w * .32, h * .3), sz = 76;
+    r.innerHTML = items.map((it, i) => { const a = i / n * Math.PI * 2 - Math.PI / 2; return `<button class="ringIt live" data-k="${it.k}" aria-label="${it.name}" style="left:${(w / 2 + Math.cos(a) * R * (w > h ? 1.35 : 1) - sz / 2).toFixed(0)}px;top:${(h * .46 + Math.sin(a) * R - sz / 2).toFixed(0)}px;animation-delay:${i * 35}ms">${seal(cur && it.k === cur.k ? 'or' : 'paper')}<i data-pic="${it.k}"></i><span>${it.name}</span></button>`; }).join('');
+    r.classList.add('on'); root.classList.add('ringing'); fillPics(); }
+  function closeRing() { $('itemRing').classList.remove('on'); root.classList.remove('ringing'); }
   function pick(k) { if (typeof COMBAT !== 'undefined') COMBAT.equip?.(k); itemT = 0; SND('sign', { gain: .6 }); }
   function itemTick(dt) {
     if (itemDown && !itemDown.done && !itemDown.hold && (itemDown.t += dt) > .45) openRing();
     if ((itemT -= dt) > 0) return; itemT = .2;
     items = typeof COMBAT !== 'undefined' && COMBAT.items ? COMBAT.items() || [] : []; const b = $('itemBtn');
-    const e = items.length ? items.find(i => i.equipped) || items.find(i => i.k === (typeof J !== 'undefined' ? J.val('equip', '') : '')) || items[0] : null, was = cur; cur = e;
-    b.hidden = !e; if (!e) return; b.classList.toggle('shut', e.ready === false);
+    const e = items.length ? items.find(i => i.on) || items[0] : null, was = cur; cur = e;
+    b.hidden = $('keyItem').hidden = !e; if (!e) return; b.classList.toggle('shut', e.ready === false); b.classList.toggle('live', !!e.active); b.style.setProperty('--cool', Math.round((e.cool || 0) * 100) + '%');
     if (!was || was.k !== e.k) { b.querySelector('.pic').dataset.pic = e.k; b.querySelector('.pic').innerHTML = icon('item'); b.setAttribute('aria-label', 'Use the ' + e.name + '. Flick up to choose another'); fillPics(); }
     const m = b.querySelector('.more'); m.hidden = items.length < 2; m.textContent = items.length;
-    if (items.length > 1 && typeof J !== 'undefined' && !J.has('told.ring')) { J.set('told.ring'); say(document.body.classList.contains('touch') ? 'Flick up from the item button to choose another item.' : 'Pip carries two items now.'); }
+    if (items.length > 1 && typeof J !== 'undefined' && !J.has('told.ring')) { J.set('told.ring'); say(document.body.classList.contains('touch') ? 'Flick up from the item button to choose another item.' : 'Press R to change the item in hand.'); }
   }
 
   /* ---------- the context button ---------- */
@@ -297,7 +302,7 @@ body:not(.touch) #toast{bottom:136px}
   function found(k, name) { FQ.push([k, name]); }
   function foundTick(dt) {
     const el = $('pipFound');
-    if (foundT > 0) { if ((foundT -= dt) <= 0) { el.classList.remove('on'); toastGap = .3; } return; }
+    if (foundT > 0) { if ((foundT -= dt) <= 0) { el.classList.remove('on'); toastGap = .3; const it = items.find(i => i.k === el.querySelector('.pic').dataset.pic); if (it && it.hint) say(it.hint); } return; }
     if (!FQ.length || busy()) return; const [k, name] = FQ.shift(); el.querySelector('.pic').innerHTML = ''; el.querySelector('.pic').dataset.pic = k; el.querySelector('b').textContent = name; el.querySelector('span').textContent = WHAT[k] || ''; fillPics(); el.classList.add('on'); foundT = 4.2; }
 
   /* ---------- pictures of items, from their own 3D models ---------- */
@@ -306,7 +311,7 @@ body:not(.touch) #toast{bottom:136px}
   const loaded = m => { let ok = true; m.traverse(o => { for (const mt of [].concat(o.material || [])) for (const t of [mt.map, mt.emissiveMap]) if (t && !(t.image && (t.image.width || t.image.videoWidth) && t.image.complete !== false)) ok = false; }); return ok; };
   function shoot(m, o = {}) { const b = new THREE.Box3().setFromObject(m), s = b.getSize(new V3()), c = b.getCenter(new V3()); return game.snapshot(m, { px: 192, smooth: true, half: Math.max(s.x, s.y, s.z * .6) * .56, lookX: c.x, lookY: c.y, tilt: 12, ...o }); }
   function pic(k) { if (PICS[k]) return PICS[k]; if (MODEL[k] === null) return null;
-    try { const m = MODEL[k] ||= (() => { const m = PIECES.MAKE[k](); m.rotation.y = -.5; return m; })(); if (!loaded(m)) return null; return PICS[k] = shoot(m); } catch (e) { MODEL[k] = null; return null; } }
+    try { const m = MODEL[k] ||= (() => { const real = MODELS['make' + k.replace(/(^|_)(\w)/g, (_, a, c) => c.toUpperCase())]; let m = null; try { m = real && real(); } catch (e) { /* this page does not carry its paint: the simple one, then */ } m ||= PIECES.MAKE[k](); m.rotation.y = -.5; return m; })(); if (!loaded(m)) return null; return PICS[k] = shoot(m); } catch (e) { MODEL[k] = null; return null; } }
   const copy = c => { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); return d; };
   let picWait = [];
   function fillPics() { picWait = [...document.querySelectorAll('[data-pic]')].filter(el => { if (el.dataset.pic === el._pic && el.querySelector('canvas')) return false; const c = pic(el.dataset.pic); if (!c) return MODEL[el.dataset.pic] !== null; el.innerHTML = ''; el.append(copy(c)); el._pic = el.dataset.pic; return false; }); }
@@ -369,12 +374,15 @@ body:not(.touch) #toast{bottom:136px}
   function dialSvg() { return `<svg viewBox="0 0 100 100"><polygon points="${STICK.poly(16, 50, .5)}" fill="${K.i}"/>${STICK.bezel(16, 40, 47.5, .5)}<polygon points="${STICK.poly(16, 40, .5)}" fill="#f6e8c8"/><path d="M50 12v7M50 81v7M12 50h7M81 50h7" stroke="#8a6236" stroke-width="3"/><g id="goalChests"></g>
 <g id="goalNeedle"><path d="M50 17L62 58 50 50z" fill="#a8261f"/><path d="M50 17L38 58 50 50z" fill="#ea5a3c"/><path d="M50 17L62 58 50 50 38 58z" fill="none" stroke="${K.i}" stroke-width="3.2" stroke-linejoin="round"/></g><circle cx="50" cy="52" r="4.5" fill="${K.gold}" stroke="${K.i}" stroke-width="2"/></svg>`; }
   let goalNow = null, goalT = 0, pointer = true, ang = 0, distT = 0, chestsOn = false;
-  function goal(text, target) { if (!text) { goalNow = null; $('pipGoal').hidden = true; return; } const was = goalNow; goalNow = { text, target: target || null };
+  let ownGoal = false;
+  // someone else's goal (a race, a level's own moment) stands in front of the journey's until it is taken away again
+  function goal(text, target) { if (!text) { ownGoal = false; if (typeof GOALS !== 'undefined') GOALS.again(); else plan(null); return; } ownGoal = true; plan(text, target); }
+  function plan(text, target) { if (!text) { goalNow = null; $('pipGoal').hidden = true; return; } const was = goalNow; goalNow = { text, target: target || null };
     if (!was || was.text !== text) { $('goalText').textContent = text; goalT = 6; if (was) SND('map_pin', { gain: .5 }); } $('pipGoal').hidden = !pointer; }
   const TRI = up => `<svg viewBox="0 0 10 10" aria-label="${up ? 'above' : 'below'}"><path d="${up ? 'M5 1l4.5 8h-9z' : 'M5 9L.5 1h9z'}"/></svg>`;
   const bearing = (cam, dx, dz) => { const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; return Math.atan2(dx * e[0] + dz * e[2], -(dx * e[8] + dz * e[10]) / l); };
   function goalTick(dt, W, cam) {
-    const el = $('goalText'), show = goalT > 0 && goalNow && pointer && !busy() && foundT <= 0; if (show) goalT -= dt; if (el.classList.contains('on') !== !!show) el.classList.toggle('on', !!show);
+    const el = $('goalText'), show = goalT > 0 && goalNow && $('pipBoss').hidden && pointer && !busy() && foundT <= 0; if (show) goalT -= dt; if (el.classList.contains('on') !== !!show) el.classList.toggle('on', !!show);
     if (!goalNow || !pointer) return; const p = W.pip.position, T = goalNow.target, nd = $('goalNeedle');
     if (T) { const a = bearing(cam, T.x - p.x, T.z - p.z), near = Math.hypot(T.x - p.x, T.z - p.z) < 2.5; const want = near ? ang + dt * 3 : a; ang += Math.atan2(Math.sin(want - ang), Math.cos(want - ang)) * Math.min(1, dt * 9); nd.setAttribute('transform', `rotate(${(ang * 57.2958).toFixed(1)} 50 50)`); }
     if ((distT -= dt) > 0) return; distT = .2; nd.style.display = T ? '' : 'none'; const D = $('goalDist'); D.style.display = T ? '' : 'none';
@@ -482,16 +490,16 @@ body:not(.touch) #toast{bottom:136px}
   let hints = 0, hintSave = 0, lastW = null;
   function update(dt, W, cam) {
     if (!root || !W) return; clock += dt;
-    if (W !== lastW) { lastW = W; goalNow = null; $('pipGoal').hidden = true; own = null; if (hail) hail.visible = false; hail = null; if (typeof GOALS !== 'undefined') GOALS.enter(W); }
+    if (W !== lastW) { lastW = W; goalNow = null; $('pipGoal').hidden = true; own = null; ownGoal = false; if (hail) hail.visible = false; hail = null; if (typeof GOALS !== 'undefined') GOALS.enter(W); if (typeof SHOP !== 'undefined') SHOP.arm(W); }
     if (document.body.classList.contains('gTitle') || document.body.classList.contains('still')) return;
     counters(dt); talkTick(dt, W, cam); pinTick(dt, W, cam); foundTick(dt); toasts(dt); itemTick(dt); hailTick(dt, W); goalTick(dt, W, cam);
     if (picWait.length) fillPics();
     if ((promptT -= dt) <= 0) { promptT = .1; const p = busy() ? null : own || game.nearby(); if (p || prompt) showPrompt(p); }
-    if (typeof GOALS !== 'undefined' && !busy()) GOALS.tick(dt, W);
+    if (typeof GOALS !== 'undefined' && !busy() && !ownGoal) GOALS.tick(dt, W);
     // the words on the buttons, and a laptop's keys, for the first minute of a journey
     if (hints < 60) { if (!busy()) hints += dt; if ((hintSave += dt) > 5) { hintSave = 0; if (typeof J !== 'undefined') J.put('hints', Math.round(hints)); } } root.classList.toggle('hints', hints < 60);
   }
-  return { mount, update, hud, say, found, talk: talkOpen, prompt: p => { own = p; promptT = 0; }, goal, boss, pin, hold, busy, pic, shoot, loaded, copy, portrait, inkSheet, icon, seal, torn, heartSvg, act, PAPER,
+  return { mount, update, hud, say, found, talk: talkOpen, prompt: p => { own = p; promptT = 0; }, goal, plan, boss, pin, hold, busy, pic, shoot, loaded, copy, portrait, inkSheet, icon, seal, torn, heartSvg, act, PAPER,
     setPointer(on) { pointer = on; if (root) $('pipGoal').hidden = !on || !goalNow; }, get pointer() { return pointer; },
     get state() { return { talk: talk && { name: talk.name, k: talk.k, n: talk.lines.length, text: talk.text }, prompt: prompt && prompt.label, goal: goalNow, toast: $('toast')?.classList.contains('on') ? $('toast').textContent : null, queue: Q.length, pin: pinS && +pinS.t.toFixed(2), items: items.map(i => i.k), found: foundT > 0 ? $('pipFound').querySelector('b').textContent : null }; } };
 })();
