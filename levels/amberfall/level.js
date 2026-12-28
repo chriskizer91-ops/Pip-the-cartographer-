@@ -304,6 +304,12 @@ const LEVEL = (() => {
 
   /* ---------------- no dead ends ---------------- */
   for (const i of [...Array(W * D).keys()].filter(i => SKIP[i])) U.skip.add(i);
+  /* Christopher's other folk and giants (shared/cast.js): a great hollow stump in the south wood, close to the way in, and
+     Callisto the hare, whose race runs once round it. */
+  CAST.place(L, {
+    ruins: [{ k: 'stump', x: 149, z: 360.5, y: SOUTH, s: .72, rot: -100 }], look: { tint: 0xffe2c0, leafA: 0xa85a14, leafB: 0xf0b030 },
+    folk: [{ k: 'callisto', flag: 'race.won.amber', x: 110.5, z: 357, lookAt: [104, 358], race: [[114, 352], [126, 346], [141, 346], [156, 346.5], [167, 353], [169, 365], [161, 372], [147, 373.2], [133, 373.5], [121, 370], [115, 361]] }]
+  });
   const TRAPS = UPPER.traps(U, { start: START });
 
   /* ---------------- the route: the south edge to the crown of the Great Amber Tree ---------------- */
@@ -433,7 +439,7 @@ const LEVEL = (() => {
     const pm = pieces(), F = FINDS.start(L);
     // plants: the forest's own rules, kept off the route and the paths, round placed things, and from under the low walkways
     const CLEAR = [...PINS.map(([x, , z]) => [x, z, 3]), [SLEEP.x, SLEEP.z, 8], [GLADE.x, GLADE.z, 21], [INK.x, INK.z, 4], ...SIGNS.map(([x, z]) => [x, z, 2.5]), [LIFTM.x, LIFTM.z, 5],
-      [(JETTY.x0 + JETTY.x1) / 2, 330, 5], ...HOGS.map(([x, z]) => [x, z, 3]), [LEAFCHEST[0], LEAFCHEST[1], 6], [136, 120, 9]];
+      [(JETTY.x0 + JETTY.x1) / 2, 330, 5], ...HOGS.map(([x, z]) => [x, z, 3]), [LEAFCHEST[0], LEAFCHEST[1], 6], [136, 120, 9], ...CAST.clear(L)];
     const skip0 = SKIP.slice();
     for (const [i, a] of U.ups) if (a[0] < G[i] + 9) SKIP[i] = 1;                                     // nothing grows up through a low walkway
     const pl = PLANTS.build(L, PLANTS.scatter(L, FORESTKIT.plantRules({ litter: LITTER, ash: ASH }), { route: [...ROUTE, 'x', ...PATHS.flatMap(p => ['x', ...p])], clear: CLEAR }));
@@ -492,13 +498,14 @@ const LEVEL = (() => {
     built.foes = foes; built.F = F; built.featherItem = featherItem;
     const sh = FORESTKIT.shafts([[120, 250, MID, 70, 1.6], [60, 330, SOUTH, 62, 2], [205, 120, NORTH, 80, 1.8], [100, 70, NORTH, 76, 1.5], [270, 300, SOUTH, 60, 1.6], [180, 290, MID, 66, 1.2], [40, 160, NORTH, 70, 1.4], [260, 200, MID, 64, 1.5]]);
     const falls = FORESTKIT.fallSheet(FALLS_X - 2.4, FALLS_X + 2.4, Math.floor(nEdge(FALLS_X)) + .05, NORTH - 1, CREEK);
-    const RR = F.room();
+    F.chest(157.5, 366.5, { y: SOUTH, rot: 130 });                                  // round the back of the great stump
+    const NEW = CAST.finish(L, F), RR = F.room();
     const R = LAND.room(L, { bed: 'amb_meadow',   // sound: the meadow bed until a forest one is made; the waterfall down the ravine's north wall
       sounds: [{ k: 'spot_waterfall', x: FALLS_X, y: (NORTH + CREEK) / 2, z: nEdge(FALLS_X), ref: 7, max: 60 }],
-      id: 'amberfall', name: 'Amberfall', type: TYPE, start: room.start || START, exits: EXITS, journey: 'amber', foes, chunk: 96,
+      id: 'amberfall', name: 'Amberfall', type: TYPE, start: room.start || START, exits: EXITS, journey: 'amber', foes, npcs: NEW.npcs, chunk: 96,
       solids: [...pl.solids, [72, 304, .9], [24, 374, .9]], items: [...RR.items, featherItem], chests: RR.chests, cracks: [...RR.cracks, ...cracks], signs: RR.signs, hits: RR.hits, zones: RR.zones, cull: RR.cull,
       forest: { kinds: [['makeFloraOak', 2.1], ['makeFloraBirch', 2], ['makeFloraOak', 2.5]], tint: [1.5, .82, .42] },
-      add: [...pm, ...pl.meshes, ...RR.add, RB.mesh, sh, falls], grounds: [...pm, RB.mesh] });
+      add: [...pm, ...pl.meshes, ...RR.add, ...NEW.add, RB.mesh, sh, falls], grounds: [...pm, RB.mesh] });
     R.bounces.push(...bouncers);
     if (lift.mesh) lift.mesh.visible = false;                                    // the real cage is the lift; the grey plate stays only as the floor Pip stands on
     built.R = R;
@@ -530,6 +537,7 @@ const LEVEL = (() => {
   }
   return {
     id: 'amberfall', name: 'Amberfall', subtitle: 'Level 4 · filled', journey: 'amber',
+    cast: ['hare', 'ruin_stump'],
     textures: ['thornbug', 'flora', 'finds', 'builds', 'charms', 'puffcapmesh'],   // groups made by shared code (Thornbugs, the instanced rocks, chests and boulders, signposts), the Gale Feather's, and the Puffcap's mesh data (the tracer misses it); levels/build.py finds the rest
     room: () => ({ level: 'amberfall', format: 'pip-room', version: 1, id: 'amberfall', name: 'Amberfall', type: 'clover_meadow', size: [W, D], start: { ...START } }),
     update,

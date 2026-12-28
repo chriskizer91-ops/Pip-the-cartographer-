@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('pipmotion.js', 'coin-art.js', 'look.js', 'pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'grass.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
+SHARED = ('pipmotion.js', 'coin-art.js', 'look.js', 'pieces.js', 'room.js', 'world.js', 'fx.js', 'play.js', 'combat.js', 'land.js', 'grass.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'cast.js', 'sound.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 shared_src.update({f: open(os.path.join(ROOT, 'shared', f)).read() for f in ('hud.js', 'goals.js', 'shop.js')})   # the screen: hearts, buttons, talking, goals, Bramble's shop
@@ -107,6 +107,13 @@ unknown = sorted(g for g in want if not any(grp(k) == g for k in texall))
 if unknown:
     sys.exit('build.py: no texture group %s in src/tex.json (groups: %s)' % (', '.join(unknown), ', '.join(sorted({grp(k) for k in texall}))))
 texj = {k: v for k, v in texall.items() if grp(k) in want}
+# models from Christopher's other libraries (src/extra/<group>.json, made by tools/cast/): the blades on every page, and the
+# groups the level's own  cast: ['hare', …]  names
+named = re.search(r"\bcast:\s*\[([^\]]*)\]", level_src)
+for g in ['blades'] + (re.findall(r"['\"](\w+)['\"]", named.group(1)) if named else []):
+    f = os.path.join(ROOT, 'src', 'extra', g + '.json')
+    if not os.path.exists(f): sys.exit('build.py: no models group %s in src/extra (make it with tools/cast)' % g)
+    texj.update(json.load(open(f)))
 s = s.replace('__TEXJSON__', json.dumps(texj))
 print('textures: %s (%d KB of %d KB)' % (' '.join(sorted(want)), len(json.dumps(texj)) // 1024, len(json.dumps(texall)) // 1024))
 s = s.replace('__ROOMART__', json.dumps(art))
