@@ -143,6 +143,7 @@ void main() { vec3 d = normalize(vD); float az = atan(d.x, -d.z) / 6.2831853 + .
     // phones redraw the shadows every other picture: nothing moves far in 16 ms
     if (quality !== 'light' && !coarse() || beat++ % 2 === 0) R.shadowMap.needsUpdate = true;
   }
+  if (typeof window !== "undefined") window.LOOK_TEST = { get sun() { return sun; }, Frustum: THREE.Frustum };
   return { start, enter, dress, frame, size, setMood, setQuality, MOODS, U, ART,
     get quality() { return quality; }, get scale() { return scale; }, get mood() { return mood; }, get moodId() { return moodId; }, get sun() { return sun; }, get hemi() { return hemi; }, get dome() { return dome; }, set onSize(f) { onSize = f; } };
 })();
