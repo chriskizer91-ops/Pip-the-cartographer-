@@ -9,6 +9,7 @@
 
      VIEW.build(W, moving)              once a level is loaded. moving: a Set of meshes that move (they are left out)
      VIEW.free(W, x, y, z, yaw, pitch, R)   how far the way from a point back toward the camera is open, up to R metres
+     VIEW.sees(W, x, y, z, x1, y1, z1)      whether the second point can be seen from the first
      VIEW.ahead(W, x, y, z, yaw, R)     how far the view in front of the camera is open past a point
      VIEW.follow(W, cam, o)             every frame (shared/play.js): fills in o.yaw, o.pitch, o.dist, the place to stand
    What follow does, gently, and only as much as it must:
@@ -62,6 +63,9 @@ const VIEW = (() => {
   const free = (W, x, y, z, yaw, pitch, R) => { const c = Math.cos(pitch); return march(W, x, y, z, Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c, R, NEAR, .8); };
   const ahead = (W, x, y, z, yaw, R) => march(W, x, y, z, -Math.sin(yaw), .1, -Math.cos(yaw), R, 0, .8);
 
+  // can one point be seen from another? (for the talking camera: thin things count too, leaves do not)
+  function sees(W, x, y, z, x1, y1, z1) { const dx = x1 - x, dy = y1 - y, dz = z1 - z, n = Math.ceil(Math.hypot(dx, dy, dz) / .4); for (let i = 0; i < n - 2; i++) { const k = i / n, a = x + dx * k, b = y + dy * k, c = z + dz * k; if (ground(W, a, c) > b || (G && G.W === W && has(a, b, c))) return false; } return true; }
+
   const LIFTS = [0, .14, .28, .44, .62, .82, 1.02], TURNS = [0, .5, -.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
   /* o: { x, y, z (the point looked at), yaw, pitch, R, dt, follow (no finger is turning it, and the camera is on Follow), foe, half } */
   function follow(W, cam, o) {
@@ -89,5 +93,5 @@ const VIEW = (() => {
     S.snap = false; o.yaw = yaw; o.pitch = pitch; o.dist = S.dist; return o;
   }
   const snap = W => { if (W.eye) W.eye.snap = true; };
-  return { build, dress, free, ahead, follow, snap, has: (x, y, z) => !!G && has(x, y, z), get grid() { return G; } };
+  return { build, dress, sees, free, ahead, follow, snap, has: (x, y, z) => !!G && has(x, y, z), get grid() { return G; } };
 })();

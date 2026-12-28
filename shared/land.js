@@ -429,12 +429,14 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     // the tint at a corner: the average of the squares round it, so one kind of ground melts into the next
     const tintAt = j => { let t = tc.get(j); if (t) return t; const x = j % W1, z = (j - x) / W1; t = [0, 0, 0]; let k = 0; for (const [a, b] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) if (a >= 0 && b >= 0 && a < W && b < D && !WET[b * W + a]) { const r = rel[KD[b * W + a]] || rel[1]; t[0] += r[0]; t[1] += r[1]; t[2] += r[2]; k++; } k = k || 1; t[0] /= k; t[1] /= k; t[2] /= k; tc.set(j, t); return t; };
     const mean = (a, b, c) => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
-    // the points up a corner of a face, from its foot to its top: every COURSE metres, each pushed about a little (the same for
-    // every face that shares the corner, so there are no gaps)
+    // the points up a corner of a face, from its foot to its top: every COURSE metres, each pushed about a little. Every face that
+    // shares the corner must use the very same points, whatever its own foot and top, or the sky shows through the crack: so each
+    // square's own height at this corner is a point too, never pushed, and no pushed point comes near one
+    const HS = [], heights = j => { HS.length = 0; const x = j % W1, z = (j - x) / W1; for (let q = 0; q < 4; q++) { const a = x - 1 + (q & 1), b = z - 1 + (q >> 1); if (a < 0 || b < 0 || a >= W || b >= D) continue; const n = b * W + a; HS.push(WET[n] ? G[n] - BED : CY[n * 4 + 3 - q]); } HS.sort((p, q) => p - q); };
     function column(out, j, lo, hi) {
-      out.length = 0; const x = X(j), z = Z(j); out.push(x, lo, z);
-      for (let k = Math.floor(lo / COURSE); ; k++) { const y = (k + .5 + (h1(j, k * 3.3) - .5) * .16) * COURSE; if (y > hi - .4) break; if (y < lo + .35) continue; out.push(x + (h1(j * 1.1, k + 9) - .5) * 2 * ROUGH, y, z + (h1(j * 1.7, k + 21) - .5) * 2 * ROUGH); }
-      out.push(x, hi, z); }
+      out.length = 0; const x = X(j), z = Z(j); heights(j); let q = 0; while (q < HS.length && HS[q] <= lo + .004) q++; out.push(x, lo, z);
+      for (let k = Math.floor(lo / COURSE); ; k++) { const y = (k + .5 + (h1(j, k * 3.3) - .5) * .16) * COURSE; while (q < HS.length && HS[q] < y && HS[q] < hi - .004) out.push(x, HS[q++], z); if (y > hi - .36) break; if (y < lo + .36) continue; let near = false; for (const h of HS) if (Math.abs(h - y) < .36) near = true; if (near) continue; out.push(x + (h1(j * 1.1, k + 9) - .5) * 2 * ROUGH, y, z + (h1(j * 1.7, k + 21) - .5) * 2 * ROUGH); }
+      while (q < HS.length && HS[q] < hi - .004) out.push(x, HS[q++], z); out.push(x, hi, z); }
     function face(ja, jb, a0, a1, b0, b1, look, sc, base) {
       if (a1 - a0 < .02 && b1 - b0 < .02) return; column(pa, ja, a0, Math.max(a0, a1)); column(pb, jb, b0, Math.max(b0, b1));
       const mode = 2 + look.side[0]; let i = 0, k = 0; const na = pa.length / 3, nb = pb.length / 3;

@@ -358,19 +358,19 @@ body:not(.touch) #toast{bottom:136px}
     // they turn to each other, and Pip puts his sword away
     { const sw = W.pip.userData.J.sword; if (sw) sw.visible = !on; }
     if (on) { const y = Math.atan2(q.x - p.x, q.z - p.z), r = W.pip.rotation; r.y += Math.atan2(Math.sin(y - r.y), Math.cos(y - r.y)) * Math.min(1, dt * 9); }
-    shotL.set(mx, my + (tall ? .1 : .5), mz); shot.k = smooth(shot.k0); shot.fog = 0; W.shotCam = shot; if (!on && shot.k0 <= .01) shot.dir = null;
+    shotL.set(mx, my + (tall ? .1 : .5), mz); shot.k = smooth(shot.k0); shot.fog = 0; shot.who = on ? shotNpc.m.position : null; W.shotCam = shot; if (!on && shot.k0 <= .01) shot.dir = null;
   }
   let shotNpc = null;
   /* where to stand to see both of them: past Pip's shoulder, to whichever side is open and nearest to where the camera
-     already was. A side is open when neither land nor anything solid stands between it and either face. */
-  const see = new THREE.Raycaster(), sA = new V3(), sB = new V3();
+     already was. A side is open when neither land nor anything built stands between it and either face (shared/view.js);
+     leaves in the way melt, as they always do. */
   function sideOf(W, p, q, mx, my, mz, now, tall) {
-    const ax = p.x - q.x, az = p.z - q.z, base = Math.atan2(ax, az), solid = []; W.group.traverseVisible(o => { if (!o.isMesh || o.name === 'grass' || o.name === 'water' || o.isInstancedMesh && o.frustumCulled === false || o.material.transparent) return; for (let k = o; k; k = k.parent) if (k === W.pip || k === shotNpc.m) return; solid.push(o); });
+    const ax = p.x - q.x, az = p.z - q.z, base = Math.atan2(ax, az);
     let best = null; const R = tall ? 8.6 : 6.6;
     for (const f of [1, .78, .6]) { for (const t of [.85, -.85, 1.15, -1.15, .5, -.5, 1.5, -1.5]) { const a = base + t, dx = Math.sin(a), dz = Math.cos(a), far = R * f, x = mx + dx * far, y = my + 1.3 + far * .124, z = mz + dz * far; let open = 2;
         if (x < 1 || z < 1 || x > W.size[0] - 1 || z > W.size[1] - 1) continue;
         for (const t2 of [1, .75, .5, .3]) { const g = W.surfAt(mx + dx * far * t2, mz + dz * far * t2); if (g > my + 1.1 + far * t2 * .124) open = 0; } if (!open) continue;
-        sA.set(x, y, z); for (const w of [p, q]) { sB.set(w.x, (w === p ? W.py : q.y) + 1.9, w.z).sub(sA); const d = sB.length(); see.set(sA, sB.normalize()); see.far = d - .4; if (see.intersectObjects(solid, false).length) open--; }
+        if (!VIEW.sees(W, x, y, z, p.x, W.py + 1.9, p.z)) open--; if (!VIEW.sees(W, x, y, z, q.x, q.y + 1.9, q.z)) open--;
         const score = open * 10 + (dx * now[0] + dz * now[1]) * 1.2 - Math.abs(Math.abs(t) - .85) * 1.5; if (!best || score > best[0]) best = [score, dx, dz, far, open]; }
       if (best && best[4] === 2) break; }
     shot.dir = best ? best.slice(1, 4) : [...now, R * .6];

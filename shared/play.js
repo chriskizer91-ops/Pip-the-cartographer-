@@ -150,7 +150,7 @@ const PLAY = (() => {
     }
     /* The picture fills the window; LOOK decides how sharp. Upright phones get a taller lens and stand a little farther
        back, so Pip stays a good size and you still see to both sides. */
-    const eyeO = {}; let camK = 1, portrait = false, stale = true;   // stale: the last picture is gone (a new size), so it must be drawn again even while the world waits
+    const eyeO = {}, foeP = new V3(); let camK = 1, portrait = false, stale = true;   // stale: the last picture is gone (a new size), so it must be drawn again even while the world waits
     function resize() {
       const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
       const [rw, rh] = LOOK.size(w, h); renderer.setSize(rw, rh, false); stale = true;
@@ -612,7 +612,7 @@ const PLAY = (() => {
       LOOK.frame(dt, W.camPos, 30 + cam.dist * 1.1); if (typeof GRASS !== 'undefined') GRASS.frame(camera, W.camPos, pip.position);
       // trees in the sightline to Pip, or to the foe he's fighting, dither out; foes never fade
       segB.copy(pip.position).setY(W.py + 1.1); segA.copy(camera.position);
-      const bugP = engaged ? engaged.m.position.clone().setY(engaged.m.position.y + .6) : null;
+      const seeToo = W.shotCam && W.shotCam.who || (engaged && engaged.m.position), bugP = seeToo ? foeP.copy(seeToo).setY(seeToo.y + 1.1) : null;
       ROOM.CUT.uCamP.value.copy(segA); ROOM.CUT.uPipP.value.copy(segB); ROOM.CUT.uFoeOn.value = bugP ? 1 : 0; if (bugP) ROOM.CUT.uFoeP.value.copy(bugP);
       for (const o of W.occluders) {
         const c = new V3(o.x, o.cy, o.z);

@@ -213,7 +213,7 @@ const PLANTS = (() => {
 varying vec3 vCutP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
 float cutBay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
-float cutTube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.75, uCutR, t); return max((1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)), 1. - smoothstep(1.4, 2.8, length(p - a))); }`)
+float cutTube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.75, uCutR, t); return max(p.y < b.y - .95 ? 0. : (1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)), 1. - smoothstep(1.4, 2.8, length(p - a))); }`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 { float f = cutTube(vCutP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, cutTube(vCutP, uCamP, uFoeP)); if (f > 0. && cutBay(gl_FragCoord.xy) > 1. - f) discard; }`);
     };
