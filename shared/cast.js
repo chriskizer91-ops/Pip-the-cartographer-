@@ -7,7 +7,7 @@
      CAST.setBlade(pip, k)                    puts one in his paw
      CAST.scarf(pip, key)                     dyes his scarf (CAST.DYES; the choice is kept in the journey)
      CAST.place(L, …), CAST.finish(L, F)      puts the two of them, Callisto's race, Europa's dyes and the ruins in a level
-     CAST.enter(W)                            once a level has loaded: Pip wears the scarf he chose
+     CAST.enter(W, cam)                       once a level has loaded: Pip wears the scarf he chose (cam: play.js's view settings)
 
    The models' data is in src/extra/<group>.json (made by tools/cast/), and a level page carries the groups its level.js
    names in  cast: ['hare', 'fox', 'ruins_rise']  (the blades are on every page). */
@@ -81,6 +81,9 @@ if (uBlink > .01 && vRest.z > 0.) { vec2 e = (vec2(abs(vRest.x), vRest.y) - uEye
     const M = K.M, mat = paintMat(K.map, o), mesh = new THREE.SkinnedMesh(K.geo, mat), B = {}, bones = M.bones.map((n, i) => { const b = new THREE.Bone(), p = M.rest[i], q = M.parent[i] < 0 ? [0, 0, 0] : M.rest[M.parent[i]]; b.name = n; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); b.userData.rest = b.position.clone(); B[n] = b; return b; });
     bones.forEach((b, i) => (M.parent[i] < 0 ? mesh : bones[M.parent[i]]).add(b)); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; mesh.scale.setScalar(o.s);
+    // a picture taken of her on her own (the talking box's portrait) right after a shadow pass would still use the pose from
+    // the world, a long way off: pose her again for it (a picture has no haze, the world always does)
+    mesh.onBeforeRender = (r, sc, c) => { if (!sc.fog) mesh.skeleton.update(); else u.cam = c; };
     const root = new THREE.Group(); root.add(mesh);
     const u = root.userData = { tris: M.tris, pieces: 1, mesh, mat, B, S: o.s, who: g, pose: {}, act: null, actT: 0, loop: 'idle', phase: Math.random(), sp: 0, blinkT: 2, lifeT: 3, life: null, spring: { y: 0, v: 0, f: 0, fv: 0 }, lookYaw: 0, lookPitch: 0, wantLook: null, last: null, yaw: null, turn: 0,
       anim: animate, play(name) { if (ACTS[name]) { u.act = name; u.actT = 0; } else if (LOOPS[name] || name === 'idle') u.loop = name; }, setFlash(v) { mat.userData.u.uFlash.value = clamp(v, 0, 1); } };
@@ -383,7 +386,7 @@ ${RUIN_PAINT}`).replace('#include <color_fragment>', `#include <color_fragment>
       if (R) return; seat(W); n.solid[2] = 0; along(T, 0, o); const nx = -o.dz, nz = o.dx;
       // both to the line: he on her left, where the next flags are plain to see
       R = { t: -3.4, s: 0, v: 0, next: 1, mine: 0, count: 4, start: { x: o.x - nx * 1.25, z: o.z - nz * 1.25 }, hers: { x: o.x + nx * 1.25, z: o.z + nz * 1.25 }, yaw: Math.atan2(o.dx, o.dz), from: { x: n.m.position.x, z: n.m.position.z }, pf: { x: W.pip.position.x, z: W.pip.position.z } };
-      n.still = true; n.offer = null; n.m.userData.play('idle'); W.target = null; if (HUDON()) HUD.goal?.(null); }
+      n.still = true; n.offer = null; n.talk0 = n.talk; n.talk = -1; n.m.userData.play('idle'); W.target = null; if (HUDON()) HUD.goal?.(null); }
     const target = k => { const g = T.gates[Math.min(k, T.gates.length - 1)]; return { x: g[0], y: LAND.surf(L, g[0], g[1]) + 1.5, z: g[1] }; };
     function over(W, won) {
       const u = n.m.userData; R.done = won ? 'won' : 'lost'; R.end = 0; n.moving = false; const flag = f.flag || 'race.won', first = jn && !jn.has(flag); SND(won ? 'find' : 'sign');
@@ -394,7 +397,7 @@ ${RUIN_PAINT}`).replace('#include <color_fragment>', `#include <color_fragment>
     n.run = (dt, t, d, W) => {
       const m = n.m, u = m.userData, p = W.pip.position; fl.userData.set(t, dt, !!R && !R.done, R ? R.next : 0); if (!R) return; R.t += dt;
       if (R.t < 0) {   // to the line, then 3, 2, 1
-        const k = sm((R.t + 3.4) / .75); p.x = lerp(R.pf.x, R.start.x, k); p.z = lerp(R.pf.z, R.start.z, k); W.vel?.set(0, 0, 0); W.dashT = 0; W.pip.rotation.y += wrap(R.yaw - W.pip.rotation.y) * Math.min(1, dt * 7); W.lastMoving = k < 1;
+        const k = sm((R.t + 3.4) / .75); p.x = lerp(R.pf.x, R.start.x, k); p.z = lerp(R.pf.z, R.start.z, k); W.vel?.set(0, 0, 0); W.dashT = 0; W.pip.rotation.y += wrap(R.yaw - W.pip.rotation.y) * Math.min(1, dt * 7); W.lastMoving = k < 1; if (view) view.yaw += wrap(R.yaw + Math.PI - view.yaw) * Math.min(1, dt * 3.2);
         m.position.x = lerp(R.from.x, R.hers.x, k); m.position.z = lerp(R.from.z, R.hers.z, k); m.position.y = y(W, m.position.x, m.position.z); m.rotation.y += wrap((k < .9 ? Math.atan2(R.hers.x - R.from.x, R.hers.z - R.from.z) : R.yaw) - m.rotation.y) * Math.min(1, dt * 8); n.moving = k < 1; u.play(k < 1 ? 'idle' : 'ready');
         const c = Math.ceil(-R.t / .8); if (c < R.count && c <= 3 && c > 0) { R.count = c; big(String(c), .78); SND('sign'); } return; }
       if (!R.go) { R.go = true; big('Go!', .9); SND('swing'); u.play('idle'); if (HUDON()) HUD.goal?.('Follow the flags!', target(1)); }
@@ -412,7 +415,7 @@ ${RUIN_PAINT}`).replace('#include <color_fragment>', `#include <color_fragment>
       R.end = (R.end || 0) + dt; R.v = 0; const hx = home.x - m.position.x, hz = home.z - m.position.z, h = Math.hypot(hx, hz);
       if (R.end < 2.2 || !R.done) { n.moving = false; if (d > .5) m.rotation.y += wrap(Math.atan2(p.x - m.position.x, p.z - m.position.z) - m.rotation.y) * Math.min(1, dt * 4); return; }
       if (h > .15 && R.end < 14) { const sp = Math.min(1.9, h * 3) * dt; m.position.x += hx / h * sp; m.position.z += hz / h * sp; m.position.y = y(W, m.position.x, m.position.z); m.rotation.y += wrap(Math.atan2(hx, hz) - m.rotation.y) * Math.min(1, dt * 6); n.moving = true; return; }
-      m.position.x = home.x; m.position.z = home.z; m.position.y = y(W, home.x, home.z); n.moving = false; n.still = false; n.solid[2] = n.r; R = null; n.offer = { label: 'Race', act: a => { api = a; begin(a.W); } };
+      m.position.x = home.x; m.position.z = home.z; m.position.y = y(W, home.x, home.z); n.moving = false; n.still = false; n.talk = n.talk0; n.solid[2] = n.r; R = null; n.offer = { label: 'Race', act: a => { api = a; begin(a.W); } };
     };
     return n;
   }
@@ -446,12 +449,13 @@ ${RUIN_PAINT}`).replace('#include <color_fragment>', `#include <color_fragment>
   let panel = null, PK = null;
   function dyePanel() {
     if (panel) return panel; const st = document.createElement('style'); st.textContent = `
-#pipDye{position:fixed;inset:auto 0 0 0;z-index:15;display:none;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom,0px));font-family:Fredoka,ui-rounded,system-ui,sans-serif;color:#2b1b0e;pointer-events:none}#pipDye.on{display:flex;animation:dyeIn .25s cubic-bezier(.2,1.2,.4,1)}@keyframes dyeIn{0%{transform:translateY(40%);opacity:0}}
-#pipDye .sheet{pointer-events:auto;width:min(100%,430px);background:#f8ebcb;padding:14px 16px 16px;clip-path:polygon(0 6px,3% 0,97% 4px,100% 10px,99% 97%,96% 100%,4% 99%,0 95%);box-shadow:inset 0 0 28px #b98a4a55}
+#pipDye{position:fixed;inset:auto 0 0 0;z-index:15;display:none;justify-content:center;font-family:Fredoka,ui-rounded,system-ui,sans-serif;color:#2b1b0e;pointer-events:none}#pipDye.on{display:flex;animation:dyeIn .25s cubic-bezier(.2,1.2,.4,1)}@keyframes dyeIn{0%{transform:translateY(40%);opacity:0}}
+#pipDye .sheet{pointer-events:auto;width:min(100%,470px);background:#f8ebcb;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));clip-path:polygon(0 7px,9% 0,24% 5px,46% 1px,71% 6px,90% 1px,100% 8px,100% 100%,0 100%);box-shadow:inset 0 0 28px #b98a4a55}
 #pipDye .row{display:flex;justify-content:space-between;align-items:center;gap:6px}#pipDye b{font:400 26px/1 'IM Fell English SC',Georgia,serif}#pipDye .have{display:flex;align-items:center;gap:6px;font-size:20px;font-weight:600}#pipDye .have i{width:18px;height:18px;background:radial-gradient(circle at 35% 30%,#ffe89a,#f2c14a 45%,#b57a1c);border-radius:50%}
 #pipDye .dyes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0 14px}#pipDye .dye{height:58px;border:0;padding:0;background:none;cursor:pointer;position:relative}#pipDye .dye i{position:absolute;inset:3px;background:linear-gradient(155deg,color-mix(in srgb,var(--c),#fff 24%) 0 34%,var(--c) 34% 68%,color-mix(in srgb,var(--c),#000 24%) 68%);clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
 #pipDye .dye.at::before{content:'';position:absolute;inset:-3px;background:#2b1b0e;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}#pipDye .dye:focus-visible{outline:3px solid #2f9c8c}
-#pipDye .go{flex:1;height:54px;border:0;cursor:pointer;font:600 20px/1 Fredoka,system-ui,sans-serif;color:#fff8ea;background:linear-gradient(170deg,#ef8630 50%,#d9621a 50%);clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}#pipDye .go.poor{background:#e3d2a8;color:#6b4a2b}#pipDye .no{height:54px;border:0;background:none;font:600 18px/1 Fredoka,system-ui,sans-serif;color:#6b4a2b;padding:0 14px;cursor:pointer}`;
+#pipDye .go{flex:1;height:54px;border:0;cursor:pointer;font:600 20px/1 Fredoka,system-ui,sans-serif;color:#fff8ea;background:linear-gradient(170deg,#ef8630 50%,#d9621a 50%);clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}#pipDye .go.poor{background:#e3d2a8;color:#6b4a2b}#pipDye .no{height:54px;border:0;background:none;font:600 18px/1 Fredoka,system-ui,sans-serif;color:#6b4a2b;padding:0 14px;cursor:pointer}
+@media (min-aspect-ratio:1/1){#pipDye{inset:auto max(5vw,env(safe-area-inset-right,0px)) 9vh auto}#pipDye .sheet{width:380px;padding-bottom:18px;clip-path:polygon(0 7px,9% 0,24% 5px,46% 1px,71% 6px,90% 1px,100% 8px,99% 96%,92% 100%,60% 98%,34% 100%,8% 98%,1% 100%)}}`;
     document.head.append(st); panel = document.createElement('div'); panel.id = 'pipDye'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', "Dye Pip's scarf");
     panel.innerHTML = `<div class="sheet"><div class="row"><b></b><span class="have"><i></i><span></span></span></div><div class="dyes">${DYES.map((d, i) => `<button class="dye" data-i="${i}" aria-label="${d.name}" style="--c:#${d.hex.toString(16).padStart(6, '0')}"><i></i></button>`).join('')}</div><div class="row"><button class="no">Leave it</button><button class="go"></button></div></div>`; document.body.append(panel);
     const on = (el, f) => el.addEventListener('click', e => { e.stopPropagation(); f(); }); panel.querySelectorAll('.dye').forEach(b => on(b, () => PK && PK.pick(+b.dataset.i))); on(panel.querySelector('.no'), () => PK && PK.close(false)); on(panel.querySelector('.go'), () => PK && PK.close(true)); panel.addEventListener('pointerdown', e => e.stopPropagation());
@@ -470,12 +474,13 @@ ${RUIN_PAINT}`).replace('#include <color_fragment>', `#include <color_fragment>
   function europa(L, F, f) {
     const n = offering(L, F, makeEuropa, f, { id: f.id || 'europa', name: 'Europa', hello: 'wave', lines: f.lines || EUROPA.lines, when: f.when || EUROPA.when }, 'Dye scarf', a => openDyes(n, a)); if (!n) return null;
     n.life = (u, d) => { if (d > 4.5 && Math.random() < .55) u.play('snip'); else u.play(u.loop === 'lean' ? 'idle' : 'lean'); }; // while he chooses, Pip turns to face the view and it comes in close, so the scarf is plain to see
-    let cam = null, zoom = 1; n.m.userData.mesh.onBeforeRender = (r, sc, c) => { if (c.isPerspectiveCamera) cam = c; };
-    n.run = (dt, t, d, W) => { if (cam && (PK || zoom > 1.001)) { zoom += ((PK ? 2.1 : 1) - zoom) * Math.min(1, dt * 5); if (!PK && zoom < 1.004) zoom = 1; cam.zoom = zoom; cam.updateProjectionMatrix(); }
+    let zoom = 1;
+    n.run = (dt, t, d, W) => { const cam = n.m.userData.cam; if (cam && (PK || zoom > 1.001)) { zoom += ((PK ? 2.1 : 1) - zoom) * Math.min(1, dt * 5); if (!PK && zoom < 1.004) zoom = 1; cam.zoom = zoom; cam.updateProjectionMatrix(); }
       if (PK) { W.vel?.set(0, 0, 0); W.target = null; if (cam) W.pip.rotation.y += wrap(Math.atan2(cam.position.x - W.pip.position.x, cam.position.z - W.pip.position.z) + .25 - W.pip.rotation.y) * Math.min(1, dt * 6); } }; return n; }
 
   // once per level load (shared/play.js): Pip wears the scarf he chose
-  function enter(W) { const k = scarfNow().k; if (k !== 'teal') scarf(W.pip, k); }
+  let view = null;   // the player's own view (shared/play.js): the race turns it to face down the course
+  function enter(W, cam) { view = cam || null; const k = scarfNow().k; if (k !== 'teal') scarf(W.pip, k); }
 
   const api = { place, clear: clearOf, tweak: tweakOf, finish, enter, scarf, DYES, scarfNow, ruins, ruinMesh, makeCallisto, makeEuropa, BLADES, setBlade, has, data, columns, inflate, picture, paintMat };
   if (typeof window !== 'undefined') window.CAST_TEST = { CAST: api, THREE };
