@@ -214,7 +214,7 @@ if (uBlink > .01 && vRest.z > 0.) { vec2 e = (vec2(abs(vRest.x), vRest.y) - uEye
   }
   function ends(root, B) { for (const n of ['hilt', 'tip']) { const o = new THREE.Object3D(); o.position.set(...B[n]); root.add(o); root.userData[n] = o; } return root; }
   const BLADES = [
-    { k: 'clover', name: 'Clover Blade', price: 0, power: 1, reach: 1, speed: 1, tint: 0x9ed85a, hilt: [0, .2, 0], tip: [0, .7, 0], make: () => ends(MODELS.makeCloverBlade(), BLADES[0]), line: 'Your own trusty blade.' },
+    { k: 'clover_blade', name: 'Clover Blade', price: 0, power: 1, reach: 1, speed: 1, tint: 0x9ed85a, hilt: [0, .2, 0], tip: [0, .7, 0], make: () => ends(MODELS.makeCloverBlade(), BLADES[0]), line: 'Your own trusty blade.' },
     { k: 'seaglass', name: 'Sea-Glass Knife', price: 60, power: 1, reach: .9, speed: 1.2, tint: 0x6fe3c0, gain: 1.1, hilt: [0, .2, 0], tip: [0, .65, 0], make: () => makeBlade('seaglass'), line: 'Short and very quick.' },
     { k: 'acorn', name: 'Acorn Knife', price: 90, power: 1.25, reach: .95, speed: 1.1, tint: 0xd8a0b0, gain: 1.25, hilt: [0, .24, 0], tip: [0, .74, 0], make: () => makeBlade('acorn'), line: 'An oak leaf with an edge.' },
     { k: 'compass', name: 'Compass Blade', price: 140, power: 1.5, reach: 1.1, speed: 1, tint: 0xf2d9a0, gain: 1.12, hilt: [0, .2, 0], tip: [0, .8, 0], make: () => makeBlade('compass'), line: 'Made for a mapmaker.' },
