@@ -141,6 +141,7 @@ const LEVEL = (() => {
       { k: 'europa', x: 16.5, z: 205.5, lookAt: [31, 203] }
     ]
   });
+  GLIDE.stones(L, 'windmill-rise');                                    // the sky stones (shared/glide.js)
   LAND.traps(L, { start: START });
 
   /* ---------------- the grey boxes ---------------- */

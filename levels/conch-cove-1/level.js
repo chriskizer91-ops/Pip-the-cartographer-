@@ -173,6 +173,7 @@ const LEVEL = (() => {
     folk: [{ k: 'europa', id: 'europa.cove', x: 153, z: 127.5, lookAt: [146, 122], showIf: 'met.europa',
       lines: ["There's my little fox! Odo lent me his washing line. Look how the dyes dry in this sun!", 'Fancy another colour?'], when: [{ if: 'met.europa.cove', lines: ['Fancy another colour?'] }] }]
   });
+  GLIDE.stones(L, 'conch-cove-1');                                    // the sky stones (shared/glide.js)
   LAND.traps(L, { start: START });
 
   const TYPE = { name: 'Conch Cove Extended', fog: 0xbfcbe4, sky: 0x8fd0f0, tint: 0xffffff, base: 'g' };

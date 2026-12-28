@@ -135,6 +135,7 @@ const LEVEL = (() => {
   /* Christopher's ruins (shared/cast.js): a drowned watchtower leaning in the north of the mere, and one great oak over the
      south-east meadow. */
   CAST.place(L, { ruins: [{ k: 'tower', x: 126, z: 54, rot: 200, s: 1.1, sink: 5.6, tilt: 5, lean: 5 }, { k: 'oak', x: 192, z: 206, s: .5, rot: 40, clear: 8 }] });
+  GLIDE.stones(L, 'mirrormere');                                    // the sky stones (shared/glide.js)
   traps();
 
   /* ---------------- the moving parts: rafts and the bell's flip ---------------- */

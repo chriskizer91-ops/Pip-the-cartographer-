@@ -141,7 +141,7 @@ const PLAY = (() => {
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
       done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; if (c.hidden) c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
-      W.done = done;
+      W.done = done; if (typeof GLIDE !== 'undefined') GLIDE.fill(W);             // the places only the sky dash reaches (shared/glide.js)
       FX.start(W, scene); COMBAT.start(W, { S: () => S, begin, want: readWant, say, give, hud, popBack, pushOut, crackHit, scene, camera });
       hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W, cam); return W;
     }
@@ -258,7 +258,7 @@ const PLAY = (() => {
         const sp = what === 'dashAttack' ? DASH_V * 1.1 : DASH_V;
         W.vel.set(Math.sin(pip.rotation.y) * sp, 0, Math.cos(pip.rotation.y) * sp);
         W.dashT = DASH_T; W.dashCd = DASH_CD; W.target = null; W.flip = undefined;
-        if (W.air) { W.airDash--; W.vy = 0; W.skyT = 0; }                             // in the air it goes level, no drop, no rise
+        if (W.air) { W.airDash--; W.vy = 0; W.skyT = 0; W.skyN = (W.skyN || 0) + 1; }                             // in the air it goes level, no drop, no rise
         if (sky) FX.ring(pip.position.x, W.py + .7, pip.position.z, { r0: .25, r1: 1.15, life: .28, color: 0xcff6ff, w: .22 });
         W.dashAtk = what === 'dashAttack'; W.dashId++;
         W.hitAt = undefined;
@@ -324,7 +324,7 @@ const PLAY = (() => {
     const FOLK_FAR = 140, FOLK_DRAWS = 32;   // creatures and folk farther than this from the camera are not drawn (a few pixels by then), nor more than 32 draws of them, nearest first (each is up to 17)
     const hurt = from => COMBAT.hurt(from);
     function give(k) {
-      const n = { coin: 1, coins: 5, coins10: 10 }[k];
+      const n = { coin: 1, coins: 5, coins10: 10, coins25: 25 }[k];
       if (n) { W.coins += n; if (k === 'coin') SND('coin'); else { if (typeof HUD === 'undefined') say(n + ' coins!'); SND('find', { k }); } }
       else if (k === 'heart') {                                                  // one heart back; with every heart full it is worth coins instead
         if (W.hearts < S.maxHearts) W.hearts++; else W.coins += 5;
@@ -348,7 +348,7 @@ const PLAY = (() => {
       marker.position.copy(p).setY(.06); marker.userData.t = 0; W.group.add(marker);
     }
 
-    function openChest(c) { if (c.opened) return; c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); }
+    function openChest(c) { if (c.opened) return; c.opened = true; if (c.flag) J.set(c.flag); else { W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); } if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); }
     /* What the one context button offers right now (shared/hud.js shows it): the nearest person to talk to, sign to read,
        chest to open, or thing a swing works. Pressing it turns Pip to it. Nothing while he is in the air or being chased. */
     const faceTo = (x, z) => { W.pip.rotation.y = Math.atan2(x - W.pip.position.x, z - W.pip.position.z); W.vel.set(0, 0, 0); W.target = null; };
@@ -446,7 +446,7 @@ const PLAY = (() => {
         const g = W.dashT > 0 ? 0 : GRAV;                                                                // an air dash goes level
         W.py += W.vy * dt - .5 * g * dt * dt; W.vy -= g * dt;                                            // the same jump height at any frame rate
         COMBAT.stomp();                                                                                  // coming down onto a foe's back bounces him up off it
-        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { SND('land', { vy: W.vy }); W.air = false; W.vy = 0; W.airJumps = 1; W.airDash = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
+        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { SND('land', { vy: W.vy }); W.air = false; W.skyN = 0; W.vy = 0; W.airJumps = 1; W.airDash = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
         else if (!u.act && W.airT > .2) MODELS.pipPlay(pip, 'jump');                                     // a long drop uses the jump's falling pose
         if (W.lastSafe && W.py < Math.min(W.lastSafe.y, W.glideY ?? 1e9) - FALL_OUT) popBack('fall');   // (a glide is no fall)
       }
@@ -500,8 +500,9 @@ const PLAY = (() => {
         if (it.hidden && !it.m.visible && d < 2.6) { it.m.visible = true; it.pop = 0; say('Something was hidden here!'); SND('sign'); }
         if (it.pop !== undefined) { it.pop = Math.min(1, it.pop + dt * 3); it.m.scale.setScalar(sm(it.pop)); if (it.pop >= 1) it.pop = undefined; }
         it.m.rotation.y += dt * 2.2; it.m.position.y = it.m.userData.y0 + Math.sin(t * 3 + it.m.position.x) * .06;
-        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; W.done.items.push(W.items.indexOf(it)); give(it.k); }
+        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; if (!it.sky) W.done.items.push(W.items.indexOf(it)); give(it.k); }
       }
+      if (typeof GLIDE !== 'undefined') GLIDE.tick(dt, W);
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
         if (c.hidden && !c.m.visible && d < 2.6) { c.m.visible = true; say('A hidden chest!'); SND('sign'); }

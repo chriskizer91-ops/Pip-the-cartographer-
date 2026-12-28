@@ -310,6 +310,7 @@ const LEVEL = (() => {
     ruins: [{ k: 'stump', x: 149, z: 360.5, y: SOUTH, s: .72, rot: -100 }], look: { tint: 0xffe2c0, leafA: 0xa85a14, leafB: 0xf0b030 },
     folk: [{ k: 'callisto', flag: 'race.won.amber', x: 110.5, z: 357, lookAt: [104, 358], race: [[114, 352], [126, 346], [141, 346], [156, 346.5], [167, 353], [169, 365], [161, 372], [147, 373.2], [133, 373.5], [121, 370], [115, 361]] }]
   });
+  GLIDE.stones(L, 'amberfall');                                    // the sky stones (shared/glide.js)
   const TRAPS = UPPER.traps(U, { start: START });
 
   /* ---------------- the route: the south edge to the crown of the Great Amber Tree ---------------- */

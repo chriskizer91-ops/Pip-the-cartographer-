@@ -110,6 +110,7 @@ const LEVEL = (() => {
     snapclaws: [[20, 93.8, 0], [81, 86.5, 180], [92, 112, -90]],             // on the terrace path, the east beach, Hermit's Strand
     ferry: { a: [70.5, 94.3], b: [83.8, 116], via: [[76.5, 104.5]], landA: [70.5, 89], landB: [90, 116] }
   });
+  GLIDE.stones(L, 'conch-cove');                                    // the sky stones (shared/glide.js)
   LAND.traps(L, { start: START });
 
   /* ---------------- the grey boxes ---------------- */

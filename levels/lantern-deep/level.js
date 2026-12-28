@@ -227,6 +227,7 @@ const LEVEL = (() => {
   for (const i of [...Array(W * D).keys()].filter(i => SKIP[i])) U.skip.add(i);
   // three giant mushrooms on the south shore, glowing over the lake (shared/cast.js)
   CAST.place(L, { ruins: [{ k: 'shrooms', x: 120, z: 156, y: SHORE, s: .52, rot: 20 }], look: { leafA: 0x3a2a8a, leafB: 0x3fc0c8, tint: 0xffc27a, glow: .8 } });
+  GLIDE.stones(L, 'lantern-deep', ROCK);                                    // the sky stones (shared/glide.js)
   const TRAPS = UPPER.traps(U, { start: START });
 
   /* ---------------- the routes ----------------
