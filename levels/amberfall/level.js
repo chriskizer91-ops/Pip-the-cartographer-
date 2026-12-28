@@ -385,7 +385,7 @@ const LEVEL = (() => {
   /* ---------------- filling it (claude/pip-populate-brief.md, Level 4; shared/finds.js, shared/folk.js) ---------------- */
   // foes never patrol under a walkway (the game reads a foe's ground without knowing its layer): this checks a patrol box
   const freeBox = (x, z, r) => { for (let zz = Math.floor(z - r - 1); zz <= z + r + 1; zz++) for (let xx = Math.floor(x - r - 1); xx <= x + r + 1; xx++) if (U.ups.has(I(clamp(xx, 0, W - 1), clamp(zz, 0, D - 1)))) return false; return true; };
-  const THORNBUGS = [[205, 365, 5], [250, 352, 5], [284, 258, 4], [294, 270, 4], [47, 62, 5], [72, 25, 5], [232, 62, 5], [275, 82, 5], [82, 205, 5]];   // dry forest floor, the ash, by the lookout
+  const THORNBUGS = [[205, 365, 5], [250, 352, 5], [284, 258, 4], [294, 270, 4], [281, 269, 4], [47, 62, 5], [72, 25, 5], [232, 62, 5], [275, 82, 5], [82, 205, 5]];   // dry forest floor, the ash, by the lookout
   const PUFFS = [60, 150, 240, 330].map(a => [...ang(GLADE, a, 25), 2]);                                // among the small mushrooms round the glade
   // Bramblehogs: one at each den, and two more in the maze's quieter dead ends (none under the canopy bridges)
   const HOGS = (() => { const out = DENS.map(d => { const [x, z] = cellC(d.c, d.r); return [x - d.back[0] * 2.4, z - d.back[1] * 2.4, 3.6]; });   // in front of its den (the den mound is solid)
@@ -488,6 +488,7 @@ const LEVEL = (() => {
     for (const [x0, z0, x1, z1] of SMASHW.slice(0, 2)) F.model('makeSparkleRing', (x0 + x1) / 2 + 1.6, (z0 + z1) / 2 + 1.6, { y: MID + .02 });
     // the foes
     const foes = [...THORNBUGS.filter(([x, z, r]) => freeBox(x, z, r)).map(([x, z, r]) => FOLK.foe(L, 'thornbug2', x, z, { r })),
+      FOLK.foe(L, 'glimmerwing', 297, 260, { r: 4 }),                              // the burnt clearing's lookout: it flares its wings and the three Thornbugs come
       ...HOGS.map(([x, z, r]) => FORESTKIT.hog(L, x, z, { r })), ...PUFFS.filter(([x, z, r]) => freeBox(x, z, r)).map(([x, z, r]) => FORESTKIT.puff(L, x, z, { r })), ...shellHogs];
     built.foes = foes; built.F = F; built.featherItem = featherItem;
     const sh = FORESTKIT.shafts([[120, 250, MID, 70, 1.6], [60, 330, SOUTH, 62, 2], [205, 120, NORTH, 80, 1.8], [100, 70, NORTH, 76, 1.5], [270, 300, SOUTH, 60, 1.6], [180, 290, MID, 66, 1.2], [40, 160, NORTH, 70, 1.4], [260, 200, MID, 64, 1.5]]);

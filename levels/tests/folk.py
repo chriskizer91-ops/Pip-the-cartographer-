@@ -18,7 +18,7 @@ JS = """(() => {
   W.target = new V(h.x, 0, h.z); step(240, () => Math.hypot(W.pip.position.x - m.position.x, W.pip.position.z - m.position.z) < 3); W.target = null; step(70); out.close = sc.st; out.closeInfo = { d: r2(Math.hypot(W.pip.position.x - m.position.x, W.pip.position.z - m.position.z)), py: r2(W.py), y: r2(m.position.y), start: s0.map(r2), home: [r2(h.x), r2(h.z)] };
   const fw = () => new V(Math.sin(m.rotation.y), 0, Math.cos(m.rotation.y));
   const stand = (k) => { const f = fw(), p = m.position.clone().addScaledVector(f, k); T.place(p.x, p.z, Math.atan2(m.position.x - p.x, m.position.z - p.z)); };
-  W.hearts = 3; W.ouch = 0; sc.cd = 3; stand(1.9); g.attack(); step(30); out.frontHit = { hits: sc.hits, clink: !!W.told.guard };
+  W.hearts = 3; W.ouch = 0; sc.cd = 3; stand(1.9); g.attack(); step(30); out.frontHit = { hits: sc.hits, clink: !!W.told['guard.snapclaw'] };
   W.hearts = 3; W.ouch = 0; sc.cd = 3; stand(-1.9); g.attack(); step(30); out.backHit = { hits: sc.hits };
   sc.hits = 0; W.hearts = 3; W.ouch = 0; sc.cd = 0; sc.pinchT = undefined; stand(1.7); step(150); out.pinched = { heartsLeft: W.hearts };
   W.hearts = 3; W.ouch = 0;

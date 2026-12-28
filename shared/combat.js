@@ -150,7 +150,7 @@ const COMBAT = (() => {
   // a move that is not a cut but holds him the same way (a throw, a gust)
   function gesture(name, out, dur) { play(name, 'attack'); const u = W.pip.userData; W.atk = { n: 9, t: 0, act: u.act, hit: 9, out, dur, push: 0, rate: moves[name] ? 1 : 1.5, cut: false }; W.hitAt = undefined; }
   const SOFT = { jump: 1, land: 1, block: 1, glide: 1 };
-  const free = () => { const u = W.pip.userData, a = u.act; return W.intro >= 1 && !W.pop && W.respawn === undefined && !W.airAtk && !(W.dashT > 0) && (!a || SOFT[a] || swingDone() || (a === 'roll' && u.actT >= .36)); };
+  const free = () => { const u = W.pip.userData, a = u.act; return W.intro >= 1 && !W.pop && W.respawn === undefined && !W.airAtk && !(W.dashT > 0) && (!a || SOFT[a] || swingDone() || (a === 'roll' && u.actT >= .36) || (a === 'hurt' && u.actT > .32) || (a === 'victory' && u.actT > .6)); };
   function attack() {
     if (!W || W.intro < 1 || busy()) return; const again = clk - lastPress < TAP2; lastPress = clk;
     if (W.dashT > 0 && !W.dashAtk) { if (A.begin('dashAttack')) { buf = 0; return; } }
@@ -169,7 +169,7 @@ const COMBAT = (() => {
   const DIVE_R = 2.7;
   function landDive() {
     const p = W.pip.position; W.airAtk.land = .24; FX.ring(p.x, W.py, p.z, { r0: .5, r1: DIVE_R + .3, life: .36, color: blade().tint, w: .4 }); FX.burst('dust', p.x, W.py, p.z, { n: 9, power: 2.2, size: 1.5, color: groundTone() }); FX.shake(.2);
-    let hit = false; const pw = blade().power * 2; for (const f of W.foes) { dv.subVectors(f.m.position, p); const y = dv.y; dv.y = 0; if (f.m.visible && f.poof === undefined && dv.length() < DIVE_R && Math.abs(y) < 2) hit = hitFoe(f, pw, dv, 9, 'dive') || hit; }
+    let hit = false; const pw = blade().power * 2; for (const f of W.foes) { dv.subVectors(f.m.position, p); const y = dv.y; dv.y = 0; if (f.m.visible && f.poof === undefined && dv.length() < DIVE_R + (f.D ? f.D.rad : 1) * .4 && Math.abs(y) < 2) hit = hitFoe(f, pw, dv, 9, 'dive') || hit; }
     for (const k of W.cracks) if (k.m.parent && Math.hypot((k.cx ?? k.x + .5) - p.x, (k.cz ?? k.z + .5) - p.z) < (k.r || 1.9)) A.crackHit(k, 2);
     if (hit) FX.stop(.075); SND(hit ? 'sword_hit' : 'land', { vy: -9 });
   }
@@ -179,7 +179,7 @@ const COMBAT = (() => {
     for (const f of W.foes) { if (!f.m.visible || f.poof !== undefined) continue; dv.subVectors(f.m.position, p); const y = dv.y; dv.y = 0; const L = dv.length();
       if (L < R + ((f.D && f.D.rad) || .9) - .9 && Math.abs(y) < 2.3 && (L < .9 || (dv.x * fx + dv.z * fz) / L > cone) && hitFoe(f, b.power, dv, at ? at.push : 6, 'sword')) hit++; }
     // a spore in reach is batted back where it came from
-    for (const s of shots) if (s.on && !s.back && Math.hypot(s.x - p.x, s.z - p.z) < R + .3 && s.y - W.py < 3.4) batBack(s);
+    for (const s of shots) if (s.on && !s.back && Math.hypot(s.x - p.x, s.z - p.z) < R + .3 && s.y - W.py < 4.2) batBack(s);
     if (hit) { FX.stop(last ? .08 : .045); FX.shake(last ? .16 : .07); }
   }
   function dashStrike() {   // a dash attack hits every foe it passes once, as two hits
@@ -205,7 +205,7 @@ const COMBAT = (() => {
   const slipping = () => W.dashT > 0 || (dodgeKind === 'dash' && dodgeT < .3) || W.pip.userData.act === 'roll';
   // a blow that would land: a dodge, a block, or a hurt. from: { x, z } where it comes from; f: whose it is (or none)
   function blow(f, from) {
-    if (W.ouch > 0 || W.pop || W.respawn !== undefined || W.intro < 1) return 'safe';
+    if (W.ouch > 0 || W.pop || W.respawn !== undefined || W.intro < 1 || W.pip.userData.act === 'victory') return 'safe';   // (nobody hits him while he holds up a find)
     if (slipping()) { if (dodgeT < PERFECT && perfectCd <= 0) perfect(); return 'dodge'; }
     if (W.blocking) { const dx = from.x - W.pip.position.x, dz = from.z - W.pip.position.z, l = Math.hypot(dx, dz) || 1, ry = W.pip.rotation.y;
       if (l < .4 || (dx * Math.sin(ry) + dz * Math.cos(ry)) / l > .1) { const p = W.pip.position, x = p.x + dx / l * .8, z = p.z + dz / l * .8, sh = item('thistle_shield').m; sh?.userData.play?.('block'); SND('clink');
@@ -323,7 +323,7 @@ const COMBAT = (() => {
     const D = f.D = KIND[f.k] || KIND.thornbug, F = ROOM.FOES[f.k] || {}, m = f.m; f.S = (F.scale || 1) * (f.s || D.s || 1); m.scale.setScalar(f.S); m.rotation.order = 'YXZ';
     Object.assign(f, { hp: D.hp, st: f.st && D.own ? f.st : 'idle', T: 0, cd: rnd(.3, 1), think: 0, opt: 'circle', side: Math.random() < .5 ? 1 : -1, fought: 0, lost: 0, blocked: 0, want: 0, commit: false, armor: false, y: m.position.y, hop: 0, sq: 0, rx: 0, rz: 0, called: 0, hurtN: 0, wait: f.wait ?? 0 });
     f.guard ||= D.guard; if (D.guardSay && !f.guardSay) f.guardSay = D.guardSay;
-    const [px, pz, pw, pd] = f.patrol, g = f.shell ? 0 : W.layered ? .9 : 3;   // its ground: the patrol box and a few steps round it (none on Rootback's back; hardly any under a wood's walkways)
+    const [px, pz, pw, pd] = f.patrol, g = f.shell ? 0 : D.water ? 6 : W.layered ? .9 : 3;   // its ground: the patrol box and a few steps round it (none on Rootback's back; more on open water; hardly any under a wood's walkways)
     f.box = [Math.max(.8, px - g), Math.max(.8, pz - g), Math.min(W.size[0] - .8, px + pw + g), Math.min(W.size[1] - .8, pz + pd + g)];
     f.solid = W.solids.filter(([x, z, r]) => x > f.box[0] - r - 1 && x < f.box[2] + r + 1 && z > f.box[1] - r - 1 && z < f.box[3] + r + 1);
     if (!f.fused && !f.mat && !m.userData.legs?.some?.(l => l.isMesh)) { f.fused = true; fuse(m, f.k); }
@@ -346,7 +346,8 @@ const COMBAT = (() => {
     const D = f.D; f.called = Math.max(0, f.called - C.dt); f.open = Math.max(0, (f.open || 0) - C.dt);
     const sees = C.near && !W.grace && (C.level || W.air) && C.d < (f.called > 0 ? 17 : D.see);
     switch (f.st) {
-      case 'idle': if (sees && C.level) { set(f, 'alert'); SND('foe_alert'); } else wander(f, D.walk); return;
+      case 'idle': if (sees && C.level) { set(f, 'alert'); SND('foe_alert'); for (const o of W.foes) if (o !== f && o.m.visible && o.st === 'idle' && Math.hypot(o.m.position.x - f.m.position.x, o.m.position.z - f.m.position.z) < 10) o.called = 4; }   // friends close by look up too
+        else wander(f, D.walk); return;
       case 'alert': face(f, C.x, C.z, 10); if (f.T > .4) { set(f, 'free'); f.think = 0; f.cd = crowd() > 1 ? rnd(0, .4) : rnd(.3, .9); } return;
       case 'home': { const gx = f.home.x - f.m.position.x, gz = f.home.z - f.m.position.z, l = Math.hypot(gx, gz);
         if (f.T > .8 && sees && C.level && C.d < D.see * .8) { set(f, 'alert'); return; } if (l < .6 || f.T > 9) { f.hp = D.hp; f.goal.copy(f.home); f.wait = 1; set(f, 'idle'); return; } face(f, gx, gz, 5); go(f, gx / l, gz / l, D.walk * 1.6); return; }
@@ -482,7 +483,8 @@ const COMBAT = (() => {
     for (const s of shots) { if (!s.on) continue; s.T += dt; const k = Math.min(1, s.T / s.dur), h = s.back ? 1.2 : 3.2; s.x = lerp(s.x0, s.tx, k); s.z = lerp(s.z0, s.tz, k); s.y = lerp(s.y0, s.ty + .2, k) + 4 * h * k * (1 - k);
       const w = .3 + .03 * Math.sin(s.T * 30); FX.blob('puff', s.x, s.y, s.z, w, w, w, 0xf6c830, .5, s.T * 9, s.T * 6); if (Math.random() < dt * 24) FX.burst('spore', s.x, s.y, s.z, { n: 1, power: .15, size: .45 });
       if (!s.back) { FX.mark(s.tx, s.ty, s.tz, SPORE_R, .17, 0xd8381a, .85); FX.mark(s.tx, s.ty, s.tz, SPORE_R * k, 9, 0xd8381a, .28); }
-      if (k < 1) continue; s.on = false; FX.burst('spore', s.tx, s.ty + .2, s.tz, { n: 14 }); FX.ring(s.tx, s.ty, s.tz, { r0: .4, r1: SPORE_R + .4, color: 0xf6c830, life: .35 }); const p = W.pip.position, d = Math.hypot(p.x - s.tx, p.z - s.tz); if (d < 14) SND('squash', { gain: .6 });
+      if (k < 1) continue; if (!s.back && W.atk && W.atk.cut && W.atk.t < W.atk.hit && Math.hypot(W.pip.position.x - s.tx, W.pip.position.z - s.tz) < SPORE_R + .8) { batBack(s); continue; }   // his sword is already on its way: close enough
+      s.on = false; FX.burst('spore', s.tx, s.ty + .2, s.tz, { n: 14 }); FX.ring(s.tx, s.ty, s.tz, { r0: .4, r1: SPORE_R + .4, color: 0xf6c830, life: .35 }); const p = W.pip.position, d = Math.hypot(p.x - s.tx, p.z - s.tz); if (d < 14) SND('squash', { gain: .6 });
       if (s.back) { for (const f of W.foes) if (f.m.visible && f.poof === undefined) { dv.set(f.m.position.x - s.tx, 0, f.m.position.z - s.tz); if (dv.length() < SPORE_R + .3) { if (dv.lengthSq() < .01) dv.set(s.tx - s.x0, 0, s.tz - s.z0); hitFoe(f, 2, dv, 7, 'fire'); } } }
       else if (d < SPORE_R + (slipping() && dodgeT < PERFECT ? .5 : 0) && Math.abs(W.py - s.ty) < 1.3) { const by = s.by && s.by.m.visible ? s.by.m.position : null; if (blow(null, W.blocking && by ? by : { x: s.tx, z: s.tz }) === 'parry') { s.x = p.x; s.z = p.z; s.y = W.py + 1.4; s.on = true; batBack(s); } } }
   }
@@ -536,7 +538,7 @@ const COMBAT = (() => {
     const p = W.pip.position, w = A.want(); let yaw = w.on ? Math.atan2(w.x, w.z) : W.pip.rotation.y; const t = aim(yaw, 7); if (t) yaw = t.a; W.pip.rotation.y = yaw; W.vel.multiplyScalar(.3); gesture('throw', .3, .42); gustT = .55; const m = model('gale_feather'); m.userData.play?.('gust'); W.pip.userData.rig.add(m); m.scale.setScalar(2); const fx = Math.sin(yaw), fz = Math.cos(yaw);
     SND('swing'); FX.burst('wind', p.x + fx * .8, W.py + 1, p.z + fz * .8, { n: 26, dir: { x: fx, z: fz } }); for (let i = 1; i < 3; i++) FX.burst('leaf', p.x + fx * (1 + i), W.py + .8, p.z + fz * (1 + i), { n: 5, dir: { x: fx * 5, z: fz * 5 }, power: 1.5 }); FX.ring(p.x + fx, W.py, p.z + fz, { r1: 3.4, life: .35, color: 0xdff8ff });
     for (const f of W.foes) { if (!f.m.visible || f.poof !== undefined) continue; dv.subVectors(f.m.position, p); const y = dv.y; dv.y = 0; const L = dv.length(); if (L > 7.5 || Math.abs(y) > 3 || (L > 1 && (dv.x * fx + dv.z * fz) / L < .35) || f.st === 'tucked') continue;
-      const D = f.D, k = (D.heavy ? 7 : 15) * (1 - L / 13); (f.v ||= new V3()).set(dv.x / (L || 1) * k, 0, dv.z / (L || 1) * k); f.vel = f.v; f.fought = Math.max(f.fought, 2); if (!f.armor && f.st !== 'guard') { f.commit = false; if (!D.own) set(f, 'stagger'); else f.stun = .6; } }
+      const D = f.D, k = (D.heavy ? 9 : 20) * (1 - L / 13); (f.v ||= new V3()).set(dv.x / (L || 1) * k, 0, dv.z / (L || 1) * k); f.vel = f.v; f.fought = Math.max(f.fought, 2); if (!f.armor && f.st !== 'guard') { f.commit = false; if (!D.own) { set(f, 'stagger'); f.T = -.45; } else f.stun = .8; } }
     for (const s of shots) if (s.on && !s.back && Math.hypot(s.x - p.x, s.z - p.z) < 6) batBack(s);
   }
   const nc = { cx: 0, cz: 0 };
@@ -597,7 +599,7 @@ const COMBAT = (() => {
     if (W.lastMoving && on && act !== 'roll' && !(W.dashT > 0)) { const ph = Math.floor((W.gait || 0) * 11 / Math.PI); if (seen.step !== null && ph !== seen.step) { const k = W.groundAt ? W.groundAt(p.x, p.z) : 'grass'; if (k === 'wade') FX.burst('splash', p.x, W.py, p.z, { n: 3, power: .5, size: .7 }); else if (W.running) FX.burst('dust', p.x - Math.sin(W.pip.rotation.y) * .3, W.py, p.z - Math.cos(W.pip.rotation.y) * .3, { n: 2, power: .8, size: .8, color: groundTone() }); } seen.step = ph; } else seen.step = null;
     if (W.air) seen.vy = W.vy; if (seen.air && !W.air && !W.pop && !wetAt(p.x, p.z) && seen.vy < -5) { const k = clamp(-seen.vy / 14, .5, 1.6); FX.burst('dust', p.x, W.py, p.z, { n: 4 + Math.round(k * 4), power: 1.3 * k, size: k, color: groundTone() }); if (seen.vy < -17) FX.shake(.09); } seen.air = W.air;
     if (act === 'roll' && seen.act !== 'roll') FX.burst('dust', p.x, W.py, p.z, { n: 5, power: 1.3, color: groundTone() }); seen.act = act;
-    if (W.dashT > 0) { if (Math.random() < dt * 60) FX.burst('dust', p.x, W.py + (W.air ? .9 : 0), p.z, { n: 1, power: .6, size: 1.2, color: W.air ? 0xf2fbff : groundTone() }); }
+    if (W.dashT > 0) { if (Math.random() < dt * 60) FX.burst('dust', p.x, W.py + (W.air ? .9 : 0), p.z, { n: 1, power: .6, size: .85, color: W.air ? 0xf2fbff : groundTone() }); }
     if (W.pop && W.pop !== seen.pop && W.pop.why === 'water') { FX.burst('splash', p.x, W.py + .1, p.z, { n: 22, power: 1.15, size: 1.2 }); FX.ring(p.x, W.py, p.z, { r1: 2.4, life: .6, color: 0xe8ffff }); } seen.pop = W.pop;
     if (W.coins > seen.coins) FX.burst('coin', p.x, W.py + 1.1, p.z, { n: Math.min(12, 5 + (W.coins - seen.coins)) }); seen.coins = W.coins;
     for (const c of W.chests) if (c.opened && !c.fx) { c.fx = true; const q = c.m.position; FX.burst('star', q.x, q.y + .7, q.z, { n: 18, power: 1.5 }); FX.burst('coin', q.x, q.y + .7, q.z, { n: 10, power: 1.4 }); FX.ring(q.x, q.y, q.z, { r1: 2.4, life: .6, color: 0xffe27a }); }

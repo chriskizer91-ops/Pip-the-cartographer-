@@ -218,11 +218,11 @@ const PLAY = (() => {
          a roll, from 0.36 s in      -> Jump (he keeps the roll's speed)
          an attack, once it has hit  -> Roll or Jump (to get away)
          a landing                   -> anything
-       A hurt flinch or a victory wave cannot be cut short. */
+       A victory wave cannot be cut short, and a hurt flinch only after its first third of a second. */
     function begin(what) {
       if (!W || W.intro < 1 || W.pop || W.respawn !== undefined || W.airAtk) return false;
       const pip = W.pip, u = pip.userData, act = u.act, at = u.actT, w = readWant();
-      const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = COMBAT.swingDone(), hop = !!COMBAT.SOFT[act];
+      const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = COMBAT.swingDone() || (act === 'hurt' && at > .32), hop = !!COMBAT.SOFT[act];
       if (what === 'jump') {
         if (act && !hop && !rollEnd && !hitDone) return false;
         if (!W.air || W.coyote > 0) { W.vy = JUMP_V; W.airJumps = 1; W.takeY = W.py; W.flip = undefined; }   // off the ground (or just off a ledge)

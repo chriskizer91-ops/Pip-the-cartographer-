@@ -30,12 +30,12 @@ JS = r"""() => { const g = T.g, W = T.W, out = {}, F = 16, r2 = v => +v.toFixed(
   T.real(); const f = bug(30, 76); let bb = 0; f.m.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); bb = Math.max(bb, o.geometry.boundingBox.max.y * 1.15); } }); out.thornbugHeight = r2(bb);
   // one jump clears it: the top of a jump against the bug's height
   out.jumpClearsBugBy = r2(out.singleJump[0] - bb);
-  // dash attack: run toward the bug, Attack twice quickly
-  T.place(30, 84); g.setStick(0, 1); T.run(30); g.attack(); T.run(4); g.attack(); const h0 = f.hits; let hitAt = null;
+  // dash attack: run toward the bug, dash, and Attack while dashing
+  T.place(30, 84); g.setStick(0, 1); T.run(20); g.dash(); T.run(2); g.attack(); const h0 = f.hits; let hitAt = null;
   T.run(30, i => { if (hitAt === null && (f.hits > h0 || f.poof !== undefined)) hitAt = i; }); g.setStick(0, 0);
   out.dashAttack = { started: W.dashId > 0, hitAfterFrames: hitAt, countedHits: f.poof !== undefined ? '2 (+1 earlier = poof)' : f.hits, knockedBackSpeed: f.vel ? r2(f.vel.length()) : 0 };
   // one plain swing, then a dash attack: three hits, it poofs
-  T.run(200); f.hits = 0; f.poof = undefined; f.m.visible = true; f.m.scale.setScalar(1.15); f.m.position.set(30, W.surfAt(30, 76), 76);
+  T.run(200); f.hits = 0; f.hp = 3; f.fought = 99; f.respawn = undefined; f.poof = undefined; f.m.visible = true; f.m.scale.setScalar(1.15); f.m.position.set(30, W.surfAt(30, 76), 76);
   T.place(30, 78); g.attack(); T.run(40); const afterSwing = f.hits; T.place(30, 80.5); g.dash(); T.run(2); g.attack(); T.run(30);
   out.swingThenDashAttack = { afterSwing, poofed: f.poof !== undefined || !f.m.visible };
   return out; }"""
