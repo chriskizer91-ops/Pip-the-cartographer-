@@ -321,6 +321,7 @@ const LEVEL = (() => {
     get built() { return built; },
     get pop() { return pop; }, POP,
     get plants() { return built.plants; },
+    cast: ['hare', 'fox'],
     textures: ['finds', 'builds', 'flora', 'mere', 'homestead', 'survey'],   // groups the kits make here (chests, signs, trees, plants, foes, finds); levels/build.py finds the rest from the names above
     VIEWS: { postcard: { pos: [34, 30, 236], look: [92, 26, 92], fov: 42, hazeNear: 150, hazeFar: 800 }, windmill: { pos: [118, 34, 134], look: [90, 33, 100], fov: 50, hazeNear: 150, hazeFar: 800 },  scarecrows: { pos: [128, 24, 150], look: [110, 10, 126], fov: 50, hazeNear: 150, hazeFar: 800 }, bridge: { pos: [104, 22, 42], look: [84, 9, 16], fov: 50, hazeNear: 150, hazeFar: 800 }, top: { pos: [84, 400, 110], look: [84, 0, 110], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
     L, W, D, G, WALK, WET, KD, KIND, TRAP: L.TRAP, BACK: L.BACK, ROUTE, START, PINS, MILL, LIFT, lift,
