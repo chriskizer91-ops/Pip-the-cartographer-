@@ -226,11 +226,11 @@ const LEVEL = (() => {
            { if: 'item.spyglass', lines: ["Step on the worn patch when a sail comes round. It lifts you to the balcony.",
               "The old sheet draws our creek straight as a ruler. It never was."] }] };
   const BRAMBLE = { id: 'bramble', name: 'Bramble', make: 'makeBramble', x: 79.5, z: 32.5, face: Math.PI,   // at the raised drawbridge, locked out
-    hideIf: 'rise.bridgeDown',
     lines: ["Morning, young fox! Bramble's the name, and this pack is my shop.",
             "The bridge went up while I was out on my rounds. Locked out of my own town!",
             "Only the bridge horn lowers it, and that's lost in the cove somewhere. I'll go and look myself!"],
-    when: [{ if: 'item.conch_horn', lines: ["That's the bridge horn! Blow it right here and down she comes."] }] };
+    when: [{ if: 'rise.bridgeDown', lines: ["You did it! I'll catch my breath before the walk home.", "The pack's still open, if you've coins to spare."] },
+           { if: 'item.conch_horn', lines: ["That's the bridge horn! Blow it right here and down she comes."] }] };
   const POP = {
     coins: COINS,
     chests: [{ x: 82.6, z: 96, y: MILL.y + MILL.deck, rot: 90 }, { x: 14, z: 38 }, { x: 155, z: 44, rot: 180 }, { x: HIDDEN.x, z: HIDDEN.z, rot: 90, hidden: true }],
@@ -297,7 +297,7 @@ const LEVEL = (() => {
       if (down()) { say('Hooo! The horn echoes over the open bridge.'); return; }
       if (!J.has('item.conch_horn')) { say("The post's old conch only wheezes. The bridge horn would sound here."); return; }
       J.set('rise.bridgeDown'); for (const d of decks) d.userData.play('lower'); setTimeout(lay, 2500);
-      say('The drawbridge comes down! The road to Bramblewick is open.'); });
+      say('The drawbridge comes down! The road to Bramblewick is open.'); }, 'Blow', 'horn');
     built.finds = FD; built.decks = decks;
     const folk = [VELLUM, BRAMBLE].map(n => FOLK.npc(L, n.make, n.x, n.z, n)).filter(Boolean);
     const FR = FD.room();

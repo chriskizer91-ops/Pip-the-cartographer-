@@ -35,15 +35,31 @@
      happens if he lands where the level says there is no way out (W.trapAt), or falls 30 m. */
 /* the joystick: bottom left, only on touch screens. It reports x (right) and y (forward), each -1..1. */
 const STICK = (() => {
-  const CSS = `.pip-stick{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:136px;height:136px;border-radius:50%;
-background:radial-gradient(circle,#1b241740 0 55%,#1b241766 56% 100%);box-shadow:inset 0 0 0 3px #f5e7d366;touch-action:none;z-index:2}
-.pip-stick i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#fff8ee;box-shadow:0 4px 0 #0004;transition:background .12s}
-.pip-stick.run i{background:#e9741f}`;
+  const CSS = `.pip-stick{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:136px;height:136px;touch-action:none;z-index:2;opacity:.94;display:none;transition:opacity .2s}
+body.touch .pip-stick{display:block}
+.pip-stick>svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 3px #1b120866)}
+.pip-stick i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px}
+.pip-stick i svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 2px #1b120888)}
+.pip-stick.run i .face{fill:#e9741f}.pip-stick.run i .mark{stroke:#fff4e2}`;
+  // a ring of flat brass facets, lit from the upper left: the stick here and every round button of shared/hud.js wear it
+  const BRASS = [[92, 62, 22], [255, 226, 138]];
+  function bezel(n, R0, R1, turn = 0) { let o = '';
+    for (let i = 0; i < n; i++) { const a = (i + turn) / n * Math.PI * 2, b = (i + 1 + turn) / n * Math.PI * 2, m = (a + b) / 2, k = Math.max(0, Math.min(1, .46 - .5 * Math.sin(m + .7) + (i % 2 ? .07 : -.05)));
+      const c = BRASS[0].map((v, j) => Math.round(v + (BRASS[1][j] - v) * k)), P = (r, t) => (50 + Math.cos(t) * r).toFixed(2) + ' ' + (50 + Math.sin(t) * r).toFixed(2);
+      o += `<path d="M${P(R0, a)}L${P(R1, a)}L${P(R1, b)}L${P(R0, b)}Z" fill="rgb(${c})" stroke="rgb(${c})" stroke-width=".5"/>`; }
+    return o; }
+  const poly = (n, R, turn = 0) => Array.from({ length: n }, (_, i) => { const a = (i + turn) / n * Math.PI * 2; return (50 + Math.cos(a) * R).toFixed(2) + ',' + (50 + Math.sin(a) * R).toFixed(2); }).join(' ');
+  // the stick is a compass: brass rim, dark glass, four points; its knob is a parchment seal
+  const DIAL = `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${poly(16, 49.5, .5)}" fill="#2b1b0e"/>${bezel(16, 42, 48, .5)}<polygon points="${poly(16, 42, .5)}" fill="#2b1b0e" opacity=".58"/>${[0, 90, 180, 270].map(a => `<path d="M50 13l4.6 8.6h-9.2z" fill="${a ? '#f3e3bd' : '#ff8a3c'}" opacity=".95" transform="rotate(${a} 50 50)"/>`).join('')}</svg>`;
+  const KNOB = `<svg viewBox="0 0 100 100"><polygon points="${poly(12, 49, .5)}" fill="#2b1b0e"/>${bezel(12, 38, 46, .5)}<polygon class="face" points="${poly(12, 38, .5)}" fill="#f6e8c8"/><path class="mark" d="M50 32v36M32 50h36" stroke="#8a6236" stroke-width="5" stroke-linecap="round"/></svg>`;
+  const coarse = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer: fine)').matches);
   function mount(wrap, set) {
-    const coarse = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-    if (!coarse || !wrap) return null;
+    if (!wrap) return null;
+    // a touch screen shows the stick and the buttons; a laptop does not, unless a finger touches its screen
+    document.body.classList.toggle('touch', coarse());
+    addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
     if (!document.getElementById('pip-stick-css')) { const s = document.createElement('style'); s.id = 'pip-stick-css'; s.textContent = CSS; document.head.append(s); }
-    const el = document.createElement('div'), knob = document.createElement('i'); el.className = 'pip-stick'; el.setAttribute('aria-label', 'Walk: lean to walk, push to the edge to run'); el.append(knob); wrap.append(el);
+    const el = document.createElement('div'), knob = document.createElement('i'); el.className = 'pip-stick'; el.setAttribute('aria-label', 'Walk: lean to walk, push to the edge to run'); el.innerHTML = DIAL; knob.innerHTML = KNOB; el.append(knob); wrap.append(el);
     const R = 52; let id = null;
     function move(e) {
       const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), L = Math.hypot(dx, dy), k = L > R ? R / L : 1;
@@ -56,7 +72,7 @@ background:radial-gradient(circle,#1b241740 0 55%,#1b241766 56% 100%);box-shadow
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     return el;
   }
-  return { mount };
+  return { mount, bezel, poly };
 })();
 const PLAY = (() => {
   const V3 = THREE.Vector3, sm = x => x * x * (3 - 2 * x);
@@ -101,7 +117,9 @@ const PLAY = (() => {
     /* one journey: hearts, coins and finds carry from room to room, and so does what Pip already
        picked up, opened or broke in each room he has been in */
     let S = null, WORLDF = null, ARTF = null;
-    const fresh = () => ({ hearts: 3, coins: 0, found: [], visited: new Set(), done: {} });
+    // (in a hand-made level the journey remembers coins, the number of hearts and what was already taken: shared/journey.js)
+    const KEEP = () => typeof J !== 'undefined' && !WORLDF;
+    const fresh = () => { const max = KEEP() ? J.val('maxHearts', 3) : 3; return { hearts: max, maxHearts: max, coins: KEEP() ? J.val('coins', 0) : 0, found: [], visited: new Set(), done: {} }; };
     function playWorld(world, roomId, art) { WORLDF = world; ARTF = art; S = fresh(); enter(roomId, null, true); }
     function enter(id, arrive, intro) {
       const e = WORLD.byId(WORLDF, id), r = JSON.parse(JSON.stringify(e.room));
@@ -128,11 +146,14 @@ const PLAY = (() => {
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
       W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 12), new THREE.MeshBasicMaterial({ color: 0x1b2417, transparent: true, opacity: .3, depthWrite: false }));
       W.shadow.rotation.x = -Math.PI / 2; W.shadow.renderOrder = 2; W.shadow.position.set(W.pip.position.x, W.py + .04, W.pip.position.z); W.group.add(W.shadow);
-      Object.defineProperties(W, { hearts: { get: () => S.hearts, set: v => S.hearts = v }, coins: { get: () => S.coins, set: v => S.coins = v }, found: { get: () => S.found } });
+      Object.defineProperties(W, { hearts: { get: () => S.hearts, set: v => S.hearts = v }, maxHearts: { get: () => S.maxHearts, set: v => { S.maxHearts = v; if (KEEP()) J.put('maxHearts', v); } }, coins: { get: () => S.coins, set: v => { S.coins = v; if (KEEP()) J.put('coins', v); } }, found: { get: () => S.found } });
       // put back what this journey already changed here
       const done = S.done[W.id] ||= { items: [], chests: [], cracks: [] };
+      if (KEEP()) { for (const k of ['items', 'chests', 'cracks']) done[k] = J.taken(W.id, k, W[k].length);
+        W.chests.forEach((c, i) => { if (W.journey && J.has('chest.' + W.journey + '.' + i) && !done.chests.includes(i)) done.chests.push(i); });   // (saves from before `took`)
+        W.items.forEach((it, i) => { if (it.k !== 'coin' && J.has('item.' + it.k) && !done.items.includes(i)) done.items.push(i); }); }
       done.items.forEach(i => { const it = W.items[i]; if (it) { it.got = true; it.m.visible = false; } });
-      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
+      done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; if (c.hidden) c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
       W.done = done; hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); return W;
     }
@@ -205,6 +226,7 @@ const PLAY = (() => {
     // a direction along the ground, and whether it is a walk or a run
     const want = { x: 0, z: 0, on: false, run: false };
     function readWant() {
+      if (busy()) { want.on = want.run = false; if (W) W.target = null; return want; }
       const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kf = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
       let ix = stick.x, iy = stick.y, mag = Math.min(1, Math.hypot(ix, iy)), run = mag > RUN_AT;
       if (kx || kf) { const n = Math.hypot(kx, kf); ix = kx / n; iy = kf / n; mag = 1; run = keyRun || keys.has('shift'); }
@@ -220,7 +242,7 @@ const PLAY = (() => {
          a landing                   -> anything
        A hurt flinch or a victory wave cannot be cut short. */
     function begin(what) {
-      if (!W || W.intro < 1 || W.pop || W.respawn !== undefined) return false;
+      if (!W || W.intro < 1 || W.pop || W.respawn !== undefined || busy()) return false;
       const pip = W.pip, u = pip.userData, act = u.act, at = u.actT, w = readWant();
       const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = act === 'attack' && at >= ATK_OUT, hop = act === 'jump';
       if (what === 'jump') {
@@ -273,7 +295,10 @@ const PLAY = (() => {
       press('attack');
     }
     const roll = () => press('roll'), jump = () => press('jump'), dash = () => press('dash');
-    const hud = () => onHud?.({ hearts: W.hearts, coins: W.coins, found: W.found.slice() });
+    const hud = () => onHud?.({ hearts: W.hearts, max: S.maxHearts, coins: W.coins, found: W.found.slice() });
+    const busy = () => typeof HUD !== 'undefined' && HUD.busy();   // someone is talking, or a parchment is open: Pip stands still
+    // something in this level is taken for good (kept in the journey when there is one)
+    const took = (what, i) => { if (i < 0 || W.done[what].includes(i)) return; W.done[what].push(i); if (KEEP()) J.took(W.id, what, i, W[what].length); };
     const say = (m, who) => onMsg?.(m, who);   // who: the speaker's name, shown above the line (lines never start with it)
     // sounds (shared/sound.js): a moment by name from audio/sounds.json; nothing happens on a page without sound
     const SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
@@ -322,12 +347,42 @@ const PLAY = (() => {
       if (W.hearts <= 0) { W.hearts = 0; W.respawn = .6; say('Ouch! Pip gets back up where he came in'); }
       hud();
     }
+    const COINS = { coin: 1, coins: 5, coins10: 10 };
     function give(k) {
-      if (k === 'coins' || k === 'coins10') { const n = k === 'coins' ? 5 : 10; W.coins += n; say(n + ' coins!'); SND('find', { k }); }
-      else if (k === 'coin') { W.coins++; SND('coin'); }
-      else { SND('find', { k }); W.found.push(k); say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
+      if (COINS[k]) { W.coins += COINS[k]; if (k === 'coin') SND('coin'); else { if (typeof HUD === 'undefined') say(COINS[k] + ' coins!'); SND('find', { k }); } }
+      else if (k === 'heart') {                                                  // one heart back; with every heart full it is worth coins instead
+        if (W.hearts < S.maxHearts) W.hearts++; else W.coins += 5;
+        SND('heart'); }
+      else if (k === 'heart_container') { W.maxHearts = Math.min(8, S.maxHearts + 1); W.hearts = S.maxHearts; SND('find', { k: 'heart' }); say('One more heart, for good!'); }
+      else { SND('find', { k }); W.found.push(k); if (typeof HUD !== 'undefined') HUD.found(k, NAMES[k] || k); else say('Found the ' + (NAMES[k] || k) + '!'); MODELS.pipPlay(W.pip, 'victory'); if (typeof J !== 'undefined') J.item(k); }   // the journey remembers key items
       hud();
     }
+    function openChest(c) { if (c.opened) return; c.opened = true; took('chests', W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); }
+    /* What the one context button offers right now (shared/hud.js shows it): the nearest person to talk to, sign to read,
+       chest to open, or thing a swing works. Pressing it turns Pip to it. Nothing while he is in the air or being chased. */
+    const faceTo = (x, z) => { W.pip.rotation.y = Math.atan2(x - W.pip.position.x, z - W.pip.position.z); W.vel.set(0, 0, 0); W.target = null; };
+    function nearby() {
+      if (W.air || W.pop || W.leaving || W.intro < 1 || W.respawn !== undefined || W.dashT > 0) return null;
+      const p = W.pip.position; let best = null, bd = 9;
+      const fx = Math.sin(W.pip.rotation.y), fz = Math.cos(W.pip.rotation.y);   // (with two things close by, the one he looks at wins)
+      const near = (d, y, label, x, z, act, icon) => { d += .9 - .9 * ((x - p.x) * fx + (z - p.z) * fz) / (Math.hypot(x - p.x, z - p.z) || 1); if (d < bd && Math.abs(y - W.py) < 2) { bd = d; best = { label, icon, act: () => { faceTo(x, z); act(); } }; } };
+      for (const n of W.npcs || []) { const q = n.m.position, d = Math.hypot(p.x - q.x, p.z - q.z);
+        if (n.m.visible && d < (n.talk || 2.8) && !n.moving && !n.ferry?.mv.rider) { const st = linesOf(n); if (n.shop && n.told === st.key && typeof SHOP !== 'undefined') near(d, q.y, 'Shop', q.x, q.z, () => SHOP.open(n)); else if (st.lines.length) near(d, q.y, 'Talk', q.x, q.z, () => talkTo(n)); } }
+      for (const sg of W.signs) { const d = Math.hypot(p.x - sg.x, p.z - sg.z); if (d < 1.9) near(d, W.surfAt(sg.x, sg.z), 'Read', sg.x, sg.z, () => readSign(sg)); }
+      for (const c of W.chests) { const q = c.m.position, d = Math.hypot(p.x - q.x, p.z - q.z); if (c.m.visible && !c.opened && d < 1.9) near(d, q.y, 'Open', q.x, q.z, () => openChest(c)); }
+      for (const h of W.hits || []) { const d = Math.hypot(p.x - h.x, p.z - h.z); if (!h.off && d < (h.r || 1.9)) near(d, h.y ?? W.py, h.label || 'Use', h.x, h.z, () => h.hit({ say, give, W }), h.icon); }
+      return best;
+    }
+    const linesOf = n => n.when && typeof J !== 'undefined' ? J.linesFor(n) : { key: 'first', lines: n.lines || [] };
+    // a talk: every line for now, one after another in the talking box; the first one said is `met`, and the gift comes after the last
+    function talkTo(n) {
+      const st = linesOf(n), u2 = n.m.userData; n.said = clockT;
+      HUD.talk({ name: n.name, id: n.id, npc: n, lines: st.lines,
+        line: k => { SND('sign', { gain: .8 }); if (k === 0 && n.id && typeof J !== 'undefined') J.met(n.id);
+          const act = k === 0 && n.hello && !n.waved ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (k === 0) n.waved = true; if (act) u2.play?.(act); },
+        done: () => { n.told = st.key; if (n.gives && st.key === 'first' && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) give(n.gives); } });
+    }
+    function readSign(sg) { sg.said = clockT; const lines = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines : [sg.text]; if (!lines[0]) return; SND('sign'); HUD.talk({ sign: true, name: '', lines }); }
     function spawnMarker(p) {
       if (!marker) { const b = new MODELS.B(1); b.add(new THREE.RingGeometry(.25, .4, 6), 0xffe27a, { rot: [-Math.PI / 2, 0, 0], vary: 0 }); marker = b.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); }
       marker.position.copy(p).setY(.06); marker.userData.t = 0; W.group.add(marker);
@@ -369,7 +424,7 @@ const PLAY = (() => {
       }
       else ease(vel, 0, 0, (act === 'attack' ? LUNGE_BRAKE : BRAKE) * dt);                                // no push on the stick: stop (an attack's lunge slides a little)
       W.ouch = Math.max(0, W.ouch - dt);
-      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); W.py = W.surfAt(W.start.x, W.start.z); W.air = false; W.vy = 0; vel.set(0, 0, 0); W.airJumps = 1; W.flip = undefined; S.hearts = 3; hud(); W.camPos.copy(pip.position).setY(W.py); W.target = null; W.knock = null; } }
+      if (W.respawn !== undefined) { W.respawn -= dt; if (W.respawn <= 0) { W.respawn = undefined; pip.position.set(W.start.x, 0, W.start.z); W.py = W.surfAt(W.start.x, W.start.z); W.air = false; W.vy = 0; vel.set(0, 0, 0); W.airJumps = 1; W.flip = undefined; S.hearts = S.maxHearts; hud(); W.camPos.copy(pip.position).setY(W.py); W.target = null; W.knock = null; } }
       // (ax, az) is where he would get to this frame with nothing in the way: his own speed, plus any knock back
       const x0 = pip.position.x, z0 = pip.position.z, ax = x0 + (vel.x + (W.knock ? W.knock.x : 0)) * dt, az = z0 + (vel.z + (W.knock ? W.knock.z : 0)) * dt;
       if (W.knock) { W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
@@ -434,7 +489,7 @@ const PLAY = (() => {
       W.running = spd > WALK + .5;
       pip.position.y = W.py;
       W.shadow.position.set(pip.position.x, g0 + .04, pip.position.z); W.shadow.scale.setScalar(THREE.MathUtils.clamp(1 - (W.py - g0) / 8, .5, 1));   // smaller the higher he is
-      for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; const tx = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines[0] : sg.text; if (tx) { say('The sign says: “' + tx + '”'); SND('sign'); } }
+      if (typeof HUD === 'undefined') for (const sg of W.signs) if (t - sg.said > 8 && Math.hypot(pip.position.x - sg.x, pip.position.z - sg.z) < 1.8) { sg.said = t; const tx = sg.when && typeof J !== 'undefined' ? J.linesFor(sg).lines[0] : sg.text; if (tx) { say('The sign says: “' + tx + '”'); SND('sign'); } }
       for (const sp of W.spinners) sp.rotation.z += dt * 1.1;
       for (const f of W.flames) f.scale.set(1 + Math.sin(t * 17) * .08, 1 + Math.sin(t * 23 + 1) * .15, 1 + Math.sin(t * 19) * .08);
       W.water.offset.set(t * .025, Math.sin(t * .6) * .04);
@@ -463,7 +518,7 @@ const PLAY = (() => {
         if (it.hidden && !it.m.visible && d < 2.6) { it.m.visible = true; it.pop = 0; say('Something was hidden here!'); SND('sign'); }
         if (it.pop !== undefined) { it.pop = Math.min(1, it.pop + dt * 3); it.m.scale.setScalar(sm(it.pop)); if (it.pop >= 1) it.pop = undefined; }
         it.m.rotation.y += dt * 2.2; it.m.position.y = it.m.userData.y0 + Math.sin(t * 3 + it.m.position.x) * .06;
-        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; W.done.items.push(W.items.indexOf(it)); give(it.k); }
+        if (it.m.visible && d < .9) { it.got = true; it.m.visible = false; took('items', W.items.indexOf(it)); give(it.k); }
       }
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
@@ -532,19 +587,12 @@ const PLAY = (() => {
         if (drawn(bug)) bug.userData.anim(bug, t, bm, dt);
         if (bug.visible && dp < best) { best = dp; engaged = f; }
       }
-      // the folk who live here: they turn to Pip when he comes near and say their lines one at a time
+      // the folk who live here: they turn to Pip when he comes near and wait to be spoken to
       for (const n of W.npcs || []) {
         const m = n.m, dx = pip.position.x - m.position.x, dz = pip.position.z - m.position.z, dn = Math.hypot(dx, dz), u2 = m.userData;
         if (n.still) { /* it keeps its own heading (Shellback) */ }
         else if (dn < (n.look || 6) && Math.abs(W.py - m.position.y) < 3) turnTo(m, new V3(dx, 0, dz), Math.min(1, dt * 3)); else if (n.face !== undefined) turnTo(m, new V3(Math.sin(n.face), 0, Math.cos(n.face)), Math.min(1, dt * 1.5));
-        // which lines: the journey's flags pick them (shared/journey.js); a change of state starts again from its first line
-        const st = n.when && typeof J !== 'undefined' ? J.linesFor(n) : { key: 'first', lines: n.lines || [] };
-        if (st.key !== n.stKey) { n.stKey = st.key; n.next = 0; }
-        if (dn < (n.talk || 2.8) && Math.abs(W.py - m.position.y) < 2 && t - (n.said ?? -99) > (n.gap || 6) && st.lines.length) {
-          n.said = t; const k = n.next || 0; n.next = (k + 1) % st.lines.length; say(st.lines[k], n.name); SND('sign', { gain: .8 });
-          if (n.id && typeof J !== 'undefined') J.met(n.id);
-          if (n.gives && st.key === 'first' && k === st.lines.length - 1 && !(typeof J !== 'undefined' && J.has('item.' + n.gives))) setTimeout(() => give(n.gives), 2200);   // handed over after the last first-time line
-          const act = k === 0 && n.hello ? n.hello : n.talkAct === undefined ? 'talk' : n.talkAct; if (act) u2.play?.(act); }
+        // (talking is the context button's work: nearby() and talkTo() above; which lines, the journey's flags pick: shared/journey.js)
         n.tick?.(n, dt, t, dn, W);
         if (drawn(m)) u2.anim?.(m, t, !!n.moving, dt);
       }
@@ -561,14 +609,14 @@ const PLAY = (() => {
           if (f.m.visible && f.poof === undefined && d.length() < 2.9 && d.clone().normalize().dot(fwd) > .2) { if (guarded(f, d)) continue; f.vel = d.normalize().multiplyScalar(7); f.flash = .18; f.hits++; f.m.userData.play?.('hurt'); SND('sword_hit'); if (f.hits >= 3) { f.hits = 0; f.poof = .35; SND('foe_poof'); } } }
         // a swing at a chest opens it
         for (const c of W.chests) { const d = new V3().subVectors(c.m.position, pip.position).setY(0);
-          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) { c.opened = true; W.done.chests.push(W.chests.indexOf(c)); if (typeof J !== 'undefined' && W.journey) J.chest(W.journey, W.chests.indexOf(c)); if (!c.m.userData.hinge) c.m.userData.play?.('open'); SND('chest_open'); give(c.holds); } }
+          if (c.m.visible && !c.opened && d.length() < 1.9 && d.normalize().dot(fwd) > .3) openChest(c); }
         // things a swing works: a crank, a conch to blow, the X to dig (W.hits: { x, y, z, r, hit() })
         for (const h of W.hits || []) { const d = new V3(h.x - pip.position.x, 0, h.z - pip.position.z);
           if (!h.off && d.length() < (h.r || 1.9) && (d.length() < .6 || d.normalize().dot(fwd) > .25) && Math.abs((h.y ?? W.py) - W.py) < (h.dy || 2.5)) h.hit({ say, give, W }); }
         // three swings break a cracked wall and open the way
         for (const k of W.cracks) { if (!k.m.parent || k.crumble !== undefined) continue; const d = new V3((k.cx ?? k.x + .5) - pip.position.x, 0, (k.cz ?? k.z + .5) - pip.position.z);
           if (d.length() < (k.r || 1.9) && d.normalize().dot(fwd) > .3) { k.hits++; k.shake = .25; SND(k.hits >= 3 ? 'wall_break' : 'clink');
-            if (k.hits >= 3) { k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; W.done.cracks.push(W.cracks.indexOf(k)); k.m.userData.play?.('break');
+            if (k.hits >= 3) { k.crumble = k.m.userData.play ? 1.6 : .4; for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; took('cracks', W.cracks.indexOf(k)); k.m.userData.play?.('break');
               if (!W.saidSecret) { W.saidSecret = true; say(k.m.userData.play ? 'The cracked boulder breaks apart. Something was behind it!' : 'The cracked wall broke. A secret way!'); } } } } } }
       for (const k of W.cracks) {
         if (k.shake > 0) { k.shake -= dt; k.m.position.x = (k.cx ?? 0) + Math.sin(t * 70) * .05 * (k.shake > 0 ? 1 : 0); }
@@ -578,7 +626,7 @@ const PLAY = (() => {
       // (a hop barely lifts the camera; a climb or a long fall is followed)
       { const ck = Math.min(1, dt * (W.running ? 7 : 4)), cy = W.air && Math.abs(W.py - W.camPos.y) < 2 ? Math.min(1, dt * 1.2) : ck;
         W.camPos.x += (pip.position.x - W.camPos.x) * ck; W.camPos.z += (pip.position.z - W.camPos.z) * ck; W.camPos.y += (W.py - W.camPos.y) * cy; }
-      for (const [kk, s] of [['q', 1], ['e', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
+      if (!busy()) for (const [kk, s] of [['q', 1], ['e', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
       const cp = Math.cos(cam.pitch), R = cam.dist * camK;
       camera.position.set(W.camPos.x + Math.sin(cam.yaw) * cp * R, W.camPos.y + Math.sin(cam.pitch) * R, W.camPos.z + Math.cos(cam.yaw) * cp * R);
       // never inside the land: ride up over any hill between Pip and the camera
@@ -595,6 +643,10 @@ const PLAY = (() => {
         scene.fog.near = THREE.MathUtils.lerp(H0 * 2, 26 * camK * zoomK(), e); scene.fog.far = THREE.MathUtils.lerp(H0 * 3, 60 * camK * zoomK(), e);
         if (W.intro >= 1) fogFit();
       }
+      // a shot of its own for a moment (a planted pin, a talk): shared/hud.js sets W.shotCam = { pos, look, k (0..1), fog (metres) }
+      if (W.shotCam && W.shotCam.k > 0) { const c = W.shotCam; camera.position.lerp(c.pos, c.k); look.lerp(c.look, c.k);
+        if (c.fog && scene.fog) { fogFit(); scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, c.fog * .5, c.k); scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, c.fog, c.k); camera.far = Math.max(camera.far, scene.fog.far * 1.6); camera.updateProjectionMatrix(); W.shotFog = true; } }
+      else if (W.shotFog) { W.shotFog = false; fogFit(); }
       camera.lookAt(look);
       // trees in the sightline to Pip, or to the foe he's fighting, dither out; foes never fade
       segB.copy(pip.position).setY(W.py + 1.1); segA.copy(camera.position);
@@ -619,19 +671,28 @@ const PLAY = (() => {
     }
     function start() { if (running) return; running = true; last = 0; resize(); requestAnimationFrame(tick); }
     function stop() { running = false; drag = null; ptrs.clear(); keys.clear(); keyRun = false; setStick(0, 0); wish = null; veil.style.opacity = 0; }
-    /* a small picture of a model, for the builder's map and menus */
-    function snapshot(obj, { px = 96, half = 2, tilt = 90, lookY = 0 } = {}) {
-      const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l); s.add(obj);
-      const cam = new THREE.OrthographicCamera(-half, half, half, -half, .1, 100), a = tilt * Math.PI / 180;
-      cam.position.set(0, lookY + Math.sin(a) * 30, Math.cos(a) * 30); if (tilt > 89.9) cam.up.set(0, 0, -1); cam.lookAt(0, lookY, 0);
-      const rt = new THREE.WebGLRenderTarget(px, px); rt.texture.colorSpace = THREE.SRGBColorSpace; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(s, cam);
-      const buf = new Uint8Array(px * px * 4); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); renderer.setRenderTarget(null); rt.dispose();
-      const c = document.createElement('canvas'); c.width = c.height = px; const cx = c.getContext('2d'), id = cx.createImageData(px, px);
-      for (let y = 0; y < px; y++) id.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);   // flip: GL reads bottom-up
-      cx.putImageData(id, 0, 0); return c;
+    /* a small picture of a model, for the builder's map and menus, the talking box and the shop.
+       half: half the picture's height in metres · tilt: how far from above (90 = straight down) · lookY: the height it looks at
+       turn: turns the model (radians) · live: the model is standing in the world: it is borrowed for the picture and put back */
+    const drawPlain = renderer.render.bind(renderer);   // (the page wraps renderer.render for its title and its special views)
+    function snapshot(obj, { px = 96, half = 2, tilt = 90, lookX = 0, lookY = 0, turn, live = false, smooth = false } = {}) {
+      const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const l = new THREE.DirectionalLight(0xfff0d2, 2.4); l.position.set(3, 6, 4); s.add(l);
+      const was = live && { par: obj.parent, p: obj.position.clone(), r: obj.rotation.clone(), on: obj.children.map(c => c.visible) };
+      if (live) { obj.position.set(0, 0, 0); obj.children.forEach(c => { c.visible = true; }); } if (turn !== undefined) obj.rotation.y = turn; s.add(obj);
+      const cam = new THREE.OrthographicCamera(-half, half, half, -half, .1, 100), a = tilt * Math.PI / 180, big = smooth ? px * 2 : px;
+      cam.position.set(lookX, lookY + Math.sin(a) * 30, Math.cos(a) * 30); if (tilt > 89.9) cam.up.set(0, 0, -1); cam.lookAt(lookX, lookY, 0);
+      const rt = new THREE.WebGLRenderTarget(big, big); rt.texture.colorSpace = THREE.SRGBColorSpace; const shot = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); drawPlain(s, cam);
+      const buf = new Uint8Array(big * big * 4); renderer.readRenderTargetPixels(rt, 0, 0, big, big, buf); renderer.setRenderTarget(null); rt.dispose(); renderer.shadowMap.autoUpdate = shot;
+      if (live) { obj.position.copy(was.p); obj.rotation.copy(was.r); obj.children.forEach((c, i) => { c.visible = was.on[i]; }); was.par?.add(obj); }
+      let c = document.createElement('canvas'); c.width = c.height = big; const cx = c.getContext('2d'), id = cx.createImageData(big, big);
+      for (let y = 0; y < big; y++) id.data.set(buf.subarray((big - 1 - y) * big * 4, (big - y) * big * 4), y * big * 4);   // flip: GL reads bottom-up
+      cx.putImageData(id, 0, 0);
+      if (smooth) { const d = document.createElement('canvas'); d.width = d.height = px; const g = d.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, px, px); c = d; }   // drawn twice the size and shrunk, so the facets' edges are smooth
+      return c;
     }
     STICK.mount(wrap, setStick);
-    return { load, playWorld, start, stop, attack, roll, jump, dash, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
+    return { load, playWorld, start, stop, attack, roll, jump, dash, popBack, resize, snapshot, give, nearby, openChest, get running() { return running; }, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
   }
   return { create, CAM_OFF, CAM0, WALK, RUN, CLIMB, JUMP_H, AIR_H, DASH_V };
 })();

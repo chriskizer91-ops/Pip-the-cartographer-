@@ -273,7 +273,7 @@ const MEADOWKIT = (() => {
     return out;
   }
   let toastT = 0;
-  function say(text) { const el = typeof document !== 'undefined' && document.getElementById('toast'); if (!el) return; el.textContent = text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5200); }
+  function say(text) { if (typeof HUD !== 'undefined') { HUD.say(text); return; } const el = typeof document !== 'undefined' && document.getElementById('toast'); if (!el) return; el.textContent = text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5200); }
   function populate(R, spec, surf) {
     const g = R.group, out = { npcs: [], items: [], chests: [], mushrooms: [], anims: [], sparks: [], allItems: [] };
     const y = o => o.y ?? surf(o.x, o.z);
