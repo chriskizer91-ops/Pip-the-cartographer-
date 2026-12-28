@@ -98,7 +98,7 @@ s = s.replace('__TITLE__', (title.group(1) + ' · ' + title.group(2)) if title e
 texall = json.load(open(os.path.join(ROOT, 'src', 'tex.json')))
 src_for = level_src + ''.join(v for k, v in kits.items() if re.search(r'const (\w+) = ', v) and re.search(r'\b' + re.search(r'const (\w+) = ', v).group(1) + r'\b', level_src))
 names = (set(re.findall(r'\b(make[A-Z]\w*)\b', src_for)) | asked(src_for)) & set(BODY)
-want = groups_of({'makePip'} | names)
+want = groups_of({'makePip'} | names) | {'thornbug', 'charms', 'relics'}   # and the items Pip may carry anywhere, with the foe every level has
 listed = re.search(r'textures:\s*\[([^\]]*)\]', level_src)
 if listed:
     want |= set(re.findall(r"""['"]([a-z]+)['"]""", listed.group(1)))
