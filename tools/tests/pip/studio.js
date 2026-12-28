@@ -1,6 +1,7 @@
-/* Contact sheets of Pip's moves:  node tools/tests/pip/studio.js <out folder> <what...>
-     what = a move (attack, roll, jump ...), 'walk', 'run', 'idle', 'all', or 'eval:<js file>' run inside the page.
-   Each move is one row of 8 frames per camera. Builds the page itself (studio.py). */
+/* Contact sheets of Pip's moves:  node tools/tests/pip/studio.js <work folder> <picture.png> <names...>
+     a name is a move (attack, attack2, attack3, dashatk, airatk, throw, block, glide, plant, read, roll, jump, hurt, victory),
+     a little idle (look, map, scratch, tap, shoulder, sit), or: idle walk run dash flip land teeter splash. Add + for a view from behind.
+   Each is one row of 8 frames per camera. Builds the page itself (studio.py). open() and sheet() are for other scripts. */
 const path = require('path'), fs = require('fs'), { execFileSync } = require('child_process'), http = require('http');
 const kit = require('../../shots/kit.js');
 async function open(out, name = 'studio', pyArgs = []) {
@@ -23,3 +24,10 @@ async function sheet(g, file, rows, { w = 210, h = 260, n = 8 } = {}) {
   const b = await g.pg.evaluate(`document.getElementById('cv').toDataURL('image/png')`); fs.writeFileSync(file, Buffer.from(b.split(',')[1], 'base64')); if (g.errs.length) console.log(g.errs.splice(0).join('\n').slice(0, 2000));
 }
 module.exports = { open, sheet };
+if (require.main === module) (async () => {
+  const [, , work, file, ...names] = process.argv, g = await open(work), dur = await g.pg.evaluate('(() => { const M = STUDIO.PIPMOTION, d = { ...M.DUR }; for (const k in M.IDLES) d[k] = M.IDLES[k].dur; return d; })()'), air = 'u.W = { air: true, vy: -3, hearts: 3 }; p.position.y = .5;';
+  const own = { idle: { dur: 5 }, walk: { dur: 1.3 / 3.6, speed: 3.6, warm: 60 }, run: { dur: 2.51 / 8.2, speed: 8.2, warm: 60 }, sit: { play: 'sit', dur: 24, warm: 5 }, block: { play: 'block', dur: .4, pre: 'u.blocking = true' }, glide: { play: 'glide', dur: .8, pre: air + 'u.gliding = true' }, airatk: { play: 'airatk', dur: .5, pre: air, each: 'if (f === 16) { u.W.air = false; p.position.y = 0; }' },
+    dash: { dur: .22, speed: 18, warm: 0, pre: 'u.speed = 8.2; for (let i = 0; i < 30; i++) S.step(1 / 60, true); u.speed = 18; u.W = { dashT: .2, hearts: 3 }' }, flip: { dur: .5, pre: 'u.W = { air: true, vy: 13, hearts: 3, flip: 0 }; p.position.y = .5', each: 'u.W.flip += 1 / 60; u.W.vy -= 34 / 60' }, land: { dur: .4, pre: 'u.W = { air: true, vy: -19, hearts: 3 }; for (let i = 0; i < 20; i++) S.step(); u.W.air = false; u.W.vy = 0' },
+    teeter: { dur: 1.6, pre: 'u.W = { hearts: 3, surfAt: (x, z) => z > .3 ? -5 : 0 }' }, splash: { dur: .4, pre: "u.W = { hearts: 3, pop: { why: 'water' } }" } };
+  await sheet(g, file, names.map(n => { const b = n.replace('+', ''); return { warm: 20, ...(own[b] || { play: b, dur: dur[b] }), cams: n === b ? ['q', 'side'] : ['back'] }; })); await g.close();
+})();
