@@ -55,6 +55,9 @@ def build_all(url, out):
     s = s.replace(mark, mark + item, 1)
     open(dst, 'w').write(s); sizes[CAT['builder']] = len(s)
     os.remove(gj)
+    # what the page is, for finding it again
+    ix = os.path.join(out, 'index.html'); s = open(ix).read()
+    s = s.replace('</title>', '</title>\n<meta name="claude:search" content="Pip the Cartographer: a 3D adventure game for phones and laptops. Play a small fox mapmaker who runs, jumps, glides and fights through a windmill meadow, a palm cove, a lake and a giant autumn forest, talking to animal folk, planting survey pins to ink in a parchment map, and spending coins at a badger\'s shop. Bright faceted low-poly look, like a classic action-adventure or platformer.">', 1); open(ix, 'w').write(s)
     # the cover picture on the artifact's card (game/thumb.png), linked from the title page
     th = os.path.join(HERE, 'thumb.png')
     if os.path.exists(th):
