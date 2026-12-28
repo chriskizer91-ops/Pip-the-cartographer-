@@ -225,7 +225,101 @@ if (uBlink > .01 && vRest.z > 0.) { vec2 e = (vec2(abs(vRest.x), vRest.y) - uEye
     const n = B.make(); n.userData.blade = B.k; n.position.copy(old.position); n.quaternion.copy(old.quaternion); n.scale.copy(old.scale); n.visible = old.visible; old.parent.add(n); old.removeFromParent(); J2.sword = n; return n;
   }
 
-  const api = { makeCallisto, makeEuropa, BLADES, setBlade, has, data, columns, inflate, picture, paintMat };
+  /* ---------- ruins and giants ----------
+     The shapes come from Christopher's ruin kit; what they are made of is painted here, sharp at any distance: courses of
+     warm sandstone blocks like the cliffs', moss creeping up from the ground and down from the tops, bark, leaves. Every
+     piece of a level is one mesh, so all of a level's ruins are one draw. */
+  const RUIN_PAINT = `
+float rh(float n){ return fract(sin(n * 12.9898) * 43758.5453); } float rh2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float rno(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rh2(i), rh2(i + vec2(1., 0.)), f.x), mix(rh2(i + vec2(0., 1.)), rh2(i + 1.), f.x), f.y); }
+vec3 rramp(vec3 a, vec3 b, vec3 c, float t){ return t < .5 ? mix(a, b, t * 2.) : mix(b, c, t * 2. - 1.); }
+// a course of blocks: colour, with a lit top edge, a shaded foot and a chipped corner to each stone
+vec3 blocks(vec2 p, vec2 s, float seed, vec3 a, vec3 b, vec3 c, float far){ float row = floor(p.y / s.y); float off = rh(row + seed) * s.x, wide = s.x * (.8 + .5 * rh(row * 3.1 + seed)); vec2 q = vec2((p.x + off) / wide, p.y / s.y), id = floor(q), f = fract(q); float h = rh2(id + seed), h2 = rh2(id * 1.7 + seed + 4.);
+  vec3 col = rramp(a, b, c, h); vec2 d = min(f, 1. - f) * vec2(wide, s.y); float e = min(d.x, d.y), w = fwidth(p.y) + fwidth(p.x) * .5;
+  vec2 g = (f - .5) * vec2(wide / s.y, 1.); float cut = h2 < .5 ? g.x + g.y : g.x - g.y; float k = .95 + .1 * step(0., cut - (h2 - .5) * .8);
+  k *= 1. + .13 * smoothstep(.13, .1, (1. - f.y) * s.y) - .12 * smoothstep(.12, .09, f.y * s.y) - .05 * smoothstep(.09, .06, f.x * wide);
+  k = mix(k, 1., far); return mix(col * k, col * .52, smoothstep(.028 + w * .6, .018, e) * (1. - far * .8)); }
+vec3 ruinPaint(float tag, vec3 p, float along, vec3 n, float high, vec3 tint, vec3 leafA, vec3 leafB){
+  float kind = floor(tag / 256. + .001), r = (tag - kind * 256.) / 255.; vec3 c; float side = 1. - smoothstep(.6, .75, abs(n.y)), far = smoothstep(.12, .5, fwidth(p.x) + fwidth(p.y) + fwidth(p.z)), moss = 0.;
+  vec2 t = abs(n.y) > .7 ? p.xz : vec2(along, p.y);
+  vec3 S1 = vec3(.50, .31, .155), S2 = vec3(.70, .47, .25), S3 = vec3(.80, .62, .39);
+  if (kind < .5) { c = blocks(t, vec2(1.5, .74), 3., S1, S2, S3, far); moss = 1.; }
+  else if (kind < 1.5) { c = blocks(t, vec2(1.1, .55), 9., vec3(.62, .45, .27), vec3(.80, .63, .42), vec3(.88, .74, .54), far); moss = .8; }
+  else if (kind < 2.5) { c = blocks(t, vec2(1.3, .66), 5., S1 * .8, S2 * .78, S3 * .74, far); moss = .8; }
+  else if (kind < 3.5) { c = rramp(vec3(.36, .27, .20), vec3(.58, .43, .28), vec3(.70, .56, .38), r); moss = .55; }
+  else if (kind < 4.5) c = mix(vec3(.24, .12, .055), vec3(.42, .23, .10), r) * (.86 + .28 * step(.5, fract(t.x * 2.3)));
+  else if (kind < 5.5) { float a = atan(p.z, p.x) * 9. + r * .6; c = rramp(vec3(.17, .085, .04), vec3(.30, .16, .075), vec3(.42, .25, .12), r * .6 + .4 * rno(vec2(a, p.y * .35))) * tint; c *= 1. - .3 * smoothstep(.42, .5, abs(fract(a * .8 + rno(vec2(p.y * .5, 3.)) * 1.2) - .5)) * (1. - far); moss = .5; }
+  else if (kind < 6.5) c = mix(leafA, leafB, clamp(.5 + .42 * n.y + (r - .5) * .5, 0., 1.));
+  else if (kind < 7.5) c = rramp(vec3(.05, .14, .03), vec3(.12, .30, .055), vec3(.30, .46, .09), r);
+  else if (kind < 8.5) c = mix(vec3(.20, .36, .05), vec3(.46, .60, .12), r);
+  else if (kind < 9.5) { c = blocks(p.xz, vec2(1.3, 1.1), 2., S1 * .9, S2 * .9, S3 * .9, far); moss = .9; }
+  else if (kind < 10.5) c = mix(leafA, leafB, clamp(.45 + .5 * n.y + (r - .5) * .35, 0., 1.));
+  else if (kind < 11.5) c = tint * (.75 + .35 * r); else if (kind < 12.5) c = vec3(.75, 1., .92); else c = mix(vec3(.52, .46, .50), vec3(.80, .74, .70), r * .6 + .4 * rno(t * vec2(3., .5)));
+  if (moss > 0.) { // moss: thick on flat tops and near the ground, in ragged patches on the walls, made of little facets
+    float m = rno(t * .55 + 7.) * .6 + rno(t * 1.9) * .4, low = exp(-max(high, 0.) * .32), want = clamp(n.y > .6 ? .95 : low * .75 + .16, 0., 1.) * moss;
+    vec2 tri = floor(t * 3.2); float fold = step(fract(t.x * 3.2), fract(t.y * 3.2)), mh = rh2(tri + fold * 17.); float on = smoothstep(.02, 0., m + (mh - .5) * .16 * (1. - far) - want * .86);
+    c = mix(c, rramp(vec3(.13, .23, .045), vec3(.24, .38, .07), vec3(.40, .52, .12), mix(mh, .5, far)) , on * .93); }
+  return c; }`;
+  function ruinMat(o) {
+    const m = new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide }), u = { uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uLeafA: { value: new THREE.Color(o.leafA ?? 0x3f7a24) }, uLeafB: { value: new THREE.Color(o.leafB ?? 0x9dc53c) }, uGlowK: { value: o.glow ?? 0 }, uTime: LAND.TIME };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, ROOM.CUT, u);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRuin; attribute float aAlong; uniform float uTime; varying float vAlong; varying vec4 vRu; varying vec3 vRL, vWP;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+vAlong = aAlong; vRu = aRuin; vRL = aRuin.yzw; { float k = floor(aRuin.x / 256. + .001); if (k > 6.5 && k < 8.5) { float ph = position.x * .7 + position.z * .9 + position.y * 1.3; transformed.x += .035 * sin(uTime * 1.6 + ph); transformed.z += .03 * sin(uTime * 1.3 + ph * 1.2); } }
+vWP = (modelMatrix * vec4(transformed, 1.)).xyz;`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying float vAlong; varying vec4 vRu; varying vec3 vRL, vWP; uniform vec3 uTint, uLeafA, uLeafB; uniform float uGlowK, uTime; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
+float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4; float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
+float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }
+${RUIN_PAINT}`).replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 rn = normalize(cross(dFdx(vRL), dFdy(vRL))); if (!gl_FrontFacing) rn = -rn; float tag = floor(vRu.x + .5); diffuseColor.rgb = ruinPaint(tag, vRL, vAlong, rn, vRL.y, uTint, uLeafA, uLeafB);
+  float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }`)
+        .replace('#include <opaque_fragment>', '{ float k = floor(vRu.x / 256. + .001); if (k > 10.5 && k < 12.5) outgoingLight += diffuseColor.rgb * uGlowK * (.85 + .15 * sin(uTime * 1.4 + vRL.x)); else if (k > 9.5 && k < 10.5) outgoingLight += diffuseColor.rgb * uGlowK * .35; }\n#include <opaque_fragment>');
+    };
+    m.customProgramCacheKey = () => 'castRuin'; return m;
+  }
+  const RK = {};
+  function ruinPiece(k) { if (RK[k]) return RK[k]; const M = JSON.parse(data('ruin_' + k + '_meta')), [idx, pos, tag] = columns(data('ruin_' + k + '_mesh'), [[M.tris, 3], [M.verts, 3], [M.tris, 1]]), P = new Float32Array(M.tris * 9);
+    for (let i = 0; i < idx.length; i++) for (let c = 0; c < 3; c++) P[i * 3 + c] = pos[idx[i] * 3 + c] * M.k + M.lo[c]; 
+    // how far along the wall each corner is, for laying the courses: round the tower, or straight along a flat face
+    const along = new Float32Array(M.tris * 3), a = new V3(), b = new V3(), n = new V3(); for (let t = 0; t < M.tris; t++) { const q = t * 9; a.set(P[q + 3] - P[q], P[q + 4] - P[q + 1], P[q + 5] - P[q + 2]); b.set(P[q + 6] - P[q], P[q + 7] - P[q + 1], P[q + 8] - P[q + 2]); n.crossVectors(a, b).normalize();
+      const cx = (P[q] + P[q + 3] + P[q + 6]) / 3, cz = (P[q + 2] + P[q + 5] + P[q + 8]) / 3, r = Math.hypot(cx, cz), round = k === 'tower' && r > 2.2 && r < 4.9 && Math.abs(n.y) < .3 && Math.abs(n.x * cx + n.z * cz) > .93 * r, l = Math.hypot(n.x, n.z) || 1, mid = Math.atan2(cz, cx);
+      for (let j = 0; j < 3; j++) { const x = P[q + j * 3], z = P[q + j * 3 + 2]; along[t * 3 + j] = round ? (mid + Math.atan2(Math.sin(Math.atan2(z, x) - mid), Math.cos(Math.atan2(z, x) - mid))) * 4 : (x * n.z - z * n.x) / l; } }
+    return RK[k] = { P, tag, along, tris: M.tris }; }
+  /* list: [{ k: 'tower' | 'wall' | 'breach' | 'gate' | 'oak' | 'stump' | 'shrooms', x, z, y (the ground there if left out), rot (degrees), s (size), sink, tilt }].
+     Call it after LAND.walk and before the trap check: walls become squares Pip can't enter, doorways stay open, and low
+     rubble is stepped over. Anything shut in all round is made solid too, so nobody can end up inside. */
+  function ruins(L, list, look = {}) {
+    const { W, D, G, WALK } = L, set = L.ruins = { list, look, P: [], R: [], A: [], clear: [] }, m4 = new THREE.Matrix4(), v = new V3(), e = new THREE.Euler(), qn = new THREE.Quaternion(), at = (x, z) => Math.floor(z) * W + Math.floor(x);
+    for (const o of list) {
+      const s = o.s || 1, K = ruinPiece(o.k), y = (o.y ?? G[at(o.x, o.z)]) - (o.sink || 0); m4.compose(v.set(o.x, y, o.z), qn.setFromEuler(e.set((o.tilt || 0) * Math.PI / 180, (o.rot || 0) * Math.PI / 180, (o.lean || 0) * Math.PI / 180, 'YXZ')), new V3(s, s, s)); const M = m4.clone();
+      const full = new Map(), low = new Map(), T = [new V3(), new V3(), new V3()], a = new V3(); let r = 0;
+      for (let t = 0; t < K.tris; t++) {
+        const kind = K.tag[t] >> 8; for (let j = 0; j < 3; j++) { const i = (t * 3 + j) * 3; T[j].set(K.P[i], K.P[i + 1], K.P[i + 2]); set.A.push(K.along[t * 3 + j] * s); set.R.push(K.tag[t], T[j].x * s, T[j].y * s - (o.sink || 0), T[j].z * s); T[j].applyMatrix4(M); set.P.push(T[j].x, T[j].y, T[j].z); }
+        if (kind === 7 || kind === 8 || (kind === 6 && !o.solidLeaf) || kind === 12) continue;            // leaves and moss are no wall
+        if (Math.min(T[0].y, T[1].y, T[2].y) > y + (o.sink || 0) + 3.4 && !L.WET[at(clamp(T[0].x, 0, W - 1), clamp(T[0].z, 0, D - 1))]) continue;
+        const n = Math.max(1, Math.ceil(Math.max(T[0].distanceTo(T[1]), T[1].distanceTo(T[2]), T[2].distanceTo(T[0])) / .3));
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, w = j / n; a.set(0, 0, 0).addScaledVector(T[0], 1 - u - w).addScaledVector(T[1], u).addScaledVector(T[2], w); if (a.x < 0 || a.z < 0 || a.x >= W || a.z >= D) continue;
+          const c = at(a.x, a.z), h = a.y - G[c]; if (h > .55 && h < 3.1) { full.set(c, (full.get(c) || 0) + 1); r = Math.max(r, Math.hypot(a.x - o.x, a.z - o.z)); } else if (h > .06 && h <= .55) low.set(c, Math.max(low.get(c) || 0, h)); }
+      }
+      let x0 = W, z0 = D, x1 = 0, z1 = 0; const wall = new Set(); for (const [c, n] of full) if (n > 2 && WALK[c] < 200) { wall.add(c); const x = c % W, z = (c - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      // flood in from outside; whatever is not reached is shut in
+      if (wall.size) { x0 -= 1; z0 -= 1; x1 += 1; z1 += 1; const seen = new Set([z0 * W + x0]), q = [[x0, z0]]; while (q.length) { const [x, z] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, c = nz * W + nx; if (nx < x0 || nz < z0 || nx > x1 || nz > z1 || seen.has(c) || wall.has(c)) continue; seen.add(c); q.push([nx, nz]); } }
+        for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const c = z * W + x; if (!seen.has(c) && x >= 0 && z >= 0 && x < W && z < D) wall.add(c); } }
+      if (!o.open) for (const c of wall) WALK[c] = LAND.BLOCK;
+      for (const [c, h] of low) if (!wall.has(c) && WALK[c] === G[c] && !L.WET[c]) WALK[c] = G[c] + h * .7;
+      set.clear.push([o.x, o.z, (o.clear ?? r) + 1.5]); o.cells = wall.size;
+    }
+    return set;
+  }
+  const inTheWay = (L, x, z, pad = 0) => (L.ruins ? L.ruins.clear : []).some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + pad);   // plants keep out of here
+  function ruinMesh(L) {
+    const s = L.ruins; if (!s) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.P, 3)); g.setAttribute('aRuin', new THREE.Float32BufferAttribute(s.R, 4)); g.setAttribute('aAlong', new THREE.Float32BufferAttribute(s.A, 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, ruinMat(s.look)); m.castShadow = m.receiveShadow = true; m.userData.tris = s.P.length / 9; s.P = s.R = s.A = []; return m;
+  }
+
+  const api = { ruins, ruinMesh, inTheWay, makeCallisto, makeEuropa, BLADES, setBlade, has, data, columns, inflate, picture, paintMat };
   if (typeof window !== 'undefined') window.CAST_TEST = { CAST: api, THREE };
   return api;
 })();

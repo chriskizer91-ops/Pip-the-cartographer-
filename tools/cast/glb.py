@@ -22,7 +22,7 @@ class Glb:
         else:
             x = np.frombuffer(d, t, a['count'] * w, o).reshape(-1, w)
         if a.get('normalized') and not raw:
-            x = x.astype('f4') / {1: 255, 2: 65535}[t.itemsize]
+            x = np.maximum(x.astype('f4') / {'u1': 255, 'u2': 65535, 'i1': 127, 'i2': 32767}[t.kind + str(t.itemsize)], -1)
         return x
 
     def image(self, i=0):
