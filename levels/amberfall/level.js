@@ -37,6 +37,7 @@ const LEVEL = (() => {
   const zone = (cx, cz) => cz < nEdge(cx) ? 'n' : cz < sEdge(cx) ? 'r' : cz < sWood(cx) ? 'm' : 's';
   const inFloor = (cx, cz) => (cx > 7 + wob(cz, 1) && cx < W - 7 - wob(cz, 2) && cz > 7 + wob(cx, 4) && cz < D - 7 - wob(cx, 5))
     || (cz > D - 10 && Math.abs(cx - 62) < 4) || (cx > W - 10 && Math.abs(cz - 265) < 5) || (cz < 10 && Math.abs(cx - 150) < 5);
+  const START = { x: 62, z: 378, face: 0 };
   const EXITS = [{ side: 's', at: 62, w: 6 }, { side: 'e', at: 265, w: 8 }, { side: 'n', at: 150, w: 8 }];   // Mirrormere, Bramblewick, the updraft to Galecrest
 
   // water
@@ -80,7 +81,6 @@ const LEVEL = (() => {
   ];
   const PATHS = [[[62, 378], [100, 372], [110, 340], [105, 322]], [[163, 322], [166, 312], [150.5, 308]], [[133, 199], [130, 187]], [[130, 150], [130, 145], [SLEEP.x, SLEEP.z], [150, 87]],
     [[238, 267], [314, 265]], [[118, 247], [86, 247]], [[60.5, 286], [60.5, 268]], [[146, 6], [146, 52]]];
-  const START = { x: 62, z: 378, face: 0 };
 
   /* ---------------- shape the grid ---------------- */
   each((x, z, cx, cz, i) => {
@@ -94,7 +94,10 @@ const LEVEL = (() => {
     G[i] = h; KD[i] = k;
   });
   const rimAt = (cx, cz) => (cz < 150 ? NORTH : cz < 290 ? MID : SOUTH) + 26;
-  LAND.walls(L, { rimAt });
+  /* the way in: the walls round it are low and step back, so the first thing Pip sees is the pond and the wood beyond it. They
+     are still walls: nobody climbs them (they are blocked below) */
+  const nearIn = (cx, cz) => Math.hypot((cx - START.x) * .8, (cz - 384) * 1.1);
+  LAND.walls(L, { rimAt, extra: (cx, cz, h) => { const d = nearIn(cx, cz); return d < 52 && cz > 330 ? Math.min(h, SOUTH + 3 + Math.floor(Math.max(0, d - 11 + wob(cx, 9)) / 6) * 2.5) : h; } });
   // water: the creek, the plunge pool, the stream and spring above the falls, the brook, the pond, the outflow
   each((x, z, cx, cz, i) => {
     if (!FLOOR[i]) return; const zn = zone(cx, cz); let lvl = -1;
@@ -173,6 +176,7 @@ const LEVEL = (() => {
   LAND.deck(L, RAFT.x - 1.4, RAFT.z - 1.5, RAFT.x + 1.4, RAFT.z + 1.5, POND_Y + .46);                     // the log raft moored at its end
   for (const [x, z] of PADS) LAND.deck(L, x - 1.2, z - 1.2, x + 1.2, z + 1.2, POND_Y + .17);              // big lily pads, a hop apart, out to the lodge
   each((x, z, cx, cz, i) => { if ((Math.abs(cx - RAFT.x) < 1.4 && Math.abs(cz - RAFT.z) < 1.5) || PADS.some(([px, pz]) => Math.abs(cx - px) < 1.2 && Math.abs(cz - pz) < 1.2)) SKIP[i] = 1; });   // cut off on purpose, like the lodge
+  each((x, z, cx, cz, i) => { if (!FLOOR[i] && nearIn(cx, cz) < 52 && cz > 330) WALK[i] = BLOCK; });                 // the low walls round the way in
   const blk = (x0, z0, x1, z1) => { for (let z = Math.max(0, Math.floor(z0)); z < Math.min(D, Math.ceil(z1)); z++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, Math.ceil(x1)); x++) WALK[I(x, z)] = BLOCK; };
   const blkR = (cx, cz, r) => { for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (x >= 0 && z >= 0 && x < W && z < D && Math.hypot(x + .5 - cx, z + .5 - cz) < r) WALK[I(x, z)] = BLOCK; };
   for (const t of [GAT, TR, TW, TH, C1, C2, C3, C5, ...TRUNKS]) blkR(t.x, t.z, t.r);
@@ -346,7 +350,7 @@ const LEVEL = (() => {
     K.branch(at(GAT.x, GAT.z), BRANCH.a, BRANCH.b, BRANCH.y);
     // where the rope rails leave room: every bridge that comes to this ring, and the stair's last turn round C1
     const gaps = t => [...BRIDGES.flatMap(b => [b.a, b.b]).filter(p => Math.abs(Math.hypot(p[0] - t.x, p[1] - t.z) - 9) < 1).map(p => [Math.atan2(p[1] - t.z, p[0] - t.x) / deg, 13]), ...(t === C1 ? [[20, 46]] : [])];
-    for (const t of [TR, TW, C1, C2, C3, C5]) { K.trunk(at(t.x, t.z), { ...t, top: t.top ?? t.ring + 22, ...(t === C1 ? { flare: 1.06, stairs: true } : {}) }, gAt(t.x + t.r + 1, t.z), clear); K.ringDeck(at(t.x, t.z), t.x, t.z, t.r, t.r + 3.5, t.ring, gaps(t)); }
+    for (const t of [TR, TW, C1, C2, C3, C5]) { K.trunk(at(t.x, t.z), { ...t, top: t.top ?? t.ring + 22, head: t.top ? t.ring : 0, ...(t === C1 ? { flare: 1.06, stairs: true } : {}) }, gAt(t.x + t.r + 1, t.z), clear); K.ringDeck(at(t.x, t.z), t.x, t.z, t.r, t.r + 3.5, t.ring, gaps(t)); }
     K.fungusSteps(at(C1.x, C1.z), C1.x, C1.z, C1.r, C1.r + 3.5, 90, 690, c1Spiral, 84);
     K.trunk(at(TH.x, TH.z), { ...TH, top: topOf(TH, NORTH) }, NORTH, clear);
     K.fungusSteps(at(TH.x, TH.z), TH.x, TH.z, TH.r, TH.r + 2, 159, 42, () => TH.hollow, 3);                              // the lip in front of the hidden hollow
@@ -371,13 +375,24 @@ const LEVEL = (() => {
     K.deck(at(30, 299), 30, 299, 39, 303, SOUTH + .2); K.deck(at(STREAM_X, 139), STREAM_X - 3.5, 139, STREAM_X + 3.5, 142, NORTH + .3);
     for (const x of [176, 226]) K.stones(at(x, ravC(x)), x, ravC(x) - 3, x + 4, ravC(x) + 3, RAV - .1);
     K.hollowLog(at(LOG.x0, LOG.z0), LOG);
+    // rock behind the land's very edge by the three ways out, where the hills outside don't quite meet it
+    { const rk = [LAND.TILE.cliff, 7], e = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
+      const hi = (u, f) => { const a = Math.floor(u / 3) * 3, t = (u - a) / 3; return Math.max(f(u), f(u - .5), f(a) * (1 - t) + f(a + 3) * t) + .1; };   // the hills' own edge: a point every 3 m
+      const panel = (u0, u1, f, y0, put) => { for (let u = u0; u < u1; u++) put(u, y0, hi(u, f), hi(u + 1, f)); };
+      panel(4, 130, x => e(x, D - 1), 2, (x, y, a, b) => K.quad(at(x, D - 1), [x + 1, y, D + .03], [x, y, D + .03], [x, a, D + .03], [x + 1, b, D + .03], 0xf0e0dc, .8, rk));
+      panel(134, 166, x => e(x, 0), NORTH - 2, (x, y, a, b) => K.quad(at(x, 0), [x, y, -.03], [x + 1, y, -.03], [x + 1, b, -.03], [x, a, -.03], 0xf0e0dc, .8, rk));
+      panel(248, 282, z => e(W - 1, z), MID - 2, (z, y, a, b) => K.quad(at(W - 1, z), [W + .03, y, z], [W + .03, y, z + 1], [W + .03, b, z + 1], [W + .03, a, z], 0xf0e0dc, .8, rk)); }
+    // the way in from Heron's Weir: two amber trees leaning over the path, beavers' work along the bank
+    K.amberTree(at(54, 380), 53.6, SOUTH + 3, 380.6, 9.5, [58.2, SOUTH + 8.4, 373.5], 2); K.amberTree(at(72, 381), 71.4, SOUTH + 3, 381.4, 8, [67.2, SOUTH + 7.8, 374.6], 6, [0xe27a2a, 0xd65e2a, 0xf2a432]);
+    for (const [x, z, r] of [[55.2, 367.8, .55], [57.6, 369, .4], [79.5, 366.8, .6], [98.5, 356, .5]]) K.gnawed(at(x, z), x, z, gAt(x, z), r); K.logPile(at(84.5, 368), 84.5, 368.4, SOUTH, 3.4, .25);
+    for (const [x, z, r] of [[55.5, 378.6, 1.3], [68.6, 379.4, 1.1]]) K.leafPile(at(x, z), x, z, SOUTH + 3, r);
     // the lookout and its lift
     K.lookout(at(TOWER.x0, TOWER.z0), { ...TOWER, gap: [LIFT.x0 - .3, LIFT.x1 + .3] });
     // the burnt clearing's gate, leaf piles (the biggest under the middle bridge: secret 2), the falling acorn's root (secret 4)
     K.burntGate(at(316, 265), 317, 260, 270, MID);
     const mid = [(BRIDGES[1].a[0] + BRIDGES[1].b[0]) / 2, (BRIDGES[1].a[1] + BRIDGES[1].b[1]) / 2];
     K.leafPile(at(...mid), mid[0], mid[1], NORTH, 5.5);
-    for (const [x, z] of [[78, 352], [205, 300], [230, 372], [60, 214], [250, 228], [100, 160 - 50], [200, 60], [280, 100], [40, 85], [120, 30], [180, 160 - 4]]) K.leafPile(at(x, z), x, z, gAt(x, z), 2.2 + LAND.h1(x, z) * 1.5);
+    for (const [x, z] of [[74, 369.5], [205, 300], [230, 372], [60, 214], [250, 228], [100, 160 - 50], [200, 60], [280, 100], [40, 85], [120, 30], [180, 160 - 4]]) K.leafPile(at(x, z), x, z, gAt(x, z), 2.2 + LAND.h1(x, z) * 1.5);
     K.tube(at(204, 58), [[205, NORTH - .3, 53], [204.6, NORTH + .35, 56], [205.3, NORTH + .4, 59], [204.8, NORTH - .4, 63]], [.5, .75, .7, .3], 8, 0xc89068, { tile: LAND.TILE.bark, S: 4 });                                                     // the root the acorn rolls to
     for (const da of [-7.5, 0, 7.5]) { const q = (r, y) => { const [x, z] = ang(GAT, 50 + da * (1 + (r - 14) * .02), r); return [x, NORTH + y, z]; }; K.tube(at(GAT.x, GAT.z), [q(13, 5.2 - Math.abs(da) * .1), q(15, 3), q(17.4, 1.5), q(19.6, .4), q(21.5, -.8)], [2, 1.7, 1.35, 1, .5], 9, 0xc07a5c, { tile: LAND.TILE.bark, S: 4 }); }   // the great root under the branch
     K.nest(at(GAT.x, GAT.z), GAT.x, GAT.crownY, GAT.z);   // the Glimmerwing nest on the crown deck
@@ -495,6 +510,7 @@ const LEVEL = (() => {
     const foes = [...THORNBUGS.filter(([x, z, r]) => freeBox(x, z, r)).map(([x, z, r]) => FOLK.foe(L, 'thornbug2', x, z, { r })),
       FOLK.foe(L, 'glimmerwing', 297, 260, { r: 4 }),                              // the burnt clearing's lookout: it flares its wings and the three Thornbugs come
       ...HOGS.map(([x, z, r]) => FORESTKIT.hog(L, x, z, { r })), ...PUFFS.filter(([x, z, r]) => freeBox(x, z, r)).map(([x, z, r]) => FORESTKIT.puff(L, x, z, { r })), ...shellHogs];
+    built.motes = FORESTKIT.motes('leaf', 110);
     built.foes = foes; built.F = F; built.featherItem = featherItem;
     const sh = FORESTKIT.shafts([[120, 250, MID, 70, 1.6], [60, 330, SOUTH, 62, 2], [205, 120, NORTH, 80, 1.8], [100, 70, NORTH, 76, 1.5], [270, 300, SOUTH, 60, 1.6], [180, 290, MID, 66, 1.2], [40, 160, NORTH, 70, 1.4], [260, 200, MID, 64, 1.5]]);
     const falls = FORESTKIT.fallSheet(FALLS_X - 2.4, FALLS_X + 2.4, Math.floor(nEdge(FALLS_X)) + .05, NORTH - 1, CREEK);
@@ -505,10 +521,10 @@ const LEVEL = (() => {
       id: 'amberfall', name: 'Amberfall', type: TYPE, start: room.start || START, exits: EXITS, journey: 'amber', foes, npcs: NEW.npcs, chunk: 96,
       solids: [...pl.solids, [72, 304, .9], [24, 374, .9]], items: [...RR.items, featherItem], chests: RR.chests, cracks: [...RR.cracks, ...cracks], signs: RR.signs, hits: RR.hits, zones: RR.zones, cull: RR.cull,
       forest: { kinds: [['makeFloraOak', 2.1], ['makeFloraBirch', 2], ['makeFloraOak', 2.5]], tint: [1.5, .82, .42] },
-      add: [...pm, ...pl.meshes, ...RR.add, ...NEW.add, RB.mesh, sh, falls], grounds: [...pm, RB.mesh] });
+      add: [...pm, ...pl.meshes, ...RR.add, ...NEW.add, RB.mesh, sh, falls, built.motes], grounds: [...pm, RB.mesh] });
     R.bounces.push(...bouncers);
     if (lift.mesh) lift.mesh.visible = false;                                    // the real cage is the lift; the grey plate stays only as the floor Pip stands on
-    built.R = R;
+    built.R = R; built.lawn = FORESTKIT.slimRoom(L, R, .42);
     return UPPER.plug(U, R);
   }
   LAND.register('amberfall', build);
@@ -521,7 +537,7 @@ const LEVEL = (() => {
     LAND.update(L, dt, Wd);
     if (!Wd) return;
     for (const it of Wd.items) if (it.__far) { it.got = false; it.__far = false; }
-    PLANTS.update(LAND.TIME.value); FINDS.update(LAND.TIME.value, dt);
+    built.lawn?.(Wd); PLANTS.update(LAND.TIME.value); FINDS.update(LAND.TIME.value, dt);
     rootback(dt, Wd);
     if (built.cage) built.cage.userData.setLift?.(Math.max(0, (lift.y - LIFT.low) / LIFTM.s - .35));
     // the Bramblehogs on Rootback's shell: once chased off they stay gone; the last one sends him on his round

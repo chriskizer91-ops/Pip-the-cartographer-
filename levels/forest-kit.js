@@ -32,7 +32,7 @@ const FORESTKIT = (() => {
   let PM = null;
   function pieceMat() {
     if (PM) return PM; PM = mat({ grain: 3, tex: true }); const was = PM.onBeforeCompile;
-    PM.onBeforeCompile = sh => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('if (t > 14.5) {', 'if (t > 4.5 && t < 5.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.45, .45, .1))), d, .3); av = vec3(.46, .265, .13); tx = av * d; }\n  if (t > 7.5 && t < 8.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.45, .45, .1))), d, .35); av = vec3(.5, .22, .1); tx = av * d; }\n  if (t > 14.5) {'); };
+    PM.onBeforeCompile = sh => { was(sh); sh.fragmentShader = sh.fragmentShader.replace('if (t > 14.5) {', 'if (t > 4.5 && t < 5.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.45, .45, .1))), d, .3); av = vec3(.46, .265, .13); tx = av * mix(vec3(1.), d, .55); }\n  if (t > 7.5 && t < 8.5) { vec3 d = tx / max(av, vec3(.02)); d = mix(vec3(dot(d, vec3(.45, .45, .1))), d, .35); av = vec3(.5, .22, .1); tx = av * d; }\n  if (t > 14.5) {'); };
     PM.customProgramCacheKey = () => 'forestpiece'; return PM;
   }
   const P = (cx, cz, a, r, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
@@ -165,7 +165,7 @@ const FORESTKIT = (() => {
       const sz = R * (k0 + rnd(j + 7, seed) * k0 * .9), hy = sz * .55, y = Math.min(y1 - hy, y0 + hy + rnd(seed + 3, j) * Math.max(0, y1 - y0 - 2 * hy));
       const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
       if (o.clear && o.clear(x - sz, z - sz, x + sz, z + sz, y - hy, y + hy)) continue;
-      clump(s, x, y, z, sz * 1.12, hy * 1.12, sz * 1.12, cols, j + Math.round(seed), sz > 2 ? 26 : 12, sz > 2 ? 1 : 0);
+      clump(s, x, y, z, sz * 1.12, hy * 1.12, sz * 1.12, cols, j + Math.round(seed), sz > 2 ? 19 : 9, sz > 2 ? 1 : 0);
     }
   }
   // a colossal trunk "as wide as a house": a flared root base, the trunk, a few roots, and an amber crown
@@ -176,7 +176,9 @@ const FORESTKIT = (() => {
     bark(s, t.x, t.z, r * 1.02, r * .86, floor + 4.5, top, n - 2, t.col || 0xcf9a70, turn, true, .07);
     if (!t.stairs) for (let j = 0; j < 6; j++) root(s, t.x, t.z, j / 6 * Math.PI * 2 + rnd(t.z, j) * .7, r * 1.15, r * (.55 + .5 * rnd(j, t.x)), floor, 0xb98058, .8 + r * .1);
     // boughs reaching up into the leaves
-    if (!t.bare) for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + turn, y = top - 9 + rnd(j, t.z) * 3, R = r * 1.7; obox(s, [t.x + Math.cos(a) * r * .7, t.z + Math.sin(a) * r * .7], [t.x + Math.cos(a) * R, t.z + Math.sin(a) * R], r * .3, y, y + 5, r * .32, 0xb98058, BARKX); }
+    if (!t.bare) for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + turn, y = top - 9 + rnd(j, t.z) * 3, R = r * 1.7; const q = (d, h) => [t.x + Math.cos(a + h * .02) * d, h, t.z + Math.sin(a + h * .02) * d]; tube(s, [q(r * .6, y - 1.5), q(r * 1.1, y + .6), q(R * .95, y + 3.4), q(R * 1.1, y + 6)], [r * .26, r * .19, r * .13, r * .05], 7, 0xb98058, { tile: TILE.bark, S: 5 }); }
+    // where the walkways keep the leaves away, a bushy head on the trunk itself, and a skirt of leaves under the ring
+    if (t.head) { for (let j = 0; j < 8; j++) { const a = j * 2.39996 + turn, d = j ? 3.2 + 2.4 * rnd(j, t.x) : 0, sz = 2.7 + 1.1 * rnd(t.z, j); clump(s, t.x + Math.cos(a) * d, top + (j ? .4 + 1.6 * rnd(j, 3) : 3), t.z + Math.sin(a) * d, sz, sz * .68, sz, C.amber, j * 3 + 1, 30, 1); } crown(s, t.x, t.z, r * 2.5, t.head - 9, t.head - 2, t.x + 5, { clear, hole: r + 1.5, dense: 1.1 }); }
     if (!t.bare) crown(s, t.x, t.z, r * 2.4, top - 6, top + 6, t.x + t.z, { clear });
     if (t.pale) box(s, t.x - r * .9 - .2, floor + 1, t.z - 1.5, t.x - r * .9 + .3, floor + 4.5, t.z + 1.5, 0xe8c8a4);   // the paler patch (secret 3)
   }
@@ -231,10 +233,10 @@ const FORESTKIT = (() => {
     const o = [Math.cos(a), 0, Math.sin(a)], t = [-Math.sin(a), 0, Math.cos(a)], at = (u, v, d) => [x + o[0] * (R + d) + t[0] * u, y + v, z + o[2] * (R + d) + t[2] * u], N = 9;
     const arch = (r, j) => { const spring = h - w; if (j <= 2) return [-(w + r), spring * j / 2]; if (j >= N) return [w + r, spring * (N + 2 - j) / 2]; const q = Math.PI * (1 - (j - 2) / (N - 2)); return [Math.cos(q) * (w + r), spring + Math.sin(q) * (w + r)]; };
     for (let j = 0; j < N + 2; j++) { const p = arch(0, j), q = arch(0, j + 1), P2 = arch(.42, j), Q = arch(.42, j + 1), k = .9 + .2 * rnd(j, a * 7), d = .62 + .12 * rnd(j, 3), c = leaf ? 0xb07a4a : 0xd89048;
-      tri(s, at(0, h * .45, .3), at(q[0], q[1], .3), at(p[0], p[1], .3), 0x1c100a, 1);                         // the dark inside
+      tri(s, at(0, h * .45, .3), at(p[0], p[1], .3), at(q[0], q[1], .3), 0x1c100a, 1);                         // the dark inside
       const A = at(...p, d), B = at(...q, d), D = at(...Q, d), E = at(...P2, d); quadUV(s, B, A, E, D, c, k, TILE.bark, [0, 0], [.3, 0], [.3, .2], [0, .2]);
       quad(s, at(...p, 0), A, B, at(...q, 0), c, .62 * k); quad(s, E, at(...P2, -.6), at(...Q, -.6), D, c, .8 * k); }
-    tri(s, at(0, h * .45, .3), at(-w, 0, .3), at(w, 0, .3), 0x1c100a, 1);
+    tri(s, at(0, h * .45, .3), at(w, 0, .3), at(-w, 0, .3), 0x1c100a, 1);
     if (!leaf) return;
     { const hx = w + .1, ca = Math.cos(2.35), sa = Math.sin(2.35), L = (u, v, d = 0) => at(hx - u * ca - d * sa, v, .62 + u * sa - d * ca); const nb = 5, W2 = w * 2 - .3;
       for (let j = 0; j < nb; j++) { const u = (j + .5) / nb * W2, top = h - .25 - Math.pow(Math.abs(j - 2) / 2, 2) * .7; beam(s, L(u, .06), L(u, top), W2 / nb - .04, .14, 0xc08a58, { up: vsub(L(0, 0, 1), L(0, 0, 0)) }); }
@@ -247,7 +249,7 @@ const FORESTKIT = (() => {
     bark(s, x, z, r * 1.07, r * 1.01, floor - 1, floor + 5, 13, 0xd08868, .1, false, .045);
     bark(s, x, z, r * 1.01, r * .97, floor + 5, crownY - 1.2, 13, 0xe09a78, .1, false, .04);
     for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + .2; root(s, x, z, a, r * 1.16, 3.2, floor, 0xc07a5c, 1.5); }
-    for (const d of T.doors) doorway(s, x, z, r, d.a * Math.PI / 180, d.y);
+    for (const d of T.doors) doorway(s, x, z, r + .55, d.a * Math.PI / 180, d.y);
     // the crown deck: long boards cut to a circle, beams under it, a rope rail; the gold crown round it, open in the middle so Pip stands under the sky
     const R = T.deckR, nb = Math.round(R * 2 / .95);
     for (let j = 0; j < nb; j++) { const d = -R + (j + .5) * R * 2 / nb, h = Math.sqrt(Math.max(0, R * R - d * d)) + (rnd(j, 8) - .4) * .5; for (const [u0, u1] of j % 2 ? [[-h, h * .2], [h * .2, h]] : [[-h, -h * .25], [-h * .25, h]]) beam(s, [x + d, crownY - .1 - .025 * rnd(j, u0), z + u0 + .03], [x + d, crownY - .1 - .025 * rnd(j, u1), z + u1 - .03], R * 2 / nb - .05, .2, 0xc09468, { up: [0, 1, 0] }); }
@@ -275,12 +277,12 @@ const FORESTKIT = (() => {
   /* ---------------- the forest floor ---------------- */
   function brambleWall(s, x0, z0, x1, z1, floor, smash) {
     const h = 4.6, col = smash ? C.smash : C.bramble;
-    box(s, x0 + .1, floor, z0 + .1, x1 - .1, floor + h - .1, z1 - .1, col, null, false);
+    box(s, x0 + .3, floor, z0 + .3, x1 - .3, floor + h - .1, z1 - .3, smash ? 0x6e3c28 : 0x465426, null, false);
     const n = Math.max(2, Math.round(Math.max(x1 - x0, z1 - z0) / 2.2));
     const wx = (x1 - x0) / 2, wz = (z1 - z0) / 2, alongX = x1 - x0 > z1 - z0, W0 = Math.min(wx, wz), cols = smash ? [0xb8663e, 0x9a5030, 0xd08a50] : [0x7f9a48, 0x66823c, 0x96ab54];
     for (let j = 0; j < n; j++) { const t = (j + .5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, k = rnd(x, z);
       clump(s, x, floor + h + .1, z, alongX ? 1.5 : W0 + .25, .75 + k * .5, alongX ? W0 + .25 : 1.5, cols, j + Math.round(x), 8, 0);
-      for (const side of [-1, 1]) { const q = rnd(x * side, z + side); clump(s, alongX ? x + q - .5 : x + side * W0, floor + 1 + q * 2.4, alongX ? z + side * W0 : z + q - .5, alongX ? 1.3 : .45, 1.1, alongX ? .45 : 1.3, cols, j * 3 + side, 5, 0); } }
+      for (const side of [-1, 1]) for (const up of [0, 1]) { const q = rnd(x * side + up * 7, z + side), o = q - .5 + up * 1.1; clump(s, alongX ? x + o : x + side * (W0 - .1), floor + .75 + up * 2.2 + q * .6, alongX ? z + side * (W0 - .1) : z + o, alongX ? 1.35 : .5, 1.3, alongX ? .5 : 1.35, cols, j * 3 + side + up, 5, 0); } }
     // the canes: thick thorny stems looping out of the hedge and back
     const L = Math.max(x1 - x0, z1 - z0), at = (u, o, y) => alongX ? [x0 + u, floor + y, (z0 + z1) / 2 + o] : [(x0 + x1) / 2 + o, floor + y, z0 + u], cane = smash ? 0x8a5434 : 0x6a5a34;
     for (const side of [-1, 1]) { const m = Math.max(1, Math.round(L / 4.5)); for (let j = 0; j < m; j++) { const u = (j + .3 + .4 * rnd(j, x0 + side)) * L / m, w = 1.3 + .8 * rnd(z0, j), q = rnd(j + x0, side + z0), pts = [at(u - w, side * (W0 - .1), .2 + q), at(u - w * .5, side * (W0 + .5), 1.7 + q), at(u + w * .2, side * (W0 + .62), 2.7 + q * .8), at(u + w, side * (W0 - .05), 2.2 + q)];
@@ -350,6 +352,13 @@ const FORESTKIT = (() => {
   }
   // a stump a beaver made: gnawed to a point, chips round it
   function gnawed(s, x, z, floor, r) { tube(s, [[x, floor - .3, z], [x, floor + .7, z], [x + .05, floor + 1.05, z]], [r * 1.25, r, r * .95], 9, 0xd49a70, { tile: TILE.bark, S: 3 }); tube(s, [[x + .05, floor + 1.05, z], [x + .08, floor + 1.5, z]], [r * .95, r * .18], 9, [0xf0cc94], { jit: .12, capB: 0xffe2b0 }); for (let j = 0; j < 9; j++) { const a = j * 2.4, d = r * (1.3 + rnd(j, x)); leaf(s, [x + Math.cos(a) * d, floor + .1, z + Math.sin(a) * d], a * 3, .2, .3, 0xf4d8a4, 1, .5); } }
+  /* a young amber tree with a long bough: trunk foot at (x, y, z), h tall, the bough reaching to `to` */
+  function amberTree(s, x, y, z, h, to, seed = 1, cols = C.amber) {
+    const B = { tile: TILE.bark, S: 3, jit: .1 }, top = [x + .5, y + h, z - .3];
+    tube(s, [[x, y - 1, z], [x + .2, y + h * .3, z], [x - .1, y + h * .65, z - .2], top], [.95, .62, .5, .3], 9, 0xcf9a70, B); for (let j = 0; j < 5; j++) root(s, x, z, j * 1.26 + seed, .75, 1.3, y, 0xb98058, .45);
+    const m = [x + (to[0] - x) * .45, y + h * .62 + (to[1] - y - h * .5) * .55, z + (to[2] - z) * .45]; tube(s, [[x, y + h * .5, z], m, to], [.42, .3, .1], 7, 0xcf9a70, B); tube(s, [[x, y + h * .7, z], [x - (to[0] - x) * .4, y + h * .95, z + 1.2]], [.35, .1], 6, 0xcf9a70, B);
+    [[...top, 2.3], [top[0] - 1.8, top[1] - .7, top[2] + 1, 1.7], [top[0] + 1.5, top[1] - .9, top[2] - 1.3, 1.7], [...to, 1.35], [m[0] + .3, m[1] + 1, m[2], 1.3], [to[0] - .9, to[1] + .5, to[2] + 1.3, 1.1], [x - (to[0] - x) * .4, y + h * .95, z + 1.2, 1.4]].forEach(([a, b, c, R], j) => clump(s, a, b, c, R, R * .68, R, cols, seed + j * 3, Math.round(14 + R * 11), 1));
+  }
   // logs beside each other, sawn ends showing
   function logPile(s, x, z, y, len, a) { const d = [Math.cos(a), 0, Math.sin(a)], t = [-d[2], 0, d[0]]; for (const [u, v] of [[-.95, .42], [0, .42], [.95, .42], [-.48, 1.2], [.48, 1.2], [0, 1.95]]) { const e = .3 * rnd(u * 9, v), p = [x + t[0] * u, y + v, z + t[2] * u]; tube(s, [vadd(p, d, -len / 2 + e), vadd(p, d, len / 2 + e)], .46, 9, 0xd49a70, { tile: TILE.bark, S: 3, capA: 0xecc68c, capB: 0xecc68c, rings: true, jit: .05 }); } }
   // a round of log standing in the water, its rings on top (top at y)
@@ -368,7 +377,7 @@ const FORESTKIT = (() => {
     const e = 3.7, ey = top + 3.7, ry = top + 6.9; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) beam(s, [cx + sx * 3.2, top, cz + sz * 3.2], [cx + sx * 3.2, ey + .3, cz + sz * 3.2], .34, .34, C.beam);
     for (const [p, q] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) { beam(s, [cx + p[0] * 3.25, ey + .15, cz + p[1] * 3.25], [cx + q[0] * 3.25, ey + .15, cz + q[1] * 3.25], .3, .34, C.beam);
       const rows = 7, out = unit([(p[0] + q[0]), 0, (p[1] + q[1])]), E = 4.7; for (let k = 0; k < rows; k++) { const t0 = k / rows, t1 = Math.min(1, (k + 1.35) / rows), w0 = E * (1 - t0), w1 = E * (1 - t1), n = Math.max(1, Math.round(w0 * 2 / .82)), P3 = (u, t, w, lift) => { const f = u * 2 - 1, m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], g = [(q[0] - p[0]) / 2, (q[1] - p[1]) / 2]; return [cx + m[0] * w + g[0] * f * w + out[0] * lift, ey - .35 + (ry - ey + .35) * t + lift, cz + m[1] * w + g[1] * f * w + out[2] * lift]; };
-        for (let j = 0; j < n; j++) { const u0 = j / n + .008, u1 = (j + 1) / n - .008, lf = .13 + .05 * rnd(j, k + p[0]), dr = .03 * rnd(k, j), c0 = [0xb8674a, 0xa85a40, 0xc87a56, 0x9a5038][Math.floor(rnd(j * 3 + p[0], k * 7 + p[1]) * 4)], A = P3(u0, t0 - dr, w0, lf), B = P3(u1, t0 - dr, w0, lf), D = P3(u1, t1, w1, .02), F = P3(u0, t1, w1, .02); quad(s, B, A, F, D, c0, 1); quad(s, vadd(B, [0, -.09, 0]), vadd(A, [0, -.09, 0]), A, B, c0, .7); } }
+        for (let j = 0; j < n; j++) { const u0 = j / n + .008, u1 = (j + 1) / n - .008, lf = .13 + .05 * rnd(j, k + p[0]), dr = .03 * rnd(k, j), c0 = [0xb0705a, 0x9c5f4c, 0xc08464, 0x8a5646, 0x9a8a58][Math.floor(rnd(j * 3 + p[0], k * 7 + p[1]) * 4.2)], A = P3(u0, t0 - dr, w0, lf), B = P3(u1, t0 - dr, w0, lf), D = P3(u1, t1, w1, .02), F = P3(u0, t1, w1, .02); quad(s, B, A, F, D, c0, 1); quad(s, vadd(B, [0, -.09, 0]), vadd(A, [0, -.09, 0]), A, B, c0, .7); } }
       tri(s, [cx, ry - .1, cz], [cx + p[0] * E, ey - .4, cz + p[1] * E], [cx + q[0] * E, ey - .4, cz + q[1] * E], 0x6a4a34, .8); beam(s, [cx + p[0] * 4.75, ey - .3, cz + p[1] * 4.75], [cx, ry + .18, cz], .26, .2, 0xa06a48); }
     tube(s, [[cx, ry, cz], [cx, ry + 1.5, cz]], .08, 5, 0x8a6a48, {}); for (let k = 0; k < 3; k++) quad(s, ...[[0, 1.45], [0, .95], [.55, .9], [.55, 1.35]].map(([u, v]) => [cx + (k + u / .55) * .5, ry + v - k * .05, cz + .12 * Math.sin(k * 1.4 + (u ? 1.4 : 0))]), 0x3fae9a, 1);
   }
@@ -390,10 +399,10 @@ const FORESTKIT = (() => {
   }
   // the lodge: a dome of sticks on mud, a dark way in at the waterline, a thread of a chimney at the top
   function lodge(s, x, z, y, r) {
-    rock(s, x, y - .3, z, r * .92, r * .78, r * .92, 0xc09070, DIRTX, 5, { half: true });
-    const cols = [[0xb08a5c, 0x94703f], [0x9a7a50, 0x7c5e3a], [0xc4a070, 0xa8855a], [0x86704e, 0x6e5838]], n = 130;
-    for (let j = 0; j < n; j++) { const a = j * 2.39996, t = Math.sqrt((j + .5) / n), p = (tt, b) => { const f = Math.sin(tt * 1.5) * r * 1.02; return [x + Math.cos(b) * f, y - .25 + Math.cos(tt * 1.5) * r * .82, z + Math.sin(b) * f]; }, w = (rnd(j, 3) - .5) * 1.1; if (t > .6 && Math.abs(((a - 2.6) % 6.283 + 9.42) % 6.283 - 3.1416) < .3) continue;
-      const A = p(Math.max(.02, t - .2), a - w * .3), B = p(Math.min(1.08, t + .2), a + w * .35), o = unit(vsub(B, [x, y - 1, z])), rr = .09 + .1 * rnd(j, 5); tube(s, [vadd(A, unit(vsub(A, [x, y - 1, z])), .16), vadd(B, o, .22)], [rr, rr * .8], 5, cols[j % 4], { capB: 0xecc68c, jit: .1 }); }
+    rock(s, x, y - .3, z, r * .92, r * .78, r * .92, 0x8a7058, DIRTX, 5, { half: true });
+    const cols = [[0xb08a5c, 0x94703f], [0x9a7a50, 0x7c5e3a], [0xc4a070, 0xa8855a], [0x86704e, 0x6e5838]], n = 210;
+    for (let j = 0; j < n; j++) { const a = j * 2.39996, t = Math.sqrt((j + .5) / n), p = (tt, b) => { const f = Math.sin(tt * 1.5) * r * 1.02; return [x + Math.cos(b) * f, y - .25 + Math.cos(tt * 1.5) * r * .82, z + Math.sin(b) * f]; }, w = (rnd(j, 3) - .5) * 1.7; if (t > .6 && Math.abs(((a - 2.6) % 6.283 + 9.42) % 6.283 - 3.1416) < .3) continue;
+      const A = p(Math.max(.02, t - .2), a - w * .3), B = p(Math.min(1.08, t + .2), a + w * .35), o = unit(vsub(B, [x, y - 1, z])), rr = .11 + .13 * rnd(j, 5); tube(s, [vadd(A, unit(vsub(A, [x, y - 1, z])), .16), vadd(B, o, .22)], [rr, rr * .8], 5, cols[j % 4], { capB: 0xecc68c, jit: .1 }); }
     { const a = 2.6, d = [Math.cos(a), 0, Math.sin(a)], t = [-d[2], 0, d[0]], q = (u, v, k) => [x + d[0] * k + t[0] * u, y - .3 + v, z + d[2] * k + t[2] * u]; for (let j = 0; j < 7; j++) { const b = Math.PI * j / 7, c = Math.PI * (j + 1) / 7; tri(s, q(0, 0, r * 1.0), q(Math.cos(b) * .8, Math.sin(b) * 1.1, r * .99), q(Math.cos(c) * .8, Math.sin(c) * 1.1, r * .99), 0x20140c, 1); } tube(s, Array.from({ length: 6 }, (_, j) => { const b = Math.PI * j / 5; return q(Math.cos(b) * .95, Math.sin(b) * 1.3, r * 1.02); }), .15, 5, [0xb08a5c, 0x94703f], {}); }
   }
   // stones to cross a creek on: flat-topped, wet at the foot
@@ -402,7 +411,7 @@ const FORESTKIT = (() => {
   function deck(s, x0, z0, x1, z1, y, curb = true) { boards(s, x0, z0, x1, z1, y); if (!curb) return; const alongX = x1 - x0 >= z1 - z0; for (const f of [0, 1]) { const p = alongX ? [[x0 - .3, y + .1, f ? z1 : z0], [x1 + .3, y + .1, f ? z1 : z0]] : [[f ? x1 : x0, y + .1, z0 - .3], [f ? x1 : x0, y + .1, z1 + .3]]; tube(s, p, .2, 7, 0xc89068, { tile: TILE.bark, S: 3, capA: 0xecc68c, capB: 0xecc68c }); } }
   /* the giant log across the ravine: a trunk lying on a slope, flat enough on top to run up (its height is hAt), mossy, roots torn up at the low end */
   function fallenLog(s, a, b, hAt, hw = 3.4) {
-    const N = 11, hh = 2.3, sh = boxy(hw, hh, 4), pts = Array.from({ length: N + 1 }, (_, k) => { const t = -.07 + 1.14 * k / N; return [a[0] + (b[0] - a[0]) * t + .25 * Math.sin(k * 1.3), hAt(0) + (hAt(1) - hAt(0)) * t - hh - .02, a[1] + (b[1] - a[1]) * t]; });
+    const N = 11, hh = 2.3, sh = boxy(hw, hh, 4), pts = Array.from({ length: N + 1 }, (_, k) => { const t = -.07 + 1.11 * k / N; return [a[0] + (b[0] - a[0]) * t + .25 * Math.sin(k * 1.3), hAt(0) + (hAt(1) - hAt(0)) * Math.min(t, .985) - Math.max(0, t - .985) * 14 - hh - .02, a[1] + (b[1] - a[1]) * t]; });
     tube(s, pts, 1, 18, 0xdca47a, { tile: TILE.bark, S: 5, jit: .025, shape: j => sh(j / 18 * 6.28319), capA: 0xe4b880, capB: 0xe4b880, rings: true });
     for (let k = 0; k < 9; k++) { const t = .06 + k * .11, y = hAt(t); moss(s, a[0] + (b[0] - a[0]) * t + (rnd(k, 3) - .5) * 4, a[1] + (b[1] - a[1]) * t, y + .02, 1 + rnd(k, 4) * .7, .4); }
     for (const [t, side] of [[.3, 1], [.52, -1], [.76, 1]]) { const p = [a[0], hAt(t) - 2, a[1] + (b[1] - a[1]) * t]; tube(s, [vadd(p, [side * 2.6, 0, 0]), vadd(p, [side * 4, .7, -.4]), vadd(p, [side * 5.4, 2.4, -.7])], [.95, .7, .45], 8, 0xd49a70, { tile: TILE.bark, S: 4, capB: 0xe4b880, rings: true }); if (t > .5) clump(s, p[0] + side * 5.6, p[1] + 2.8, p[2] - .7, 1.1, .8, 1.1, C.amber, 7, 12, 1); }
@@ -425,6 +434,27 @@ const FORESTKIT = (() => {
     m.onBeforeRender = r => { m.material.uniforms.uH.value = r.domElement.height / 2; }; m.frustumCulled = false; m.renderOrder = 5; m.userData.cast = false; m.name = 'motes'; return m;
   }
 
+  /* fewer triangles for the same picture: a big still mesh is sorted into squares of `cell` metres, and each time it is drawn
+     (into the picture, or into the shadows round Pip) only the run of squares that can be seen is sent. slim(mesh) or slim([meshes]) */
+  const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
+  function slim(m, cell = 24) {
+    if (Array.isArray(m)) { m.forEach(q => slim(q, cell)); return m; }
+    const g = m.geometry, p = g.attributes.position; if (!p || g.index || m.isInstancedMesh || g.isInstancedBufferGeometry || p.count < 6000 || m.userData.slim) return m; m.userData.slim = true;
+    const n = p.count / 3, A = p.array, cells = new Map(), of = new Int32Array(n);
+    for (let i = 0; i < n; i++) { const o = i * 9, x = Math.floor((A[o] + A[o + 3] + A[o + 6]) / 3 / cell), z = Math.floor((A[o + 2] + A[o + 5] + A[o + 8]) / 3 / cell), k = (z + 50) * 1000 + x + 50; of[i] = k; let c = cells.get(k); if (!c) cells.set(k, c = { k, n: 0, at: 0, box: new THREE.Box3() }); c.n++; for (let j = 0; j < 9; j += 3) c.box.expandByPoint(_v3.set(A[o + j], A[o + j + 1], A[o + j + 2])); }
+    const list = [...cells.values()].sort((a, b) => a.k - b.k); let at = 0; for (const c of list) { c.at = c.w = at; at += c.n; } const to = new Int32Array(n); for (let i = 0; i < n; i++) to[i] = cells.get(of[i]).w++;
+    for (const k in g.attributes) { const a = g.attributes[k], w = a.itemSize * 3, src = a.array, out = new src.constructor(src.length); for (let i = 0; i < n; i++) { const s0 = i * w, d0 = to[i] * w; for (let j = 0; j < w; j++) out[d0 + j] = src[s0 + j]; } a.array = out; a.needsUpdate = true; }
+    const cut = cam => { _fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let a = -1, b = 0; for (const c of list) if (_fr.intersectsBox(c.box)) { if (a < 0) a = c.at; b = c.at + c.n; } g.setDrawRange(Math.max(0, a) * 3, a < 0 ? 0 : (b - a) * 3); }, all = () => g.setDrawRange(0, Infinity);
+    m.onBeforeRender = (r, s, cam) => cut(cam); m.onAfterRender = all; m.onBeforeShadow = (r, o, cam, sc) => cut(sc); m.onAfterShadow = all; return m;
+  }
+  const _v3 = new THREE.Vector3();
+  /* a whole level's still land, pieces and plants, slimmed; and the little grass put away where none grows near (keep: how much
+     of it to have). Call with the room; returns a function for every frame */
+  function slimRoom(L, R, keep = 1) {
+    let lawn = null; R.group.traverse(o => { if (o.name === 'grass') lawn = o; else if (o.isMesh && !o.isSkinnedMesh && o.matrixAutoUpdate && o.position.lengthSq() === 0 && o.parent === R.group && !o.material.transparent) slim(o); });
+    if (!lawn) return () => {}; const { W, D } = L, one = L.paint.one, ch = L.paint.chan[TILE.grass], S = 8, w = Math.ceil(W / S), near = new Uint8Array(w * Math.ceil(D / S)); for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (one[z * W + x] === ch && L.FLOOR[z * W + x]) near[Math.floor(z / S) * w + Math.floor(x / S)] = 1;
+    const full = lawn.geometry.instanceCount; return Wd => { const p = Wd.camPos; let on = false; for (let z = -5; z <= 5 && !on; z++) for (let x = -5; x <= 5; x++) { const a = Math.floor(p.x / S) + x, b = Math.floor(p.z / S) + z; if (a >= 0 && b >= 0 && a < w && b * S < D && near[b * w + a]) { on = true; break; } } lawn.visible = on; lawn.geometry.instanceCount = Math.round(full * keep); };
+  }
   /* light shafts: tall slanted see-through sheets (their own mesh) */
   function shafts(list) {
     const P2 = [], U2 = [];
@@ -475,6 +505,6 @@ const FORESTKIT = (() => {
     ];
   }
   return { bark, root, clump, hog, puff, crackWall, nest, plantRules, C, sinks, pieceMat, box, quad, tri, prism, annulus, obox, crown, trunk, ringDeck, ropeBridge, fungusSteps, greatTree, innerRamp, branch, brambleWall, thicket, den, mushroom,
-    hollowLog, leafPile, stump, gnawed, logPile, logRound, lookout, burntGate, dam, lodge, stones, deck, fallenLog, doorway, shafts, fallSheet, motes, brackets, moss,
+    hollowLog, leafPile, stump, gnawed, amberTree, logPile, logRound, lookout, burntGate, dam, lodge, stones, deck, fallenLog, doorway, shafts, fallSheet, motes, slim, slimRoom, brackets, moss,
     beam, tube, rope, rock, leaf, boards, spokes, railing, quadUV, triUV, boxy, line3, vadd, vsub, cross, dot, unit, mixv, rnd };
 })();
