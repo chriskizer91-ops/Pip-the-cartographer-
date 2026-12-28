@@ -215,7 +215,7 @@ const LAND = (() => {
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
 float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.6, uCutR, t); return (1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)); }`;
-  const CUTDO = '{ float f = vWP.y < uPipP.y - .7 || distance(vWP, uPipP) < 1.7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5 && vWP.y > uFoeP.y - .35) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - f) discard; }';
+  const CUTDO = '{ float f = vWP.y < uPipP.y - .2 || distance(vWP, uPipP) < 1.7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5 && vWP.y > uFoeP.y - .35) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - f) discard; }';
   // cut stone: rows of blocks w wide and h tall, every row shifted; gives back (tint -1..1, seam 0..1, lit top edge 0..1)
   const BLOCKS = `float hb(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 blocks(vec2 p, float w, float h){ float r = floor(p.y / h); float x = p.x / w + hb(vec2(r, 3.)) * 7.; float c = floor(x); vec2 f = vec2(fract(x) * w, fract(p.y / h) * h); vec2 e = min(f, vec2(w, h) - f); float d = min(e.x, e.y), aa = fwidth(p.x) + fwidth(p.y);
@@ -347,7 +347,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     vec3 c = mix(shal, mid, smoothstep(.1, 1.6, s + n.x * .7)); c = mix(c, deep, smoothstep(1.8, 4., s + n.y * 1.2));
     c *= .93 + .16 * step(.52, n2.x); float fr = pow(1. - max(0., dot(vdir, normalize(wn + vec3(0., 1.2, 0.)))), 3.); c = mix(c, mix(vec3(.10, .46, .56), uHaze, .45), fr * .55 * (1. - .7 * uCaveK));
     foam = smoothstep(.16, .1, s - .16 * n2.y - .05 * sin(uClock * 1.4 + n.x * 9.)) + .8 * smoothstep(.035, .0, abs(s - .62 - .3 * n.y - .12 * sin(uClock * .8 + n.x * 7.))) * smoothstep(.42, .6, n2.z);
-    vec3 hv = normalize(vdir + uSunDir); vec2 gp = floor(vWP.xz * 3.2); float tw = fract(sin(dot(gp, vec2(12.9, 78.2))) * 43758.5 + uClock * .55); glint = smoothstep(.93, .995, dot(normalize(wn + (n2.xyz - .5) * .34 * vec3(1., 0., 1.)), hv)) * smoothstep(.5, .9, tw) * (1. - uCaveK);
+    vec3 hv = normalize(vdir + uSunDir); vec2 gp = floor(vWP.xz * 3.2); vec2 gf = fract(vWP.xz * 3.2) - .5; float cut = smoothstep(.40, .32, abs(gf.x) + abs(gf.y)) * step(.45, fract(sin(dot(gp, vec2(41.3, 17.7))) * 9173.3)), tw = fract(sin(dot(gp, vec2(12.9, 78.2))) * 43758.5 + uClock * .55); glint = smoothstep(.93, .995, dot(normalize(wn + (n2.xyz - .5) * .34 * vec3(1., 0., 1.)), hv)) * smoothstep(.5, .9, tw) * cut * (1. - uCaveK);   // each glint is one small cut facet, never a whole white tile
     diffuseColor.rgb = c; diffuseColor.a = mix(.72, .95, smoothstep(.0, 2.2, s)); }
   else { float a = vT.x, st = texture2D(uNoise, vec2(a * .31, vWP.y * .035 + uClock * .32)).x, st2 = texture2D(uNoise, vec2(a * .83, vWP.y * .07 + uClock * .62)).y, st3 = texture2D(uNoise, vec2(a * .12, vWP.y * .02 + uClock * .2)).z; float k = smoothstep(.2, .85, st * .5 + st2 * .35 + st3 * .25); diffuseColor.rgb = mix(vec3(.22, .66, .70), vec3(.90, .985, 1.), k); diffuseColor.a = mix(.84, .97, k) * smoothstep(0., .12, vT.z) ; }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .99, .97), clamp(foam, 0., 1.)); diffuseColor.a = max(diffuseColor.a, clamp(foam, 0., 1.) * .95); }`)
