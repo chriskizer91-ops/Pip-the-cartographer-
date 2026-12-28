@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('coin-art.js', 'pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
+SHARED = ('coin-art.js', 'look.js', 'pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'grass.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 
@@ -109,6 +109,11 @@ texj = {k: v for k, v in texall.items() if grp(k) in want}
 s = s.replace('__TEXJSON__', json.dumps(texj))
 print('textures: %s (%d KB of %d KB)' % (' '.join(sorted(want)), len(json.dumps(texj)) // 1024, len(json.dumps(texall)) // 1024))
 s = s.replace('__ROOMART__', json.dumps(art))
+# the painted skies, mountains and ground pictures for shared/look.js: all the tiles, and only this level's own mood
+look = json.load(open(os.path.join(ROOT, 'shared', 'look-art.json')))
+MOOD = {'conch-cove': 'cove', 'conch-cove-1': 'cove', 'windmill-rise': 'rise', 'mirrormere': 'mere', 'amberfall': 'amber', 'lantern-deep': 'dusk'}
+look['moods'] = {k: v for k, v in look['moods'].items() if k == MOOD.get(level, 'rise')}
+s = s.replace('window.__ROOMART = ', 'window.__LOOKART = ' + json.dumps(look) + '; window.__ROOMART = ', 1)
 
 # Sounds (shared/sound.js plays them; audio/sounds.json says which file is which moment). The page carries only what
 # this level uses: every effect, step and creature sound, the music, the level's background bed (its `bed: 'amb_…'`,

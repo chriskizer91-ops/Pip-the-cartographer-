@@ -21,11 +21,7 @@ const COVEKIT = (() => {
   }
   // the waterfall: a pale sheet from the lip down to the pool, and a half ring of foam where it lands (its own see-through mesh)
   function falls(F, A, poolY) {
-    const P = [], C = [], z = A.z0 + .15, cx = (F.x0 + F.x1) / 2, R = (F.x1 - F.x0) * .55, r = R * .62;
-    LAND.quadTo(P, C, [F.x0 + .3, poolY, z], [F.x1 - .3, poolY, z], [F.x1 - .3, F.lip, z], [F.x0 + .3, F.lip, z], 0xd8f6f4, 1);
-    for (let j = 0; j < 10; j++) { const a0 = j / 10 * Math.PI, a1 = (j + 1) / 10 * Math.PI, y = poolY + .06;
-      LAND.quadTo(P, C, [cx + Math.cos(a0) * r, y, z + Math.sin(a0) * r], [cx + Math.cos(a0) * R, y, z + Math.sin(a0) * R], [cx + Math.cos(a1) * R, y, z + Math.sin(a1) * R], [cx + Math.cos(a1) * r, y, z + Math.sin(a1) * r], 0xf4ffff, 1); }
-    return new THREE.Mesh(geo(P, C), mat({ transparent: true, opacity: .8, cut: false, amt: .3, grain: 3 }));
+    return LAND.fall(F.x0 + .3, A.z0 + .15, F.x1 - .3, A.z0 + .15, F.lip, poolY, { bulge: .9 });
   }
   // the stone bridge: piers on each bank, a slab, low parapets. B: { x0, x1, z0, z1, top, foot }
   function bridge(s, B) {

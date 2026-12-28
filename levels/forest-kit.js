@@ -206,12 +206,7 @@ const FORESTKIT = (() => {
   }
   /* a waterfall sheet down a wall at z, from x0 to x1, top to bottom (its own see-through mesh) */
   function fallSheet(x0, x1, z, top, bottom) {
-    const P2 = [], C2 = [];
-    LAND.quadTo(P2, C2, [x0, bottom, z], [x1, bottom, z], [x1, top, z], [x0, top, z], 0xd8f6f4, 1);
-    LAND.quadTo(P2, C2, [x1, bottom, z], [x0, bottom, z], [x0, top, z], [x1, top, z], 0xd8f6f4, .9);
-    for (let j = 0; j < 8; j++) { const a0 = j / 8 * Math.PI, a1 = (j + 1) / 8 * Math.PI, cx = (x0 + x1) / 2, R = (x1 - x0) * .7, r = R * .5, y = bottom + .06;
-      LAND.quadTo(P2, C2, [cx + Math.cos(a0) * r, y, z + Math.sin(a0) * r], [cx + Math.cos(a0) * R, y, z + Math.sin(a0) * R], [cx + Math.cos(a1) * R, y, z + Math.sin(a1) * R], [cx + Math.cos(a1) * r, y, z + Math.sin(a1) * r], 0xf4ffff, 1); }
-    return new THREE.Mesh(geo(P2, C2), mat({ transparent: true, opacity: .78, cut: false, amt: .3, grain: 3 }));
+    return LAND.fall(x0, z, x1, z, top, bottom);
   }
 
   /* ---------------- Old Rootback ----------------

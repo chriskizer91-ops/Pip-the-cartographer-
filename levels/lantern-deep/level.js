@@ -306,24 +306,12 @@ const LEVEL = (() => {
   }
   LAND.register('lantern-deep', build);
 
-  /* the dark (a stand-in until the shared darkness and lantern light): dim, blue light; no daylight sky bands */
-  let darkened = false;
-  function darken(Wd) {
-    let sc = Wd.pip; while (sc.parent) sc = sc.parent;
-    sc.traverse(o => {
-      if (o.isHemisphereLight) { o.intensity = 1.25; o.color.set(0x9cb0f0); o.groundColor.set(0x2c3458); }
-      else if (o.isDirectionalLight) { o.intensity = .9; o.color.set(0xa8c0ff); }
-      else if (o.isMesh && o.material && o.material.side === THREE.BackSide && o.material.fog === false) o.visible = false;
-    });
-    darkened = true;
-  }
   /* the Gale Feather's glide (a stand-in until the shared one): after the double jump, falling, Pip floats down slowly */
   const GLIDE = 2.6, hasFeather = () => typeof J === 'undefined' || J.has('item.gale_feather');
   function update(dt, Wd) {
     UPPER.update(U, Wd);
     LAND.update(L, dt, Wd);
     if (!Wd) return;
-    if (!darkened) darken(Wd);
     cart(dt, Wd);
     if (Wd.air && !Wd.pop && Wd.airJumps === 0 && !(Wd.dashT > 0) && Wd.vy < -GLIDE && hasFeather()) Wd.vy = -GLIDE;
   }

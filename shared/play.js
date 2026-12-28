@@ -60,7 +60,7 @@ background:radial-gradient(circle,#1b241740 0 55%,#1b241766 56% 100%);box-shadow
 })();
 const PLAY = (() => {
   const V3 = THREE.Vector3, sm = x => x * x * (3 - 2 * x);
-  const CAM_OFF = new V3(0, 7.5, 11), RES_H = 360, RES_W = 240;
+  const CAM_OFF = new V3(0, 7.5, 11);
   const WALK = 3.6, RUN = 8.2;                            // metres per second; walking is the old speed
   /* ---------- how Pip moves: the numbers, in metres and seconds ---------- */
   const GRAV = 34;                                        // how hard he is pulled down, m/s each second (stronger than before, so the big jump stays snappy)
@@ -78,24 +78,16 @@ const PLAY = (() => {
   const HIT_T = .26, ATK_OUT = .3;                        // the sword hits; a moment later Roll, Jump or walking away may cut the swing short
   const LUNGE = .7, LUNGE_BRAKE = 14;                     // an attack on the move keeps this much of the speed and slides to a stop
   const SAFE_T = .25, FALL_OUT = 30, POP_T = .4;          // on good ground this long = a safe spot; a fall this deep, or water, pops him back; the blink lasts this long
-  const CAM0 = { yaw: 0, pitch: Math.atan2(7.5, 11), dist: Math.hypot(7.5, 11) };   // the old fixed angle
-  const PITCH = [.12, 1.35], DIST = [5, 90];   // zoom out far enough to see a whole level (no minimap needed)
+  const CAM0 = { yaw: 0, pitch: .30, dist: 10.4 };          // a little above and behind Pip, low enough to see the hills and the sky
+  const PITCH = [.06, 1.35], DIST = [4.5, 90];   // zoom out far enough to see a whole level (no minimap needed)
   function create({ canvas, wrap, onTris, onHud, onMsg, onTravel, onEnter, onLeave }) {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: /[?&]keep/.test(location.search) });
     renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
-    scene.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0));
-    const sun = new THREE.DirectionalLight(0xfff0d2, 2.4); sun.position.set(3, 6, 4); scene.add(sun);
-    const backdrop = new THREE.Group(); scene.add(backdrop);
-    const ray = new THREE.Raycaster(), tmpV = new V3(), segA = new V3(), segB = new V3();
+    LOOK.start({ renderer, scene, camera, canvas, wrap }); LOOK.onSize = () => resize();   // the sun, the sky and how sharp the picture is (shared/look.js)
+    const look = new V3(), ray = new THREE.Raycaster(), tmpV = new V3(), segA = new V3(), segB = new V3();
     let W = null, running = false, marker = null, last = 0, triAcc = 0, keys = new Set();
 
-    function band(url, radius, h, bottom, rep, alpha, order) {
-      const t = new THREE.TextureLoader().load(url); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
-      t.wrapS = THREE.RepeatWrapping; t.wrapT = alpha ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.repeat.set(rep, 1);
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, h, 24, 1, true), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, transparent: alpha, alphaTest: alpha ? .5 : 0 }));
-      m.position.y = bottom + h / 2; m.renderOrder = order; backdrop.add(m);
-    }
     function disposeAll(o) { o.traverse(c => { if (c.geometry) c.geometry.dispose(); }); }
 
     /* one journey: hearts, coins and finds carry from room to room, and so does what Pip already
@@ -112,21 +104,15 @@ const PLAY = (() => {
     function load(room, ART, opts = {}) {
       if (!S) S = fresh();
       if (W) { scene.remove(W.group); disposeAll(W.group); }
-      backdrop.clear();
-      const A = ART.types[room.type] || ART.types.clover_meadow;
-      // backdrop bands sized so the pictures keep their shape: circumference / repeats / picture aspect
-      band(A.sky, 90, 90, -15, 2, false, -12);
-      band(A.mtn, 80, 2 * Math.PI * 80 / 3 / A.mtnAspect, -2.5, 3, true, -11);
-      band(A.hills, 70, 2 * Math.PI * 70 / 4 / A.hillsAspect * .9, -2.5, 4, true, -10);
       W = ROOM.build(room, ART);
-      scene.add(W.group); scene.background = new THREE.Color(W.type.sky); scene.fog = new THREE.Fog(W.type.fog, 26 * camK, 60 * camK); fogFit();
+      scene.add(W.group); W.moodType = room.type; LOOK.enter(W); fogFit();
       W.camPos = W.pip.position.clone(); W.py = W.pip.position.y; W.vy = 0; W.air = false; W.intro = opts.intro === false ? 1 : 0; W.target = null; W.ouch = 0; W.knock = null; W.exitCool = 1;
       // moving: his speed along the ground, the jump left in the air, and the safe spots he has stood on
       W.vel = new V3(); W.rollV = ROLL_V; W.dashT = 0; W.dashCd = 0; W.airDash = 1; W.dashAtk = false; W.dashId = 0; W.coyote = 0; W.airJumps = 1; W.airT = 0; W.takeY = W.py; W.flip = undefined; W.pop = null; W.told = {};
-      W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
+      cam.yaw = W.pip.rotation.y + Math.PI; W.lastSafe = null; W.safeLog = []; W.safeT = 0; wish = null; veil.style.opacity = 0;
       if (!(W.wetAt ? W.wetAt(W.pip.position.x, W.pip.position.z) : W.isWater(Math.floor(W.pip.position.x), Math.floor(W.pip.position.z)))) W.lastSafe = { x: W.pip.position.x, y: W.py, z: W.pip.position.z };
       // a soft round shadow on the ground under Pip, so you can see how high he is and where a jump will come down
-      W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 12), new THREE.MeshBasicMaterial({ color: 0x1b2417, transparent: true, opacity: .3, depthWrite: false }));
+      W.shadow = new THREE.Mesh(new THREE.CircleGeometry(.44, 20), new THREE.MeshBasicMaterial({ color: 0x1a2a34, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       W.shadow.rotation.x = -Math.PI / 2; W.shadow.renderOrder = 2; W.shadow.position.set(W.pip.position.x, W.py + .04, W.pip.position.z); W.group.add(W.shadow);
       Object.defineProperties(W, { hearts: { get: () => S.hearts, set: v => S.hearts = v }, coins: { get: () => S.coins, set: v => S.coins = v }, found: { get: () => S.found } });
       // put back what this journey already changed here
@@ -136,15 +122,14 @@ const PLAY = (() => {
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
       W.done = done; hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); return W;
     }
-    /* Low resolution with sharp pixels: at least 360 rows, and at least 240 columns on a tall phone screen.
-       The camera keeps the test room's angle. On a screen narrower than the test room's (3:4), it backs
-       off along that same angle so you still see as much side to side. */
-    let camK = 1;
+    /* The picture fills the window; LOOK decides how sharp. Upright phones get a taller lens and stand a little farther
+       back, so Pip stays a good size and you still see to both sides. */
+    let camK = 1, portrait = false;
     function resize() {
       const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
-      const k = Math.max(RES_H / h, RES_W / w); renderer.setSize(Math.round(w * k), Math.round(h * k), false);
-      camera.aspect = w / h; camera.updateProjectionMatrix();
-      camK = THREE.MathUtils.clamp(.75 / camera.aspect, 1, 1.7);
+      const [rw, rh] = LOOK.size(w, h); renderer.setSize(rw, rh, false);
+      camera.aspect = w / h; portrait = camera.aspect < .8; camera.fov = THREE.MathUtils.clamp(43 + (1.5 - camera.aspect) * 15, 43, 58); camera.updateProjectionMatrix();
+      camK = THREE.MathUtils.clamp(1.18 / Math.sqrt(camera.aspect), .92, 1.42);
       if (W) fogFit();
     }
     new ResizeObserver(resize).observe(wrap);
@@ -152,11 +137,13 @@ const PLAY = (() => {
     /* ---------- the camera: turn round Pip, tilt, zoom ---------- */
     const cam = { ...CAM0 };
     const zoomK = () => Math.max(1, cam.dist / CAM0.dist);
-    // fog keeps the same distances past Pip at every zoom, so zooming out shows more of the room, not more fog
-    function fogFit() { if (!scene.fog) return; const z = zoomK(); scene.fog.near = 26 * camK * z; scene.fog.far = 60 * camK * z; camera.far = Math.max(200, scene.fog.far * 1.6); camera.updateProjectionMatrix(); }
-    function orbit(dYaw, dPitch) { cam.yaw += dYaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dPitch, PITCH[0], PITCH[1]); }
+    // the haze keeps its distance at every zoom, so zooming out shows more of the level, not more haze
+    function fogFit() { if (!scene.fog) return; const z = zoomK(), m = LOOK.mood; scene.fog.near = m.near + cam.dist * camK * .6 * z; scene.fog.far = m.far * Math.max(1, z * .7); camera.near = .25; camera.far = Math.max(620, scene.fog.far * 1.5); camera.updateProjectionMatrix(); }
+    function orbit(dYaw, dPitch) { handT = 1.6; cam.yaw += dYaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + dPitch, PITCH[0], PITCH[1]); }
     function zoom(f) { cam.dist = THREE.MathUtils.clamp(cam.dist * f, DIST[0], DIST[1]); fogFit(); }
-    function resetCam() { Object.assign(cam, CAM0); fogFit(); }
+    function resetCam() { Object.assign(cam, CAM0); if (W) cam.yaw = W.pip.rotation.y + Math.PI; fogFit(); }
+    // Follow: the camera swings round behind Pip as he runs, unless a finger has just turned it. Free: only you turn it.
+    let camMode = 'follow', handT = 0; function setCamMode(m) { camMode = m === 'free' ? 'free' : 'follow'; }
 
     /* ---------- input ---------- */
     // the stick: x right, y forward, each -1..1; run when pushed past RUN_AT
@@ -375,7 +362,7 @@ const PLAY = (() => {
       if (W.knock) { W.knock.multiplyScalar(Math.max(0, 1 - dt * 7)); if (W.knock.length() < .1) W.knock = null; }
       // on the ground he steps up 0.55 m. In the air he gets onto a ledge once his feet have nearly cleared it (LIP);
       // while he is still above where he took off he also gets onto the small steps he could have walked up from there.
-      const reach = !W.air ? .55 : W.py >= W.takeY - .01 ? Math.max(LIP, W.takeY + .55 - W.py) : LIP;
+      const reach = !W.air ? .75 : W.py >= W.takeY - .01 ? Math.max(LIP, W.takeY + .55 - W.py) : LIP;
       // he goes there in hops of a quarter of a metre at most, each one checked against trees, chests and walls,
       // so that even on a slow frame a fast run or roll cannot slip through a wall
       const hops = W.pop ? 0 : Math.max(1, Math.ceil(Math.hypot(ax - x0, az - z0) / .25));   // (during a pop back he is held still)
@@ -423,7 +410,7 @@ const PLAY = (() => {
       // touching down on water, or where the level says there is no way out, sends him back
       if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack('water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
       // remember where he is once he has been on good, still ground for a quarter of a second
-      { const key = Math.floor(pip.position.x) + Math.floor(pip.position.z) * 4096, lifted = key === W.gKey && Math.abs(g0 - W.gLast) > 1e-4; W.gKey = key; W.gLast = g0;
+      { const gx = Math.floor(pip.position.x), gz = Math.floor(pip.position.z), key = gx + gz * 4096, gs = W.surfAt(gx, gz), lifted = key === W.gKey && Math.abs(gs - W.gLast) > 1e-4; W.gKey = key; W.gLast = gs;
         // (and not at the very brink: a third of a metre every way must also be dry ground with no drop)
         const px = pip.position.x, pz = pip.position.z, firm = (x, z) => !wetAt(x, z) && !W.trapAt?.(x, z) && W.surfAt(x, z) > g0 - .6;
         const good = !W.air && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && !W.onMover?.(px, pz) && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
@@ -576,26 +563,33 @@ const PLAY = (() => {
       }
       // follow camera, turned and zoomed by the player; on arrival it first swoops down from straight above, like the map coming to life
       // (a hop barely lifts the camera; a climb or a long fall is followed)
-      { const ck = Math.min(1, dt * (W.running ? 7 : 4)), cy = W.air && Math.abs(W.py - W.camPos.y) < 2 ? Math.min(1, dt * 1.2) : ck;
+      { const ck = Math.min(1, dt * (W.running ? 7 : 5)), cy = W.air && Math.abs(W.py - W.camPos.y) < 3 ? Math.min(1, dt * 1.4) : ck;
         W.camPos.x += (pip.position.x - W.camPos.x) * ck; W.camPos.z += (pip.position.z - W.camPos.z) * ck; W.camPos.y += (W.py - W.camPos.y) * cy; }
       for (const [kk, s] of [['q', 1], ['e', -1]]) if (keys.has(kk)) orbit(s * dt * 1.8, 0);
-      const cp = Math.cos(cam.pitch), R = cam.dist * camK;
-      camera.position.set(W.camPos.x + Math.sin(cam.yaw) * cp * R, W.camPos.y + Math.sin(cam.pitch) * R, W.camPos.z + Math.cos(cam.yaw) * cp * R);
-      // never inside the land: ride up over any hill between Pip and the camera
-      { let lift = 0; for (let f = 1; f > .2; f -= .075) { const x = W.camPos.x + (camera.position.x - W.camPos.x) * f, z = W.camPos.z + (camera.position.z - W.camPos.z) * f;
-          const s = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01));   // past the edge, the land carries on at the edge's height
-          if (s !== null && s < 90) { const gy = s + 1.6 - (W.camPos.y + (camera.position.y - W.camPos.y) * f); lift = Math.max(lift, gy / f); } }
-        W.camLift = THREE.MathUtils.lerp(W.camLift || 0, Math.max(0, lift), Math.min(1, dt * 6)); camera.position.y += W.camLift; }
-      const look = new V3(W.camPos.x, W.camPos.y + 1, W.camPos.z);
+      // swinging round behind him: only as far as he goes sideways across the picture, so walking toward you never spins the view
+      handT = Math.max(0, handT - dt);
+      if (camMode === 'follow' && !handT && !drag && spd > 1.2 && !W.pop) { const side = (vel.x * Math.cos(cam.yaw) - vel.z * Math.sin(cam.yaw)) / RUN; W.swing = THREE.MathUtils.lerp(W.swing || 0, side, Math.min(1, dt * 4)); } else W.swing = THREE.MathUtils.lerp(W.swing || 0, 0, Math.min(1, dt * 6));
+      cam.yaw -= W.swing * dt * (W.fighting ? .5 : 1.45);
+      { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cw = Math.cos(cam.yaw), R = cam.dist * camK;
+        // the point it looks at: Pip's chest, a little ahead of where he's going, and higher on an upright phone (his feet stay above the buttons)
+        W.lead ||= new V3(); W.lead.x += (vel.x * .16 - W.lead.x) * Math.min(1, dt * 2.5); W.lead.z += (vel.z * .16 - W.lead.z) * Math.min(1, dt * 2.5);
+        const near = Math.min(1, 14 / cam.dist), ox = W.camPos.x + W.lead.x * near, oy = W.camPos.y + (portrait ? 1.35 : 1.75), oz = W.camPos.z + W.lead.z * near;
+        // never inside the land: walk out from Pip toward the camera, and stop short of the first hill or wall; over the top if that is too close
+        let free = R, N = 12; for (let k = 2; k <= N; k++) { const f = R * k / N, x = ox + sy * cp * f, z = oz + cw * cp * f, h = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01)); if (h < 90 && h + .55 > oy + sp * f) { free = R * (k - 1) / N; break; } }
+        const want = Math.max(Math.min(R, 4.6), free); W.boom = W.boom === undefined ? want : THREE.MathUtils.lerp(W.boom, want, Math.min(1, dt * (want < W.boom ? 10 : 2.2)));
+        const B = W.boom, x = ox + sy * cp * B, z = oz + cw * cp * B; let y = oy + sp * B;
+        const gy = W.surfAt(THREE.MathUtils.clamp(x, 0, rw - .01), THREE.MathUtils.clamp(z, 0, rd - .01)); const up = gy < 90 ? Math.max(0, gy + .9 - y) : 0; W.camLift = THREE.MathUtils.lerp(W.camLift || 0, up, Math.min(1, dt * 7)); y += Math.max(up * .6, W.camLift);
+        camera.position.set(x, y, z); look.set(ox, oy + (portrait ? .35 : .1), oz); }
       if (W.intro < 1) {
         W.intro = Math.min(1, W.intro + dt / 1.9); const e = sm(sm(W.intro)), fh = Math.tan(camera.fov * Math.PI / 360);
         const H0 = Math.max(rd / 2 / fh, rw / 2 / (fh * camera.aspect)) * 1.08, P0 = new V3(rw / 2, H0, rd / 2 + H0 * .04), L0 = new V3(rw / 2, 0, rd / 2);
-        camera.far = Math.max(200, H0 * 1.5); camera.updateProjectionMatrix();
+        camera.far = Math.max(620, H0 * 1.5); camera.updateProjectionMatrix();
         camera.position.lerpVectors(P0, camera.position, e); look.lerpVectors(L0, look, e);
-        scene.fog.near = THREE.MathUtils.lerp(H0 * 2, 26 * camK * zoomK(), e); scene.fog.far = THREE.MathUtils.lerp(H0 * 3, 60 * camK * zoomK(), e);
+        const m = LOOK.mood; scene.fog.near = THREE.MathUtils.lerp(H0 * 2, m.near, e); scene.fog.far = THREE.MathUtils.lerp(H0 * 3, m.far, e);
         if (W.intro >= 1) fogFit();
       }
       camera.lookAt(look);
+      LOOK.frame(dt, W.camPos, 30 + cam.dist * 1.1); if (typeof GRASS !== 'undefined') GRASS.frame(camera, W.camPos, pip.position);
       // trees in the sightline to Pip, or to the foe he's fighting, dither out; foes never fade
       segB.copy(pip.position).setY(W.py + 1.1); segA.copy(camera.position);
       const bugP = engaged ? engaged.m.position.clone().setY(engaged.m.position.y + .6) : null;
@@ -607,7 +601,6 @@ const PLAY = (() => {
         o.fade = THREE.MathUtils.lerp(o.fade, hide ? .28 : 1, Math.min(1, dt * 8)); o.mat.userData.u.uFade.value = o.fade;
       }
       if (marker && marker.parent) { marker.userData.t += dt; marker.scale.setScalar(1 + marker.userData.t * 1.5); if (marker.userData.t > .5) marker.removeFromParent(); }
-      backdrop.position.set(camera.position.x, 0, camera.position.z);
     }
     let clockT = 0;
     function tick(now) {
@@ -631,7 +624,7 @@ const PLAY = (() => {
       cx.putImageData(id, 0, 0); return c;
     }
     STICK.mount(wrap, setStick);
-    return { load, playWorld, start, stop, attack, roll, jump, dash, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setStick };
+    return { load, playWorld, start, stop, attack, roll, jump, dash, popBack, resize, snapshot, renderer, get world() { return W; }, get session() { return S; }, camera, scene, cam, orbit, zoom, resetCam, setCamMode, setStick };
   }
   return { create, CAM_OFF, CAM0, WALK, RUN, CLIMB, JUMP_H, AIR_H, DASH_V };
 })();

@@ -392,13 +392,7 @@ const MEADOWKIT = (() => {
      See reference/clover-hill-museum/README.md (zone 4, impostors4). */
   const IMP = { kinds: ['oak', 'birch', 'pine'], TW: 128, TH: 160 };
   // the skirt's height, the same formula shared/land.js uses (skirtGeo), sampled on its 4 m grid and blended
-  function skirtY(L, x, z, margin = 110) {
-    const { W, D, G } = L, S = 4, c = LAND.clamp, at = (x, z) => { const ex = c(x, 0, W), ez = c(z, 0, D), out = Math.hypot(x - ex, z - ez);
-      const edge = G[c(Math.floor(ez - (z > D / 2 ? .5 : -.5)), 0, D - 1) * W + c(Math.floor(ex - (x > W / 2 ? .5 : -.5)), 0, W - 1)];
-      return out < .5 ? edge : edge + Math.max(0, out - 3) * (z > D ? .12 : .32) + h1(Math.round(x / 8), Math.round(z / 8)) * 3; };
-    const gx = Math.floor((x + margin) / S) * S - margin, gz = Math.floor((z + margin) / S) * S - margin, fx = (x - gx) / S, fz = (z - gz) / S;
-    return (at(gx, gz) * (1 - fx) + at(gx + S, gz) * fx) * (1 - fz) + (at(gx, gz + S) * (1 - fx) + at(gx + S, gz + S) * fx) * fz;
-  }
+  const skirtY = (L, x, z) => LAND.skirtH(L, x, z);
   function forest(L, { margin = 104, every = 4.5, inner = 5, keep = [] } = {}) {
     const { W, D } = L, A = [], B = [];
     for (let z = -margin; z < D + margin; z += every) for (let x = -margin; x < W + margin; x += every) {
@@ -440,7 +434,7 @@ void main() { vec4 a = texture2D(tA, vU); if (a.a < .5) discard; gl_FragColor = 
     const { TW, TH } = IMP, Wd = TW * 8, Hd = TH * 3, r = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
     r.setPixelRatio(1); r.setSize(Wd, Hd, false); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0); r.autoClear = false; r.clear();
     const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200);
-    sc.add(new THREE.HemisphereLight(0xfff3dc, 0xc89c70, 2.0)); const sun = new THREE.DirectionalLight(0xfff0d2, 2.4); sun.position.set(3, 6, 4); sc.add(sun);
+    sc.add(LOOK.hemi.clone()); const sun = new THREE.DirectionalLight(LOOK.sun.color, LOOK.sun.intensity); sun.position.copy(LOOK.U.uSunDir.value); sc.add(sun);
     trees.forEach((tr, t) => {
       const bb = new THREE.Box3().setFromObject(tr), hw = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * .52, hh = (bb.max.y - bb.min.y) * .52, cy = (bb.max.y + bb.min.y) / 2;
       F.dim[t].set(hw, hh, cy, 0); cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix(); sc.add(tr);
@@ -450,7 +444,7 @@ void main() { vec4 a = texture2D(tA, vU); if (a.a < .5) discard; gl_FragColor = 
     });
     const cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd; cv.getContext('2d').drawImage(r.domElement, 0, 0);
     r.dispose(); r.forceContextLoss();
-    const T = new THREE.CanvasTexture(cv); T.magFilter = THREE.NearestFilter; T.minFilter = THREE.NearestFilter; T.generateMipmaps = false;
+    const T = new THREE.CanvasTexture(cv); T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearFilter; T.generateMipmaps = false;
     F.mat.uniforms.tA.value = T; F.mesh.visible = true; F.baked = true; F.atlas = cv;
     return true;
   }

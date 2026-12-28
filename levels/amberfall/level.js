@@ -25,7 +25,7 @@ const LEVEL = (() => {
   const I = (x, z) => z * W + x, each = fn => LAND.each(L, fn), BLOCK = LAND.BLOCK;
   const deg = Math.PI / 180, ang = (o, a, r) => [o.x + Math.cos(a * deg) * r, o.z + Math.sin(a * deg) * r];
   // the forest floor: Christopher's grass tile tinted amber (fallen leaves); ash for the burnt clearing
-  const LITTER = LAND.LOOK.length; LAND.LOOK.push({ top: [LAND.TILE.grass, 0xf6b070, 6], side: [LAND.TILE.dirt, 0xd8a47c, 4], lip: true });
+  const LITTER = LAND.LOOK.length; LAND.LOOK.push({ top: [LAND.TILE.leaves, 0xffe2b8, 3.4], side: [LAND.TILE.block, 0xf2dcc4, 4], lip: true });   // his autumn leaves
   const ASH = LAND.LOOK.length; LAND.LOOK.push({ top: [LAND.TILE.dirt, 0x847468, 4], side: [LAND.TILE.dirt, 0x6e6058, 4] });
 
   /* ---------------- the plan, in metres ---------------- */

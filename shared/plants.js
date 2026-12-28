@@ -72,14 +72,19 @@ const PLANTS = (() => {
           g.tri([c[0] + o[0] * .02, c[1], c[2] + o[2] * .02], pt(b), pt(b2), PINK, .95 + .1 * p / 5, .3, .4, .4); }
         g.tri([c[0], c[1], c[2]], [c[0] + o[0] * .3, c[1] + .12, c[2] + o[2] * .3], [c[0] + o[0] * .25, c[1] + .18, c[2] + o[2] * .25], STAMEN, 1, .3, .4, .4); }
       SHAPES.hibiscus = { g, solid: .45 }; }
-    { const g = new G(); for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2 + h1(j, 5) * .6, r = .12, h = .55 + .35 * h1(j, 6), lean = .25;
+    { const g = new G(); for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2 + h1(j, 5) * .6, r = .1, h = .34 + .26 * h1(j, 6), lean = .2;
         const b0 = [Math.cos(a) * r - Math.sin(a) * .06, 0, Math.sin(a) * r + Math.cos(a) * .06], b1 = [Math.cos(a) * r + Math.sin(a) * .06, 0, Math.sin(a) * r - Math.cos(a) * .06];
-        g.tri(b0, b1, [Math.cos(a) * (r + lean), h, Math.sin(a) * (r + lean)], j % 2 ? 0xa8c83c : 0x86b030, 1, 0, 0, 1); }
+        g.tri(b0, b1, [Math.cos(a) * (r + lean), h, Math.sin(a) * (r + lean)], j % 2 ? 0xa4b84a : 0x84a03e, 1, 0, 0, 1); }
       SHAPES.tuft = { g }; }
     { const g = new G(); g.lump([0, .2, 0], .24, NUT, 1, 0); g.lump([.34, .2, .12], .24, NUT, .9, 0); g.lump([.15, .45, .05], .24, NUT, 1.05, 0); SHAPES.coconuts = { g }; }
     { const g = new G(); const fan = (cx, cz, r, a, hex) => { for (let j = 0; j < 4; j++) { const b0 = a - .9 + j * .45, b1 = b0 + .45; g.tri([cx, .03, cz], [cx + Math.cos(b0) * r, .06 + .03 * (j % 2), cz + Math.sin(b0) * r], [cx + Math.cos(b1) * r, .06, cz + Math.sin(b1) * r], hex, 1); } };
       fan(0, 0, .22, 0, 0xf4b8a8); fan(.3, .15, .14, 2, 0xf8d8c8); g.lump([-.25, .08, .1], .1, 0xf0dcc8, 1, 0, 0, .8); SHAPES.shells = { g }; }
     { const g = new G(); g.tube([[-1.2, .18, 0], [0, .22, .1], [1.3, .16, -.1]].map(p => p), .22, .16, 0xc8b090, 0xb09a7a, 0, 0, 5); g.tube([[.2, .22, .1], [.9, .4, .7]], .1, .06, 0xc8b090, 0xb09a7a, 0, 0, 4); SHAPES.driftwood = { g }; }
+    // a loose coat of leaves for the round bushes, so they read as leaves and not as painted balls (drawn over the real bush model)
+    { const g = new G(), n = 74; for (let j = 0; j < n; j++) { const y = 1 - (j + .5) / n * 1.25, a = j * 2.39996, r = Math.sqrt(Math.max(0, 1 - y * y)); if (h1(j, 31) < .12) continue; const o = [Math.cos(a) * r, y, Math.sin(a) * r], c = [o[0] * .94, o[1] * .94, o[2] * .94], t = [-Math.sin(a), 0, Math.cos(a)], u = [o[1] * t[2] - o[2] * t[1], o[2] * t[0] - o[0] * t[2], o[0] * t[1] - o[1] * t[0]], q = h1(j, 3) * 6.28, ca = Math.cos(q), sa = Math.sin(q), d = [0, 1, 2].map(i => t[i] * ca + u[i] * sa), e = [0, 1, 2].map(i => u[i] * ca - t[i] * sa), L = .3 + .14 * h1(j, 8), w = .13, k = .72 + .34 * (o[1] * .5 + .5) + .14 * h1(j, 9), hex = h1(j, 12) > .7 ? 0xa9c455 : h1(j, 13) > .5 ? 0x6f9c3e : 0x86b048;
+        const p0 = c, p1 = [0, 1, 2].map(i => c[i] + d[i] * L * .5 + e[i] * w + o[i] * .13), p2 = [0, 1, 2].map(i => c[i] + d[i] * L + o[i] * .16), p3 = [0, 1, 2].map(i => c[i] + d[i] * L * .5 - e[i] * w + o[i] * .13), m = [0, 1, 2].map(i => c[i] + d[i] * L * .5 + o[i] * .06);
+        g.tri(p0, p1, m, hex, k, .25, .4, .35); g.tri(p1, p2, m, hex, k * 1.08, .4, .5, .35); g.tri(p2, p3, m, hex, k * .92, .5, .4, .35); g.tri(p3, p0, m, hex, k * .84, .4, .25, .35); }
+      SHAPES.leafcoat = { g }; }
     for (const k in SHAPES) { SHAPES[k].geo = SHAPES[k].g.geo(); SHAPES[k].tris = SHAPES[k].g.P.length / 9; delete SHAPES[k].g; }
     return SHAPES;
   }
@@ -119,7 +124,7 @@ const PLANTS = (() => {
         const s = r.size[0] + (r.size[1] - r.size[0]) * h1(x, z * 1.9 + ri);
         let rot = h1(z, x + ri) * Math.PI * 2;
         if (r.lean === 'water' && water[i] < 14) { let bx = 0, bz = 0, best = 1e9; for (let dz = -14; dz <= 14; dz += 2) for (let dx = -14; dx <= 14; dx += 2) { const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= D || !WET[I(nx, nz)]) continue; const dd = dx * dx + dz * dz; if (dd < best) { best = dd; bx = dx; bz = dz; } } if (best < 1e9) rot = -Math.atan2(bz, bx); }
-        spots.push({ shape: r.shape, x, y: GH[i], z, rot, s, solid: r.solid });
+        spots.push({ shape: r.shape, x, y: LAND.surf(L, x, z), z, rot, s, solid: r.solid });
       }
     });
     return spots;
@@ -131,6 +136,10 @@ const PLANTS = (() => {
     make(); useReal();
     const groups = new Map(), solids = [], counts = {}; let tris = 0;
     const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e = new THREE.Euler(), v = new V(), sc = new V();
+    // every round bush gets its coat of leaves, fitted to the bush's own size
+    const COAT = { bush: REAL.bush && REAL.bush.geo, 'model:makeFloraFlowerBush': 1, 'model:makeHibiscusBush': 1 };
+    spots = spots.concat(spots.filter(sp => COAT[sp.shape]).map(sp => { let g = COAT[sp.shape]; if (g === 1) g = modelPattern(sp.shape.slice(6)).parts[0].geo; g.boundingBox || g.computeBoundingBox(); const b = g.boundingBox, R = [(b.max.x - b.min.x) / 2, (b.max.y - b.min.y) / 2, (b.max.z - b.min.z) / 2];
+      return { shape: 'leafcoat', x: sp.x, y: sp.y + (b.max.y - R[1] * .98) * sp.s, z: sp.z, rot: sp.rot, s: sp.s, sx: R[0] * .97, sy: R[1] * .97, sz: R[2] * .97 }; }));
     for (const sp of spots) {
       counts[sp.shape] = (counts[sp.shape] || 0) + 1;
       if (sp.solid) solids.push([sp.x, sp.z, sp.solid * sp.s]);
@@ -151,7 +160,7 @@ const PLANTS = (() => {
       for (const sp of list) {
         const gsh = SHAPES[sp.shape].geo, p = gsh.attributes.position, c = gsh.attributes.color, s = gsh.attributes.sway, cr = Math.cos(sp.rot), sr = Math.sin(sp.rot), tint = .9 + .2 * h1(sp.x, sp.z);
         for (let j = 0; j < p.count; j++, o++) {
-          const x = p.getX(j) * sp.s, y = p.getY(j) * sp.s, z = p.getZ(j) * sp.s;
+          const x = p.getX(j) * sp.s * (sp.sx || 1), y = p.getY(j) * sp.s * (sp.sy || 1), z = p.getZ(j) * sp.s * (sp.sz || 1);
           P[o * 3] = sp.x + x * cr - z * sr; P[o * 3 + 1] = sp.y + y; P[o * 3 + 2] = sp.z + x * sr + z * cr;
           C[o * 3] = c.getX(j) * tint; C[o * 3 + 1] = c.getY(j) * tint; C[o * 3 + 2] = c.getZ(j) * tint; S[o] = s.getX(j) * Math.min(1.5, sp.s);
         }
