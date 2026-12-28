@@ -340,7 +340,7 @@ body:not(.touch) #toast{bottom:136px}
     $('pipTalk').querySelector('.dots').innerHTML = T.lines.length > 1 ? T.lines.map((_, i) => `<i class="${i <= T.k ? 'on' : ''}"></i>`).join('') : ''; type(0); }
   function type(n) { const p = $('pipTalk').querySelector('.txt'), T = talk; p.textContent = T.text.slice(0, n); if (n < T.text.length) { const s = document.createElement('s'); s.textContent = T.text.slice(n); p.append(s); } }
   function nextLine() { const T = talk; if (!T || clock - T.open < .18) return; if (T.n < T.text.length) { T.n = T.text.length; type(T.n); $('pipTalk').querySelector('.next').classList.add('on'); return; }
-    if (T.k < T.lines.length - 1) { turn(); return; } talk = null; $('pipTalk').classList.remove('on'); quiet(false); promptT = .1; T.done?.(); }
+    if (T.k < T.lines.length - 1) { turn(); return; } talk = null; $('pipTalk').classList.remove('on'); quiet(false); promptT = .7; T.done?.(); }   // (a moment before the button comes back, so mashing it does not start the talk again)
   const CPS = 46, shotP = new V3(), shotL = new V3(), shot = { pos: shotP, look: shotL, k: 0, fog: 0 };
   function talkTick(dt, W, cam) {
     const T = talk;
@@ -439,8 +439,10 @@ body:not(.touch) #toast{bottom:136px}
       // swing round so the level lies ahead, not its edge (at most a third of a turn, so the view never spins)
       const to = Math.atan2(S.x - W.size[0] / 2, S.z - W.size[1] / 2) - S.a0; S.turn = clamp(Math.atan2(Math.sin(to), Math.cos(to)), -2.1, 2.1); }
     // high over the level, turning slowly; the pin sits in the part of the screen the parchment leaves free
-    const tall = innerHeight > innerWidth, big = Math.max(...W.size), up = clamp(big * .22, 34, 62), out = up * .95, a = S.a0 + S.turn * smooth((t - .3) / 1.3) + (t - 1) * .08, sx = Math.sin(a), cz = Math.cos(a);
-    S.pos.set(S.x + sx * out, S.y + up, S.z + cz * out); const on1 = tall ? -.14 : .3, side = tall ? 0 : .34; S.look.set(S.x - sx * up * on1 + cz * up * side, S.y, S.z - cz * up * on1 - sx * up * side);
+    const tall = innerHeight > innerWidth, big = Math.max(...W.size), up = clamp(big * .3, 46, 84), out = up * .95, a = S.a0 + S.turn * smooth((t - .3) / 1.3) + (t - 1) * .08, sx = Math.sin(a), cz = Math.cos(a);
+    S.pos.set(clamp(S.x + sx * out, 5, W.size[0] - 5), S.y + up, clamp(S.z + cz * out, 5, W.size[1] - 5));   // (inside the level, so the woods round it never stand in the way)
+    const g = W.surfAt(S.pos.x, S.pos.z); if (g < 90) S.pos.y = Math.max(S.pos.y, g + 26);
+    const on1 = tall ? -.14 : .3, side = tall ? 0 : .34; S.look.set(S.x - sx * up * on1 + cz * up * side, S.y, S.z - cz * up * on1 - sx * up * side);
     S.k_ = k; S.cam ||= { pos: S.pos, look: S.look, k: 0, fog: Math.max(260, big * 1.5) }; S.cam.k = k; W.shotCam = S.cam;
     const el = $('pipPin'), on = t > .75 && t < PIN_T - PIN_OUT * .7; if (on !== el.classList.contains('on')) { el.classList.toggle('on', on); if (on) SND('map_draw'); }
     if (S.mask && on) { const q = clamp((t - 1) / 1.9, 0, 1), f = Math.floor(q * 60); if (f !== S.drawn) { S.drawn = f; inkDraw(S, q); } }
