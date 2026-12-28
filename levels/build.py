@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('pipmotion.js', 'coin-art.js', 'look.js', 'pieces.js', 'room.js', 'world.js', 'fx.js', 'play.js', 'combat.js', 'land.js', 'grass.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'glide.js', 'cast.js', 'sound.js')
+SHARED = ('pipmotion.js', 'coin-art.js', 'look.js', 'pieces.js', 'room.js', 'world.js', 'fx.js', 'view.js', 'play.js', 'combat.js', 'land.js', 'grass.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'glide.js', 'cast.js', 'sound.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 shared_src.update({f: open(os.path.join(ROOT, 'shared', f)).read() for f in ('hud.js', 'goals.js', 'shop.js')})   # the screen: hearts, buttons, talking, goals, Bramble's shop
@@ -117,7 +117,14 @@ for g in ['blades'] + (re.findall(r"['\"](\w+)['\"]", named.group(1)) if named e
     f = os.path.join(ROOT, 'src', 'extra', g + '.json')
     if not os.path.exists(f): sys.exit('build.py: no models group %s in src/extra (make it with tools/cast)' % g)
     texj.update(json.load(open(f)))
-s = s.replace('__TEXJSON__', json.dumps(texj))
+# the paint goes in as several small scripts, so the loading sheet can show how much of the page has really arrived (levels/shell.html)
+chunks, part, n = [], {}, 0
+for k, v in texj.items():
+    part[k] = v; n += len(v) if isinstance(v, str) else 0
+    if n > 600000: chunks.append(part); part, n = {}, 0
+chunks.append(part)
+s = s.replace('__TEXCHUNKS__', '<script>window.__TEX = {};</script>\n' + '\n'.join('<script>Object.assign(__TEX, %s);</script>__AT__' % json.dumps(c) for c in chunks))
+s = s.replace('__LNAME__', json.load(open(os.environ['GAME']))['levels'][level]['name'] if os.environ.get('GAME') else title.group(1) if title else '')
 print('textures: %s (%d KB of %d KB)' % (' '.join(sorted(want)), len(json.dumps(texj)) // 1024, len(json.dumps(texall)) // 1024))
 s = s.replace('__ROOMART__', json.dumps(art))
 # the painted skies, mountains and ground pictures for shared/look.js: all the tiles, and only this level's own mood
@@ -157,5 +164,9 @@ else:
     s = s.replace('__GAME__', 'null')
 s = s.replace('__THREEURL__', url)
 s = s.replace('__APPJS__', js)
+total, bits = len(s), s.split('__AT__'); at = 0
+for i in range(len(bits) - 1):   # after each piece: how much of the page that was (the last third of the route is the building and the painting)
+    at += len(bits[i]); bits[i] += '<script>BOOT.at(%.3f)</script>' % (.66 * at / total)
+s = ''.join(bits)
 open(out, 'w').write(s)
 print(out, len(s), 'bytes')

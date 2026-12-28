@@ -46,7 +46,7 @@ const COMBAT = (() => {
   const dv = new V3(), tv = new V3(), tv2 = new V3(), hiltV = new V3(), tipV = new V3();
 
   /* ====================== what Pip carries ====================== */
-  const BLADES = [{ k: 'clover_blade', name: 'Clover Blade', power: 1, reach: 2.9, tint: 0x86e88a }];
+  const BLADES = [{ k: 'clover_blade', name: 'Clover Blade', power: 1, reach: 2.9, speed: 1, tint: 0x86e88a }];
   const ITEM = [
     { k: 'thistle_shield', name: 'Thistle Shield', make: 'makeThistleShield', cd: .25, hint: 'Hold to block. Raise it just in time and the foe bounces off!' },
     { k: 'gale_feather', name: 'Gale Feather', make: 'makeGaleFeather', cd: 1.1, hint: 'Hold in the air to glide. On the ground it blows foes back.' },
@@ -146,7 +146,8 @@ const COMBAT = (() => {
       const ahead = W.surfAt(pip.position.x + sx * 1.1, pip.position.z + sz * 1.1); if (ahead < W.py - .8) s = Math.min(s, 1.6);
       W.vel.set(sx * s, 0, sz * s); }
     W.target = null; const u = pip.userData; play(['attack', 'attack2', 'attack3'][n], 'attack');
-    W.atk = { n, t: 0, act: u.act, hit: C.hit, out: C.out, dur: C.dur, push: C.push, rate: moves.attack2 ? 1 : C.rate, cut: true }; W.hitAt = C.hit; combo = n; FX.cut(); SND('swing');
+    const q = clamp(b.speed || 1, .6, 1.6);   // a quick knife or a heavy sword: the whole cut goes at the blade's own speed
+    W.atk = { n, t: 0, act: u.act, hit: C.hit / q, out: C.out / q, dur: C.dur / q, push: C.push * (b.speed < 1 ? 1.25 : 1), rate: (moves.attack2 ? 1 : C.rate) * q, cut: true }; W.hitAt = W.atk.hit; combo = n; FX.cut(); SND('swing');
   }
   // a move that is not a cut but holds him the same way (a throw, a gust)
   function gesture(name, out, dur) { play(name, 'attack'); const u = W.pip.userData; W.atk = { n: 9, t: 0, act: u.act, hit: 9, out, dur, push: 0, rate: moves[name] ? 1 : 1.5, cut: false }; W.hitAt = undefined; }
@@ -338,12 +339,16 @@ const COMBAT = (() => {
     const vote = (a, v) => { if (v > s) { s = v; act = a; } };
     if (d > D.ring + .5) vote('close', .5 + Math.min(.4, (d - D.ring) * .13));
     if (d < (D.shy || D.ring * .55)) vote('back', .46 + ((D.shy || D.ring * .55) - d) * .3 + (low ? .15 : 0) + (f.cd > .8 ? .1 : 0));
-    if (f.cd <= 0 && may() && C.level && d >= D.range[0] && d <= D.range[1] && clearTo(f)) vote('attack', .85 + (d < D.range[1] * .8 ? .15 : 0) + (W.atk && f.st !== 'stagger' ? .1 : 0) - (low ? .1 : 0) + Math.random() * .1);   // (Pip's sword is busy with someone else: a good moment)
+    if (f.cd <= 0 && may() && C.level && (f.unseen < .2 || f.unseen > 2.2) && d >= D.range[0] && d <= D.range[1] && clearTo(f)) vote('attack', .85 + (d < D.range[1] * .8 ? .15 : 0) + (W.atk && f.st !== 'stagger' ? .1 : 0) - (low ? .1 : 0) + Math.random() * .1);   // (Pip's sword is busy with someone else: a good moment)
     if (D.shell && f.open <= 0 && W.atk && d < 3.4) vote('guard', .9);
     return act;
   }
   // nothing solid and no drop between it and Pip (looked at in three places)
   function clearTo(f) { if (f.D.water) return true; const m = f.m.position, p = W.pip.position; for (const k of [.3, .55, .8]) { const y = W.surfAt(m.x + (p.x - m.x) * k, m.z + (p.z - m.z) * k); if (y > m.y + 1.1 || (y < m.y - 1.6 && f.k !== 'puffcap')) return false; } return true; }
+  /* is it inside the picture? A foe out of view holds back a couple of seconds before it may start an attack (the camera turns
+     to it meanwhile), and one that attacks from out of view is shown by a red mark at the picture's edge (shared/hud.js) */
+  function inView(m, tall) { const e = A.camera.matrixWorldInverse.elements, pr = A.camera.projectionMatrix.elements, x = m.position.x, y = m.position.y + tall * .5, z = m.position.z, vz = e[2] * x + e[6] * y + e[10] * z + e[14]; if (vz > -.3) return false;
+    const vx = e[0] * x + e[4] * y + e[8] * z + e[12], vy = e[1] * x + e[5] * y + e[9] * z + e[13]; return Math.abs(vx * pr[0]) < -vz * 1.02 && Math.abs(vy * pr[5]) < -vz * 1.02; }
   function brain(f) {
     const D = f.D; f.called = Math.max(0, f.called - C.dt); f.open = Math.max(0, (f.open || 0) - C.dt);
     const sees = C.near && !W.grace && (C.level || W.air) && C.d < (f.called > 0 ? 17 : D.see);
@@ -447,7 +452,7 @@ const COMBAT = (() => {
       if (f.poof !== undefined) { f.poof -= dt; m.scale.setScalar(Math.max(.01, f.S * f.poof / .3)); m.rotation.y += dt * 14; if (f.poof <= 0) { f.poof = undefined; m.visible = false; f.respawn = 60; } else if (drawn(m)) m.userData.anim?.(m, t, false, dt); continue; }
       if (f.respawn !== undefined) { if (d > 35) f.respawn -= dt; if (f.respawn <= 0) back(f); continue; }
       if (!m.visible) { f.commit = false; continue; }
-      f.moving = false; f.want = 0;
+      f.moving = false; f.want = 0; f.unseen = d < 24 && !inView(m, D.tall) ? (f.unseen || 0) + dt : 0;
       if (d > 90) { if (drawn(m)) m.userData.anim?.(m, t, false, dt); continue; }
       const ox = m.position.x, oz = m.position.z; if (f.wasHidden) { f.wasHidden = false; f.y = m.position.y; }
       if (!C.calm) {
@@ -522,6 +527,7 @@ const COMBAT = (() => {
   function light() { if (!owned('glowcap_lantern') && !lantern.light) return; if (!lantern.light) lantern.light = new THREE.PointLight(0xffc890, 0, 16, 1.4); if (lantern.light.parent !== A.scene) A.scene.add(lantern.light); lantern.light.intensity = 0; }
   // an item's model is made as soon as Pip owns it, so its pictures are ready the first time he uses it
   let warmN = -1;
+  const models = () => ITEM.filter(it => owned(it.k)).map(it => model(it.k));   // for the warm-up drawing (shared/look.js)
   function warm() { let n = 0; for (const it of ITEM) if (owned(it.k)) { n++; model(it.k); } warmN = n; light(); }
   function use() {
     if (!W || W.intro < 1 || W.pop || W.respawn !== undefined || busy()) return false; const it = equipped(); if (!it) return false; useHeld = true; const pip = W.pip, p = pip.position;
@@ -652,6 +658,6 @@ const COMBAT = (() => {
   const dodged = kind => { dodgeT = 0; dodgeKind = kind; W.atk = null; W.airAtk = null; };
   function dashPose() { if (moves.dashatk) MODELS.pipPlay(W.pip, 'dashatk'); else { MODELS.pipPlay(W.pip, 'attack'); W.pip.userData.actT = .14; } FX.cut(); W.atk = { n: 8, t: 0, act: W.pip.userData.act, hit: 9, out: .28, dur: .45, push: 0, rate: 1, cut: false }; }
 
-  return { start, before, dress, foes, after, stomp, strike, dashStrike, dashPose, dodged, attack, swingDone, hurt, faint, blow, use, useEnd, items, equip, cycle, blade, blades: () => BLADES, setBlade, addBlade, owned, seek: () => W ? seek() : null, fuse, KIND, SOFT, hitFoe,
+  return { start, models, before, dress, foes, after, stomp, strike, dashStrike, dashPose, dodged, attack, swingDone, hurt, faint, blow, use, useEnd, items, equip, cycle, blade, blades: () => BLADES, setBlade, addBlade, owned, seek: () => W ? seek() : null, fuse, KIND, SOFT, hitFoe,
     get attackers() { return attackers; }, get strong() { return strong; }, get shots() { return shots; }, get drops() { return drops; } };
 })();

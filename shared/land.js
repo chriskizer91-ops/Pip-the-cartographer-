@@ -96,6 +96,12 @@ const LAND = (() => {
     const c = L.CY, u = clamp(px - x, 0, 1), v = clamp(pz - z, 0, 1), k = i * 4;
     return (c[k] * (1 - u) + c[k + 1] * u) * (1 - v) + (c[k + 2] * (1 - u) + c[k + 3] * u) * v;
   }
+  // the land as drawn at a point: no bridge, no house, and past the edge the hills there (for the camera, shared/view.js)
+  function landAt(L, px, pz) {
+    if (px < 0 || pz < 0 || px >= L.W || pz >= L.D) return skirtH(L, px, pz);
+    const x = Math.floor(px), z = Math.floor(pz), i = z * L.W + x; if (L.WET[i] || !shaped(L)) return L.G[i];
+    const c = L.CY, u = px - x, v = pz - z, k = i * 4; return (c[k] * (1 - u) + c[k + 1] * u) * (1 - v) + (c[k + 2] * (1 - u) + c[k + 3] * u) * v;
+  }
   function isWater(L, x, z) {
     if (x < 0 || z < 0 || x >= L.W || z >= L.D) return false; const i = z * L.W + x;
     if (!L.WET[i] || L.DECK[i]) return false;
@@ -208,8 +214,8 @@ const LAND = (() => {
   const CUTGLSL = `uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
-float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }`;
-  const CUTDO = '{ float f = vWP.y < uPipP.y - .7 || distance(vWP, uPipP) < 1.7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5 && vWP.y > uFoeP.y - .35) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }';
+float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.5, uCutR * .85, t); return (1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.8, .88, t)); }`;
+  const CUTDO = '{ float f = vWP.y < uPipP.y - .2 || distance(vWP, uPipP) < 1.7 ? 0. : tube(vWP, uCamP, uPipP); if (uFoeOn > .5 && vWP.y > uFoeP.y - .35) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - f) discard; }';
   // cut stone: rows of blocks w wide and h tall, every row shifted; gives back (tint -1..1, seam 0..1, lit top edge 0..1)
   const BLOCKS = `float hb(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 blocks(vec2 p, float w, float h){ float r = floor(p.y / h); float x = p.x / w + hb(vec2(r, 3.)) * 7.; float c = floor(x); vec2 f = vec2(fract(x) * w, fract(p.y / h) * h); vec2 e = min(f, vec2(w, h) - f); float d = min(e.x, e.y), aa = fwidth(p.x) + fwidth(p.y);
@@ -341,7 +347,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     vec3 c = mix(shal, mid, smoothstep(.1, 1.6, s + n.x * .7)); c = mix(c, deep, smoothstep(1.8, 4., s + n.y * 1.2));
     c *= .93 + .16 * step(.52, n2.x); float fr = pow(1. - max(0., dot(vdir, normalize(wn + vec3(0., 1.2, 0.)))), 3.); c = mix(c, mix(vec3(.10, .46, .56), uHaze, .45), fr * .55 * (1. - .7 * uCaveK));
     foam = smoothstep(.16, .1, s - .16 * n2.y - .05 * sin(uClock * 1.4 + n.x * 9.)) + .8 * smoothstep(.035, .0, abs(s - .62 - .3 * n.y - .12 * sin(uClock * .8 + n.x * 7.))) * smoothstep(.42, .6, n2.z);
-    vec3 hv = normalize(vdir + uSunDir); vec2 gp = floor(vWP.xz * 3.2); float tw = fract(sin(dot(gp, vec2(12.9, 78.2))) * 43758.5 + uClock * .55); glint = smoothstep(.93, .995, dot(normalize(wn + (n2.xyz - .5) * .34 * vec3(1., 0., 1.)), hv)) * smoothstep(.5, .9, tw) * (1. - uCaveK);
+    vec3 hv = normalize(vdir + uSunDir); vec2 gp = floor(vWP.xz * 3.2); vec2 gf = fract(vWP.xz * 3.2) - .5; float cut = smoothstep(.40, .32, abs(gf.x) + abs(gf.y)) * step(.45, fract(sin(dot(gp, vec2(41.3, 17.7))) * 9173.3)), tw = fract(sin(dot(gp, vec2(12.9, 78.2))) * 43758.5 + uClock * .55); glint = smoothstep(.93, .995, dot(normalize(wn + (n2.xyz - .5) * .34 * vec3(1., 0., 1.)), hv)) * smoothstep(.5, .9, tw) * cut * (1. - uCaveK);   // each glint is one small cut facet, never a whole white tile
     diffuseColor.rgb = c; diffuseColor.a = mix(.72, .95, smoothstep(.0, 2.2, s)); }
   else { float a = vT.x, st = texture2D(uNoise, vec2(a * .31, vWP.y * .035 + uClock * .32)).x, st2 = texture2D(uNoise, vec2(a * .83, vWP.y * .07 + uClock * .62)).y, st3 = texture2D(uNoise, vec2(a * .12, vWP.y * .02 + uClock * .2)).z; float k = smoothstep(.2, .85, st * .5 + st2 * .35 + st3 * .25); diffuseColor.rgb = mix(vec3(.22, .66, .70), vec3(.90, .985, 1.), k); diffuseColor.a = mix(.84, .97, k) * smoothstep(0., .12, vT.z) ; }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .99, .97), clamp(foam, 0., 1.)); diffuseColor.a = max(diffuseColor.a, clamp(foam, 0., 1.) * .95); }`)
@@ -423,12 +429,14 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     // the tint at a corner: the average of the squares round it, so one kind of ground melts into the next
     const tintAt = j => { let t = tc.get(j); if (t) return t; const x = j % W1, z = (j - x) / W1; t = [0, 0, 0]; let k = 0; for (const [a, b] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) if (a >= 0 && b >= 0 && a < W && b < D && !WET[b * W + a]) { const r = rel[KD[b * W + a]] || rel[1]; t[0] += r[0]; t[1] += r[1]; t[2] += r[2]; k++; } k = k || 1; t[0] /= k; t[1] /= k; t[2] /= k; tc.set(j, t); return t; };
     const mean = (a, b, c) => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
-    // the points up a corner of a face, from its foot to its top: every COURSE metres, each pushed about a little (the same for
-    // every face that shares the corner, so there are no gaps)
+    // the points up a corner of a face, from its foot to its top: every COURSE metres, each pushed about a little. Every face that
+    // shares the corner must use the very same points, whatever its own foot and top, or the sky shows through the crack: so each
+    // square's own height at this corner is a point too, never pushed, and no pushed point comes near one
+    const HS = [], heights = j => { HS.length = 0; const x = j % W1, z = (j - x) / W1; for (let q = 0; q < 4; q++) { const a = x - 1 + (q & 1), b = z - 1 + (q >> 1); if (a < 0 || b < 0 || a >= W || b >= D) continue; const n = b * W + a; HS.push(WET[n] ? G[n] - BED : CY[n * 4 + 3 - q]); } HS.sort((p, q) => p - q); };
     function column(out, j, lo, hi) {
-      out.length = 0; const x = X(j), z = Z(j); out.push(x, lo, z);
-      for (let k = Math.floor(lo / COURSE); ; k++) { const y = (k + .5 + (h1(j, k * 3.3) - .5) * .16) * COURSE; if (y > hi - .4) break; if (y < lo + .35) continue; out.push(x + (h1(j * 1.1, k + 9) - .5) * 2 * ROUGH, y, z + (h1(j * 1.7, k + 21) - .5) * 2 * ROUGH); }
-      out.push(x, hi, z); }
+      out.length = 0; const x = X(j), z = Z(j); heights(j); let q = 0; while (q < HS.length && HS[q] <= lo + .004) q++; out.push(x, lo, z);
+      for (let k = Math.floor(lo / COURSE); ; k++) { const y = (k + .5 + (h1(j, k * 3.3) - .5) * .16) * COURSE; while (q < HS.length && HS[q] < y && HS[q] < hi - .004) out.push(x, HS[q++], z); if (y > hi - .36) break; if (y < lo + .36) continue; let near = false; for (const h of HS) if (Math.abs(h - y) < .36) near = true; if (near) continue; out.push(x + (h1(j * 1.1, k + 9) - .5) * 2 * ROUGH, y, z + (h1(j * 1.7, k + 21) - .5) * 2 * ROUGH); }
+      while (q < HS.length && HS[q] < hi - .004) out.push(x, HS[q++], z); out.push(x, hi, z); }
     function face(ja, jb, a0, a1, b0, b1, look, sc, base) {
       if (a1 - a0 < .02 && b1 - b0 < .02) return; column(pa, ja, a0, Math.max(a0, a1)); column(pb, jb, b0, Math.max(b0, b1));
       const mode = 2 + look.side[0]; let i = 0, k = 0; const na = pa.length / 3, nb = pb.length / 3;
@@ -571,6 +579,7 @@ vec3 vdir = normalize(cameraPosition - vWP), wn = normalize(cross(dFdx(vWP), dFd
     return { group: g, grounds, occluders: [], solids, foes: o.foes || [], npcs: o.npcs || [], pip, items: o.items || [], chests: (o.chests || []).map(c => ({ open: 0, opened: false, ...c })),
       traps: [], cracks: (o.cracks || []).map(k => ({ hits: 0, ...k })), exits: o.exits || [], hits: o.hits || [], zones: o.zones || [], cull: o.cull || [],
       bounces: [], signs: (o.signs || []).map(sg => ({ said: -99, ...sg })), spinners: [], flames: [], water: new THREE.Texture(),
+      landAt: (x, z) => landAt(L, x, z),
       surfAt: (x, z) => { const s = surf(L, x, z), mv = moverAt(L, x, z); return mv ? Math.max(s, mv.y) : s; },
       isWater: (x, z) => isWater(L, Math.floor(x), Math.floor(z)),
       wetAt: (x, z) => !moverAt(L, x, z) && isWater(L, Math.floor(x), Math.floor(z)),

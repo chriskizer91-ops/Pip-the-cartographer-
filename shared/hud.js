@@ -20,6 +20,7 @@
      HUD.pin({ level, n, x, y, z, k })       a survey pin planted: the view lifts and the map inks itself in
      HUD.hold(name, on)                      something else is open over the game (the Atlas, the shop)
      HUD.busy()                              true while any of these is open: Pip stands still, foes wait
+     HUD.still()                             true while a parchment covers the view: the whole world waits
      HUD.pic(key, px)                        a picture of an item's own 3D model (a canvas), or null until it is ready
      HUD.setPointer(on)                      the goal pointer, from Options
 
@@ -117,6 +118,8 @@ body.gTitle #pipHud,body.still #pipHud{display:none}
 #pipBoss b{display:block;font:400 22px/1.1 'IM Fell English SC',Georgia,serif;color:#fff6e0;-webkit-text-stroke:5px #2b1b0e;paint-order:stroke fill;margin-bottom:4px}
 #pipBoss div{height:16px;background:#2b1b0e;padding:3px;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,6px 100%,0 50%)}
 #pipBoss i{display:block;height:100%;background:linear-gradient(#ff8a72 50%,#c4342a 50%);transform-origin:0 0;transition:transform .25s}
+/* a foe about to strike from out of sight */
+#pipHud .edge{position:absolute;left:-26px;top:-26px;width:52px;height:52px;display:none;filter:drop-shadow(0 2px 3px #1b1208aa)}#pipHud .edge svg{width:100%;height:100%;animation:eB .22s ease-in-out infinite alternate}@keyframes eB{to{transform:translateY(-6px) scale(1.12)}}
 /* the thumb's arc */
 #pad{position:absolute;right:var(--sr);bottom:var(--sb);width:0;height:0;display:none;transition:opacity .2s}body.touch #pad{display:block}
 #pad button{width:var(--s);height:var(--s);right:calc(var(--x) - var(--s)/2);bottom:calc(var(--y) - var(--s)/2);filter:drop-shadow(0 4px 2px #1b120873)}
@@ -355,19 +358,19 @@ body:not(.touch) #toast{bottom:136px}
     // they turn to each other, and Pip puts his sword away
     { const sw = W.pip.userData.J.sword; if (sw) sw.visible = !on; }
     if (on) { const y = Math.atan2(q.x - p.x, q.z - p.z), r = W.pip.rotation; r.y += Math.atan2(Math.sin(y - r.y), Math.cos(y - r.y)) * Math.min(1, dt * 9); }
-    shotL.set(mx, my + (tall ? .1 : .5), mz); shot.k = smooth(shot.k0); shot.fog = 0; W.shotCam = shot; if (!on && shot.k0 <= .01) shot.dir = null;
+    shotL.set(mx, my + (tall ? .1 : .5), mz); shot.k = smooth(shot.k0); shot.fog = 0; shot.who = on ? shotNpc.m.position : null; W.shotCam = shot; if (!on && shot.k0 <= .01) shot.dir = null;
   }
   let shotNpc = null;
   /* where to stand to see both of them: past Pip's shoulder, to whichever side is open and nearest to where the camera
-     already was. A side is open when neither land nor anything solid stands between it and either face. */
-  const see = new THREE.Raycaster(), sA = new V3(), sB = new V3();
+     already was. A side is open when neither land nor anything built stands between it and either face (shared/view.js);
+     leaves in the way melt, as they always do. */
   function sideOf(W, p, q, mx, my, mz, now, tall) {
-    const ax = p.x - q.x, az = p.z - q.z, base = Math.atan2(ax, az), solid = []; W.group.traverseVisible(o => { if (!o.isMesh || o.name === 'grass' || o.name === 'water' || o.isInstancedMesh && o.frustumCulled === false || o.material.transparent) return; for (let k = o; k; k = k.parent) if (k === W.pip || k === shotNpc.m) return; solid.push(o); });
+    const ax = p.x - q.x, az = p.z - q.z, base = Math.atan2(ax, az);
     let best = null; const R = tall ? 8.6 : 6.6;
     for (const f of [1, .78, .6]) { for (const t of [.85, -.85, 1.15, -1.15, .5, -.5, 1.5, -1.5]) { const a = base + t, dx = Math.sin(a), dz = Math.cos(a), far = R * f, x = mx + dx * far, y = my + 1.3 + far * .124, z = mz + dz * far; let open = 2;
         if (x < 1 || z < 1 || x > W.size[0] - 1 || z > W.size[1] - 1) continue;
         for (const t2 of [1, .75, .5, .3]) { const g = W.surfAt(mx + dx * far * t2, mz + dz * far * t2); if (g > my + 1.1 + far * t2 * .124) open = 0; } if (!open) continue;
-        sA.set(x, y, z); for (const w of [p, q]) { sB.set(w.x, (w === p ? W.py : q.y) + 1.9, w.z).sub(sA); const d = sB.length(); see.set(sA, sB.normalize()); see.far = d - .4; if (see.intersectObjects(solid, false).length) open--; }
+        if (!VIEW.sees(W, x, y, z, p.x, W.py + 1.9, p.z)) open--; if (!VIEW.sees(W, x, y, z, q.x, q.y + 1.9, q.z)) open--;
         const score = open * 10 + (dx * now[0] + dz * now[1]) * 1.2 - Math.abs(Math.abs(t) - .85) * 1.5; if (!best || score > best[0]) best = [score, dx, dz, far, open]; }
       if (best && best[4] === 2) break; }
     shot.dir = best ? best.slice(1, 4) : [...now, R * .6];
@@ -388,6 +391,15 @@ body:not(.touch) #toast{bottom:136px}
     const n = hailN; if (n.top === undefined) { const b = new THREE.Box3().setFromObject(n.m); n.top = clamp(b.max.y - n.m.position.y, 1, 6); }
     hail.visible = true; hail.position.set(n.m.position.x, n.m.position.y + n.top + .25 + Math.abs(Math.sin(clock * 3)) * .22, n.m.position.z); hail.rotation.y = clock * 1.8;
   }
+
+  /* ---------- a foe about to strike from outside the picture: a red mark at the edge, on its side ---------- */
+  const EDGE = [null, null], vEdge = new V3();
+  function edgeTick(W, cam) {
+    let k = 0; if (!busy()) for (const f of W.foes) { if (k > 1) break; if (!f.commit || !f.m.visible || !(f.unseen > 0) || f.poof !== undefined) continue;
+      vEdge.copy(f.m.position); vEdge.y += 1; vEdge.applyMatrix4(cam.matrixWorldInverse); const w = innerWidth, h = innerHeight, tall = h > w; let x = vEdge.x, y = tall ? vEdge.y * .4 : vEdge.y; if (vEdge.z > 0) y = -Math.abs(vEdge.z) * .5; const X = w / 2 - 34, up = h * .3, dn = h * (tall ? .16 : .3), l = Math.max(Math.abs(x) / X, y > 0 ? y / up : -y / dn) || 1; x /= l; y /= l;
+      const el = EDGE[k] ||= (() => { const d = document.createElement('div'); d.className = 'edge'; d.innerHTML = '<svg viewBox="0 0 48 48"><path d="M24 3l17 30-17-7-17 7z" fill="#e2341f" stroke="#fff3e2" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/></svg>'; root.append(d); return d; })();
+      el.style.transform = `translate(${(w / 2 + x).toFixed(0)}px,${(h * .44 - y).toFixed(0)}px) rotate(${Math.atan2(x, y).toFixed(2)}rad)`; if (!el._on) { el._on = true; el.style.display = 'block'; } k++; }
+    for (; k < 2; k++) if (EDGE[k] && EDGE[k]._on) { EDGE[k]._on = false; EDGE[k].style.display = 'none'; } }
 
   /* ---------- the goal pointer ---------- */
   function dialSvg() { return `<svg viewBox="0 0 100 100"><polygon points="${STICK.poly(16, 50, .5)}" fill="${K.i}"/>${STICK.bezel(16, 40, 47.5, .5)}<polygon points="${STICK.poly(16, 40, .5)}" fill="#f6e8c8"/><path d="M50 12v7M50 81v7M12 50h7M81 50h7" stroke="#8a6236" stroke-width="3"/><g id="goalChests"></g>
@@ -507,20 +519,23 @@ body:not(.touch) #toast{bottom:136px}
   /* ---------- every frame ---------- */
   const holds = new Set();
   const busy = () => !!talk || !!pinS || holds.size > 0;
+  // a parchment lies over the whole view (the Atlas, the options, the shop): the world itself stands still behind it, lifts, races and all.
+  // (Not while someone talks or a pin is planted, and not behind the title: there it goes on living.)
+  const still = () => (holds.has('game') && !document.body.classList.contains('gTitle')) || holds.has('shop') || holds.has('dark');
   function hold(name, on) { if (on) holds.add(name); else holds.delete(name); if (on && game) { closeRing(); game.setStick(0, 0); showPrompt(null); } }
   let hints = 0, hintSave = 0, lastW = null;
   function update(dt, W, cam) {
     if (!root || !W) return; clock += dt;
     if (W !== lastW) { lastW = W; goalNow = null; $('pipGoal').hidden = true; own = null; ownGoal = false; if (hail) hail.visible = false; hail = null; if (typeof GOALS !== 'undefined') GOALS.enter(W); if (typeof SHOP !== 'undefined') SHOP.arm(W); }
     if (document.body.classList.contains('gTitle') || document.body.classList.contains('still')) return;
-    counters(dt); talkTick(dt, W, cam); pinTick(dt, W, cam); foundTick(dt); toasts(dt); itemTick(dt); hailTick(dt, W); goalTick(dt, W, cam);
+    counters(dt); talkTick(dt, W, cam); pinTick(dt, W, cam); foundTick(dt); toasts(dt); itemTick(dt); hailTick(dt, W); goalTick(dt, W, cam); edgeTick(W, cam);
     if (picWait.length) fillPics();
     if ((promptT -= dt) <= 0) { promptT = .1; const p = busy() ? null : own || game.nearby(); if (p || prompt) showPrompt(p); }
     if (typeof GOALS !== 'undefined' && !busy() && !ownGoal) GOALS.tick(dt, W);
     // the words on the buttons, and a laptop's keys, for the first minute of a journey
     if (hints < 60) { if (!busy()) hints += dt; if ((hintSave += dt) > 5) { hintSave = 0; if (typeof J !== 'undefined') J.put('hints', Math.round(hints)); } } root.classList.toggle('hints', hints < 60);
   }
-  return { mount, update, hud, say, found, talk: talkOpen, prompt: p => { own = p; promptT = 0; }, goal, plan, boss, pin, hold, busy, pic, shoot, loaded, copy, portrait, inkSheet, icon, seal, torn, heartSvg, act, PAPER,
+  return { mount, update, hud, say, found, talk: talkOpen, prompt: p => { own = p; promptT = 0; }, goal, plan, boss, pin, hold, busy, still, pic, shoot, loaded, copy, portrait, inkSheet, icon, seal, torn, heartSvg, act, PAPER,
     setPointer(on) { pointer = on; if (root) $('pipGoal').hidden = !on || !goalNow; }, get pointer() { return pointer; },
     get state() { return { talk: talk && { name: talk.name, k: talk.k, n: talk.lines.length, text: talk.text }, prompt: prompt && prompt.label, goal: goalNow, toast: $('toast')?.classList.contains('on') ? $('toast').textContent : null, queue: Q.length, pin: pinS && +pinS.t.toFixed(2), items: items.map(i => i.k), found: foundT > 0 ? $('pipFound').querySelector('b').textContent : null }; } };
 })();

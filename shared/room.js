@@ -152,6 +152,26 @@ const ROOM = (() => {
   /* walls go see-through in a tube around the line from the camera to Pip (and to the foe he's fighting),
      with the same dither as the trees, so a wall never hides Pip */
   const CUT = { uCamP: { value: new THREE.Vector3() }, uPipP: { value: new THREE.Vector3() }, uFoeP: { value: new THREE.Vector3() }, uFoeOn: { value: 0 }, uCutR: { value: 1.6 } };
+  /* the same for a painted model that stands in a level (a tree, a mill, a cottage): its material is given the see-through on
+     top of whatever else it does. Clear in the middle, melting away in dots at the rim; and whatever is right on the lens goes. */
+  function seeThrough(m) {
+    if (!m.isMeshLambertMaterial || m.userData.see) return m; m.userData.see = true; const was = m.onBeforeCompile, key = m.customProgramCacheKey;
+    m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); if (/uCamP/.test(sh.fragmentShader)) return; Object.assign(sh.uniforms, CUT);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeP;').replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 sp = vec4(transformed, 1.);
+#ifdef USE_INSTANCING
+ sp = instanceMatrix * sp;
+#endif
+ vSeeP = (modelMatrix * sp).xyz; }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vSeeP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
+float seeBay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
+  float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
+float seeTube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.75, uCutR, t); return max(p.y < b.y - .95 ? 0. : (1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)), 1. - smoothstep(1.4, 2.8, length(p - a))); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+{ float f = seeTube(vSeeP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, seeTube(vSeeP, uCamP, uFoeP)); if (f > 0. && seeBay(gl_FragCoord.xy) > 1. - f) discard; }`); };
+    m.customProgramCacheKey = () => 'see|' + (key === THREE.Material.prototype.customProgramCacheKey ? was.toString() : key.call(m)); m.needsUpdate = true; return m;
+  }
   function wallMat(url) {
     const m = new THREE.MeshLambertMaterial({ map: artTex(url), flatShading: true, color: 0xeae4d8 });
     m.onBeforeCompile = sh => {
@@ -162,9 +182,9 @@ const ROOM = (() => {
 varying vec3 vWP; uniform vec3 uCamP, uPipP, uFoeP; uniform float uFoeOn, uCutR;
 float bay(vec2 p){ ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
   float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[i] + .5) / 16.; }
-float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); if (t > .97) return 0.; return smoothstep(uCutR, uCutR - .6, length(p - a - ab * t)); }`)
+float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.), r = mix(.75, uCutR, t); return max(p.y < b.y - .95 ? 0. : (1. - smoothstep(r * .68, r, length(p - a - ab * t))) * (1. - smoothstep(.93, .975, t)), 1. - smoothstep(1.4, 2.8, length(p - a))); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - .72 * f) discard; }`);
+{ float f = tube(vWP, uCamP, uPipP); if (uFoeOn > .5) f = max(f, tube(vWP, uCamP, uFoeP)); if (f > 0. && bay(gl_FragCoord.xy) > 1. - f) discard; }`);
     };
     m.customProgramCacheKey = () => 'wallcut'; return m;
   }
@@ -269,5 +289,5 @@ float tube(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, 
       groundAt: (x, z) => ({ c: 'stone', b: 'stone', d: 'sand', p: 'wood', w: 'wade' })[room.ground[Math.floor(z)]?.[Math.floor(x)]] || 'grass',
       bed: { clover_meadow: 'amb_meadow', mirror_creek: 'amb_creek', amber_woods: 'amb_meadow' }[room.type], levelAt: (x, z) => levelAt(room, x, z), id: room.id, name: room.name, walls: room.walls.map(r => r.split('')), size: [w, d], type: T, start: room.start, tris: countTris(g) };
   }
-  return { VERSION, TILE_M, GROUND, TYPES, PROPS, FOES, WALLS, HOLDS, CUT, EDGE, HSTEP, exitSpot, levelAt, setLevel, surfAt, wallAt, setWall, blank, normalize, fitBox, toText, parse, cell, setCell, build, estimate, countTris, trisOf, artTex };
+  return { VERSION, TILE_M, GROUND, TYPES, PROPS, FOES, WALLS, HOLDS, CUT, seeThrough, EDGE, HSTEP, exitSpot, levelAt, setLevel, surfAt, wallAt, setWall, blank, normalize, fitBox, toText, parse, cell, setCell, build, estimate, countTris, trisOf, artTex };
 })();

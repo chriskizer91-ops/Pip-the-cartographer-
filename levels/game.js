@@ -27,7 +27,8 @@
     const jid = id => LV[id] && LV[id].journey;
     const pinsOf = id => (jid(id) ? J.get('pins.' + jid(id)) || 0 : 0);
     const sealed = id => jid(id) && pinsOf(id) >= 3 && J.has('fragment.' + jid(id)) && J.has('clue.' + jid(id));
-    const isTitle = G.title === CUR && !/^#(play|from-)/.test(location.hash);
+    let titleUp = false, gone = false;   // the title is showing; this page is on its way out
+    const isTitle = G.title === CUR && !/^#(play|back|from-)/.test(location.hash);
 
     /* ---- the look: parchment and ink, the game's Fredoka buttons, IM Fell for names ---- */
     const css = document.createElement('style'); css.textContent = `
@@ -202,9 +203,13 @@
     }
 
     /* ---- going places ---- */
-    function go(href) { SV.at = SV.at || CUR; save(); location.href = href; }
+    function go(href) { SV.at = SV.at || CUR; save(); visit(href); }
+    // opens a page of the game. (The page Pip is already on would only change the bit after #, so it is opened afresh.)
+    function visit(href) { const to = new URL(href, location.href), same = to.pathname === location.pathname && to.search === location.search; location.href = href; if (same) location.reload(); }
+    // the phone's Back button can bring an old page back just as it was left, behind its travelling parchment: open it afresh
+    addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
     function travelTo(to, arrive) {
-      const L = LV[to]; SV.at = to; save(); J.flush(); SND('map_draw');
+      const L = LV[to]; keepPlace(); if (arrive !== 'back') delete SV.place; gone = true; SV.at = to; save(); J.flush(); SND('map_draw');
       const a = LV[CUR].grid || [3, 1], b = L.grid || [3, 1], P = g => [60 + g[1] * 120, 40 + g[0] * 100];
       const [x0, y0] = P(a), [x1, y1] = P(b), mx = (x0 + x1) / 2 + (y1 - y0) * .25, my = (y0 + y1) / 2 - (x1 - x0) * .25;
       const dots = ORDER.map(id => { const [x, y] = P(LV[id].grid), im = LV[id].file && G.sheets && G.sheets[id];
@@ -216,7 +221,7 @@
       open(travel); const p = $('gRoute'), len = p.getTotalLength(); p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
       p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 1400, easing: 'ease-in-out', fill: 'forwards' });
       requestAnimationFrame(() => travel.classList.add('go'));
-      setTimeout(() => { location.href = L.file + (arrive ? '#from-' + arrive : '#play'); }, 2300);
+      setTimeout(() => { visit(L.file + (arrive === 'back' ? '#back' : arrive ? '#from-' + arrive : '#play')); }, 2300);
     }
     // a road out of this level: where it goes, or why Pip can't go yet
     function leave(side) {
@@ -258,24 +263,33 @@
         <div class="bar"><button class="gBtn pri" data-a="no">Keep my journey</button><button class="gBtn red" data-a="yes">Start again</button></div>`;
       ask.querySelector('[data-a=no]').addEventListener('click', () => open(ask, false));
       ask.querySelector('[data-a=yes]').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch (e) {}
-        J.reset(true); SV = { visited: {}, chests: {}, opt: SV.opt, at: G.first }; save(); open(ask, false); travelTo(G.first, null); });
+        J.reset(true); SV = { visited: {}, chests: {}, opt: SV.opt, at: G.first }; gone = true; save(); open(ask, false); travelTo(G.first, null); });
       open(ask);
     }
 
     /* ---- arriving in a level ---- */
     if (!isTitle) { SV.visited[CUR] = true; SV.at = CUR; save(); }
+    /* where Pip stands is kept as the page is left or hidden (a phone may close a page it can't see): Continue, and opening
+       the page again, put him back on the last good ground he stood on. Travelling always arrives by the road or the start. */
+    const keepPlace = () => { const W = game.world, s = W && !titleUp && !W.leaving && !gone && J.saving() && W.lastSafe; if (s) { SV.place = { id: CUR, x: +s.x.toFixed(2), z: +s.z.toFixed(2), face: +W.pip.rotation.y.toFixed(2) }; save(); } };
+    const backTo = () => { const p = SV.place; return !!p && p.id === CUR && game.placeAt(p.x, p.z, p.face); };
+    addEventListener('pagehide', keepPlace); document.addEventListener('visibilitychange', () => { if (document.hidden) keepPlace(); });
+    const again = document.wasDiscarded || (performance.getEntriesByType?.('navigation')[0] || {}).type === 'reload';
     const arrive = (location.hash.match(/^#from-([nsew])$/) || [])[1];
-    if (arrive) { const W = game.world, e = (W.exits || []).find(x => x.side === arrive);
+    if (!isTitle && J.saving() && (location.hash === '#back' || again) && backTo()) { /* he is back where he was */ }
+    else if (arrive) { const W = game.world, e = (W.exits || []).find(x => x.side === arrive);
       if (e) { const [sw, sd] = W.size, m = e.at + e.w / 2, IN = 6, x = arrive === 'e' ? sw - IN : arrive === 'w' ? IN : m, z = arrive === 's' ? sd - IN : arrive === 'n' ? IN : m;
         const face = { e: -Math.PI / 2, w: Math.PI / 2, n: 0, s: Math.PI }[arrive];
-        if (!W.wetAt(x, z)) { const p = W.pip; p.position.set(x, 0, z); p.rotation.y = face; W.py = W.surfAt(x, z); p.position.y = W.py; W.camPos.copy(p.position); W.exitCool = 2.5; game.cam.yaw = face + Math.PI; } } }
+        // the middle of the road, a few steps in; if something stands there, the nearest clear spot beside it
+        const inX = arrive === 'e' ? -1 : arrive === 'w' ? 1 : 0, inZ = arrive === 's' ? -1 : arrive === 'n' ? 1 : 0; let ok = false;
+        for (const [a, b] of [[0, 0], [2, 0], [0, 1.5], [0, -1.5], [4, 0], [2, 2], [2, -2], [-2, 0], [6, 0], [6, 3], [6, -3]]) if ((ok = game.placeAt(x + inX * a + inZ * b, z + inZ * a + inX * b, face))) break; } }
     function nameCard() { card.innerHTML = `<b>${esc(ME.name)}</b>${ME.sub ? `<span>${esc(ME.sub)}</span>` : ''}`; card.classList.add('on'); setTimeout(() => card.classList.remove('on'), 2800); }
     // the best chest count for this level, kept for the Atlas
     setInterval(() => { const W = game.world; if (!W || !W.chests) return; const got = W.chests.filter(c => c.opened).length, tot = W.chests.length, old = SV.chests[CUR];
       if (!old || got > old[0] || tot !== old[1]) { SV.chests[CUR] = [Math.max(got, old && old[1] === tot ? old[0] : 0), tot]; save(); } }, 2000);
 
     /* ---- the title: Windmill Rise, live ---- */
-    let titleUp = false, TITLE_SPOT = null; function isTitleUp() { return titleUp; }
+    let TITLE_SPOT = null; function isTitleUp() { return titleUp; }
     if (isTitle) {
       titleUp = true; document.body.classList.add('gTitle');
       const W = game.world; let spot, lk;
@@ -296,9 +310,9 @@
       const ready = () => { if (tl.classList.contains('ready')) return; tl.classList.add('ready'); if (typeof SOUND !== 'undefined') SOUND.unlock(); };
       tl.addEventListener('pointerdown', e => { if (!tl.classList.contains('ready')) { e.preventDefault(); ready(); } });
       document.addEventListener('keydown', e => { if (titleUp && (e.key === 'Enter' || e.key === ' ')) ready(); }, true);
-      const close = () => { SV.visited[CUR] = true; SV.at = CUR; save(); titleUp = false; HUD.hold('game', false); tl.classList.remove('on'); document.body.classList.remove('gTitle'); game.resetCam?.(); nameCard(); };
+      const close = () => { SV.visited[CUR] = true; SV.at = CUR; save(); titleUp = false; HUD.hold('game', false); tl.classList.remove('on'); document.body.classList.remove('gTitle'); game.resetCam?.(); backTo(); nameCard(); };
       $('gMenu').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
-        if (a === 'cont') { if (cont === CUR) { SV.at = CUR; save(); close(); } else travelTo(cont, null); }
+        if (a === 'cont') { if (cont === CUR) { SV.at = CUR; save(); close(); } else travelTo(cont, SV.place && SV.place.id === cont ? 'back' : null); }
         if (a === 'new') { if (cont || Object.keys(SV.visited).length > 1) askNew(); else { SV.at = G.first; save(); travelTo(G.first, null); } }
         if (a === 'atlas') { drawAtlas(); open(atlas); }
         if (a === 'table') go(G.builder); });

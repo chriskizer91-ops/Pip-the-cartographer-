@@ -52,6 +52,7 @@ js = '\n'.join([
     open(os.path.join(ROOT, 'shared', 'room.js')).read(),
     open(os.path.join(ROOT, 'shared', 'world.js')).read(),
     open(os.path.join(ROOT, 'shared', 'fx.js')).read(),
+    open(os.path.join(ROOT, 'shared', 'view.js')).read(),
     open(os.path.join(ROOT, 'shared', 'play.js')).read(),
     open(os.path.join(ROOT, 'shared', 'combat.js')).read(),
     open(os.path.join(ROOT, 'shared', 'inkmap.js')).read(),

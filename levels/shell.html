@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#24301f">
 <title>__TITLE__</title>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=IM+Fell+English+SC&display=swap" rel="stylesheet" media="print" id="fonts">
+<script>{ const f = document.getElementById('fonts'), on = () => { f.media = 'all'; }; if (f.sheet) on(); else f.onload = on; }   /* "print" until it has come: a slow font never holds the page up */</script>
+<script type="importmap">{"imports":{"three":"__THREEURL__"}}</script>
+<link rel="modulepreload" href="__THREEURL__">
 <style>
 /* VOICE: a cartographer's parchment, brass and ink over a bright world; nothing on screen but what a thumb needs
    PICTURE: the 3D view, edge to edge
@@ -13,7 +17,7 @@
    levels/game.js. Fredoka to read, IM Fell English SC for names. */
 :root{--or:#e9741f;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--chip:#1b2417d9;--cream:#f5e7d3}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#7fc4ef;color:var(--cream);font:16px/1.35 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#efe0bb;color:var(--cream);font:16px/1.35 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 button{font:inherit;font-weight:500;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #8ee0c8;outline-offset:2px}
 #view{position:fixed;inset:0}
@@ -22,13 +26,43 @@ button:focus-visible{outline:3px solid #8ee0c8;outline-offset:2px}
 #stats .name{font:400 17px 'IM Fell English SC',Georgia,serif;display:block;color:var(--cream)}
 #stats b{color:#8ee0c8;font-weight:600}
 #lsub{display:block;font-size:15px;color:#d8c49a;margin-top:-2px}
+/* while a page loads: a sheet of parchment, a compass, and Pip's route inked in as far as it has really got. The compass
+   turns by itself (the browser moves it even while the land is being built), so the page never looks stuck. */
+#boot{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:6px;padding:20px;text-align:center;background:radial-gradient(120% 90% at 50% 38%,#f9eed2 40%,#ecd9ae 85%,#dfc58f 100%);color:#2f1d10;transition:opacity .5s}
+#boot::before{content:'';position:absolute;inset:0;opacity:.35;background-image:radial-gradient(#7a5a3333 1px,transparent 1.4px);background-size:7px 7px}
+#boot>*{position:relative}#boot.gone{opacity:0;pointer-events:none}
+#boot svg{display:block;overflow:visible}#boot .rose{position:relative;width:min(40vw,34vh,190px);aspect-ratio:1}#boot .rose svg{position:absolute;inset:0;width:100%;height:100%}
+#boot .turn{animation:bTurn 3.6s cubic-bezier(.45,.05,.55,.95) infinite alternate;will-change:transform}@keyframes bTurn{0%{transform:rotate(-38deg)}35%{transform:rotate(16deg)}65%{transform:rotate(-9deg)}100%{transform:rotate(52deg)}}
+#boot b{font:400 clamp(32px,10vw,54px)/1.05 'IM Fell English SC',Georgia,serif;margin-top:8px}
+#boot .road{width:min(74vw,340px);height:auto;margin-top:2px}#boot .road path{fill:none;stroke-linecap:round}
+#bLine{stroke:#2f1d10;stroke-width:4;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .35s ease-out}
+#bSay{font-size:18px;font-weight:500;color:#5b3f22;min-height:1.4em;margin-top:2px}
+#boot button{margin-top:10px;min-height:56px;padding:4px 34px;font-size:20px;font-weight:600;color:#fff8ea;background:linear-gradient(172deg,#ef8630 50%,#d9621a 50.5%);clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,11px 100%,0 50%)}
+#boot.stop .turn{animation:none}#boot.over{background:#f3e4bfee}
+@media (max-height:520px){#boot{grid-template-columns:auto auto;column-gap:34px;justify-items:start;text-align:left}#boot .rose{grid-row:1/5}}
+@media (prefers-reduced-motion:reduce){#boot .turn{animation:none}#boot,#bLine{transition:none}}
 </style>
 </head>
 <body>
+<div id="boot" role="status" aria-label="Loading"><div class="rose"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#f6e8c8" stroke="#2f1d10" stroke-width="3"/><circle cx="50" cy="50" r="39.5" fill="none" stroke="#8a6236" stroke-width="1.6" stroke-dasharray="1.5 4.7"/><path d="M50 13l5 32 32 5-32 5-5 32-5-32-32-5 32-5z" fill="#e4cf9d"/><path d="M24 24l19 19M76 24L57 43M24 76l19-19M76 76L57 57" stroke="#8a6236" stroke-width="1.8"/></svg><svg class="turn" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 14L58 50H42z" fill="#d9481f"/><path d="M50 14L42 50h8z" fill="#f07a3c"/><path d="M50 86L42 50h16z" fill="#3b2716"/><path d="M50 86l8-36h-8z" fill="#5b3f22"/><circle cx="50" cy="50" r="5" fill="#e0aa3a" stroke="#2f1d10" stroke-width="2.4"/></svg></div>
+<b id="bName">__LNAME__</b><svg class="road" viewBox="0 0 300 46" aria-hidden="true"><path d="M14 32C60 4 96 44 146 26S232 8 284 24" stroke="#8a623666" stroke-width="3" stroke-dasharray="1 9"/><path id="bLine" pathLength="100" d="M14 32C60 4 96 44 146 26S232 8 284 24"/><circle cx="14" cy="32" r="5" fill="#2f1d10"/><circle cx="284" cy="24" r="7.5" fill="#d9481f" stroke="#2f1d10" stroke-width="2.6"/></svg><div id="bSay">Unrolling the map…</div></div>
+<script>
+/* the loading sheet: BOOT.at(0..1) inks the route that far; BOOT.done() lifts the sheet; BOOT.stop(text, button, fn) says what went
+   wrong and offers a button. A page that fails before it has begun says so by itself instead of standing blank. */
+window.BOOT = (() => { const $ = id => document.getElementById(id), el = $('boot'); let k = 0, up = true, t = 0;
+  const api = { get up() { return up; }, at(v) { if (v > k) { k = Math.min(1, v); $('bLine').style.strokeDashoffset = 100 - 100 * k; } },
+    done() { if (!up) return; up = false; api.at(1); clearTimeout(t); el.classList.add('gone'); if (navigator.webdriver) el.style.display = 'none'; else setTimeout(() => { if (!up) el.style.display = 'none'; }, 520); },
+    stop(say, label, fn) { up = true; el.style.display = ''; el.className = 'stop over'; $('bSay').textContent = say; el.querySelector('button')?.remove(); el.querySelector('.road').style.display = 'none'; const b = document.createElement('button'); b.textContent = label; b.onclick = fn; el.append(b); } };
+  const fail = () => { if (up && !el.classList.contains('stop')) api.stop('The map would not unroll.', 'Try again', () => location.reload()); };
+  addEventListener('error', e => { if (!e.target || e.target === window || e.target.tagName === 'SCRIPT') fail(); }, true); addEventListener('unhandledrejection', fail);
+  return api; })();
+</script>
 <div id="view"><canvas id="cv" aria-label="The level. Tap where Pip should walk; drag to look round."></canvas></div>
 <div id="stats"><span class="name" id="lname"></span><span id="lsub"></span><b id="nTri">0</b> triangles · <b id="nCall">0</b> draws · <b id="nFps">0</b> fps</div>
-<script>window.__TEX = __TEXJSON__; window.__ROOMART = __ROOMART__; window.__SOUNDS = __SOUNDS__; window.__GAME = __GAME__;</script>
-<script type="importmap">{"imports":{"three":"__THREEURL__"}}</script>
+__TEXCHUNKS__
+<script>window.__ROOMART = __ROOMART__;</script>__AT__
+<script>window.__SOUNDS = __SOUNDS__;</script>__AT__
+<script>window.__GAME = __GAME__;</script>__AT__
 <script type="module">
 __APPJS__
 </script>

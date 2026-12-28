@@ -39,7 +39,8 @@ const GOALS = (() => {
   function pick(W) {
     const j = W.journey, folk = (W.npcs || []).filter(n => n.id && n.name && n.lines.length);
     const giver = folk.find(n => n.gives && !h('item.' + n.gives)); if (giver) return { text: 'Talk to ' + giver.name, target: giver.m.position };
-    const first = folk[0]; if (first && !h('met.' + first.id)) return { text: (j ? 'Talk to ' : 'Say hello to ') + first.name, target: first.m.position };
+    const first = folk.find(n => n.offer === undefined);   // (not someone who is only there for a race or a dye)
+    if (first && !h('met.' + first.id)) return { text: (j ? 'Talk to ' : 'Say hello to ') + first.name, target: first.m.position };
     if (!j) { const near = folk.find(n => !h('met.' + n.id)); if (near) return { text: 'Say hello to ' + near.name, target: near.m.position };
       return onward(W, 'Take the west road home', 'windmill-rise') || { text: 'Explore the cove' }; }
     const pins = typeof FINDS !== 'undefined' ? FINDS.pins.filter(p => p.level === j) : [], left = pins.filter(p => !h(p.flag));
