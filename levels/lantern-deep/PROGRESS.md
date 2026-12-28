@@ -108,7 +108,7 @@ Third level builder, branch `levels-3`. The plan agreed with Christopher on Dec 
   with stone feet, the Vault's round door (stone, brass, light), Digby's camp, the gate, the broken wall, bridges of light, the moonbeam.
 - **Grandcap** sleeps by the first glowcap: a Puffcap as big as a house, breathing. His fight is still to come.
 - **The Glowcap Lantern** (the real model on the real pedestal) can be taken: the button says Take, and it goes into the bag (`item.glowcap_lantern`).
-- **Real chests** (six, ten coins each), about 120 coins along the main path, four Puffcaps in the grove, ferns, glimmering specks in the air.
+- **Real chests** (six, ten coins each), 130 coins along the main path, four Puffcaps in the grove, ferns, glimmering specks in the air.
 - The ground is dark flags with living moss along the trodden paths.
 - **The cart:** leaning has to be a little more on purpose (0.62 m from the middle, was 0.45), because Pip walking straight up to the cart
   stopped just far enough right to be taken down the side track.
