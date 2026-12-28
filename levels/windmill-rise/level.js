@@ -328,7 +328,7 @@ const LEVEL = (() => {
   const TYPE = { name: 'Windmill Rise', fog: 0xbfe2ee, sky: 0x9fd8f5, tint: 0xffffff, base: 'g' };
   function build(room) {
     const pm = pieces(), pl = MEADOWKIT.plants(L, PLANT_RULES, ROUTE, { tweak: CAST.tweak(L, tweak), extra: [...PALMS, ...GARDEN] }); built.plants = pl;
-    built.lilies = PLANTS.build(L, LILIES).meshes;                        // on their own: there are none on bare paper, they come with the water (shared/draw.js)
+    built.lilies = MEADOWKIT.plants(L, [], ROUTE, { extra: LILIES }).meshes;                        // on their own: there are none on bare paper, they come with the water (shared/draw.js)
     const F = built.forest = MEADOWKIT.forest(L, { keep: [[34, 236, 40], [180, 145, 17], [-12, 103, 17]] });     // a clearing where the postcard view stands
     const wm = built.windmill = MODELS.makeWindmill(); wm.position.set(MILL.x, MILL.y, MILL.z);   // the real windmill (22 m, its own balcony and rideable boards)
     // the shared finds (shared/finds.js): the three brass pins, the X, the teacher's clue, the drawbridge and its horn
