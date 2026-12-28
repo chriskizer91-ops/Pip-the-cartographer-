@@ -479,17 +479,12 @@ const PLAY = (() => {
         tr.m.userData.spikes.position.y = -.48 + tr.up * .48 + (ph > 1.35 && ph < 1.75 ? Math.sin(t * 60) * .02 + .06 : 0);
         if (tr.up > .6 && Math.abs(pip.position.x - tr.x) < .62 && Math.abs(pip.position.z - tr.z) < .62 && W.py - tr.m.position.y < .5 && pip.userData.act !== 'roll' && !(W.dashT > 0)) hurt(new V3(tr.x, 0, tr.z));   // jumped clear over, or rolling: no hurt
       }
-      // the run cycle has one speed, so it plays faster the faster Pip goes: 1x at a walk, up to 1.9x at a full run
-      W.gait = (W.gait ?? t) + dt * (!moving ? 1 : 1 + .9 * THREE.MathUtils.clamp((spd - WALK) / (RUN - WALK), 0, 1));
-      // in the air the jump's pose follows the real jump: tucked on the way up, legs out on the way down
-      if (W.air && u.act === 'jump') u.actT = (W.vy > 0 ? .35 - .27 * Math.min(1, W.vy / JUMP_V) : .35 + .3 * Math.min(1, -W.vy / JUMP_V)) - dt;   // (anim adds dt back)
-      if (W.dashT > 0) W.gait += dt * 1.6;                                                              // legs blur in a dash
-      pip.userData.anim(pip, W.gait, moving, dt);
-      // the model's own jump lifts the body 0.9 m as a pretend hop. The jump is real now, so that lift is taken out again.
-      if (u.act === 'jump') u.rig.position.y = 0;
-      // the second jump is a forward flip round the belly (0.9 m up, the same point a roll turns round)
-      if (W.dashT > 0 && W.flip === undefined && u.act !== 'roll') u.rig.rotation.x += .35;                 // he leans into a dash
-      if (W.flip !== undefined) { W.flip += dt; const a = sm(Math.min(1, W.flip / .5)) * Math.PI * 2; u.rig.rotation.x = a; u.rig.position.set(0, .9 - .9 * Math.cos(a), -.9 * Math.sin(a)); if (W.flip >= .5) W.flip = undefined; }
+      // in the air the jump lasts as long as the real jump does (shared/pipmotion.js poses it from W.vy)
+      if (W.air && u.act === 'jump') u.actT = Math.min(u.actT, .6 - dt);
+      // what shared/pipmotion.js needs to pose him; it also counts his footfalls, and the step sounds follow those (W.gait)
+      u.W = W; u.speed = W.pop ? 0 : spd; u.steer = sp > 0 && !W.pop; u.sx = dx; u.sz = dz;
+      if (W.flip !== undefined) { W.flip += dt; if (W.flip >= .5) W.flip = undefined; }                  // the second jump's flip
+      u.anim(pip, t, moving, dt); W.gait = (u.steps + .01) * Math.PI / 9;
       // creatures and folk past the fog are not drawn or animated (they still think and move): a character is up to
       // 17 moving pieces, so a whole cove of them would cost 200 draws in a wide view where none of them can be seen
       // (decided as each picture is drawn, from the camera actually drawing it, so a postcard or vista camera counts too)

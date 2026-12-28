@@ -30,7 +30,7 @@ m = re.search(r'const loader = new THREE\.TextureLoader\(\);\nfunction tex\(.*?\
 if not m:
     fail('could not find the texture loader')
 # every model: each make… function and each …_LIST in the model section, so a new model needs no list edited here
-HELPERS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'pipPlay', 'tex']
+HELPERS = ['makeMat', 'B', 'MAT', 'P', 'rng', 'hashv', 'pipPlay', 'pipSetBlade', 'pipHold', 'pipMood', 'bakeSit', 'SIT', 'tex']
 MAKES = re.findall(r'^function (make\w+)\s*\(', models, re.M)
 LISTS = re.findall(r'^(?:const|let|var) (\w+_LIST)\b', models, re.M)
 EXPORTS = HELPERS + [n for n in MAKES if n not in HELPERS] + LISTS
@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('coin-art.js', 'pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
+SHARED = ('pipmotion.js', 'coin-art.js', 'pieces.js', 'room.js', 'world.js', 'play.js', 'land.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'sound.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 
