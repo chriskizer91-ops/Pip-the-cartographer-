@@ -166,7 +166,7 @@ const MEADOWKIT = (() => {
     const xz = (l, s) => along ? [B.x0 + l, cz + s] : [cx + s, B.z0 + l], top = l => { const [x, z] = xz(LAND.clamp(l, .05, len - .05), 0); return topAt(x, z); }, line = o.lineAt || top, at = (l, s, dy) => { const [x, z] = xz(l, s); return [x, line(l) + dy, z]; };
     const over = o.over ?? .16, th = .17, seed = Math.round(B.x0 * 3 + B.z0);
     // the boards
-    for (let l = .02; l < len - .12;) { const w = Math.min(len - l, .4 + .2 * rn(l * 7, seed)), m = l + w / 2, y = top(m) - th / 2 - .03 * rn(m, seed + 2), a = xz(m, -wide / 2 - over - .1 * rn(m, 3)), b = xz(m + (rn(m, 9) - .5) * .08, wide / 2 + over + .1 * rn(m, 4));
+    for (let l = o.board ? 0 : .02; l < len - .12;) { const w = Math.min(len - l, o.board || .4 + .2 * rn(l * 7, seed)), m = l + w / 2, y = top(m) - th / 2 - .03 * rn(m, seed + 2), a = xz(m, -wide / 2 - over - .1 * rn(m, 3)), b = xz(m + (rn(m, 9) - .5) * .08, wide / 2 + over + .1 * rn(m, 4));
       timber(P, C, [a[0], y - .012, a[1]], [b[0], y + .012, b[1]], w - .045, th, { plank: true, k: 1.32 + .22 * rn(m, 6) });
       if (w > .3) for (const s of [-1, 1]) { const q = xz(m, s * (wide / 2 - .34)); face(P, C, [[q[0] - .035, y + th / 2 + .016, q[1] - .035], [q[0] + .035, y + th / 2 + .016, q[1] - .035], [q[0] + .035, y + th / 2 + .016, q[1] + .035], [q[0] - .035, y + th / 2 + .016, q[1] + .035]], 0x5a4632, 1, [q[0], y - 1, q[1]]); }
       l += w; }
@@ -205,6 +205,34 @@ const MEADOWKIT = (() => {
       for (const sd of [-1, 1]) if (rn(j, sd + 5) > .3) bloom(P, C, xx + sd * r * .95, yy + (rn(j, sd) - .5) * r, zz + (rn(j, sd + 9) - .5) * r, .19, ROSE[(j + sd + 3) % 3], j, [sd, .35, .2]); }
     for (let j = 0; j < 6; j++) { const yy = y + 1.6 + j * .4; leafy(P, C, x + .1 * (j % 2 ? 1 : -1), yy, z - wide / 2 - .12, .27, VINE, j * 7 + 90, 9); if (j % 2) bloom(P, C, x - .32, yy, z - wide / 2, .17, ROSE[j % 3], j, [-1, .2, .3]); else bloom(P, C, x + .32, yy, z - wide / 2, .17, ROSE[j % 3], j, [1, .2, .3]); }
     for (const k of s) { const x1 = x - .72, z0 = z + k * (wide / 2 + .3), z1 = z0 + k * 1.9; for (let j = 0; j < 5; j++) { const zz = z0 + (z1 - z0) * (j + .3) / 4.6, h = .98 + .16 * Math.sin((j + .3) / 4.6 * Math.PI); timber(P, C, [x1, y + .08, zz], [x1, y + h, zz], .1, .3, { k: 1.3, roll: 0 }); } for (const h of [.3, .8]) timber(P, C, [x1 - .08, y + h, z0], [x1 - .08, y + h, z1], .09, .16, { k: 1.05 }); }
+  }
+
+  /* a great arch of living rock over an opening, instead of a slab on steps: banded cliff faces broken into facets, grass on
+     top hanging over both brinks, and vines. A: { x0, x1, z0, z1, top, soffit }; reach: how far down its feet come */
+  function rockArch(P, C, A, reach = 15) {
+    const nx = 20, w = A.x1 - A.x0, low = t => { const u = Math.min(t, 1 - t) * w, f = LAND.clamp(1 - u / 5.6, 0, 1); return A.soffit - reach * f * f; }, tint = [0xf4e6e0, 0xe8d6ce, 0xfff0e6], GR = [0x9ab446, 0x88a63e, 0xa8c04e, 0x7f9c3a], K = 5, mid = [(A.x0 + A.x1) / 2, 0, (A.z0 + A.z1) / 2];
+    for (const s of [-1, 1]) { const zf = s < 0 ? A.z0 : A.z1, pt = (i, k) => { const t = i / nx, y0 = low(t), y1 = A.top - .1, y = y0 + (y1 - y0) * k / K + (k > 0 && k < K ? (rn(i, k * 3 + s) - .5) * .9 : 0), out = k === K ? .1 : .15 + 1.1 * rn(i + 40 * s, k); return [A.x0 + w * t + (i > 0 && i < nx && k < K ? (rn(i, k + 7) - .5) * .7 : 0), y, zf + s * out]; };
+      for (let i = 0; i < nx; i++) for (let k = 0; k < K; k++) { const v = [pt(i, k), pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1)], uv = v.map(q => [q[0] / 6.5, q[1] / 6.5]), hx = tint[Math.floor(rn(i, k) * 3)], kk = .84 + .3 * rn(k + 3, i + s) - (k === 0 ? .1 : 0), from = [mid[0], v[0][1], mid[2]]; face(P, C, [v[0], v[1], v[2]], hx, kk, from, TILE.cliff, [uv[0], uv[1], uv[2]]); face(P, C, [v[0], v[2], v[3]], hx, kk * 1.08, from, TILE.cliff, [uv[0], uv[2], uv[3]]); }
+      for (let i = 0; i < nx * 5; i++) { const x = A.x0 + w * (i + .5) / (nx * 5), y = A.top + .03, z = zf + s * .1, l = .35 + .75 * rn(i, s + 3), ww = .3; face(P, C, [[x - ww, y, z], [x + ww, y, z], [x + (rn(i, 4) - .5) * .3, y - l, z + s * (.28 + .1 * rn(i, 5))]], GR[i % 4], .9 + .2 * rn(i, 6), [x, y - .2, mid[2]]); }
+      for (let i = 1; i < nx; i++) { if (rn(i, 50 + s) > .5) continue; const p0 = pt(i, 0), n = 2 + Math.floor(rn(i, 51) * 5); for (let j = 0; j < n; j++) { const y = p0[1] + 1.1 - j * .75, r = .3 - .02 * j, x = p0[0] + .16 * Math.sin(j * 1.7 + i), z = p0[2] + s * .12; for (const d of [-1, 1]) face(P, C, [[x, y + .2, z], [x + d * r, y - .12, z + s * .1], [x + d * r * .5, y - .62, z + s * .05]], [0x4f8a34, 0x6a9e3c, 0x86b848][(i + j) % 3], .9 + .1 * d, [x, y, mid[2]]); } } }
+    const nz = 7, un = (i, j) => { const t = i / nx, z0 = A.z0 - .15 - .3 * rn(i, 3), z1 = A.z1 + .15 + .3 * rn(i, 4), q = j / nz; return [A.x0 + w * t, low(t) + (j > 0 && j < nz ? .2 + 1.1 * rn(i, j + 20) : 0), z0 + (z1 - z0) * q]; };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const v = [un(i, j), un(i + 1, j), un(i + 1, j + 1), un(i, j + 1)]; face(P, C, v, 0xf4e6e0, .74 + .16 * rn(i, j), [v[0][0], A.top, v[0][2]], TILE.cliff, v.map(q => [q[2] / 6.5, (q[1] + q[0] * .6) / 6.5])); }
+    const gx = Math.round(w / 1.4), gz = Math.round((A.z1 - A.z0) / 1.4), gp = (i, j) => [A.x0 + w * i / gx + (i > 0 && i < gx ? (rn(i, j + 60) - .5) * .5 : 0), A.top + (i > 0 && i < gx && j > 0 && j < gz ? .07 * rn(i, j + 61) : .02), A.z0 - .1 + (A.z1 - A.z0 + .2) * j / gz + (j > 0 && j < gz ? (rn(j, i + 62) - .5) * .5 : 0)];
+    for (let i = 0; i < gx; i++) for (let j = 0; j < gz; j++) { const v = [gp(i, j), gp(i, j + 1), gp(i + 1, j + 1), gp(i + 1, j)], c = [v[0][0], 0, v[0][2]]; face(P, C, [v[0], v[1], v[2]], GR[Math.floor(rn(i, j) * 4)], .92 + .14 * rn(j, i), c); face(P, C, [v[0], v[2], v[3]], GR[Math.floor(rn(j, i) * 4)], .92 + .14 * rn(i, j + 9), c); }
+    for (let i = 0; i < 90; i++) { const x = A.x0 + .6 + rn(i, 80) * (w - 1.2), z = A.z0 + .5 + rn(i, 81) * (A.z1 - A.z0 - 1), a = rn(i, 82) * 6.28; for (let j = 0; j < 4; j++) { const b = a + j * 1.6, h = .3 + .4 * rn(i, j + 83); face(P, C, [[x - Math.sin(b) * .05, A.top, z + Math.cos(b) * .05], [x + Math.sin(b) * .05, A.top, z - Math.cos(b) * .05], [x + Math.cos(b) * h * .5, A.top + h, z + Math.sin(b) * h * .5]], GR[(i + j) % 4], 1.12, null); face(P, C, [[x + Math.sin(b) * .05, A.top, z - Math.cos(b) * .05], [x - Math.sin(b) * .05, A.top, z + Math.cos(b) * .05], [x + Math.cos(b) * h * .5, A.top + h, z + Math.sin(b) * h * .5]], GR[(i + j) % 4], .9, null); } }
+  }
+  // a boulder with an old shell-mark cut in the face that looks along dir (radians, 0 = +z)
+  function shellRock(P, C, x, y, z, r, dir) {
+    lump(P, C, x, y + r * .62, z, r * 1.1, r * .95, r * .85, [0xc9bba8, 0xb7a895, 0xd6c9b4], 17); rock(P, C, x - r * 1.05, y - .2, z + .3, r * .45, r * .5, r * .4, { seed: 4, rot: .5 }); rock(P, C, x + r * 1.0, y - .2, z + .45, r * .36, r * .36, r * .36, { seed: 9, rot: 1.1 }); moss(P, C, x - .1, y + r * 1.42, z - .1, r * .62, 3, .6);
+    const f = [Math.sin(dir), 0, Math.cos(dir)], u = [f[2], 0, -f[0]], o = [x + f[0] * r * .93, y + r * .34, z + f[2] * r * .93], at = (a, q, h) => [o[0] + u[0] * Math.sin(a) * q + f[0] * (h - .08 * q), o[1] + Math.cos(a) * q, o[2] + u[2] * Math.sin(a) * q + f[2] * (h - .08 * q)], R = r * .86;
+    for (let k = 0; k < 7; k++) { const a0 = -1.15 + k * 2.3 / 7, a1 = a0 + 2.3 / 7, am = (a0 + a1) / 2; for (const [p, q, kk] of [[a0, am, 1.1], [am, a1, .86]]) face(P, C, [at(0, 0, .06), at(p, R * (p === am ? 1 : .9), p === am ? .16 : .02), at(q, R * (q === am ? 1 : .9), q === am ? .16 : .02)], 0xf6b9a8, kk, [x, y, z]); } lump(P, C, ...at(0, .02, .08), .12, .1, .12, [0xf6d2b4], 5);
+  }
+  // still pools and the falls between them, all in the level's own water paint, one draw. pools: [x0, z0, x1, z1, y]; drops: [x0, x1, z, top, bottom]
+  function pools(list, drops) {
+    const p = new LAND.Pile(200), one = [1, 1, 1, 1, 1, 1], q4 = (a, b, c, d, m, s) => { for (const v of [[a, b, c], [a, c, d]]) { p.tri(...v[0], ...v[1], ...v[2], ...one, s(v[0]), m, .9, m, .9, m, .9); const o = (p.n - 1) * 9; for (let i = 0; i < 3; i++) p.T[o + i * 3] = s(v[i]); } };
+    for (const [x0, z0, x1, z1, y] of list) { const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, c = [mx, y, mz], e = .5, S = v => v === c ? 1.1 : .12; for (const [a, b] of [[[x0, y, z0], [x0, y, z1]], [[x0, y, z1], [x1, y, z1]], [[x1, y, z1], [x1, y, z0]], [[x1, y, z0], [x0, y, z0]]]) { p.tri(...a, ...b, ...c, ...one, 0, 0, 0, 0, 0, 0, 0); const o = (p.n - 1) * 9; p.T[o] = p.T[o + 3] = .1; p.T[o + 6] = 1.4; } }
+    for (const [x0, x1, z, top, bot] of drops) { const n = 3; for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n; q4([a, bot, z + .2], [b, bot, z + .2], [b, top, z], [a, top, z], 1, v => v[0]); } }
+    const m = new THREE.Mesh(p.geo(), LAND.waterMat()); m.renderOrder = 2; m.userData.cast = false; m.name = 'pools'; return m;
   }
 
   /* a prize worth climbing for: a mossy pedestal with something glowing on it and a shaft of light over it, seen from far off.
@@ -561,5 +589,5 @@ void main() { vec4 a = texture2D(tA, vU); if (a.a < .5) discard; gl_FragColor = 
     F.mat.uniforms.tA.value = T; F.mesh.visible = true; F.baked = true; F.atlas = cv;
     return true;
   }
-  return { forest, bake, skirtY, populate, tick, say, standIn, mergeStatic, plants, sway, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, timber, rope, knot, rock, lump, moss, bloom, leafy, woodBridge, stoneWall, gateway, face, prize, hoist, drawLeaf, scarecrow, well, mushroom, tree, marker, chest, sign, laundry, pyramid };
+  return { forest, bake, skirtY, populate, tick, say, standIn, mergeStatic, plants, sway, shapes, TEX, quadTo, boxTo, pin, mesh, windmill, sails, cottage, timber, rope, knot, rock, lump, moss, bloom, leafy, woodBridge, stoneWall, gateway, face, prize, hoist, rockArch, shellRock, pools, drawLeaf, scarecrow, well, mushroom, tree, marker, chest, sign, laundry, pyramid };
 })();

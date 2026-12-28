@@ -157,7 +157,7 @@ const LEVEL = (() => {
   function pieces() {
     const P = [], C = [], K = MEADOWKIT, BEAM = LIFT.high + 4.4, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
     K.woodBridge(P, C, SBRIDGE, deckTop); K.woodBridge(P, C, WBRIDGE, deckTop);
-    K.woodBridge(P, C, HIGH, () => HIGH.top, { rails: 'rope', gAt, every: 3.3, trestle: 7 });
+    K.woodBridge(P, C, HIGH, () => HIGH.top + .09, { rails: 'rope', gAt, every: 3.3, trestle: 7 });
     // Pip's garden wall, mossy and low, with a rose arch over the gate
     const x0 = YARD.x0 + .5, x1 = YARD.x1 - .5, z0 = YARD.z0 + .5, z1 = YARD.z1 - .5, top = (x, z) => walkAt(clamp(x, YARD.x0, YARD.x1 - .01), clamp(z, YARD.z0, YARD.z1 - .01)), W1 = { flowers: .16 };
     K.stoneWall(P, C, [YARD.x0, z0], [YARD.x1, z0], top, gAt, W1); K.stoneWall(P, C, [YARD.x0, z1], [YARD.x1, z1], top, gAt, W1); K.stoneWall(P, C, [x0, z0 + .5], [x0, z1 - .5], top, gAt, W1);

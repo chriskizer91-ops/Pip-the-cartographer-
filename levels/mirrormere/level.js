@@ -44,6 +44,13 @@ const LEVEL = (() => {
   const STONES = [[60, 146], [57, 150], [55, 154], [53, 158], [51, 162], [49, 166]];   // rise during the flip
   const DIG = [89.5, 88.5];                                                          // the X: on the great willow's isle, shown once the three buoys are mapped
   const FROG = { x: 46, z: 196 }, HERON = { x: 13, z: 101 }, BELL = { x: 71, z: 126.6, reach: 2.4 };   // BELL: strike the belfry at its door (its old bell still hangs inside)
+  const LPOOLS = Array.from({ length: 8 }, (_, k) => [LADDER.x1 - 4, LADDER.z1 - (k + 1) * 3 + .3, LADDER.x1 - .2, LADDER.z1 - k * 3 - .1, SHORE + (k + 1) * (HIGH - SHORE) / LADDER.n]);   // the fish ladder's pools
+  /* the Frog Choir: four frogs on lily pads round the singing stone. They sing in order (SONG); hop from pad to pad the way
+     they sing and their thank-you rises on the small stone by the shore side. */
+  const PADS = [[46, 191], [51, 196], [46, 201], [41, 196]], SONG = [3, 1, 0, 2], CHOIR = { x: 40.6, z: 190.4 };
+  const PRIZE = { k: 'heart_container', flag: 'heart.mere', x: CHOIR.x, z: CHOIR.z, y: WATER + .05, rot: 215 };
+  // two nooks in the cliffs, each behind a cracked boulder: x0, z0, x1, z1, then the boulder, then the chest
+  const NOOKS = [[3, 150, 6, 153, 6.9, 151.5, 4.1, 151.5], [242, 101, 245, 104, 241.1, 102.5, 243.9, 102.5]];
   const START = { x: 236, z: 147, face: 270 };
   const RAMPS = [[[200.5, 24], [200.5, 54], HIGH, q(base(200.5, 54))]];       // rim walk down to the north-east meadow
   const PATHS = [[[236, 150], [236, 200], [220, 232], [160, 236], [110, 232], [88, 226]], [[14, 46], [14, 200]], [[20, 106], [14, 112]],
@@ -84,6 +91,7 @@ const LEVEL = (() => {
     if (d < 10) { G[i] = Math.min(G[i], q(2 + Math.max(0, d) * .15)); KD[i] = G[i] < 3 ? KIND.beach : KD[i]; }
   });
   LAND.walls(L, { rimAt: (cx, cz) => 24 + 10 * clamp((200 - cz) / 180, 0, 1), extra: (cx, cz, h) => cz < 4 ? Math.max(h, 30) : h });
+  for (const [x0, z0, x1, z1, bx, bz] of NOOKS) { const y = G[I(Math.floor(bx), Math.floor(bz))]; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = I(x, z); G[i] = y; KD[i] = KIND.rock; WET[i] = 0; } }
   LAND.paths(L, PATHS);
   LAND.ramps(L, RAMPS);
 
@@ -196,15 +204,18 @@ const LEVEL = (() => {
   /* ---------------- the grey boxes ---------------- */
   function pieces() {
     const P = [], C = [], K = WETKIT, MK = MEADOWKIT, walkAt = (x, z) => WALK[I(Math.floor(x), Math.floor(z))], gAt = (x, z) => G[I(clamp(Math.floor(x), 0, W - 1), clamp(Math.floor(z), 0, D - 1))];
-    const decks = [], dposts = [];
-    const realDeck = (cx, cz) => inR(cx, cz, JETTY) || inR(cx, cz, JETTY2) || lineDist(cx, cz, BOARDWALK) < 1.3;   // drawn by the real jetty and boardwalk
-    each((x, z, cx, cz, i) => { if (DECK[i] && !WADE[i] && !SKIP[i] && !realDeck(cx, cz)) { decks.push([x, z, WALK[i]]); if ((x + z * 3) % 5 === 0 && WET[i]) dposts.push([cx, cz, WALK[i]]); } });
-    K.planks(P, C, decks); K.posts(P, C, dposts, 2.4);
-    K.weir(P, C, CREST.x0, CREST.x1, CREST.z0, CREST.z1, HIGH + .4);
-    const steps = []; for (let s = 1; s <= LADDER.n; s++) steps.push([LADDER.x1 - 4, LADDER.z1 - s * 3, LADDER.x1, LADDER.z1 - s * 3 + 3, SHORE + s * (HIGH - SHORE) / LADDER.n]);
-    K.ladderPools(P, C, steps);
-    for (const [x, z] of BUOYS) K.buoy(P, C, x, WATER + .5, z);                                   // the 2 x 2 float Pip stands on (its bell buoy is the real model, beside it)
-    return K.mesh(P, C);
+    // the weir walk: boards the length of the crest on driven piles, and the old sluice piers along its brink
+    MK.woodBridge(P, C, CREST, () => HIGH + .4, { rails: 'rope', every: 3.1, over: .02 });
+    for (let x = CREST.x0 + 5; x < CREST.x1 - 3; x += 7) for (const z of [CREST.z0 - .1, CREST.z1 + .05]) { MK.timber(P, C, [x, HIGH - 1.7, z], [x, HIGH + .1, z], .34, .34, { round: true, k: .9 }); MK.knot(P, C, [x, HIGH - .15, z], .34, .16); }
+    for (let x = CREST.x0 + 6; x < CREST.x1 - 2; x += 12) { for (let r = 0; r < 5; r++) MK.rock(P, C, x, HIGH - 2 + r * .82, CREST.z1 + .62, .72 - r * .04, .8, .66 - r * .03, { seed: x + r * 3, rot: (r % 2 ? .08 : -.07), cut: r === 4 ? .7 : .95 }); MK.moss(P, C, x, HIGH + 2.08, CREST.z1 + .6, .62, x, .8); }
+    // the fish ladder's pools: a rim of stones round each (the water in them is one more mesh)
+    for (const [x0, z0, x1, z1, y] of LPOOLS) for (const [a, b] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x0, z1], [x0, z0]]]) { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(len / .8); for (let j = 0; j < n; j++) { const t = (j + .5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; MK.rock(P, C, x, y - .15, z, .43, .62 + .2 * h1(x * 3, z), .28, { rot: b[0] === a[0] ? 1.57 : 0, seed: x * 5 + z * 3 }); if (h1(z, x * 2) > .66) MK.moss(P, C, x, y + .52, z, .3, x + z, .4); } }
+    // the sounding floats Pip stands on: boards on two red-painted barrels, moored under the pin (the bell buoy itself is the real model, beside it)
+    for (const [x, z] of BUOYS) { const y = WATER + .5; for (let j = 0; j < 5; j++) MK.timber(P, C, [x - 1.12, y - .08, z - .9 + j * .45], [x + 1.12, y - .08, z - .9 + j * .45], .42, .16, { plank: true, k: 1.3 + .1 * (j % 2) });
+      for (const s of [-1, 1]) { const px = x + s * .72; MK.timber(P, C, [px, y - .46, z - 1.15], [px, y - .46, z + 1.15], .72, .62, { round: true, hex: 0xe4583c, k: 1.25 }); for (const q of [-.7, 0, .7]) MK.timber(P, C, [px, y - .46, z + q - .07], [px, y - .46, z + q + .07], .77, .67, { round: true, hex: 0xffffff, k: 1.5, end: false }); } }
+    // the Frog Choir's own small stone, where its thank-you rises, and the two nooks in the cliffs have nothing to draw
+    MK.rock(P, C, CHOIR.x, WATER - 1.7, CHOIR.z, 1.15, 1.76, 1.05, { seed: 5, rot: .4, cut: .78, rough: .3, k: .92 }); for (const [dx, dz, r] of [[1.1, .5, .62], [-.95, .8, .5], [.3, -1.15, .56]]) { MK.lump(P, C, CHOIR.x + dx, WATER - .1, CHOIR.z + dz, r, r * .75, r * .85, [0xb3a894, 0xa09584, 0xc4b9a4], dx * 9 + dz); MK.moss(P, C, CHOIR.x + dx, WATER - .1 + r * .62, CHOIR.z + dz, r * .55, dz * 7, .25); }
+    return MK.mesh(P, C);
   }
   function movers() {
     const out = [];
@@ -213,7 +224,7 @@ const LEVEL = (() => {
     sunk = MODELS.makeSunkenBelfry({ state: 'sunk' }); sunk.scale.setScalar(BELFRY.s); sunk.position.set(BELFRY.x, WATER - sunk.userData.water * BELFRY.s, BELFRY.z); sunk.rotation.y = Math.PI;
     whole = MODELS.makeSunkenBelfry({ state: 'whole' }); whole.scale.setScalar(BELFRY.s); whole.position.set(BELFRY.x, BELFRY.y, BELFRY.z); whole.rotation.y = Math.PI; whole.visible = false;
     out.push(sunk, whole);
-    const S = [], SC = []; for (const [sx, sz] of STONES) LAND.boxTo(S, SC, sx - 1, WATER - 1, sz - 1, sx + 1, WATER + .6, sz + 1, 0xa8a090); stones = WETKIT.mesh(S, SC); stones.visible = false; out.push(stones);
+    const S = [], SC = [], MK = MEADOWKIT; for (const [sx, sz] of STONES) { MK.rock(S, SC, sx, WATER - 1, sz, 1.08, 1.6, 1.06, { seed: sx + sz, rot: .1 * Math.sin(sx), flat: true, cut: .9 }); MK.moss(S, SC, sx + .6, WATER + .56, sz - .6, .4, sx, .4); } stones = MK.mesh(S, SC); stones.visible = false; out.push(stones);
     return out;
   }
   /* ---------------- plants (detail): grown by rules over the land, merged per area, swaying ----------------
@@ -235,10 +246,12 @@ const LEVEL = (() => {
     { shape: 'boulder', every: 12, size: [.7, 1.3], solid: .8, p: f => f.rim ? 0 : f.cliff < 2 ? .22 : .01 },
     { shape: 'rock', every: 6, size: [.7, 1.4], p: f => f.rim ? .02 : f.cliff < 3 ? .12 : f.water < 2 ? .06 : .02 }
   ];
+  const nook = sp => NOOKS.some(n => Math.hypot(sp.x - n[4], sp.z - n[5]) < 4);
   const docks = RAFTS.flatMap(r => [r.a, r.b]).concat([[BELL.x, BELL.z], [70.5, 126.5]]);
-  const tweak = sp => sp.solid && (isleE(sp.x, sp.z) < 1.1 || docks.some(([x, z]) => Math.hypot(sp.x - x, sp.z - z) < 5)) ? null : sp;   // keep the isle and the docks clear
+  const tweak = sp => nook(sp) ? null : sp.solid && (isleE(sp.x, sp.z) < 1.1 || docks.some(([x, z]) => Math.hypot(sp.x - x, sp.z - z) < 5)) ? null : sp;   // keep the isle and the docks clear
   const GREAT = { shape: 'willow', x: 94, y: G[I(94, 78)], z: 78, rot: 1, s: 1.6, solid: .7 };       // the great willow
   const LILIES = []; for (let k = 0; k < 40; k++) { const x = 26 + h1(k, 3) * 52, z = 172 + h1(3, k) * 42; if (inPoly(x, z, SHALLOWS) && Math.hypot(x - FROG.x, z - FROG.z) > 5) LILIES.push({ shape: 'lilypad', x, y: WATER + .02, z, rot: h1(k, 7) * 6.28, s: (.6 + h1(k, k) * .6) / .467 }); }
+  PADS.forEach(([x, z], k) => LILIES.push({ shape: 'lilypad', x, y: WATER + .03, z, rot: k * 1.57 + .8, s: 2.9 }));   // the choir's pads
   /* ---------------- who and what is here (populate) ----------------
      Coins along the boardwalk and jetty, over the raft lanes (picked up as you ride), on the isles, the buoys, the
      fish ladder steps, the weir walk and the rim. Chests: the weir landing; Willow Isle's (only during the flip,
@@ -285,7 +298,8 @@ const LEVEL = (() => {
     coins: COINS,
     items: [{ k: 'thistle_shield', x: BELFRY.x - 2.8, z: BELFRY.z + 2.4, y: stair.high + .92 }],   // on the Mossy Pedestal, in the corner clear of the hanging bell
     chests: [{ x: 18, z: 10, rot: 180 }, { x: ISLE.x + 5, z: ISLE.z + 3, away: true }, { x: 204, z: 222, hidden: true },
-      { x: 167, z: 139.5, y: DECK_Y, rot: 90 }, { x: 10, z: 100, rot: 270 }, { x: 240, z: 30, rot: 200 }, { x: 190, z: 202.5, rot: 200 }],   // the north jetty's end, behind the heron, the north-east rise, behind the great oak
+      { x: 167, z: 139.5, y: DECK_Y, rot: 90 }, { x: 10, z: 100, rot: 270 }, { x: 240, z: 30, rot: 200 }, { x: 190, z: 202.5, rot: 200 },
+      { x: NOOKS[0][6], z: NOOKS[0][7], rot: 90 }, { x: NOOKS[1][6], z: NOOKS[1][7], rot: -90 }],   // the north jetty's end, behind the heron, the north-east rise, behind the great oak
     foes: [
       { k: 'thornbug', x: 196, z: 66, patrol: [190, 60, 14, 12] }, { k: 'thornbug', x: 220, z: 89, patrol: [214, 84, 12, 10] },
       { k: 'thornbug', x: 135, z: 232, patrol: [128, 228, 14, 8] }, { k: 'thornbug', x: 14, z: 67, patrol: [8, 60, 12, 14] },
@@ -317,6 +331,33 @@ const LEVEL = (() => {
     MOTH.m.position.set(MOTH.at[0] + Math.sin(t * 1.7) * .4, surf(MOTH.at[0], MOTH.at[1]) + 1.6 + Math.sin(t * 2.3) * .35, MOTH.at[1] + Math.cos(t * 1.3) * .4);
     MOTH.m.userData.anim(MOTH.m, t, true, dt);
   }
+  /* the frogs and their song. Each is a small faceted frog in its own colour that swells as it sings. While Pip is near and
+     has not begun, they sing it through again and again; once he has a pad right they wait, and the next one gives a little
+     hop if he is slow. A wrong pad starts the song over. */
+  const FROGC = [0x7cc04a, 0xf0b03a, 0x5ab4d8, 0xf08a9c], CH = { frogs: [], step: 0, t: 0, note: -1, on: -1, idle: 0, up: 0, told: false };
+  function choirFrogs() {
+    const g = new THREE.Group(); CH.frogs.length = 0; CH.step = 0; CH.t = 0; CH.on = -1; CH.up = J.has('mere.choir') ? 1 : 0;
+    PADS.forEach(([x, z], k) => { const b = new MODELS.B(70 + k), c = FROGC[k], body = (q, n) => n.y > .5 ? null : n.y < -.1 || n.z > .8 ? 0xf4ecc8 : null;
+      b.add(new THREE.IcosahedronGeometry(.42, 1), c, { pos: [0, .34, 0], scl: [1.05, .8, 1], shade: body }); b.add(new THREE.IcosahedronGeometry(.3, 1), c, { pos: [0, .6, .2], scl: [1.2, .72, .95], shade: (q, n) => n.y < -.25 ? 0xf4ecc8 : null });
+      for (const s of [-1, 1]) { b.add(new THREE.IcosahedronGeometry(.13, 0), c, { pos: [s * .2, .82, .22] }); b.add(new THREE.IcosahedronGeometry(.085, 0), 0xfff8e0, { pos: [s * .22, .84, .31] }); b.add(new THREE.OctahedronGeometry(.045, 0), 0x241a14, { pos: [s * .23, .84, .39] }); b.add(new THREE.IcosahedronGeometry(.2, 0), c, { pos: [s * .4, .17, -.04], scl: [.8, .9, 1.4] }); b.add(new THREE.BoxGeometry(.16, .06, .3), c, { pos: [s * .4, .05, .3], rot: [0, s * .4, 0] }); }
+      const m = b.mesh(MODELS.makeMat({ grain: 22, amt: .1 })), ax = x - FROG.x, az = z - FROG.z, l = Math.hypot(ax, az); m.position.set(x + ax / l * .75, WATER + .1, z + az / l * .75); m.rotation.y = Math.atan2(-ax, -az) + Math.PI; m.userData.v = 0; g.add(m); CH.frogs.push(m); });
+    return g;
+  }
+  function sing(k, loud = 1) { const m = CH.frogs[k]; m.userData.v = 1; FX.ring(PADS[k][0], WATER + .05, PADS[k][1], { r0: .8, r1: 1.2 + 1.5 * loud, life: .6, color: FROGC[k], alpha: .9, w: .3 }); if (typeof SOUND !== 'undefined') SOUND.ev('bounce', { rate: [1, 1.19, 1.5, .84][k], gain: .55 * loud }); }
+  function choir(dt, Wd, t) {
+    if (!Wd || !CH.frogs.length) return; const p = Wd.pip.position, d = Math.hypot(p.x - FROG.x, p.z - FROG.z), done = J.has('mere.choir');
+    CH.frogs.forEach((m, k) => { const u = m.userData; u.v = Math.max(0, u.v - dt * 1.9); const e = Math.sin(u.v * Math.PI); m.visible = d < 90; m.scale.set(1 + .22 * e, 1 + .34 * e, 1 + .22 * e); m.position.y = WATER + .1 + .3 * e + .02 * Math.sin(t * 1.6 + k); });
+    const pr = built.prize; if (pr) { CH.up = Math.min(1, CH.up + (done ? dt * .7 : 0)); const e = CH.up * CH.up * (3 - 2 * CH.up); pr.ped.position.y = WATER + .05 - 2.6 * (1 - e); }
+    if (d > 13) { CH.t = 0; CH.note = -1; if (d > 20) CH.step = 0; return; }
+    if (done) { CH.t += dt; if (CH.t > 1.1) { CH.t = 0; CH.note = (CH.note + 1) % 7; if (CH.note < 4) sing(SONG[CH.note], .35); } return; }
+    const on = Wd.air ? -1 : PADS.findIndex(([x, z]) => Math.hypot(p.x - x, p.z - z) < 1.1);
+    if (on >= 0 && on !== CH.on) { CH.idle = 0; CH.t = -1.6; CH.note = -1; sing(on);
+      if (on === SONG[CH.step]) { CH.step++; if (CH.step === 4) { J.set('mere.choir'); pr.refresh(); CH.note = -1; CH.t = -1; FX.burst('star', FROG.x, WATER + 4, FROG.z, { n: 14, power: 1.4 }); FX.burst('splash', CHOIR.x, WATER, CHOIR.z, { n: 14 }); MEADOWKIT.say('The whole choir sings! Something rises out of the water.'); } }
+      else { if (CH.step || CH.told) MEADOWKIT.say('Croak! Listen to the frogs, then hop the same way.'); CH.step = on === SONG[0] ? 1 : 0; } CH.told = true; }
+    CH.on = on; if (CH.step === 4) return; CH.idle += dt; CH.t += dt;
+    if (CH.step > 0) { if (CH.idle > 4) { CH.idle = 1.6; sing(SONG[CH.step], .6); } return; }
+    const n = Math.floor(CH.t / .75) % 7; if (CH.t > 0 && n !== CH.note) { CH.note = n; if (n < 4) sing(SONG[n]); }
+  }
   let pop = null;
   const built = {};
   const TYPE = { name: 'Mirrormere', fog: 0xcad8e2, sky: 0xa8d4ee, tint: 0xffffff, base: 'g' };
@@ -330,6 +371,8 @@ const LEVEL = (() => {
     const ink = FD.clue('mere', 'makeInkBottle', BELFRY.x + 3.4, BELFRY.z + 3, { y: top + 1.05, rot: 200, toast: 'Scratched in the sill: your teacher\'s mark, and an arrow pointing north.' });
     flipOnly.push(ped, ink);
     built.finds = FD;
+    for (const n of NOOKS) FD.boulder(n[4], n[5], { s: 2.1, rot: 90 });
+    const gift = built.prize = MEADOWKIT.prize(FD, L, { ...PRIZE, ready: () => J.has('mere.choir') }), frogs = choirFrogs();
     const folk = [FENNIMORE].map(n => FOLK.npc(L, n.make, n.x, n.z, { ...n, y: DECK_Y })).filter(Boolean);
     const NEW = CAST.finish(L, FD), FR = FD.room();
     const R = LAND.room(L, { bed: 'amb_creek',   // sound: the lake and reeds; Heron's Weir pours over its crest
@@ -337,7 +380,7 @@ const LEVEL = (() => {
       solids: pl.solids, journey: 'mere', id: 'mirrormere', name: 'Mirrormere', type: TYPE, start: room.start || START, npcs: [...folk, ...NEW.npcs],
       exits: [{ side: 'e', at: 144, w: 6 }, { side: 'n', at: 10, w: 6 }],
       items: FR.items, chests: FR.chests, cracks: FR.cracks, signs: FR.signs, hits: FR.hits, zones: FR.zones, cull: FR.cull,
-      add: [pm, ...mv, ...pl.meshes, ...FR.add, ...NEW.add], grounds: [pm] });
+      add: [pm, frogs, LAND.fall(CREST.x0 + .1, CREST.z1 + .28, CREST.x1 - .1, CREST.z1 + .28, HIGH - .02, WATER, { bulge: .5 }), MEADOWKIT.pools(LPOOLS.map(([a, b, c, d, y]) => [a, b, c, d, y + .34]), LPOOLS.map(([a, b, c, d, y], k) => [a + .5, c - .5, d + .1, y + .34, k ? LPOOLS[k - 1][4] + .3 : SHORE])), ...mv, ...pl.meshes, ...FR.add, ...NEW.add], grounds: [pm] });
     R.surfAt = surf; R.isWater = isWater; R.wetCell = isWater; R.wetAt = (x, z) => !raftAt(x, z) && LAND.isWater(L, Math.floor(x), Math.floor(z));                                                           // rafts are ground wherever they are
     pop = MEADOWKIT.populate(R, POP, surf);
     MOTH.m = MODELS.makeGlimmerwing(); MOTH.m.scale.setScalar(.6); R.group.add(MOTH.m);                // the real Glimmerwing (4 m wingspan at full size)
@@ -349,11 +392,11 @@ const LEVEL = (() => {
   return {
     id: 'mirrormere', name: 'Mirrormere', subtitle: 'Level 3 · filled',
     room: () => ({ level: 'mirrormere', format: 'pip-room', version: 1, id: 'mirrormere', name: 'Mirrormere', type: 'clover_meadow', size: [W, D], start: { ...START } }),
-    update: (dt, Wd) => { update(dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); FINDS.update(t, dt); moth(dt, Wd, t);
+    update: (dt, Wd) => { update(dt, Wd); const t = LAND.TIME.value; PLANTS.update(t); MEADOWKIT.sway(t, dt); MEADOWKIT.tick(pop, Wd, t, dt); FINDS.update(t, dt); moth(dt, Wd, t); choir(dt, Wd, t);
       if (built.forest && !built.forest.baked) MEADOWKIT.bake(built.forest); },
     get built() { return built; },
     get pop() { return pop; }, POP, MOTH,
-    get plants() { return built.plants; },
+    get choirStep() { return CH.step; }, get plants() { return built.plants; }, PADS, SONG, CHOIR, NOOKS,
     cast: ['ruin_tower', 'ruin_oak'],
     textures: ['finds', 'builds', 'flora', 'mere', 'mosslug', 'palms', 'relics'],   // groups the kits make here (chests, signs, trees, plants, foes, finds); levels/build.py finds the rest from the names above
     VIEWS: { postcard: { pos: [204, 24, 150], look: [70, 12, 74], fov: 46, hazeNear: 150, hazeFar: 800 }, belfry: { pos: [104, 16, 96], look: [71, 14, 133], fov: 50, hazeNear: 150, hazeFar: 800 }, bellroom: { pos: [66, 24.5, 116], look: [70, 22, 134], fov: 45, hazeNear: 150, hazeFar: 800 }, buoy: { pos: [149, 6.5, 119], look: [156.5, 2.6, 110.5], fov: 50, hazeNear: 150, hazeFar: 800 }, top: { pos: [124, 380, 126], look: [124, 0, 126], fov: 40, up: [0, 0, -1], hazeNear: 600, hazeFar: 1200 } },
