@@ -11,7 +11,7 @@
         n       a short name: what is kept in the journey is draw.<id>.<n> (a patch without one, Windmill Rise's lake, is draw.<id>)
         box     [x0, z0, x1, z1] what the sheet shows, in metres         on(cx, cz)  which squares are bare paper: water, ground, and
                                                                           the faces that rise from that ground (paper pinned over the rock)
-        land    [{ box, h, k, round }] ground raised or cut for it first (a crag to climb); h: its height, k: what it is made of
+        land    [{ box, h, k, round, rim }] ground raised or cut for it first (a crag to climb); h: its height, k: what it is made of, rim: canyon wall
         board   [x, z, degrees]      ink  metres in the bottle           chests  [[x, z, holds]] each with a flag of its own
         max     ground higher than this is only a wall on the sheet      throw   how high its mushrooms throw him (10 m)
         wash    the colour of its ground on the sheet, if it is not green   view  [up, back] where the show is seen from
@@ -39,9 +39,9 @@ const DRAW = (() => {
     const p = { L, id, key: id + '.' + s.n, ink: 26, chests: [], land: [], throw: 10, ...s }; (lakes[id] ||= []).push(p);
     for (const c of p.land) { const [x0, z0, x1, z1] = c.box, r = c.round || 0;
       for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = z * L.W + x, dx = Math.max(x0 + r - x - .5, x + .5 - x1 + r, 0), dz = Math.max(z0 + r - z - .5, z + .5 - z1 + r, 0); if (r && (Math.hypot(dx, dz) > r + LAND.h1(x, z) * .9 - .5 || (z < z1 - 3 && ((x === x0 && LAND.wob(z * 2.3, x0) > 0) || (x === x1 - 1 && LAND.wob(z * 2.3, x1) > 0))) || (z === z0 && LAND.wob(x * 2.3, z0) > 0))) continue;   // (its corners broken, its sides uneven; the face toward the board, the south one, whole)
-        L.G[i] = L.WALK[i] = c.h; if (c.k !== undefined) L.KD[i] = c.k; L.WET[i] = L.DECK[i] = L.SKIP[i] = 0; L.FLOOR[i] = 1; } }
+        L.G[i] = L.WALK[i] = c.h; if (c.k !== undefined) L.KD[i] = c.k; L.WET[i] = L.DECK[i] = L.SKIP[i] = 0; if (!c.rim) L.FLOOR[i] = 1; } }
     // plants keep off the paper, the board, and the foot and top of the crag (shared/plants.js reads L.clear)
-    const cl = L.clear ||= []; cl.push([p.board[0], p.board[1], 3.2]); for (const [x, z] of p.chests) cl.push([x, z, 2.2]); for (const { box: b } of p.land) cl.push([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.hypot(b[2] - b[0], b[3] - b[1]) / 2 + 1.2, true]);   // (true: only trees, bushes and boulders)
+    const cl = L.clear ||= []; cl.push([p.board[0], p.board[1], 3.2]); for (const [x, z] of p.chests) cl.push([x, z, 2.2]); for (const { box: b, rim } of p.land) if (!rim) cl.push([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.hypot(b[2] - b[0], b[3] - b[1]) / 2 + 1.2, true]);   // (true: only trees, bushes and boulders)
     const [x0, z0, x1, z1] = p.box;
     if (p.on) for (let z = z0; z < z1; z += 2) for (let x = x0; x < x1; x += 2) if (p.on(x + .5, z + .5) && !L.WET[z * L.W + x]) cl.push([x + .5, z + .5, 1.6]);
   }
