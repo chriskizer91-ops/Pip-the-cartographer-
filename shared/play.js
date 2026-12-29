@@ -445,7 +445,7 @@ const PLAY = (() => {
       else if (held) { /* just off the ladder */ }
       else if (W.dashT > 0) { /* dashing: speed is held */ }
       else if (act === 'roll') vel.copy(fwdV).multiplyScalar(W.rollV);                                   // a roll goes straight, at the speed it started with
-      else if (W.air) { if (sp && free) { ease(vel, dx * sp, dz * sp, (W.gliding ? 18 : AIR_ACCEL) * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 8)); } }   // in the air he keeps his speed; the stick only nudges it
+      else if (W.air) { if (sp && free) { ease(vel, dx * sp, dz * sp, (W.gliding || W.sprung ? 18 : AIR_ACCEL) * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 8)); } }   // in the air he keeps his speed; the stick only nudges it
       else if (sp && free) {
         ease(vel, dx * sp, dz * sp, (vel.x * dx + vel.z * dz < 0 ? TURN : ACCEL) * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 14));
         if (W.atk && swung) u.actT += dt * 2;                                                           // walking away after a hit hurries the rest of the swing
@@ -486,7 +486,7 @@ const PLAY = (() => {
         const g = W.dashT > 0 ? 0 : GRAV;                                                                // an air dash goes level
         W.py += W.vy * dt - .5 * g * dt * dt; W.vy -= g * dt;                                            // the same jump height at any frame rate
         COMBAT.stomp();                                                                                  // coming down onto a foe's back bounces him up off it
-        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { SND('land', { vy: W.vy }); W.air = false; W.skyN = 0; W.vy = 0; W.airJumps = 1; W.airDash = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
+        if (W.py <= g0) { W.py = g0; if (W.vy <= 0) { SND('land', { vy: W.vy }); W.air = W.sprung = false; W.skyN = 0; W.vy = 0; W.airJumps = 1; W.airDash = 1; W.flip = undefined; if (u.act === 'jump') u.actT = Math.max(u.actT, .65); } }   // touched down (lifts included: g0 is where the lift is now)
         else if (!u.act && W.airT > .2) MODELS.pipPlay(pip, 'jump');                                     // a long drop uses the jump's falling pose
         if (W.lastSafe && W.py < Math.min(W.lastSafe.y, W.glideY ?? 1e9) - FALL_OUT) popBack('fall');   // (a glide is no fall)
       }
@@ -495,7 +495,8 @@ const PLAY = (() => {
       for (const b of W.bounces) {
         b.t = Math.max(0, b.t - dt); const sq = b.m.userData.squash; if (sq) sq.scale.y = 1 - Math.sin(Math.min(1, b.t / .3) * Math.PI) * .35;
         // a bounce mushroom throws him as high as before; that throw uses up the extra jump, so a mushroom never reaches higher than it did
-        if (!W.air && !held && !W.airAtk && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < (b.r || .75) && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = b.v || 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; SND('bounce'); if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
+        // (one the player drew has a throw of its own, b.v, and he steers better on the way: W.sprung)
+        if (!W.air && !held && !W.airAtk && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < (b.r || .75) && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = b.v || 11.5; W.sprung = !!b.v; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; SND('bounce'); if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
       }
       // touching down on water, or where the level says there is no way out, sends him back
       if (!W.air && !held && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack(W.blankAt?.(pip.position.x, pip.position.z) ? 'blank' : 'water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }

@@ -317,7 +317,7 @@ const LEVEL = (() => {
     folk: [{ k: 'callisto', flag: 'race.won.amber', x: 110.5, z: 357, lookAt: [104, 358], race: [[114, 352], [126, 346], [141, 346], [156, 346.5], [167, 353], [169, 365], [161, 372], [147, 373.2], [133, 373.5], [121, 370], [115, 361]] }]
   });
   // a crag between the hollow log and the middle wood, and bare paper before it: a mushroom, and in this forest it throws him high
-  DRAW.patch(L, 'amberfall', { n: 'crag', box: [116, 290, 146, 318], max: 16.6, throw: 13.6, land: [{ box: [126, 297, 136, 306], h: 16, k: LITTER, round: 2.4 }], on: (cx, cz) => cz > 305 && ((cx - 131) / 6.4) ** 2 + ((cz - 309.6) / 4.6) ** 2 < 1, board: [139.8, 310.4, 60],
+  DRAW.patch(L, 'amberfall', { n: 'crag', box: [116, 290, 146, 318], max: 16.6, throw: 13.6, wash: [214, 172, 104], view: [27, 9], land: [{ box: [126, 297, 136, 306], h: 16, k: LITTER, round: 2.4 }], on: (cx, cz) => cz > 305 && ((cx - 131) / 6.4) ** 2 + ((cz - 309.6) / 4.6) ** 2 < 1, board: [139.8, 310.4, 60],
     chests: [[131, 300.4, 'coins25']], help: 'Draw a circle on the paper.', ghost: [DRAW.loop(131, 310.6, 2)], after: () => UPPER.traps(U, { start: START }) });
   GLIDE.stones(L, 'amberfall');                                    // the sky stones (shared/glide.js)
   const TRAPS = UPPER.traps(U, { start: START });

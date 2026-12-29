@@ -147,7 +147,7 @@ const LEVEL = (() => {
      south-east meadow. */
   CAST.place(L, { ruins: [{ k: 'tower', x: 126, z: 54, rot: 200, s: 1.1, sink: 5.6, tilt: 5, lean: 5 }, { k: 'oak', x: 192, z: 206, s: .5, rot: 40, clear: 8 }] });
   // half the south-east lake was never drawn: bare paper from its south shore out past an islet no jump reaches: a bridge
-  DRAW.patch(L, 'mirrormere', { n: 'lake', box: [184, 150, 218, 189], y: WATER, max: 8, land: [{ box: [197, 156, 203, 162], h: 4.5, k: KIND.grass, round: 3 }], on: (cx, cz) => ((cx - 201) / 15) ** 2 + ((cz - 167) / 16) ** 2 < 1 && WET[I(Math.floor(cx), Math.floor(cz))] === 1, board: [203.4, 183.6, 0],
+  DRAW.patch(L, 'mirrormere', { n: 'lake', box: [184, 150, 218, 189], y: WATER + .5, max: 8, land: [{ box: [197, 156, 203, 162], h: 4.5, k: KIND.grass, round: 3 }], on: (cx, cz) => ((cx - 201) / 15) ** 2 + ((cz - 167) / 16) ** 2 < 1 && WET[I(Math.floor(cx), Math.floor(cz))] === 1, board: [203.4, 183.6, 0],
     ink: 32, chests: [[200, 158.4, 'coins25']], ghost: [[[201, 183], [200.4, 160.5]]], after: traps });
   GLIDE.stones(L, 'mirrormere');                                    // the sky stones (shared/glide.js)
   traps();
