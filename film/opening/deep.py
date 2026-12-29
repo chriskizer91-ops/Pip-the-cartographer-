@@ -69,22 +69,61 @@ def sparks(S, name, n, born, life=.55, size=.05, g=9.8, cols=((9., 4.2, 1.1), (1
     i = np.arange(n)[:, None, None] * 4; T = (np.array([[0, 1, 2], [0, 2, 3]])[None] + i).reshape(-1, 3)
     m = bpy.data.materials.new(name); m.use_nodes = True; m.node_tree.nodes.clear(); N = Nodes(m.node_tree); N('ShaderNodeOutputMaterial', i0=N('ShaderNodeEmission', 0, Color=N.attr('color', 'Color'), Strength=1.)); m.cycles.emission_sampling = 'NONE'
     o = deform(S, name, f, T, [m], col=np.repeat(c, 4, 0)); o.visible_shadow = o.visible_diffuse = False; return o
+def flatten(L, x0, x1, z0, z1, y=1.9):
+    """takes one square block of stone out of the picture: everything standing on that patch of ground sinks to y"""
+    for o in L.objs.values():
+        if not o.data or not len(o.data.vertices) or o.name[4:9] in ('water', 'hills'): continue
+        v = np.empty(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); k = (v[:, 0] > x0) & (v[:, 0] < x1) & (-v[:, 1] > z0) & (-v[:, 1] < z1) & (v[:, 2] > y)
+        if k.any(): v[k, 2] = y; o.data.vertices.foreach_set('co', v.ravel()); o.data.update()
+def tidy(L, a=355, b=420, near=4.0, to=5.2):
+    """what grew on the ground that notch() cut away is put back on the edge of the cutting"""
+    Q = _TP[(_TS > a) & (_TS < b)]
+    for n, o in L.objs.items():
+        if not o.data or not len(o.data.vertices) or not 10 < int(n[:3]) < 32: continue
+        v = np.empty(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); x, z = v[:, 0], -v[:, 1]; w = np.where((x > Q[:, 0].min() - 8) & (x < Q[:, 0].max() + 8) & (z > 168.5) & (z < (Q[:, 2].max() if int(n[:3]) > 19 else 176.5)) & (v[:, 2] > 10.9))[0]
+        if not len(w): continue
+        cell = np.round(np.stack([x[w], z[w]], 1) / .4).astype(int); C = {}; [C.setdefault(tuple(c), []).append(i) for c, i in zip(cell, w)]
+        while C:      # one plant after another
+            k = [next(iter(C))]; g = []
+            while k:
+                c = k.pop()
+                if c in C: g += C.pop(c); k += [(c[0] + i, c[1] + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+            c = np.array([x[g].mean(), z[g].mean()]); d = np.hypot(*(Q[:, [0, 2]] - c).T); j = d.argmin()
+            if d[j] < near: q = Q[j, [0, 2]]; u = np.array([1. if c[0] > q[0] else -1., 0.]); s_ = u * (to - (c - q) @ u); v[g, 0] += s_[0]
+        o.data.vertices.foreach_set('co', v.ravel()); o.data.update()
+def hook(S, C, z=2.25, x=-.62):
+    """an iron crook on the nose of the cart, for the lantern"""
+    q = np.array([[x, .35, z], [x, 1.5, z], [x, 2.55, z + .02], [x, 2.95, z + .16], [x, 3.06, z + .42], [x, 2.92, z + .62]]); w = .042; P, T = [], []
+    for i, c in enumerate(q): d = q[min(i + 1, 5)] - q[max(i - 1, 0)]; d /= np.linalg.norm(d); e = np.array([1., 0, 0]); u = np.cross(d, e); P += [c + e * w + u * w, c - e * w + u * w, c - e * w - u * w, c + e * w - u * w]
+    for i in range(5): T += [t for j in range(4) for t in ([4 * i + j, 4 * i + (j + 1) % 4, 4 * i + 4 + j], [4 * i + (j + 1) % 4, 4 * i + 4 + (j + 1) % 4, 4 * i + 4 + j])]
+    o = S.mesh('hook', np.array(P), np.array(T), [S.plain((.05, .045, .04), rough=.5, metal=.6)]); S.move(o, C, scale=False); return q[-1]
 def f1(S):
-    """84.50 the plunge: from under the roof of the cave down past the cart, and out over the lake beside him"""
-    T = S.T; s0 = np.interp(1, [0, 1], [0, _TS[np.argmin(np.hypot(_TP[:, 0] - 148.5, _TP[:, 2] - 205) + (_TP[:, 1] > 17) * 99)]])
-    s = lambda t: s0 + 19 * t + 1.9 * t * t; bend = lambda t: (lambda a, b: math.atan2(a[0] * b[2] - a[2] * b[0], a[0] * b[0] + a[2] * b[2]))(on_track(s(t) - 4)[1], on_track(s(t) + 4)[1])
+    """84.50 the plunge: close behind him between two walls of rock, one lantern; then the ground ends, he drops away and the whole cave opens under him. The camera dives after him and round to his face"""
+    T = S.T; s0 = _TS[np.argmin(np.hypot(_TP[:, 0] - 148.5, _TP[:, 2] - 205) + (_TP[:, 1] > 17) * 99)] + 23.
+    vel = lambda t: 15.5 + 3.4 * t; s = lambda t: s0 + 15.5 * t + 1.7 * t * t; bend = lambda t: (lambda a, b: math.atan2(a[0] * b[2] - a[2] * b[0], a[0] * b[0] + a[2] * b[2]))(on_track(s(t) - 4)[1], on_track(s(t) + 4)[1])
     def C(t): p, v = on_track(s(t)); j = .035 * math.sin(41 * t) + .02 * math.sin(67 * t + 1); return ride(p + [0, j * .6, 0], v, bank=np.clip(bend(t) * .55, -.22, .22) + .012 * math.sin(33 * t))
-    L = cave(S, [(150, 14, 180), (150, 6, 130)], n=15, moon=1.6); notch(L); roof(S); cart_of(S, L)(C)
-    P = Actor(S, 'pip', [(-9, 'glide', 0, 1.)], lambda t: C(t) @ TRS((0, .02, -.15), yaw=0.), faces=[(-9, 'determined'), (1.6, 'happy')], extra=lambda n, t: TRS(yaw=-.75 * ss(2.2, 2.9, t), pitch=-.06) if n == 'body/head' else None)
-    S.lamp(lambda t: (C(t) @ [0, .78, 2.75, 1])[:3], (1, .62, .27), 900, r=.2); S.lamp(lambda t: (C(t) @ [.7, 3.1, 1.9, 1])[:3], (1, .74, .45), 800, r=.5)
+    L = cave(S, [(150, 14, 180), (150, 6, 130)], n=15, moon=1.8); notch(L); tidy(L); flatten(L, 153, 164, 139, 149); roof(S); cart_of(S, L)(C)
+    for n, o in L.objs.items():      # the cart's wood stays in the shade, so that the fox is what glows
+        if n[:3] == '037':
+            m = o.data.materials[0].copy(); o.data.materials[0] = m
+            for q in m.node_tree.nodes:
+                if q.type == 'HUE_SAT': q.inputs['Value'].default_value *= .42; q.inputs['Saturation'].default_value *= .72
+    turn = lambda t: curve([(0, -.40), (.5, -.05), (1.1, .0), (1.8, -.55), (2.5, -.85), (T, -.90)], t)
+    P = Windy(S, 'pip', [(-9, 'glide', 0, 1.)], lambda t: C(t) @ TRS((0, .30, -.25), yaw=0.), faces=[(-9, 'determined'), (.95, 'surprised'), (2.35, 'neutral')], hide=('sword',), wind=lambda t: -on_track(s(t))[1] + [0, .22, 0], long=1.7, gust=lambda t: 1.1, root=(.02, .74, -.24), extra=lambda n, t: TRS(yaw=turn(t), pitch=-.06) if n == 'body/head' else None)
+    tip = hook(S, C); lantern(S, lambda t: C(t) @ TRS(tip), 800, sway=.22, size=1.25); S.lamp(lambda t: (C(t) @ [.9, 2.2, 2.6, 1])[:3], (1, .66, .32), 420, r=.3)      # the lantern on the nose rims his ears and scarf
+    S.lamp(lambda t: (C(t) @ [-2.6, 4.6, -2.8, 1])[:3], (.55, .80, 1.), 800, r=.9); S.lamp(lambda t: (C(t) @ [-2.9, 2.9, 2.9, 1])[:3], (1, .76, .50), 480, r=.6, f=lambda t: ss(.9, 1.7, t))      # the cave's own blue on his back, and a warm light for his face once we come round
+    S.lamp((147, 20, 160), (.40, .85, 1.), 5200, r=4.); S.lamp((160, 16, 156), (.30, .80, .95), 2600, r=4.)      # the shore he drops to, no black hole under him
     hot = lambda t: .35 + 1.0 * math.exp(-((t - .85) / .16) ** 2) + 1.2 * math.exp(-((t - 2.11) / .2) ** 2) + 1.5 * ss(2.55, 2.8, t)      # beat 2, the low note at 86.61, and the bend
     U = np.linspace(-.3, T, 800); H = np.cumsum([hot(x) for x in U]); H = H / H[-1]
     def born(u, r):
-        t = float(np.interp(u, H, U)); M = C(t); v = on_track(s(t))[1] * (19 + 3.8 * t); x = 1.12 if r[0] < .62 else -1.12; q = M @ [x, -.84, -1.05 if r[1] < .7 else 1.05, 1]; side = M[:3, 0] * np.sign(x); return t, q[:3], v * (.34 + .4 * r[2]) + side * (.6 + 4.6 * r[3] ** 2) + np.array([0, 1.2 + 5.5 * r[4] * r[2], 0])
-    sparks(S, 'sparks', 900, born, life=.62, size=.045); S.lamp(lambda t: (C(t) @ [1.7, -.7, -1.5, 1])[:3], (1, .45, .13), 420, r=.25, f=lambda t: hot(t) * (.75 + .35 * math.sin(61 * t) * math.sin(37 * t)))
+        t = float(np.interp(u, H, U)); M = C(t); v = on_track(s(t))[1] * vel(t); x = 1.12 if r[0] < .62 else -1.12; q = M @ [x, -.84, -1.05 if r[1] < .7 else 1.05, 1]; side = M[:3, 0] * np.sign(x); return t, q[:3], v * (.34 + .4 * r[2]) + side * (.6 + 4.6 * r[3] ** 2) + np.array([0, 1.2 + 5.5 * r[4] * r[2], 0])
+    sparks(S, 'sparks', 900, born, life=.62, size=.04); S.lamp(lambda t: (C(t) @ [1.7, -.7, -1.5, 1])[:3], (1, .45, .13), 420, r=.25, f=lambda t: hot(t) * (.75 + .35 * math.sin(61 * t) * math.sin(37 * t)))
+    drift(S, 'motes', 200, ((108, 1, 80), (150, 16, 142)), vel=(.2, .5, .1), size=.085, cols=((.25, .9, .9), (.45, .8, 1.)), shape='mote', glow=3., swirl=1.2)
     ca = lambda t: on_track(s(t))[0]
-    eye = lambda t: curve([(-.4, (161, 37, 252)), (0, (160.5, 33, 240)), (1.1, (157, 23, 206)), (2.1, (153, 12, 171)), (T, (151, 5.3, 137)), (T + .4, (150.5, 4.5, 129))], t); at = lambda t: mix(curve([(0, (138, 3, 120)), (1.2, (136, 5, 110)), (T, (131, 10, 74))], t), ca(t) + [0, 2.9, 0], curve([(0, .15), (1.3, .62), (2.4, .74), (T, .42)], t))
-    S.cam(lambda t: dict(eye=eye(t) + wob(t * 3, .12), at=at(t), fov=curve([(0, 72), (2.2, 58), (T, 60)], t), focus=ca(t) + [0, 2, 0], fstop=5.6, roll=curve([(0, 0), (1.4, -2.5), (2.5, -4), (T, 3)], t)))
+    eye = lambda t: curve([(-.4, (151.6, 14.6, 197.5)), (0, (151.4, 14.7, 191.6)), (.85, (150.6, 15.4, 177.6)), (1.45, (151.8, 14.2, 166.2)), (2.1, (154.6, 9.4, 151.5)), (2.75, (158.4, 6.3, 138.4)), (T, (161.2, 5.0, 129.4)), (T + .4, (162.0, 4.7, 126.5))], t)
+    look = lambda t: curve([(0, (137, 15, 100)), (.85, (134, 11, 96)), (1.45, (133, 7, 90)), (2.1, (131, 7, 84)), (T, (131, 8.5, 74))], t)
+    at = lambda t: eye(t) + mix(*[q / np.linalg.norm(q) for q in (look(t) - eye(t), ca(t) + [0, 2.4, 0] - eye(t))], curve([(0, .66), (.5, .72), (1., .74), (1.45, .60), (2.1, .54), (2.7, .57), (T, .66)], t)) * 20
+    S.cam(lambda t: dict(eye=eye(t) + wob(t * 3, .08), at=at(t), fov=curve([(0, 58), (.85, 68), (1.5, 72), (2.4, 60), (T, 55)], t), focus=ca(t) + [0, 2, 0], fstop=5.6, roll=curve([(0, 1.), (.85, -1.5), (1.7, -6), (2.4, -4), (T, 3)], t)))
 CAPS = [(74, 115), (84.5, 107.5), (94, 98.5), (103, 91), (110.5, 85)]
 def cap_tops(L):
     """height of each giant glowcap's crown"""
@@ -100,27 +139,41 @@ def lantern(S, M, power=200, col=(1., .66, .30), f=None, off=(0, -.45, .35), siz
         if f and k == 2: [S.each(q.inputs['Emission Strength'], lambda t: 5. * f(t)) for q in o.data.materials[0].node_tree.nodes if q.type == 'BSDF_PRINCIPLED']
     if f: S.each(hm.node_tree.nodes['k'].outputs[0], f)
     l = S.lamp(lambda t: (g(t) @ [*off, 1])[:3], col, power, r=.12, f=f); return A, g, l
+def trunk(S, x, z, r=.75, y0=-3., y1=18., seed=1):
+    """the dark stem of a giant glowcap close to the lens; its cap is far above the picture"""
+    w = np.linspace(0, 2 * np.pi, 11)[:-1]; g = np.random.default_rng(seed); P = np.concatenate([np.stack([x + np.cos(w) * r * (1.25 - .3 * u) + .25 * u, np.full(10, y0 + (y1 - y0) * u), z + np.sin(w) * r * (1.25 - .3 * u)], 1) for u in np.linspace(0, 1, 6)]); i = np.arange(60).reshape(6, 10); j = np.roll(i, -1, 1)
+    T = np.concatenate([np.stack([i[:-1], i[1:], j[:-1]], -1).reshape(-1, 3), np.stack([j[:-1], i[1:], j[1:]], -1).reshape(-1, 3)]); return S.mesh('trunk', P, T, [S.vcol(rough=.9)], col=np.array([.016, .055, .058]) * g.uniform(.6, 1.3, (60, 1)))
 def f2(S):
-    """87.88 three leaps from glowcap to glowcap over black water, the moonbeam and the round door ahead. Landings at 88.73 and 90.42"""
-    L = cave(S, [(92, 2, 113), (104, 4, 94)], n=15, moon=1.7, calm=.35); roof(S, k=9.); Y = cap_tops(L); print('caps', Y); Q = [np.array([x, y - .05, z]) for (x, z), y in zip(CAPS, Y)]; D = [(Q[i + 1] - Q[i]) * [1, 0, 1] / np.linalg.norm(((Q[i + 1] - Q[i]) * [1, 0, 1])) for i in range(4)] + [None]; D[4] = D[3]
-    LAND = [-1.05, .845, 2.535, 4.2]; LEAP = [-.52, 1.30, 2.99]       # he lands on cap i+1 at LAND[i] and leaves it at LEAP[i]
+    """87.88 with him from glowcap to glowcap: he flies at us and past, face lit by his lantern, and the camera turns after him until the moonbeam and the round door stand behind the second landing. Landings at 88.73 and 90.42"""
+    T = S.T; L = cave(S, [(92, 2, 113), (98, 6, 104), (104, 4, 94)], n=15, moon=1.8, calm=.35); roof(S, k=9.); Y = cap_tops(L); Q = [np.array([x, y - .02, z]) for (x, z), y in zip(CAPS, Y)]; D = [(Q[i + 1] - Q[i]) * [1, 0, 1] / np.linalg.norm(((Q[i + 1] - Q[i]) * [1, 0, 1])) for i in range(4)]
+    H1, H2 = .845, 2.535; A, B, C_ = Q[1], Q[2], Q[3]; L1, L2 = H1 - .66, H2 - .68      # he leaves the caps at L1 and L2
+    p1, p2, p3, p4, p5, p6 = A + 3.0 * D[1], B - 2.9 * D[1], B + 3.2 * D[2], C_ - 2.9 * D[2], C_ + .2 * D[2], A - 1.2 * D[1]
+    y1, y2 = [math.atan2(d[0], d[2]) for d in (D[1], D[2])]
     def path(t):
-        for i in range(3):
-            c, din, dout = Q[i + 1], D[i], D[i + 1]; a, b = c - 1.9 * din, c + 1.5 * dout
-            if t < LEAP[i] or i == 2 and t < LEAP[2]:
-                u = np.clip((t - LAND[i]) / (LEAP[i] - LAND[i]), 0, 1); r = np.hypot(*((mix(a, b, u) - c)[[0, 2]])); return mix(a, b, u) - [0, .006 * r * r, 0], math.atan2(*mix(din, dout, ss(.1, .9, u))[[0, 2]])
-            if t < LAND[i + 1]:
-                e = Q[i + 2] - 1.9 * D[i + 1]; u = (t - LEAP[i]) / (LAND[i + 1] - LEAP[i]); b = b - [0, .006 * 2.25, 0]; e = e - [0, .006 * 3.6, 0]; return mix(b, e, u) + [0, (1.5 if i == 0 else 2.7) * 4 * u * (1 - u), 0], math.atan2(dout[0], dout[2])
-        return Q[3], 0.
-    A = lambda i: (LEAP[i] - .04, 'jump', .06, .70 / (LAND[i + 1] - LEAP[i]))
-    P = Actor(S, 'pip', [(-9, 'run', 0, 1), A(0), (LAND[1], 'run', .1, 1.), A(1), (LAND[2], 'run', .1, 1.), A(2)], lambda t: TRS(path(t)[0], yaw=path(t)[1]), faces=[(-9, 'determined')])
-    for i in (1, 2):   # a landing wakes the cap: a breath of light and spores
-        c = Q[i + 1]; h = LAND[i]; S.lamp(c + [0, 1.0, 0] - 1.2 * D[i], (.25, 1., .85), 900, r=.8, f=lambda t, h=h: 0 if t < h else math.exp(-(t - h) / .55)); R = np.random.default_rng(i)
-        def puff(t, p0, ph, c=c, h=h): a = max(t - h, 0); q = ph / 6.283; an = ph[:, 0]; r = (.4 + 2.9 * q[:, 1]) + (1 - math.exp(-a * 1.6)) * (1. + 2.2 * q[:, 2]); y = (1 - math.exp(-a * 1.3)) * (.6 + 3.2 * q[:, 3]) - .006 * np.minimum(r, 3.6) ** 2; return np.stack([c[0] + np.cos(an) * r, c[1] + y, c[2] + np.sin(an) * r], 1), (0. if t < h else 1.) * np.ones(len(ph)) * math.exp(-a / 1.8)
-        drift(S, f'spores{i}', 260, ((0, 0, 0), (1, 1, 1)), size=.085, cols=((.2, 1., .8), (.5, 1., .9)), shape='mote', glow=7., burst=puff, seed=i)
-    drift(S, 'motes', 220, ((84, .3, 66), (134, 16, 114)), vel=(.25, .22, .1), size=.07, cols=((.25, .9, .9), (.55, .8, 1.)), shape='mote', glow=4., swirl=1.2)
-    pp = lambda t: path(t)[0]; lantern(S, lambda t: P.M('body', t) @ TRS((.50, .30, -.12), yaw=.6), 60); S.lamp(lambda t: pp(t) + [-.5, 2.6, 2.3], (1., .72, .40), 260, r=.4); S.lamp(lambda t: pp(t) + [2.2, 3.4, -2.4], (.50, .76, 1.), 420, r=.8)      # his lantern at the hip, and the moon on his shoulder
-    S.cam(lambda t: dict(eye=curve([(-.5, (92.6, 1.15, 133)), (0, (93.2, 1.2, 132)), (S.T, (99.5, 2.4, 121)), (S.T + .5, (100.3, 2.6, 119.7))], t) + wob(t, .05), at=mix(np.array([109, 4.9, 84]), pp(t) + [0, 1.2, 0], .20) , fov=curve([(0, 55), (S.T, 57)], t), focus=pp(t) + [0, 1.5, 0], fstop=2.8))
+        if t < L1: return mix(p6, p1, np.clip(1 + (t - L1) / .55, -1, 1)), y1
+        if t < H1: u = (t - L1) / (H1 - L1); return mix(p1, p2, u) + [0, 1.9 * 4 * u * (1 - u), 0], y1
+        if t < L2: u = (t - H1) / (L2 - H1); return mix(p2, p3, .55 * u + .45 * u * u), mix(y1, y2, ss(.1, .8, u))
+        if t < H2: u = (t - L2) / (H2 - L2); return mix(p3, p4, u) + [0, 1.9 * 4 * u * (1 - u), 0], y2
+        u = np.clip((t - H2) / .62, 0, 1); return mix(p4, p5, 1 - (1 - u) ** 2.2), y2
+    def push(t, a, b):      # how he is stretched (+) or pressed together (-) round a leap from a to b
+        return -.13 * ss(a - .17, a - .05, t) * ss(a + .05, a - .03, t) + .13 * ss(a - .02, a + .09, t) * ss(a + .42, a + .14, t) + .06 * ss(b - .16, b - .05, t) * ss(b + .02, b - .02, t) - .27 * ss(b - .01, b + .07, t) * ss(b + .34, b + .11, t) + .05 * ss(b + .24, b + .34, t) * ss(b + .50, b + .36, t)
+    lean = lambda t, a, b: .16 * ss(a - .15, a, t) * ss(b - .12, a + .1, t) - .16 * ss(a + .25, b - .05, t) * ss(b + .10, b - .02, t) + .30 * ss(b, b + .08, t) * ss(b + .36, b + .12, t)
+    def body(t):
+        q, w = path(t); k = 1 + push(t, L1, H1) + push(t, L2, H2); return TRS(q, yaw=w, pitch=lean(t, L1, H1) + lean(t, L2, H2), s=(k ** -.5, k, k ** -.5))
+    leap = lambda a, b: (a - .03, 'jump', .06, .69 / (b - a))
+    head = lambda t: TRS(yaw=-.80 * ss(.05, .35, t) * ss(.95, .68, t), pitch=.05 - .24 * ss(2.85, 3.25, t))      # a glance our way on the first leap; at the end he looks up at the door
+    P = Windy(S, 'pip', [(-9, 'run', 0, 1), leap(L1, H1), (H1, 'run', .1, 1.), leap(L2, H2), (H2, 'run', .1, .8), (H2 + .34, 'idle', 0, 1.)], body, hide=('sword',), faces=[(-9, 'determined'), (.22, 'neutral'), (1.0, 'determined'), (2.9, 'surprised')], wind=lambda t: -np.array([math.sin(path(t)[1]), 0, math.cos(path(t)[1])]) + [0, .10 - .5 * ss(H2, H2 + .5, t), 0], long=1.5, root=(.02, .74, -.24), extra=lambda n, t: head(t) if n == 'body/head' else None)
+    for i, h, d in ((1, H1, D[1]), (2, H2, D[2])):   # a landing wakes the cap: a breath of light and spores
+        c = Q[i + 1]; S.lamp(c + [0, 1.0, 0] - 2.2 * d, (.25, 1., .85), 800, r=.8, f=lambda t, h=h: 0 if t < h else math.exp(-(t - h) / .55)); R = np.random.default_rng(i)
+        def puff(t, p0, ph, c=c, h=h, d=d): a = max(t - h, 0); q = ph / 6.283; an = ph[:, 0]; r = (.4 + 1.9 * q[:, 1]) + (1 - math.exp(-a * 1.9)) * (1. + 2.6 * q[:, 2]); y = (1 - math.exp(-a * 1.5)) * (.3 + 2.6 * q[:, 3] ** 2); f = c - 2.6 * d; return np.stack([f[0] + np.cos(an) * r, f[1] + y, f[2] + np.sin(an) * r], 1), (0. if t < h else 1.) * np.ones(len(ph)) * math.exp(-a / 1.3)
+        drift(S, f'spores{i}', 260, ((0, 0, 0), (1, 1, 1)), size=.075, cols=((.2, 1., .8), (.5, 1., .9)), shape='mote', glow=6., burst=puff, seed=i)
+    drift(S, 'motes', 200, ((60, .3, 60), (134, 16, 100)), vel=(.25, .22, .1), size=.07, cols=((.25, .9, .9), (.55, .8, 1.)), shape='mote', glow=3., swirl=1.2)
+    pp = lambda t: path(t)[0]; lantern(S, lambda t: P.M('body', t) @ TRS((-.50, .30, .12), yaw=.6), 75); S.lamp(lambda t: pp(t) + [2.6, 2.6, 1.4], (1., .78, .50), 260, r=.4, f=lambda t: 1 - .6 * ss(1.2, 2.2, t)); S.lamp(lambda t: pp(t) + [2.6, 3.2, -2.2], (.50, .76, 1.), 900, r=.8); S.lamp(lambda t: pp(t) + [-3.0, 2.6, 2.4], (1., .74, .46), 330, r=.7, f=lambda t: ss(1.4, 2.2, t))      # his lantern at the hip lights the face, the moon his ears
+    eye = lambda t: curve([(-.4, (100.4, 3.2, 112.6)), (0, (99.6, 3.3, 111.4)), (.845, (97.8, 4.2, 109.2)), (1.6, (96.4, 5.6, 106.6)), (2.1, (94.6, 6.7, 103.4)), (2.6, (92.0, 7.4, 100.2)), (T, (91.3, 7.7, 98.1)), (T + .4, (91.3, 7.8, 97.6))], t)
+    base = lambda t: Y[1] if t < L1 else mix(Y[1], Y[2], np.clip((t - L1) / (H1 - L1), 0, 1)) if t < L2 else mix(Y[2], Y[3], np.clip((t - L2) / (H2 - L2), 0, 1)); see = lambda t: np.array([1, 0, 1]) * pp(t) + [0, base(t) + .85 * (pp(t)[1] - base(t)) + curve([(0, 1.5), (.845, 1.6), (1.7, 1.7), (2.15, 2.2), (2.6, 1.9), (T, 2.7)], t), 0]
+    def at(t): e = eye(t); a, b = [q / np.linalg.norm(q) for q in (see(t) - e, np.array([126, 12, 64]) - e)]; return e + mix(a, b, .50 * ss(1.6, 2.8, t)) * 12
+    trunk(S, 98.3, 98.3)      # a dark stem close by on the right hides the door until he has flown past it
+    S.cam(lambda t: dict(eye=eye(t) + wob(t, .05), at=at(t), fov=curve([(0, 48), (1.6, 50), (T, 52)], t), focus=pp(t) + [0, 1.5, 0], fstop=2.4, roll=curve([(0, -2.), (1.6, 1.5), (T, 0)], t)))
 def aim(M, d):
     """turns a hanging part (it hangs along its own -y) so that it points along d, keeping its own twist"""
     c = -M[:3, 1] / np.linalg.norm(M[:3, 1]); d = np.array(d, 'f8'); d /= np.linalg.norm(d); q = Vector(c).rotation_difference(Vector(d)); R = np.eye(4); R[:3, :3] = np.array(q.to_matrix()); O = M.copy(); O[:3, 3] = 0; O = R @ O; O[:3, 3] = M[:3, 3]; return O
@@ -160,10 +213,10 @@ def f3(S):
     look = lambda t: ss(1.75, 2.1, t)
     sheet = lambda t: base(t) @ TRS((.0, 1.13 + .012 * math.sin(2.2 * t) + .02 * look(t), .74 + .03 * look(t)), pitch=.20 + .03 * math.sin(1.7 * t))
     W_, H_ = .94, .80; hand = lambda sx: lambda t: (np.linalg.inv(base(t)) @ sheet(t) @ [sx * (W_ / 2 - .045), .012, -.16, 1])[:3]
-    Pp = Holder(S, 'pip', [(-9, 'idle', 0, 1.)], base, hide=('sword',), grip={'L': hand(-1), 'R': hand(1)}, faces=[(-9, 'neutral'), (.72, 'blink'), (.83, 'neutral'), (1.76, 'surprised'), (2.12, 'worried'), (2.60, 'blink'), (2.70, 'worried')], extra=lambda n, t: TRS((0, 0, -.05 * look(t)), pitch=.20 * (1 - .55 * look(t)), yaw=.05 * math.sin(.9 * t)) if n == 'body/head' else None)
+    Pp = Holder(S, 'pip', [(-9, 'idle', 0, 1.)], base, hide=('sword',), grip={'L': hand(-1), 'R': hand(1)}, faces=[(-9, 'neutral'), (.72, 'blink'), (.83, 'neutral'), (1.76, 'surprised'), (2.12, 'worried')], extra=lambda n, t: TRS((0, 0, -.05 * look(t)), pitch=.20 - .14 * look(t) + .34 * ss(2.05, 2.55, t), yaw=.05 * math.sin(.9 * t) - .16 * ss(2.0, 2.5, t)) if n == 'body/head' else None)      # a start, then the eyes go down to the ink and stay there
     # the sheet: his real map of this cave, with the ink on it
-    W, H = 280, 240; u, v, D = creeping([(.50, .60, .105), (.30, .36, .055), (.70, .30, .04), (.60, .80, .045)], [(.035, .34), (.965, .34)], W, H, asp=1.17); reach = np.percentile(D, 74); D = np.minimum(D / reach, 9.)
-    X, Zz = (u - .5) * W_, (v - .5) * H_; rr = np.random.default_rng(2); hf = .020 * np.sin(u * 7.5) + .045 * (2 * u - 1) ** 2 * (v > -1) - .10 * np.clip(v - .45, 0, 1) ** 2 + .012 * np.sin(v * 9 + 3 * u); fold = lambda a, w: -.010 * np.exp(-(a / w) ** 2); Yh = hf + fold(u - .5, .012) + fold(u - .25, .010) + fold(u - .75, .010) + fold(v - .5, .012)
+    W, H = 280, 240; u, v, D = creeping([(.23, .72, .125), (.60, .945, .026), (.735, .955, .018)], [(.035, .34), (.30, .20), (.965, .34)], W, H, asp=1.17); reach = np.percentile(D, 74); D = np.minimum(D / reach, 9.); D[1:-1, 1:-1] = np.min([D[1 + i:H - 1 + i, 1 + j:W - 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)], 0)
+    X, Zz = (u - .5) * W_, (v - .5) * H_; rr = np.random.default_rng(2); hf = .020 * np.sin(u * 7.5) + .045 * (2 * u - 1) ** 2 * (v > -1) - .10 * np.clip(v - .45, 0, 1) ** 2 + .012 * np.sin(v * 9 + 3 * u); fold = lambda a, w: -.010 * np.exp(-(a / w) ** 2); Yh = hf + fold(u - .5, .012) + fold(u - .25, .010) + fold(u - .75, .010) + .35 * fold(v - .5, .030)
     edge = .006 * (fbm(u * 40, v * 40, 3, 5) - .5) * ((u < .01) | (u > .99) | (v < .01) | (v > .99)); PP = np.stack([X + edge, Yh, Zz + edge], -1).reshape(-1, 3); i = np.arange(W * H).reshape(H, W); Tt = np.concatenate([np.stack([i[:-1, :-1], i[1:, :-1], i[:-1, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, 1:], i[1:, :-1], i[1:, 1:]], -1).reshape(-1, 3)])
     def b(N):
         c = N('ShaderNodeTexImage', _image=S.img(W0 + '/maps/lantern-deep_full_2k.jpg'), Vector=N('ShaderNodeUVMap', 0)).outputs[0]; c = N.mix(.38, N.vmath('SCALE', c, Scale=2.3), (.80, .64, .40)); w = N('ShaderNodeValue'); w.name = 'ink'; a = N.attr('when', 'Fac'); k = N.math('SUBTRACT', w.outputs[0], a); wet = N.step(-.012, .012, k); halo_ = N.math('MULTIPLY', N.step(-.10, .0, k), .45); c = N.mix(halo_, c, (.16, .10, .10)); c = N.mix(wet, c, (.004, .003, .009))
@@ -175,7 +228,7 @@ def f3(S):
     lantern(S, lambda t: TRS((lp[0], Y + top + .70 * 1.15, lp[2]), yaw=.4), 95, sway=0., f=dim, off=(-.02, -.30, .0), col=(1., .62, .26)); S.lamp((p0[0] - .5, Y + 2.9, p0[2] + 2.3), (1., .64, .34), 62, r=.45, f=dim)
     drift(S, 'motes', 120, ((119, 3.3, 66.3), (133, 11, 70.4)), vel=(.10, .12, .05), size=.03, cols=((.25, .9, .9), (.9, .7, .4)), shape='mote', glow=2., swirl=.8)
     c0 = np.array([p0[0], Y, p0[2]]); head = lambda t: c0 + [0, 1.95, .35]; sh = lambda t: c0 + [.0, 1.12, .84]
-    S.cam(lambda t: dict(eye=c0 + curve([(-.5, (5.9, .95, 15.1)), (0, (5.4, 1.05, 14.0)), (1.8, (.95, 2.75, 4.3)), (T, (.46, 3.2, 3.75)), (T + .5, (.40, 3.25, 3.68))], t) + wob(t, .015), at=curve([(0, c0 + [1.1, 2.62, 0]), (1.8, c0 + [.10, 1.58, .45]), (T, c0 + [.03, 1.54, .55])], t), fov=curve([(0, 50), (1.8, 44), (T, 42)], t), focus=mix(head(t), sh(t) + [0, .3, -.1], ss(1.2, 1.8, t)), fstop=curve([(0, 2.), (1.75, 1.6), (T, 2.8)], t)))
+    S.cam(lambda t: dict(eye=c0 + curve([(-.5, (5.9, .95, 15.1)), (0, (5.4, 1.05, 14.0)), (1.8, (.95, 2.75, 4.3)), (T, (.46, 3.2, 3.75)), (T + .5, (.40, 3.25, 3.68))], t) + wob(t, .015), at=curve([(0, c0 + [1.1, 2.62, 0]), (1.8, c0 + [.10, 1.54, .45]), (T, c0 + [.01, 1.45, .58])], t), fov=curve([(0, 50), (1.8, 45), (T, 45)], t), focus=mix(head(t), sh(t) + [0, .3, -.1], ss(1.2, 1.8, t)), fstop=curve([(0, 2.), (1.75, 1.6), (T, 2.8)], t)))
 # ================================================================ the whole world, from a green hill
 TOP = 128.; SUNW = np.array([-.905, 0, -.425]); SUNW /= np.linalg.norm(SUNW); SIDE = np.array([-SUNW[2], 0, SUNW[0]])          # the sun goes down over the sea, west by north. SIDE = to the right of it
 RIVER = np.array([(560, -1500), (330, -1180), (420, -930), (190, -760), (-60, -700), (-235, -600), (-225, -400), (-370, -270), (-560, -330), (-760, -210), (-1010, -330), (-1300, -420)], 'f8')
@@ -240,15 +293,25 @@ def scarf_points():
     return _SC['k']
 class Windy(Actor):
     """Pip with the wind in his own scarf: the end that hangs on his chest streams along `wind` (a direction in the world) instead; long = its length in metres"""
-    def __init__(s, S, *a, wind=(1, 0, 0), long=1.15, gust=lambda t: 1., root=(.10, .74, -.16), **k): s.wind, s.long, s.gust, s.root = np.array(wind, 'f8') / np.linalg.norm(wind), long, gust, np.array(root); super().__init__(S, *a, **k); s._ribbon()
+    def __init__(s, S, *a, wind=(1, 0, 0), long=1.15, gust=lambda t: 1., root=(.10, .74, -.16), **k): s.wind, s.long, s.gust, s.root = (wind if callable(wind) else (lambda t, w=np.array(wind, 'f8') / np.linalg.norm(wind): w)), long, gust, np.array(root); super().__init__(S, *a, **k); s._ribbon()
     def _keys(s, o, n, k, N):
         if n == 'body':      # the hanging end is taken off the chest
             v = np.empty(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); m = (scarf_points() > 0) & (v[:, 0] > .06) & (v[:, 0] < .40) & (-v[:, 1] > .10) & (v[:, 2] < .60); v[m, 1] = -np.minimum(-v[m, 1], .13); o.data.vertices.foreach_set('co', v.ravel()); o.data.update()
         super()._keys(o, n, k, N)
+    def ears(s, f):
+        """turns the ears about their roots: f(t) in radians, + = up and forward (only the points of the ears move, the head stays as the clip has it)"""
+        (o,) = [o for (n, k), o in s.obj.items() if n == 'body/head']; J, b = s.m.clip(s.tl[0][1]); i = s.idx[s.tl[0][1]][('body/head', 0)]; p = s.m.arr(b, J['frames'][0]['meshes'][i]['pos']).reshape(-1, 3); e = (np.abs(p[:, 0]) > .20) & (p[:, 2] < .25); w = e * ss(2.14, 2.40, p[:, 1])
+        F = next(m for m in o.modifiers if m.type == 'MESH_CACHE').filepath; d = open(F, 'rb').read(); Q = np.frombuffer(d[32:], '<f4').reshape(-1, len(p), 3).copy(); root = [np.where((np.abs(p[:, 1] - 2.2) < .08) & (np.abs(p[:, 0]) > .30) & (p[:, 2] < .25) & (np.sign(p[:, 0]) == q))[0] for q in (-1, 1)]
+        for h in range(len(Q)):
+            a = f((h - 2) / 2 / FPS)
+            if abs(a) < 1e-4: continue
+            c = [Q[h][r].mean(0) for r in root]; x = c[1] - c[0]; x = x / np.linalg.norm(x)
+            for q, r in zip((-1, 1), c): k = np.where((w > 0) & (np.sign(p[:, 0]) == q))[0]; v = Q[h][k] - r; g = (a * w[k])[:, None]; Q[h][k] = r + v * np.cos(g) + np.cross(x, v) * np.sin(g) + np.outer(v @ x, x) * (1 - np.cos(g))
+        open(F, 'wb').write(d[:32] + Q.tobytes())
     def _ribbon(s):
         n = 11; u = np.linspace(0, 1, n)
         def f(t):
-            M = s.M('body', t); p0 = (M @ [*s.root, 1])[:3]; g = s.gust(t); w = s.wind + np.array([0, -.16 + .07 * math.sin(1.7 * t), 0]); w /= np.linalg.norm(w); side = np.cross(w, [0, 1, 0]); side /= np.linalg.norm(side); up = np.cross(side, w); ph = 8.2 * t - 5.2 * u
+            M = s.M('body', t); p0 = (M @ [*s.root, 1])[:3]; g = s.gust(t); w = s.wind(t) + np.array([0, -.16 + .07 * math.sin(1.7 * t), 0]); w /= np.linalg.norm(w); side = np.cross(w, [0, 1, 0]); side /= np.linalg.norm(side); up = np.cross(side, w); ph = 8.2 * t - 5.2 * u
             c = p0 + np.outer(u * s.long * (.90 + .05 * math.sin(3.1 * t)), w) + np.outer(u ** .8 * (.13 * np.sin(ph) + .05 * np.sin(1.9 * ph + 1)) * g, up) + np.outer(u * (.17 * np.sin(ph * .83 + .9)) * g, side); wd = .115 + .035 * u; tw = .55 * np.sin(ph * .7 + .4) * u ** .7 + .25; a = np.cos(tw)[:, None] * up + np.sin(tw)[:, None] * side; b = np.cross(a, w) * .022; e = c.copy(); a = a * wd[:, None]
             r = np.stack([e + a + b, e + a - b, e - a - b, e - a + b], 1); r[-1, :2] += w * .10; return r.reshape(-1, 3)
         T = []
@@ -268,15 +331,19 @@ def h4(S):
     finer(S, 1.6); T = S.T; world(S, near=2000, far=32000, lawn=15, grass=120000)
     pos = np.array([0, land_h(0., 0.) * 1., 0]); yw = math.pi - .60
     br = lambda t: math.sin(2 * math.pi * t / 1.45) * mix(1., .55, ss(0, T, t))
-    P = Windy(S, 'pip', [(-9, 'idle', 0, 1.)], lambda t: TRS(pos, yaw=yw), faces=[(-9, 'surprised'), (.55, 'blink'), (.66, 'neutral'), (1.5, 'blink'), (1.61, 'neutral')], wind=(-.85, .05, .30), long=1.05, root=(.02, .74, -.24), extra=lambda n, t: TRS((0, .012 * br(t), 0), pitch=-.05 * br(t) + (.10 * (1 - ss(.2, 1.2, t)) if n == 'body/head' else 0), yaw=(mix(-.34, .40, ss(1.05, 2.0, t)) if n == 'body/head' else 0)) if n in ('body', 'body/head') else None)
-    halo(S, S.peak - [0, 0, -60], 150, (1., .72, .36), .55); S.glint(S.peak - [0, 0, -40], 85, k=22., f=lambda t: .25 + .9 * math.exp(-((t - 2.55) / .35) ** 2) + .45 * ss(2.4, 3., t))
+    P = Windy(S, 'pip', [(-9, 'idle', 0, 1.)], lambda t: TRS(pos, yaw=yw), faces=[(-9, 'surprised'), (.55, 'blink'), (.66, 'neutral'), (1.5, 'blink'), (1.61, 'neutral')], wind=(-.85, .05, .30), long=1.05, root=(.02, .74, -.24), extra=lambda n, t: TRS((0, .012 * br(t), 0), pitch=-.05 * br(t) + (.10 * (1 - ss(.2, 1.2, t)) if n == 'body/head' else 0), yaw=(mix(-.34, .40, ss(.85, 1.8, t)) if n == 'body/head' else 0)) @ (TRS((0, .025 * ss(2.86, 3.0, t), 0), pitch=-.10 * ss(2.86, 3.02, t)) if n == 'body/head' else np.eye(4)) if n in ('body', 'body/head') else None)
+    P.ears(lambda t: -.30 * ss(.2, 1.2, t) + .52 * ss(2.86, 2.99, t) - .10 * ss(2.99, 3.2, t))      # one beat after the glint they prick toward it
+    halo(S, S.peak - [0, 0, -60], 150, (1., .72, .36), .55); S.glint(S.peak - [0, 20, -40], 85, k=22., f=lambda t: ss(2.28, 2.55, t) * (.55 + .75 * math.exp(-(max(t - 2.55, 0) / .35) ** 2)))
     [S.clouds(az=az, n=n, r=(2600, 6000), y=(520, 1250), size=(130, 380), seed=sd, drift=(4, 0, 1)) for az, n, sd in (((-85, -13), 16, 6), ((19, 70), 10, 7), ((90, 270), 14, 8))]; birds(S, center=(-60, 118, -150), r=34, n=9)
-    drift(S, 'flakes', 230, ((-9, TOP - .5, -9), (9, TOP + 8, 9)), vel=(-.75, -.55, .2), size=.085, cols=((1., .62, .16), (1., .78, .32), (.95, .45, .10)), glow=2.2, spin=4.)
     S.area(pos + [2.5, 3.5, 4.5], pos + [0, 1.8, 0], 3., (1., .82, .66), 130)
-    ang = lambda t: 118 - 92 * ss(.05, T - .02, t) - 1.2 * t      # where the camera stands round him: degrees from the south, over the east
+    T1 = 2.50; ang = lambda t: 118 - 90 * ss(-.45, T1, t) - 1.2 * t      # where the camera stands round him: degrees from the south, over the east
     def cam(t):
-        a = math.radians(ang(t)); d = curve([(-.5, 5.3), (0, 5.3), (1.2, 5.5), (T, 8.8), (T + .5, 9.7)], t); e = pos + [math.sin(a) * d, curve([(0, 1.7), (1.2, 1.9), (T, 2.8), (T + .5, 2.95)], t), math.cos(a) * d]; f = pos + [0, 1.92, 0] - e; az = math.atan2(f[0], -f[2]) + math.radians(5 + 12.5 * ss(.3, T, t)); el = mix(math.asin(f[1] / np.linalg.norm(f)), math.radians(-3.8), ss(1.0, 3.1, t))
-        return dict(eye=e + wob(t, .02), at=e + np.array([math.sin(az) * math.cos(el), math.sin(el), -math.cos(az) * math.cos(el)]) * 10, fov=curve([(0, 38), (1.2, 40), (T, 60)], t), focus=float(mix(d, 40, ss(1.6, 2.6, t))), fstop=curve([(0, 1.4), (1.2, 2.), (2.4, 11.), (T, 11.)], t))
+        a = math.radians(ang(t)); d = curve([(-.5, 5.3), (0, 5.3), (1.2, 5.8), (T1, 8.6), (T, 9.1), (T + .5, 9.3)], t); e = pos + [math.sin(a) * d, curve([(0, 1.7), (1.2, 2.0), (T1, 2.7), (T, 2.85), (T + .5, 2.95)], t), math.cos(a) * d]; f = pos + [0, 1.92, 0] - e; az = math.atan2(f[0], -f[2]) + math.radians(5 + 9.5 * ss(.2, T1, t)); el = mix(math.asin(f[1] / np.linalg.norm(f)), math.radians(-1.6), ss(.7, T1, t))
+        return dict(eye=e + wob(t, .02), at=e + np.array([math.sin(az) * math.cos(el), math.sin(el), -math.cos(az) * math.cos(el)]) * 10, fov=curve([(0, 38), (1.2, 42), (T1, 58), (T, 59)], t), focus=float(mix(d, 40, ss(1.4, 2.3, t))), fstop=curve([(0, 1.4), (1.0, 2.), (2.1, 11.), (T, 11.)], t))
+    def fall(t, p0, ph):      # gold flakes sinking past him; none close to the lens, and none over the far peak when it shines
+        lo, hi = np.array([-9, TOP - .5, -9]), np.array([9, TOP + 8, 9]); sp = .6 + .8 * ph[:, 3] / 6.283; u = p0 + np.array([-.75, -.55, .2]) * t * sp[:, None] + .3 * np.stack([np.sin(t * 1.1 * sp + ph[:, 0]), .5 * np.sin(t * 1.7 * sp + ph[:, 1]), np.cos(t * .9 * sp + ph[:, 2])], 1); r = (u - lo) / (hi - lo); r = r - np.floor(r); p = lo + r * (hi - lo); c = cam(t); a = c['at'] - c['eye']; a /= np.linalg.norm(a); v = p - c['eye']; side = v @ np.array([-a[2], 0, a[0]]) / np.maximum(v @ a, .1)
+        return p, np.clip(np.minimum(r, 1 - r).min(1) * 14, 0, 1) * ss(2.2, 3.6, np.linalg.norm(v, axis=1)) * (1 - ss(1.75, 2.2, t) * ss(-.22, -.06, side))
+    drift(S, 'flakes', 230, ((-9, TOP - .5, -9), (9, TOP + 8, 9)), size=.085, cols=((1., .62, .16), (1., .78, .32), (.95, .45, .10)), glow=2.2, spin=4., burst=fall)
     S.cam(cam)
 def prow(S, pos, seed=6):
     """the high rock: broken slabs of stone leaning out to the right of the picture; the top of the highest is exactly at pos"""
@@ -297,19 +364,37 @@ def tuft(S, c, r, n=900, h=.5, seed=3, col=(.10, .19, .03), size=1.):
 def hero(S, pos, yaw, hits=(), gust=lambda t: 1.):
     """Pip on the rock, blade in hand, breathing slowly, the wind in his scarf"""
     return Windy(S, 'pip', [(-9, 'idle', 1.2, .8)], lambda t: TRS(pos, yaw=yaw), faces=[(-9, 'determined')], wind=-SIDE * .95 - SUNW * .15 + np.array([0, .16, 0]), long=1.55, root=(-.02, .74, -.26), gust=gust, extra=lambda n, t: TRS((0, .010 * math.sin(1.9 * t), 0), pitch=-.10 + .02 * math.sin(1.9 * t)) if n == 'body/head' else TRS(pitch=-.05) if n == 'body' else None)
+class Raise(Windy, Holder):
+    """the hero with an arm that can lift the blade: blade(t) -> (the way it points in his own space, how far 0..1); grip and k as for Holder"""
+    def __init__(s, *a, blade=None, **k): s.blade = blade; super().__init__(*a, **k)
+    def local(s, n, t, k=0):
+        M = super().local(n, t, k)
+        if M is None or not n.startswith('body/armL/elbowL/hand'): return M
+        d, q = s.blade(t)
+        if q <= 0: return M
+        c = M[:3, 1] / np.linalg.norm(M[:3, 1]); e = mix(c, np.array(d, 'f8') / np.linalg.norm(d), q); return aim(M, -e)
 EVE = ('dawn', dict(sun=low_sun(2.6), sunc=(1., .46, .17), suni=12., size=2.2, top=(.030, .075, .25), mid=(.13, .10, .22), hor=(.55, .19, .105), haze=(.17, .12, .22), hazes=(.68, .205, .07), hazed=1900, haze0=60, hazeh=130, glowk=.42, sky=.90))
 DUSK = ('dawn', dict(sun=low_sun(1.6), sunc=(1., .40, .15), suni=9., size=2.2, top=(.012, .035, .13), mid=(.050, .052, .150), hor=(.42, .150, .115), haze=(.12, .095, .20), hazes=(.66, .205, .075), hazed=1900, haze0=60, hazeh=130, glowk=.24, sky=.90))
+def champion(S, pos, yw, up, hit=-9., puff=lambda t: 0.):
+    """Pip on the rock with the blade: up(t) = 0 at his side, 1 point high; his head stands across the light, so that the muzzle shows"""
+    mine = lambda v: (np.linalg.inv(TRS(yaw=yw)) @ [*v, 0])[:3]; turned = yaw_of(SIDE * .985 + SUNW * .17) - yw; turned = (turned + math.pi) % (2 * math.pi) - math.pi
+    return Raise(S, 'pip', [(-9, 'idle', 1.2, .8)], lambda t: TRS(pos, yaw=yw), faces=[(-9, 'determined')], wind=lambda t: (lambda w: w / np.linalg.norm(w))(-SIDE * .95 - SUNW * .15 + np.array([0, .16 + .42 * puff(t), 0])), long=1.55, root=(-.02, .74, -.26), gust=lambda t: 1. + .5 * puff(t),
+        grip={'L': lambda t: curve([(0, (-.52, .86, .10)), (.5, (-.80, 1.10, .42)), (1., (-1.2, 1.50, .02)), (1.2, (-1.2, 1.54, .02))], up(t))}, k=lambda t: ss(0, .25, up(t)), blade=lambda t: (mix(mine(SIDE * .9 + [0, .35, 0]), mine(SIDE * .30 + [0, 1., 0]), ss(.25, 1., up(t))), ss(0, .45, up(t))),
+        extra=lambda n, t: TRS((0, .010 * math.sin(1.9 * t), 0), yaw=turned, pitch=-.05 - .15 * ss(hit - .4, hit + .1, t) + .02 * math.sin(1.9 * t)) if n == 'body/head' else TRS((0, .03 * ss(hit - .4, hit, t), 0), pitch=-.05 - .05 * ss(hit - .4, hit, t)) if n == 'body' else None)
 def i1(S):
     """135.20 the hero: Pip on the high rock against an enormous low sun, the whole world below him; one slow, heavy push that lands on the title's cut"""
-    finer(S, 2.4); T = S.T; world(S, look=-65, wide=42, near=900, far=17000, lawn=0); pos = np.array([0, TOP + 3.1, 0]); prow(S, pos); H = hero(S, pos, yaw_of(SIDE * .80 + SUNW * .60)); tip = (H.M('body/armL/elbowL/handL/sword', 1.75) @ [0, .60, 0, 1])[:3]; S.glint(tip - SUNW * .12, .30, col=(1., .74, .40), k=26., f=lambda t: ss(1.60, 1.70, t) * math.exp(-max(t - 1.70, 0) / .22))      # the third beat runs along the blade
+    finer(S, 2.4); T = S.T; world(S, look=-65, wide=42, near=900, far=17000, lawn=0); S.sun.visible_glossy = False; pos = np.array([0, TOP + 3.1, 0]); prow(S, pos); yw = yaw_of(SIDE * .52 + SUNW * .85); hit = 136.90 - S.start; up = lambda t: ss(hit - .52, hit, t) + .035 * math.sin(math.pi * np.clip((t - hit) / .5, 0, 1)); puff = lambda t: ss(hit - .25, hit + .08, t) * math.exp(-max(t - hit - .08, 0) / 1.1)
+    H = champion(S, pos, yw, up, hit, puff)
+    H.ears(lambda t: .30 * ss(hit - .1, hit + .06, t) - .12 * ss(hit + .1, hit + .6, t))
+    g = S.glint((0, 0, 0), .42, col=(1., .80, .50), k=30., f=lambda t: ss(hit - .06, hit + .02, t) * math.exp(-max(t - hit - .16, 0) / .28)); S.move(g, lambda t: TRS((H.M('body/armL/elbowL/handL/sword', t) @ [0, mix(.05, .70, ss(hit - .06, hit + .22, t)), .02, 1])[:3] - SUNW * .15), scale=False)      # the third beat runs along the blade, from the hilt to the point
     sundisc(S, 1.9, rad=3.7, k=4.6, col=(1., .42, .12), top=(1., .64, .27)); S.clouds(az=(-112, -76), n=6, r=(4500, 7200), y=(300, 900), size=(90, 260), seed=8, drift=(-6, 0, 0), glow=.03, col=(.62, .50, .52)); S.clouds(az=(-54, -20), n=6, r=(4500, 7200), y=(300, 900), size=(90, 260), seed=12, drift=(-6, 0, 0), glow=.03, col=(.62, .50, .52)); birds(S, n=7, center=pos + SUNW * 160 + SIDE * -40 + [0, 9, 0], r=14, size=.8)
     drift(S, 'flakes', 90, (pos - [14, 3, 14], pos + [14, 9, 14]), vel=tuple(-SIDE * 2.4 + [0, -.35, 0]), size=.07, cols=((1., .55, .14), (1., .72, .28)), glow=1.6, spin=5.)
     e = lambda t: pos - SUNW * mix(34., 26., ss(-.8, T + .9, t)) + SIDE * mix(-1.9, .10, ss(-1., T + .5, t)) + [0, mix(1.5, 1.05, t / T), 0]
     for j, (sx, d, h) in enumerate(((-1.25, 5.6, .80), (1.45, 6.4, .62), (-.75, 5.0, .45))): c = pos - SUNW * (26. - d) + SIDE * sx; c[1] = pos[1] - .42; tuft(S, c, .55, 170, h * 1.2, seed=10 + j)
-    S.cam(lambda t: dict(eye=e(t) + wob(t, .02), at=pos + SIDE * mix(.7, .28, t / T) + [0, 1.38, 0], fov=24.5, focus=pos + [0, 1.4, 0], fstop=1.6))
+    S.cam(lambda t: dict(eye=e(t) + wob(t, .02), at=pos + SIDE * mix(.7, .28, t / T) + [0, mix(1.38, 1.72, ss(.2, T, t)), 0], fov=24.5, focus=pos + [0, 1.4, 0], fstop=1.6))
 def i2(S):
     """138.58 the title picture: the same evening, wide and calm. He is a small shape before the last of the sun; above him nothing but darkening sky"""
-    finer(S, 2.4); T = S.T; world(S, look=-65, wide=52, near=1300, far=22000, lawn=0); pos = np.array([0, TOP + 3.1, 0]); prow(S, pos); hero(S, pos, yaw_of(SIDE * .55 + SUNW * .80))
+    finer(S, 2.4); T = S.T; world(S, look=-65, wide=52, near=1300, far=22000, lawn=0); pos = np.array([0, TOP + 3.1, 0]); prow(S, pos); champion(S, pos, yaw_of(SIDE * .52 + SUNW * .85), lambda t: 1.)
     sundisc(S, .75, rad=2.9, k=5.5, col=(1., .36, .10), top=(1., .52, .18))
     for az, sd in (((-116, -83), 5), ((-47, -14), 9)): S.clouds(az=az, n=16, r=(4200, 7200), y=(230, 1300), size=(70, 260), seed=sd, drift=(-5, 0, 0), glow=.03, col=(.50, .40, .46))
     for k, sx in enumerate((-1, 1)): birds(S, n=6, center=pos + SUNW * 150 + SIDE * sx * 50 + [0, 24 + 6 * k, 0], r=11, size=.8, seed=3 + k); f0 = pos + SIDE * sx * 21 - SUNW * 12; drift(S, f'flakes{k}', 70, (f0 - [6, 2, 6], f0 + [6, 12, 6]), vel=tuple(-SIDE * 1.2 + [0, -.4, 0]), size=.075, cols=((1., .55, .14), (1., .72, .28)), glow=1.3, spin=4., seed=k + 1)
@@ -317,7 +402,7 @@ def i2(S):
     e = lambda t: pos - SUNW * d(t) + SIDE * .4 + [0, .75 + .012 * (d(t) - 34), 0]
     def at(t): q = math.radians(6.2 + .8 * ss(0, T, t)); return e(t) + (SUNW * math.cos(q) + np.array([0, math.sin(q), 0])) * 50
     S.cam(lambda t: dict(eye=e(t) + wob(t, .02), at=at(t), fov=50., focus=60., fstop=5.6))
-SHOT = {'f1': (f1, DEEP), 'f2': (f2, DEEP), 'f3': (f3, DEEP), 'h4': (h4, GOLD), 'i1': (i1, EVE), 'i2': (i2, DUSK)}
+SHOT = {'f1': (f1, dict(DEEP, hazed=105, haze0=14, hazeh=90, haze=(.014, .085, .150), hazes=(.014, .085, .150), sky=3.8)), 'f2': (f2, dict(DEEP, hazed=125, haze0=18, hazeh=80, haze=(.013, .075, .135), hazes=(.013, .075, .135), sky=2.8)), 'f3': (f3, DEEP), 'h4': (h4, GOLD), 'i1': (i1, EVE), 'i2': (i2, DUSK)}
 def finer(S, k):
     """a scene that costs little is drawn with k times the light samples (big pictures only)"""
     f = S.setup; S.setup = lambda w=None, spp=24, thr=.03: f(w, int(round(spp * (k if (w or 1920) > 1000 else 1))), thr / (1.5 if (w or 1920) > 1000 else 1))

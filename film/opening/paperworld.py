@@ -100,7 +100,7 @@ FAR = 1e4
 class Front:
     def __init__(s, S, when, edge=.02, clock=None, ground=(6.5, .62), pop=(9.5, .42), flat=.004, z0=0., gold=9., rough=.6, climb=.035, lag=.10):
         """ground, pop: (speed, damping) of the spring for land and for things on it. gold: brightness of the line. rough: how ragged the line is (in edges). climb: seconds colour needs to climb one metre. lag: seconds colour comes after the movement"""
-        s.S, s.when, s.edge, s.clock, s.gs, s.ps, s.flat, s.z0, s.gold, s.rough, s.climb, s.lag = S, when, edge, clock or (lambda t: t), ground, pop, flat, z0, gold, rough, climb, lag; s.skins = {}; s.g = s._geo(); s.sg = None; s._shade()
+        s.S, s.when, s.edge, s.clock, s.gs, s.ps, s.flat, s.z0, s.gold, s.rough, s.climb, s.lag = S, when, edge, clock or (lambda t: t), ground, pop, flat, z0, gold, rough, climb, lag; s.popgold = None; s.skins = {}; s.g = s._geo(); s.sg = None; s._shade()
     def w(s, x, z): return np.minimum(np.nan_to_num(np.asarray(s.when(x, z), 'f8'), nan=FAR, posinf=FAR), FAR)
     def _spr(s, N, a, w, z):
         M = N.math; a = M('MAXIMUM', a, 0.); wd = w * math.sqrt(1 - z * z); e = M('EXPONENT', M('MULTIPLY', a, -z * w)); q = M('MULTIPLY', a, wd); return M('SUBTRACT', 1., M('MULTIPLY', e, M('ADD', M('COSINE', q), M('MULTIPLY', M('SINE', q), z * w / wd))))
@@ -117,11 +117,11 @@ class Front:
         g = s.sg = bpy.data.node_groups.new('front', 'ShaderNodeTree'); g.interface.new_socket('When', in_out='INPUT', socket_type='NodeSocketFloat'); g.interface.new_socket('Paint', in_out='OUTPUT', socket_type='NodeSocketFloat'); g.interface.new_socket('Gold', in_out='OUTPUT', socket_type='NodeSocketFloat'); N = Nodes(g); I, O = N('NodeGroupInput'), N('NodeGroupOutput'); M = N.math
         ck = N('ShaderNodeValue'); ck.name = 'clock'; s.S.each(ck.outputs[0], s.clock); P = N('ShaderNodeNewGeometry').outputs['Position']; n = M('ADD', M('MULTIPLY', M('SUBTRACT', N.noise(P, .55, 4., .62), .5), 7. * s.rough), M('MULTIPLY', M('SUBTRACT', N.noise(P, 5., 3., .6), .5), 1.6 * s.rough)); a = M('ADD', M('DIVIDE', M('SUBTRACT', ck.outputs[0], I.outputs[0]), s.edge), n)
         N.l.new(N.step(0., .35, a), O.inputs[0]); hot = M('EXPONENT', M('MULTIPLY', M('POWER', M('ABSOLUTE', M('SUBTRACT', a, .4)), 1.6), -2.2)); tail = M('MULTIPLY', M('EXPONENT', M('MULTIPLY', M('MAXIMUM', a, 0.), -.55)), M('MULTIPLY', N.step(-.2, .3, a), .16)); N.l.new(M('ADD', hot, tail), O.inputs[1])
-    def blend(s, N, paper, paint, when=None):
+    def blend(s, N, paper, paint, when=None, gold=None):
         g = N('ShaderNodeGroup'); g.node_tree = s.sg; w = N.attr('wc', 'Fac') if when is None else None
         if w is not None: N.l.new(w, g.inputs[0])
         else: g.inputs[0].default_value = float(when)
-        return N('ShaderNodeAddShader', 0, i0=N('ShaderNodeMixShader', 0, i0=g.outputs[0], i1=paper, i2=paint), i1=N('ShaderNodeEmission', 0, Color=GOLD, Strength=N.math('MULTIPLY', g.outputs[1], s.gold)))
+        return N('ShaderNodeAddShader', 0, i0=N('ShaderNodeMixShader', 0, i0=g.outputs[0], i1=paper, i2=paint), i1=N('ShaderNodeEmission', 0, Color=GOLD, Strength=N.math('MULTIPLY', g.outputs[1], s.gold if gold is None else gold)))
     def skin(s, m, pic=None, size=(1, 1), pop=False, when=None):
         """a copy of a material that is paper before the front and itself after it. pic: the map picture that lies on the ground, size = the level's size"""
         key = (m.name, pic, pop, when)
@@ -133,7 +133,7 @@ class Front:
         elif pic:
             P = N.xyz(N('ShaderNodeNewGeometry').outputs['Position']); u, v = N.math('DIVIDE', P[0], size[0]), N.math('ADD', 1., N.math('DIVIDE', P[1], size[1])); t = N('ShaderNodeTexImage', _image=s.S.img(pic), _interpolation='Cubic', _extension='EXTEND', Vector=N.vec(u, v, 0.)); ins = lambda a: N.math('MULTIPLY', N.math('GREATER_THAN', a, .0), N.math('LESS_THAN', a, 1.)); mp = N('ShaderNodeHueSaturation', 0, Color=t.outputs[0], Saturation=s.S.mapsat if hasattr(s.S, 'mapsat') else .45, Value=1.32); a = paper_bsdf(N, N.mix(N.math('MULTIPLY', ins(u), ins(v)), PAPER, N.mix(1., mp, (1.08, .97, .82), 'MULTIPLY')), thin=.0, hatch=1., sun=sun)
         else: a = paper_bsdf(N, PAPER, thin=.05, sun=sun)
-        N.l.new(s.blend(N, a, r, when), f.inputs[0]); s.skins[key] = q; return q
+        N.l.new(s.blend(N, a, r, when, s.popgold if pop else None), f.inputs[0]); s.skins[key] = q; return q
     def rise(s, o, piv=None, when=None, late=0., hinge=0., ax=None, hgt=None, skin=True, pop=True, blender=False):
         """let a mesh (its points in world place) rise with the front. piv: the point(s) it grows from; none: it is land. when: numbers instead of when(piv). hinge 1 = swings up from lying down, 0 = grows"""
         P = points(o); n = len(P)
@@ -484,7 +484,36 @@ def ring(S, c, R, y=0., k=6., col=(1., .66, .26), width=1.6, wall=1.1, n=288, na
         for q in u: rr = np.maximum(r + q * w * jag, .001); x, z = c[0] + ca * rr, c[1] + sa * rr; P.append(np.stack([x, np.array([(hy(i, j) or 0.) for i, j in zip(x, z)]) + .05, z], 1))
         for q in up: P.append(P[4] + np.array([0, 1., 0]) * (q * wall * min(1, r / 2.5) * jag)[:, None])
         return np.concatenate(P)
-    m = len(u); i = np.arange(n); j = (i + 1) % n; T = [np.concatenate([np.stack([i + r_ * n, j + r_ * n, i + (r_ + 1) * n], 1), np.stack([j + r_ * n, j + (r_ + 1) * n, i + (r_ + 1) * n], 1)]) for r_ in [*range(m - 1), *range(m, m + len(up) - 1)]]; val = np.repeat(np.concatenate([g, gu]), n) * np.tile(jag, m + len(up)); ma = bpy.data.materials.new(name); ma.use_nodes = True; ma.node_tree.nodes.clear(); N = Nodes(ma.node_tree); st = N('ShaderNodeValue'); e = N('ShaderNodeEmission', 0, Color=col, Strength=N.math('MULTIPLY', N.math('POWER', N.attr('light', 'Fac'), 1.5), st.outputs[0])); N('ShaderNodeOutputMaterial', i0=N('ShaderNodeAddShader', 0, i0=N('ShaderNodeBsdfTransparent', 0), i1=e)); ma.cycles.emission_sampling = 'NONE'
+    m = len(u); i = np.arange(n); j = (i + 1) % n; T = [np.concatenate([np.stack([i + r_ * n, j + r_ * n, i + (r_ + 1) * n], 1), np.stack([j + r_ * n, j + (r_ + 1) * n, i + (r_ + 1) * n], 1)]) for r_ in [*range(m - 1), *range(m, m + len(up) - 1)]]; val = np.repeat(np.concatenate([g, gu]), n) * np.tile(jag, m + len(up)); ma = bpy.data.materials.new(name); ma.use_nodes = True; ma.node_tree.nodes.clear(); N = Nodes(ma.node_tree); st = N('ShaderNodeValue'); e = N('ShaderNodeEmission', 0, Color=col, Strength=N.math('MULTIPLY', N.math('POWER', N.attr('light', 'Fac'), 1.5), st.outputs[0])); N('ShaderNodeOutputMaterial', i0=N('ShaderNodeAddShader', 0, i0=N('ShaderNodeBsdfTransparent', 0), i1=e)); ma.cycles.emission_sampling = 'NONE'; ge = N('ShaderNodeNewGeometry'); fc = N.math('MAXIMUM', N.step(.08, .75, N.math('ABSOLUTE', N.vmath('DOT_PRODUCT', ge.outputs['Normal'], ge.outputs['Incoming'], 1))), N.step(.5, .9, N.math('ABSOLUTE', N.xyz(ge.outputs['Normal'])[2]))); q = e.node.inputs['Strength'].links[0].from_socket; N.l.new(N.math('MULTIPLY', q, fc), e.node.inputs['Strength'])      # the curtain melts away where it turns edge-on
     if callable(k): S.each(st.outputs[0], k)
     else: st.outputs[0].default_value = float(k)
     o = deform(S, name, f, np.concatenate(T), [ma], attrs={'light': val}); o.visible_shadow = o.visible_diffuse = False; return o
+# =============================================================================================== the ink of the paper world
+def wet_ink(S, gain=1., thin=.3, rough=.13, skin=False, run=.10, top=1., vary=.12):
+    """blue-black and wet: hard facets that mirror only a cold sky, never the paper's brown; violet on one facet in thirty. skin=True: long wet lines run down it (the mesh needs coat(..))"""
+    def b(N):
+        M = N.math; r = N.attr('facet', 'Fac'); P = N('ShaderNodeNewGeometry').outputs['Position']; base = N.mix(N.step(.55, 1., r), np.array((.0022, .0030, .0085)) * gain, np.array((.0065, .0095, .028)) * gain); lines = 0.; k = {}
+        if skin:
+            ck = N('ShaderNodeValue'); ck.name = 'clock'; u, v = N.attr('su', 'Fac'), N.attr('sv', 'Fac'); v = M('SUBTRACT', v, M('MULTIPLY', ck.outputs[0], 2.2)); h = N.noise(N.vec(M('MULTIPLY', u, 1.), M('MULTIPLY', v, run), 0.), .85, 2., .55); lines = N.step(.60, .74, h); k['Normal'] = N('ShaderNodeBump', 0, Strength=.55, Distance=.5, Height=h)
+        else: h = N.noise(P, 2.2, 2.); k['Normal'] = N('ShaderNodeBump', 0, Strength=.18, Distance=.12, Height=h)
+        ro = N.mix(lines, M('ADD', rough, M('MULTIPLY', r, vary)), .055); col = N.mix(N.step(.955, .975, r), (.36, .50, 1.), (.66, .34, 1.)); fr = M('MINIMUM', N('ShaderNodeFresnel', 0, IOR=1.9, **k), .42 * top); fr = M('ADD', fr, M('MULTIPLY', lines, .22)) if skin else fr
+        return N('ShaderNodeMixShader', 0, i0=fr, i1=N('ShaderNodeBsdfDiffuse', 0, Color=base), i2=N('ShaderNodeBsdfGlossy', 0, Color=col, Roughness=ro, **k))
+    key = ('wet ink', gain, thin, rough, skin, run, top, vary); new = key not in S.mats; m = S.mat(key, b, thin)
+    if skin and new: S.each(m.node_tree.nodes['clock'].outputs[0], lambda t: t)
+    return m
+def coat(K):
+    """tells a wave (ink.wave) where on its skin every point is, so that wet_ink(skin=True) can run down it"""
+    put(K.obj, 'su', K.U); put(K.obj, 'sv', K.V * 4.3 * K.Hm); return K
+def ground(W, x0, x1, z0, z1, step=3., smooth=0.):
+    """the blank sheet's height as a fast function of arrays (for ink.flood); outside the sheet: its edge"""
+    from scipy.ndimage import map_coordinates; gx, gz = np.arange(x0, x1 + step, step), np.arange(z0, z1 + step, step); Y = np.array([[np.nan if (q := W.y(a, b)) is None else q for a in gx] for b in gz], 'f8'); Y = np.where(np.isnan(Y), np.nanmin(Y), Y)
+    if smooth: from scipy.ndimage import gaussian_filter; Y = gaussian_filter(Y, smooth / step)
+    return lambda x, z: map_coordinates(Y, [(np.asarray(z, 'f8') - z0) / step, (np.asarray(x, 'f8') - x0) / step], order=1, mode='nearest')
+def cold(S, at, frm, size, power, col=(.42, .58, 1.)):
+    """one big cold window of sky that only the ink mirrors (give it to only(..))"""
+    return S.area(frm, at, size, col, power)
+def kick(S, falls, y, n=16, size=.13, name='kicked', seed=6, back=4.):
+    """bits of the sheet that burst up under every footfall: falls = [(t, x, z)]"""
+    A = np.array(falls, 'f8'); m = n * len(A); R = np.random.default_rng(seed); k = np.repeat(np.arange(len(A)), n); y0 = np.array([(y(a, b) or 0.) for _, a, b in A])[k]; v = np.stack([R.normal(0, 1.5, m), R.uniform(1.4, 5.2, m), R.normal(-back, 1.6, m)], 1); lf = R.uniform(.35, .85, m)
+    def f(t, p0, ph): u = t - A[k, 0]; c = np.clip(u, 0, 9); e = (1 - np.exp(-1.6 * c)) / 1.6; return np.stack([A[k, 1] + v[:, 0] * e, y0 + .04 + v[:, 1] * e - 3.2 * c * c, A[k, 2] + v[:, 2] * e], 1), np.where(u <= 0, 0, np.clip((lf - c) / (.4 * lf), 0, 1))
+    return drift(S, name, m, ((-1, -1, -1), (1, 1, 1)), size=size, shape='paper', cols=((.88, .79, .62), (.95, .88, .74), (.78, .67, .48)), burst=f, seed=seed, spin=8., leaf=.4)

@@ -102,13 +102,14 @@ def dry(F, c, r, amp=.05, seed=3.):
     def f(x, z, t): dx, dz = x - c[0], z - c[1]; q = np.hypot(dx, dz) + 1e-9; return np.minimum(F(x, z, t), q - r(t) * (1 + amp * (noise(dx / q * 2.2, dz / q * 2.2, seed + t * .4) + .5 * noise(dx / q * 5, dz / q * 5, seed + 4 + t * .6))))
     return f
 class Flood:
-    def __init__(s, S, front, box, cell=.5, thick=1., rim=None, height=None, follow=None, name='flood', seed=1, ripple=.25, scale=None, flow=.6, mat=None, lipk=.55, sink=None, bump=None):
+    def __init__(s, S, front, box, cell=.5, thick=1., rim=None, height=None, follow=None, name='flood', seed=1, ripple=.25, scale=None, flow=.6, mat=None, lipk=.55, sink=None, bump=None, snap=1.):
         """thick = depth of the sheet, rim = width of its rounded edge (1.9 x thick), ripple = height of its slow folds (part of thick), scale = their size,
-        bump(x, z, t) = extra height (mounds over things it swallows)"""
+        bump(x, z, t) = extra height (mounds over things it swallows), snap = how far (in cells x 2) points are drawn to the edge"""
+        sb = cell * snap
         s.front, s.thick, s.h, s.bump = front, _f(thick), height or (lambda x, z: np.zeros_like(x)), bump; th = s.thick(0) or 1.; s.rim = rim or 1.9 * th; s.rip = ripple; s.sc = scale or 7 * cell; s.flow = flow; s.lipk = lipk; s.cell = cell; s.sink = sink or .25 * th
         P, T = web(*box, cell, seed); T = T[:, ::-1]; s.P = P; fo = follow or (lambda t: (0., 0.)); s.follow = fo
         def f(t):
-            o = fo(t); x, z = P[:, 0] + o[0], P[:, 1] + o[1]; e = cell * .5; d0 = front(x, z, t); gx, gz = (front(x + e, z, t) - d0) / e, (front(x, z + e, t) - d0) / e; g = np.sqrt(gx * gx + gz * gz) + 1e-6; k = np.maximum(g, .55); d = d0 / k; q = np.interp(d, np.array([-2., -1., 0, 1, 2]) * cell * .9, np.array([-2., -.02, .10, .75, 2]) * cell * .9); m = np.clip(q - d, -cell, cell); near = abs(d) < 2 * cell
+            o = fo(t); x, z = P[:, 0] + o[0], P[:, 1] + o[1]; e = cell * .5; d0 = front(x, z, t); gx, gz = (front(x + e, z, t) - d0) / e, (front(x, z + e, t) - d0) / e; g = np.sqrt(gx * gx + gz * gz) + 1e-6; k = np.maximum(g, .55); d = d0 / k; q = np.interp(d, np.array([-2., -1., 0, 1, 2]) * sb * .9, np.array([-2., -.02, .10, .75, 2]) * sb * .9); m = np.clip(q - d, -sb, sb); near = abs(d) < 2 * sb
             x = x + np.where(near, gx / g * m, 0); z = z + np.where(near, gz / g * m, 0); dd = np.where(near, q, d); return np.stack([x, s._y(x, z, dd, t), z], 1)
         s.obj = _solid(S, name, f, T, mat, seed)
     def _y(s, x, z, d, t):

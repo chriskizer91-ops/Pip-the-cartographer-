@@ -19,11 +19,20 @@ def exr(q, k, draft):
     if os.path.exists(f): return f
     if not draft: raise SystemExit(f'{q["name"]} picture {k} is missing')
     F = [int(x[:4]) for x in (os.listdir(d) if os.path.isdir(d) else []) if x[:4].isdigit() and len(x) == 8]; return f'{d}{min(F, key=lambda v: abs(v - k)):04d}.exr' if F else None
+def smooth(y):
+    """stair-steps on hard edges: average a little ALONG the edge, never across it"""
+    h, w = y.shape[:2]; l = cv2.GaussianBlur(y @ np.array([.3, .59, .11], 'f4'), (0, 0), .8); gx, gy = cv2.Sobel(l, 5, 1, 0) / 8, cv2.Sobel(l, 5, 0, 1) / 8
+    B = lambda v: cv2.GaussianBlur(v, (0, 0), 2.2); xx, yy, xy = B(gx * gx), B(gy * gy), B(gx * gy); r = np.sqrt((xx - yy) ** 2 + 4 * xy * xy); an = .5 * np.arctan2(2 * xy, xx - yy) + np.pi / 2; co = (r / (xx + yy + 1e-7)) ** 2
+    k = np.clip((np.sqrt(xx + yy) - .012) / .03, 0, 1) * np.clip((co - .35) / .4, 0, 1); cx, cy = np.cos(an).astype('f4'), np.sin(an).astype('f4'); X, Y = np.meshgrid(np.arange(w, dtype='f4'), np.arange(h, dtype='f4')); o = y * .22; tot = .22
+    for t, g in ((1., .19), (2., .13), (3., .07)):
+        for q in (-t, t): o += g * cv2.remap(y, X + cx * q, Y + cy * q, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        tot += 2 * g
+    return y + (o / tot - y) * k[..., None].astype('f4')
 def picture(f, draft=False):
     q = next(x for x in TB if x['f0'] <= f < x['f1']); k = f - q['f0']; T = f / 24; e = exr(q, k, draft)
     if e is None: return np.zeros((H, W, 3), 'f4')
     x = post.read(e); h, w = x.shape[:2]
-    if w != W: y = (x / (1 + x)) ** .5; y = cv2.resize(y, (W, H), interpolation=cv2.INTER_CUBIC); b = cv2.GaussianBlur(y, (0, 0), 1.3); y = np.clip(y + .55 * (y - b), 0, .998); y = y * y; x = y / (1 - y)
+    if w != W: y = smooth((x / (1 + x)).astype('f4') ** .5); y = cv2.resize(y, (W, H), interpolation=cv2.INTER_CUBIC); b = cv2.GaussianBlur(y, (0, 0), 1.3); y = np.clip(y + .55 * (y - b), 0, .998); y = y * y; x = y / (1 - y)
     o = dict(cutlist.look(q['name'], k / 24)); o['exposure'] = o.get('exposure', 1.) * gain(T); o.setdefault('seed', f); y = post.grade(x, **o); z = push(T)
     if z > 1.0005: y = cv2.warpAffine(y, np.array([[z, 0, W / 2 * (1 - z)], [0, z, H / 2 * (1 - z)]], 'f4'), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
     return np.clip(words.put(y, T), 0, 1)

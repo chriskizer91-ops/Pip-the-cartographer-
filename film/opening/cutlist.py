@@ -13,7 +13,7 @@ SHOTS = [
  ('b5',  27.040, 1, 'he runs'),
  ('b6',  30.420, 1, 'up on the sail of the windmill'),
  ('b7',  33.800, 1, 'fast bits on the run of drum fills: 34.78 35.64 36.42'),
- ('b8',  37.190, 2, 'silence. he plants the spyglass on the pin and sees how big the world is'),
+ ('b8',  37.190, 1, 'silence. he plants the spyglass on the pin and sees how big the world is'),
  ('c1',  40.570, 2, 'the cove: over his shoulder, the arch and the falls'),
  ('c2',  43.940, 2, 'riding the turtle'),
  ('c3',  47.320, 1, 'a sandstone block is a crab. roll, slash'),
@@ -54,15 +54,15 @@ def table():
     return r
 def seconds(name): q = next(x for x in table() if x['name'] == name); return q['n'] / FPS
 def start(name): q = next(x for x in table() if x['name'] == name); return q['f0'] / FPS          # film time of the shot's first picture: a hit at film time H is at H - start(name) in the shot
-FULL = {'a2': (36, 81), 'c1': (0, 30), 'c2': (48, 81), 'j2': (88, 112)}      # step-2 shots that move fast for a moment: these pictures are all drawn
+FULL = {'a2': (36, 81), 'c1': (0, 30), 'c2': (48, 81), 'j2': (84, 114), 'i1': (26, 50)}      # step-2 shots that move fast for a moment: these pictures are all drawn
 HARD = {'b7', 'g8', 'h3'}                                                    # shots with cuts inside
 # name -> grade() options, or a function of the shot's own time
 LOOK = {'a1': dict(exposure=1.15, sat=1.), 'a2': dict(exposure=1.05, sat=1.), 'a3': dict(exposure=1.12, glowk=.08), 'a4': dict(exposure=1.15, glowk=.07),
         'b1': dict(exposure=1.05, warm=.15, glowk=.12), 'b2': dict(exposure=1.08, sat=1.02), 'b3': dict(sat=1.05), 'b4': dict(exposure=1.03, glowk=.12), 'b5': dict(sat=1.04, warm=.2), 'b6': dict(exposure=1.05), 'b7': dict(sat=1.04, warm=.2), 'b8': dict(exposure=1.05, warm=.1, glowk=.12),
-        'c1': dict(warm=.5, sat=1.08), 'c2': dict(warm=.3), 'c3': dict(warm=.4, contrast=1.13), 'c4': dict(exposure=.93, glowk=.12), 'd1': dict(exposure=1.04, sat=1.05, contrast=1.14, glowk=.11), 'd2': dict(contrast=1.14, glowk=.12, warm=.3), 'd3': dict(warm=.5, contrast=1.14),
-        'e1': dict(exposure=1.05), 'e2': dict(exposure=1.10, sat=1.03), 'e3': dict(exposure=1.05, sat=1.05), 'e4': dict(exposure=1.10, sat=1.03),
+        'c1': dict(warm=.4, sat=1.08), 'c2': dict(warm=.3), 'c3': dict(warm=.4, contrast=1.13), 'c4': dict(exposure=.93, glowk=.12), 'd1': dict(exposure=1.04, sat=1.05, contrast=1.14, glowk=.11), 'd2': dict(contrast=1.14, glowk=.12, warm=.3), 'd3': dict(warm=.5, contrast=1.14),
+        'e1': dict(exposure=1.10), 'e2': dict(exposure=1.10, sat=1.), 'e3': dict(exposure=1.05, sat=1.05), 'e4': dict(exposure=1.10, sat=1.03),
         'f1': dict(exposure=1.2, sat=1.1), 'f2': dict(exposure=1.1), 'f3': dict(exposure=1.12, warm=.3),
-        'g1': dict(exposure=1.06, contrast=1.20, glowk=.10), 'g2': dict(exposure=1.05), 'g3': dict(exposure=1.12, contrast=1.16), 'g4': dict(exposure=1.05), 'g5': dict(exposure=1.10, contrast=1.14), 'g6': dict(sat=1.05), 'g7': dict(exposure=1.10, contrast=1.14),
+        'g1': dict(exposure=1.06, contrast=1.20, glowk=.10), 'g2': dict(exposure=1.05), 'g3': dict(exposure=1.25, contrast=1.16), 'g4': dict(exposure=1.05), 'g5': dict(exposure=1.15, contrast=1.14), 'g6': dict(sat=1.05), 'g7': dict(exposure=1.10, contrast=1.14),
         'h1': dict(exposure=1.05, glowk=.08), 'h2': dict(sat=1.06), 'h3': lambda t: dict(exposure=1.15 if t >= 2.54 else 1.), 'h4': dict(exposure=1.03, warm=.3), 'i1': dict(glowk=.05, contrast=1.2), 'i2': dict(glowk=.06, contrast=1.12, exposure=.95),
         'j1': dict(exposure=1.15), 'j2': dict(exposure=1.05, contrast=1.15)}
 def look(name, t=0.):

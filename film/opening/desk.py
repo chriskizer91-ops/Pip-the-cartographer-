@@ -161,6 +161,93 @@ def a1(S):
     def cam(t):
         n0, n1 = tip(.2), tip(3.2); k = mix(n0, n1, np.clip((t + .2) / 3.6, 0, 1)); e = glide((-.045, .088, .270), (-.002, .112, .315), t, S.T); return dict(eye=np.array([k[0], 0, 0]) + e + wob(t, .0012, 2), at=np.array([k[0] - .014, .010, -.012]) + wob(t, .0008, 5), fov=33, focus=tip(t) + [0, .002, 0], fstop=8.0, roll=-1.5)
     S.cam(cam, clip=(.005, 100))
+# ------------------------------------------------------------------ the wet ink of a2, a3, j2: near black, hard facets that flow
+def oil(S, rough=.05, key='oil'):
+    """a black mirror: no colour of its own, violet only where a light lies on it"""
+    def f(N): r = N.attr('facet', 'Fac'); return N('ShaderNodeBsdfPrincipled', 0, Base_Color=N.mix(N.step(.3, 1., r), (.020, .010, .045), (.060, .026, .130)), Metallic=.7, Roughness=N.math('ADD', rough, N.math('MULTIPLY', r, .07)), Specular_IOR_Level=.6, Specular_Tint=(.62, .46, 1.), Coat_Weight=.28, Coat_Roughness=.03, Coat_IOR=1.45)
+    return S.mat(('oil', key), f)
+def only(S, light, objs, name):
+    """this light falls on these things alone"""
+    c = bpy.data.collections.new(name); [c.objects.link(o) for o in objs if o is not None]; light.light_linking.receiver_collection = c; return light
+def spare(S, light, objs, name):
+    """this light leaves these things out"""
+    only(S, light, objs, name)
+    for q in light.light_linking.receiver_collection.collection_objects: q.light_linking.link_state = 'EXCLUDE'
+def strip(S, pos, at, sx, sy, col, power, objs, name, f=None):
+    """a long narrow light seen only in the ink; pos may be a function of t: its glint slides"""
+    p = pos if callable(pos) else (lambda t: pos); a = S.area(p(0), at, sx, col, power); a.data.shape = 'RECTANGLE'; a.data.size_y = sy; only(S, a, objs, name)
+    if callable(pos) or f:
+        for fr in range(-1, S.sc.frame_end + 2): t = fr / FPS; a.location = bv(p(t)); a.rotation_quaternion = Vector(bv(np.array(at) - p(t))).to_track_quat('-Z', 'Y'); a.data.energy = power * (f(t) if f else 1); [a.keyframe_insert(k, frame=fr) for k in ('location', 'rotation_quaternion')]; a.data.keyframe_insert('energy', frame=fr)
+        linear(a); linear(a.data)
+    return a
+def splats(S, p0, v0, t0, size, g=3.6, floor=lambda x, z: 0 * x, name='splats', seed=2, mat=None, flat=.20, wide=1.75, lobe=1., smooth=False):
+    """thrown drops: thin tears in the air, flat lobed beads once they lie"""
+    import ink; p0, v0 = np.asarray(p0, 'f8'), np.asarray(v0, 'f8'); n = len(p0); t0, size = np.broadcast_to(t0, n), np.broadcast_to(size, n); r = np.random.default_rng(seed); V, F = ico(2); m = len(V); an = np.arctan2(V[:, 2], V[:, 0]); ph = r.uniform(0, 6.28, (n, 3, 1)); lob = 1 + lobe * (.15 * np.sin(3 * an + ph[:, 0]) + .11 * np.sin(5 * an + ph[:, 1]) + .06 * np.sin(8 * an + ph[:, 2])); T = (F[None] + (np.arange(n) * m)[:, None, None]).reshape(-1, 3); pos = lambda u: p0 + v0 * u[:, None] - np.array([0, .5 * g, 0]) * (u * u)[:, None]; hit = np.full(n, 99.)
+    for a in np.arange(.01, S.T + 1, .01): q = pos(np.full(n, a)); hit = np.where((hit > 90) & (q[:, 1] < floor(q[:, 0], q[:, 2])) & (a > .04), a, hit)
+    pe = pos(np.minimum(hit, 9)); ve = v0 * [1, 0, 1]; ve = ve / np.maximum(np.linalg.norm(ve, axis=1), .02)[:, None] * np.minimum(np.linalg.norm(ve, axis=1) * .9, .6)[:, None]
+    def f(t):
+        u = np.maximum(t - t0, 0); fly = np.minimum(u, hit); p = pos(fly); v = v0 - np.array([0, g, 0]) * fly[:, None]; sp = np.linalg.norm(v, axis=1); e = v / np.maximum(sp, 1e-6)[:, None]; L = 1 + np.minimum(sp * 1.1, 1.6); a = np.einsum('mk,nk->nm', V, e); W = (V[None] - a[..., None] * e[:, None]) * (.62 * (1 - .45 * np.clip(-a, 0, 1)))[..., None] + (a * (.7 * np.where(a < 0, L[:, None], 1)))[..., None] * e[:, None]
+        k = np.clip((u - hit) / .10, 0, 1); k = k * (2 - k); D = V[None] * lob[..., None] * wide; D = D + np.einsum('nmk,nk->nm', D, ve)[..., None] * ve[:, None] * 1.6; D[..., 1] = np.sqrt(np.maximum(V[:, 1], 0)) * flat - .25 * (V[:, 1] < -.05); W = W * (1 - k)[:, None, None] + D * k[:, None, None]; p = p.copy(); y = floor(p[:, 0], p[:, 2]); p[:, 1] = np.where(u >= hit, y, np.maximum(p[:, 1], y)); on = ss(-.01, .05, t - t0) * (t >= t0) + 1e-5; return (W * (size * on)[:, None, None] + p[:, None]).reshape(-1, 3)
+    return ink.facets(deform(S, name, f, T, [mat or oil(S)], smooth=smooth), seed)
+def shade(S, p, r, k):
+    """the soft round shadow under something that is coming down: r(t) metres, k(t) how dark"""
+    def f(N): q = N.vmath('LENGTH', N.vmath('SUBTRACT', N('ShaderNodeUVMap', 0), (.5, .5, 0)), out=1); a = N('ShaderNodeValue'); a.name = 'dark'; return N('ShaderNodeMixShader', 0, i0=N.math('MULTIPLY', N.step(.5, .12, q), a.outputs[0]), i1=N('ShaderNodeBsdfTransparent', 0), i2=N('ShaderNodeBsdfDiffuse', 0, Color=(.004, .003, .008)))
+    m = S.mat('shade', f); S.each(m.node_tree.nodes['dark'].outputs[0], k); o = S.mesh('shade', np.array([[-1, 0, -1], [-1, 0, 1], [1, 0, 1], [1, 0, -1]], 'f8'), np.array([[0, 1, 2], [0, 2, 3]]), [m], uv=np.array([[0, 0], [0, 1], [1, 1], [1, 0]])); o.visible_shadow = o.visible_diffuse = o.visible_glossy = False; S.move(o, lambda t: TRS(p, s=max(r(t), 1e-4))); return o
+def crown(S, p, hit, r0=.014, r1=.037, h=.036, n=13, dur=.30, mat=None, seed=5):
+    """the thin ring of points a drop throws up where it lands"""
+    import ink; r = np.random.default_rng(seed); m = 4 * n; a = np.arange(m) / m * 6.2832; pk = np.tile([1., .62, .50, .62], n) * (1 + .22 * np.repeat(r.normal(0, 1, n), 4)); lev = np.array([0, .35, .7, 1., .7, .35, 0]); th = np.array([.0030, .0022, .0014, 0, -.0014, -.0022, -.0030]) * .8; p = np.array(p, 'f8')
+    def f(t):
+        u = (t - hit) / dur; on = 1. if 0 < u < 1 else 1e-4; u = np.clip(u, 0, 1); R = r0 + (r1 - r0) * (1 - (1 - u) ** 2.2); H_ = h * math.sin(math.pi * u ** .62) * on; y = lev[:, None] * H_ * pk; rr = (R * (.80 + .20 * u) + (lev[:, None] * pk) ** 1.6 * .012 * (.4 + u) * min(1., 2.6 * (1 - u)) + th[:, None]) * on; return np.stack([np.cos(a) * rr, y - .0004, np.sin(a) * rr], -1).reshape(-1, 3) + p
+    i, j = np.arange(6)[:, None] * m + np.arange(m), np.arange(6)[:, None] * m + (np.arange(m) + 1) % m; return ink.facets(deform(S, 'crown', f, np.concatenate([np.stack([i, i + m, j], -1).reshape(-1, 3), np.stack([j, i + m, j + m], -1).reshape(-1, 3)]), [mat or oil(S)]), 3)
+def conveyor(F0, F1, step, seed):
+    """marks that ride on a moving stream: their places on its clock, unevenly spaced"""
+    r = np.random.default_rng(seed); n = int((F1 - F0) / step) + 4; return F0 + np.cumsum(step * r.uniform(.55, 1.45, n)) - step
+SPILL = dict(t0=6.44, beats=(7.61, 8.459, 9.312))
+def pour(S, sheets, bm, d):
+    """the spill itself, on the FILM's clock, so that a3 goes on exactly where a2 stops. sheets = the paper it lies on, bm(t) = the bottle"""
+    import ink; from ink import noise, grow, blot; from mathutils.bvhtree import BVHTree; from scipy.ndimage import maximum_filter, gaussian_filter, map_coordinates
+    B1 = np.array(SPILL['beats']); f0 = SPILL['t0']; up = np.array([0, 1., 0]); sd = np.array([-d[2], 0, d[0]]); mouth = lambda t: (bm(t) @ [0, .222, 0, 1])[:3]; axis = lambda t: (lambda a: a / np.linalg.norm(a))((bm(t) @ [0, 1., 0, 0])[:3]); M1 = mouth(9.); O = M1 + d * .09; O[1] = 0; P0 = M1 + d * .185; P0[1] = 0; ot = [oil(S)]
+    P, T, k = [], [], 0
+    for o in sheets: v = np.empty(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); f = np.empty(len(o.data.loops), 'i4'); o.data.loops.foreach_get('vertex_index', f); P.append(v @ np.array(o.matrix_world.to_3x3()).T + np.array(o.location)); T.append(f.reshape(-1, 3) + k); k += len(v)
+    bv_ = BVHTree.FromPolygons(np.concatenate(P).tolist(), np.concatenate(T).tolist(), all_triangles=True); gx, gz = np.linspace(-1.6, 1.4, 160), np.linspace(-.9, 1.5, 128); GH = np.array([[(lambda r: r[0][2] if r[0] is not None else 0.)(bv_.ray_cast(Vector((x, -z, 1)), Vector((0, 0, -1)))) for x in gx] for z in gz]); GH = gaussian_filter(maximum_filter(np.maximum(GH, 0), 5), 1.3); hy = lambda x, z: map_coordinates(GH, [(np.asarray(z) - gz[0]) / (gz[1] - gz[0]), (np.asarray(x) - gx[0]) / (gx[1] - gx[0])], order=1, mode='nearest')
+    # how far the tongues have run: every beat a new gush, and never quite still between them
+    b1, b2, b3 = B1; run_ = lambda T_: curve([(f0, .0), (6.60, .15), (6.80, .33), (b1 - .30, .37), (b1 + .08, .44), (b2 - .28, .46), (b2 + .10, .54), (b3 - .26, .56), (b3 + .12, .69), (10.5, .80)], T_)
+    def tongue(dirl, w0, w1, late, k, sd_):
+        def f(x, z, T_): a, l = (x - O[0]) * d[0] + (z - O[2]) * d[2], (x - O[0]) * sd[0] + (z - O[2]) * sd[2]; r = run_(T_ - late) * k; w = w0 + w1 * max(r, 0) + .045 * noise(a / .16, sd_); return np.minimum(np.minimum(w - abs(l - dirl * a + .06 * noise(a / .24, sd_ + 6.)), (r - a - 6 * (l - dirl * a) ** 2) * .9), a + .02 + .42 * r - 1.2 * (T_ < f0 + .05))
+        return f
+    F0 = grow(blot((P0[0], P0[2]), lambda T_: -.04 + .085 * ss(f0 + .06, f0 + .14, T_) + .355 * max(run_(T_), 0) ** .8, .13, .16, 2.), tongue(.10, .05, .16, 0., 1., 3.), tongue(-.45, .035, .13, .12, .92, 13.), tongue(.66, .035, .13, .15, .84, 23.), tongue(-.12, .02, .10, .05, .95, 33.), k=.018); st = S.start
+    # the skin travels: every facet comes up under the falling ink, is drawn out long, rides to the edge and rolls under it
+    cell = .026; box = (P0[0] - 1.02, P0[0] + 1.02, P0[2] - 1.02, P0[2] + 1.02); Q, _ = ink.web(*box, cell, 4); rel = Q - P0[[0, 2]]; rho = np.hypot(*rel.T) + 1e-9; dr = rel / rho[:, None]; tt = np.linspace(f0 - 1, 11., 900); g_ = np.array([.17 * max(run_(x), 0) ** 2 + .020 * max(x - f0, 0) for x in tt]); G = lambda T_: np.interp(T_, tt, g_); Ge = G(st + S.T)
+    rad = lambda t: np.sqrt(np.maximum(rho ** 2 + G(t + st) - Ge, 1e-8)); fold = .0055 * noise(rel[:, 0] / .15, rel[:, 1] / .15, 3., 2) + .0025 * noise(rel[:, 0] / .05, rel[:, 1] / .05, 8.)
+    def follow(t): p = P0[[0, 2]] + dr * rad(t)[:, None]; return p[:, 0] - Q[:, 0], p[:, 1] - Q[:, 1]
+    def bump(x, z, t):
+        r = np.hypot(x - P0[0], z - P0[2]); b = (fold if len(r) == len(fold) else 0) * ss(.02, .12, r) - .008 * np.exp(-(r / .022) ** 2) + .010 * np.exp(-((r - .048) / .020) ** 2) * (1 + .3 * math.sin(23 * t))
+        for q in (f0 + .10, *B1): b = b + (.0075 * np.sin(np.clip((r - .50 * (t + st - q)) * 40, -np.pi, np.pi)) * math.exp(-1.6 * (t + st - q)) if t + st > q else 0)
+        return b
+    F = ink.flood(S, lambda x, z, t: F0(x, z, t + st), box, cell, thick=.0125, rim=.024, ripple=.0, scale=.19, flow=.8, height=hy, bump=bump, follow=follow, seed=4, lipk=.45, sink=.07, mat=ot[0], snap=1.6); obs = [F.obj]
+    # the falling ink: rings that ride down with it, long slanted facets between them
+    rate = 3.5; m = 8; ck = lambda T_: rate * (T_ - f0) + .55 * sum(ss(b - .16, b + .10, T_) for b in B1); K = conveyor(ck(st) - 2.0, ck(st + S.T) + .6, .21, 7); n = len(K); r = np.random.default_rng(8); lumps = 1 + r.uniform(-.24, .24, (n, m)); wv = r.normal(0, 1, (n, 2)); fat = 1 + .16 * r.normal(0, 1, n)
+    def stream(side, w0, slim, ph):
+        def f(t):
+            T_ = t + st; u = np.clip(ck(T_) - K, -.42, 1.12); m_, ax = mouth(t), axis(t); on = ss(f0 - .02, f0 + .05, T_); u = np.minimum(u, 1.12 * ss(f0, f0 + .16, T_)); y0 = float(hy(P0[:1], P0[2:])[0]) + .006; pul = sum(np.exp(-((T_ - b - (u - .75) * .26) / .085) ** 2) for b in B1); a = np.clip(u, 0, 2); dn = m_ - up * .020
+            C = dn + d * (np.dot(P0 - dn, d) * a * (1 + .05 * pul))[:, None] - up * ((dn[1] - y0) * (.12 * a + .88 * a * a))[:, None] + ax * np.minimum(u, 0)[:, None] * .20 + sd * ((side * (.25 + 1.1 * a) + .010 * np.sin(5 * a - 7 * t + ph) * a) + .0035 * wv[:, 0] * a)[:, None]
+            q = ss(-.05, .75, u); W = (mix(w0, w0 * slim, q) + .012 * ss(.86, 1.05, u)) * (1 + .42 * pul) * fat * on + 1e-5; H_ = W * mix(.58, .92, q); tg = np.gradient(C, axis=0) + d * 1e-6; tg = d * .25 + tg / np.maximum(np.linalg.norm(tg, axis=1), 1e-7)[:, None]; tg /= np.linalg.norm(tg, axis=1)[:, None]; no = np.cross(np.broadcast_to(sd, tg.shape), tg); no *= np.sign(no[:, 1:2] + 1e-9); w = np.arange(m) / m * 6.2832 + np.arange(n)[:, None] * .33
+            return (C[:, None] + sd * (np.cos(w) * lumps * W[:, None])[..., None] + no[:, None] * (np.sin(w) * lumps * H_[:, None])[..., None]).reshape(-1, 3)
+        i, j = np.arange(n - 1)[:, None] * m + np.arange(m), np.arange(n - 1)[:, None] * m + (np.arange(m) + 1) % m; return f, np.concatenate([np.stack([i, i + m, j], -1).reshape(-1, 3), np.stack([j, i + m, j + m], -1).reshape(-1, 3)])
+    for i, a in enumerate(((0., .047, .50, 0.), (.026, .012, .55, 2.))): f, T = stream(*a); obs.append(ink.facets(deform(S, f'stream{i}', f, T, ot), 5 + i))
+    a_ = np.arange(12) / 12 * 6.2832; dq = np.concatenate([[[0., 0.]], *[np.stack([np.cos(a_ + k * .26), np.sin(a_ + k * .26)], 1) * q_ for k, q_ in enumerate((.42, .75, 1.))]]); from scipy.spatial import Delaunay; dT = Delaunay(dq + 1e-7).simplices; dn_ = np.random.default_rng(4).normal(0, .0028, len(dq))
+    def level(t): ax = axis(t); n2_ = np.cross(sd, ax); k_ = ss(f0 - .04, f0 + .04, t + st) + 1e-4; return mouth(t) - ax * (.016 + dn_ + .004 * np.sin(dq[:, 0] * 5 + 9 * t))[:, None] - up * .009 + (sd * dq[:, :1] + n2_ * dq[:, 1:]) * .067 * k_
+    obs.append(ink.facets(deform(S, 'neck', level, np.concatenate([dT, dT[:, ::-1]]), ot), 9))                   # the neck is full of it
+    # thin runners that shoot ahead of the pool over the paper; the pool swallows them later
+    R = [(.02, .030, 0., .14, .013, 1), (.34, .020, .06, .11, .011, 2), (-.62, .0, .03, .13, .012, 3), (-.27, .0, .10, .10, .009, 4), (.85, -.02, .05, .12, .011, 5), (-1.0, .0, .02, .10, .011, 6), (.20, .015, .13, .16, .010, 7), (-.42, .01, .16, .15, .010, 8), (.58, 0., .12, .14, .012, 9)]; pr = np.array([[-1, -.35], [-.78, .55], [-.2, 1.], [.35, .9], [.85, .45], [1, -.35]])
+    for dirl, off, late, ahead, w0, s_ in R:
+        rr = np.random.default_rng(s_); reach = lambda T_, late=late, ahead=ahead, s_=s_: max(run_(T_ - late * .5), 0) * (1 - .05 * abs(s_ % 3 - 1)) + ahead * mix(.30 + .13 * (s_ % 3), 1., ss(6.85, 7.7, T_)) * (.35 + .65 * ss(.0, .16, max(run_(T_ - late), 0))) * (.62 + .38 * sum(ss(b - .05, b + .22, T_ - late) * ss(b + .85, b + .45, T_ - late) for b in (f0 + .1, *B1))) * (T_ > f0 + .1); rs = np.maximum.accumulate([reach(x) for x in tt]); L_ = lambda T_, rs=rs: float(np.interp(T_, tt, rs)); K2 = np.r_[0, .0015, .004, .008, .013, .019, .026, .026 + conveyor(.03, 1.5, .030, s_ + 30)][::-1]; n2 = len(K2); lu = 1 + rr.uniform(-.22, .22, (n2, len(pr))); wv2 = rr.uniform(0, 6.28, 2)
+        def f(t, dirl=dirl, off=off, w0=w0, K2=K2, lu=lu, wv2=wv2, L_=L_, s_=s_):
+            Lh = L_(t + st) * math.hypot(1, dirl) * .97; q = np.clip(Lh - K2, 0, Lh); dv = d + sd * dirl; dv = dv / np.linalg.norm(dv); per = np.cross(up, dv); wob_ = (.016 * np.sin(q / .062 + wv2[0]) + .010 * np.sin(q / .027 + wv2[1])) * ss(.05, .25, q); C = O + sd * off + dv * q[:, None] + per * wob_[:, None]; end = np.clip((Lh - q) / (1.4 * w0), 0, 1); W = w0 * (1 + .55 * np.exp(-((Lh - q - 1.3 * w0) / (1.6 * w0)) ** 2) - .22 * ss(.02, .14, Lh - q)) * np.sqrt(1 - (1 - end) ** 2) + 1e-6
+            p = C[:, None] + per * (pr[:, 0] * lu * W[:, None])[..., None]; p[..., 1] = hy(p[..., 0], p[..., 2]) + .0012 + pr[:, 1] * lu * W[:, None] * .50; return p.reshape(-1, 3)
+        mm = len(pr); i = np.arange(n2 - 1)[:, None] * mm + np.arange(mm - 1); T = np.concatenate([np.stack([i, i + 1, i + mm], -1).reshape(-1, 3), np.stack([i + 1, i + mm + 1, i + mm], -1).reshape(-1, 3)]); obs.append(ink.facets(deform(S, f'runner{s_}', f, T, ot), s_))
+    # splashes on every beat, and small spatter all the time where the ink comes down
+    A = [ink.spray(P0 + up * .035, 46 + 24 * (i > 0), .72 + .28 * (i > 0), .42 + .08 * (i > 0), .0085, b - .02 - st, d * .26, .05, .10, 5 + i) for i, b in enumerate((f0 + .13, *B1))]; q = np.random.default_rng(3); N_ = 90; a = q.uniform(0, 6.28, N_); A.append((P0 + up * .03 + 0 * a[:, None], np.stack([np.cos(a) * q.uniform(.10, .34, N_), q.uniform(.25, .55, N_), np.sin(a) * q.uniform(.10, .34, N_)], 1) + d * .08, q.uniform(f0 + .1, st + S.T, N_) - st, np.exp(q.normal(-5.55, .4, N_)))); obs.append(splats(S, *[np.concatenate(x) for x in zip(*A)], g=3.6, floor=lambda x, z: hy(x, z) + .0015, mat=ot[0])); return O, P0, hy, obs
 # ------------------------------------------------------------------ a2: the great Atlas, the bottle
 BOT = np.array([.74, .012, .02]); BS = 1.75
 def bottle(S, tilt, shake=lambda t: 0., toward=(-.90, .42), pos=BOT):
@@ -175,19 +262,16 @@ def props(S, lamp=True):
     Actor(S, 'starCompass', 'idle', lambda t: TRS((1.78, .335, -.20), -.55, -.32, 0, 1.0), rough=.35); Actor(S, 'rolledmap', 'idle', lambda t: TRS((-1.78, .01, -.62), .75, 0, 0, 1.15)); Actor(S, 'mapcorner', 'idle', lambda t: TRS((1.72, .055, .62), -.35) @ TRS(pitch=-math.pi / 2 + .06, s=1.1)); Actor(S, 'tripod', 'idle', lambda t: TRS((-2.10, .0, -1.50), 2.6, 0, 0, .8), rough=.4)
     if lamp: Actor(S, 'glowcapLantern', 'idle', lambda t: TRS((1.72, 1.78, -1.30), .4 + .03 * math.sin(.9 * t), 0, .02 * math.sin(1.1 * t), 1.0), emitk=2.2); boxes(S, 'hook', [((1.72, 2.4, -1.30), (.012, 1.3, .012))], S.plain((.03, .02, .012), metal=.6, rough=.5), .001); S.lamp((1.72, 1.40, -1.28), (.25, 1., .72), 2.6, .08)
 def night(S, moon=1.):
-    room(S); S.sky('night', sun=(-.20, .62, -.74), suni=6.5 * moon, sunc=(.42, .60, 1.), size=1.2, haze0=40, hazed=900, hazez=-200, hazeh=260, sky=1.5); S.stars(1.); S.peaks(center=(0, 0, 0), base=-170, r0=240, r1=2600, high=470, glint=False, seed=8, n=300, m=36, low=(.03, .06, .05)); g = S.glint(S.peak + [0, 8, 0], 26, k=7.); beam(S, (-.28, 1.45, -2.05), (-.02, .02, -.55), .42, .66, (.34, .52, 1.), .085, 7); S.area((0, 1.2, -1.98), (0, .1, 0), 1.3, (.35, .52, 1.), 5.)
+    room(S); S.sky('night', sun=(-.20, .62, -.74), suni=6.5 * moon, sunc=(.42, .60, 1.), size=1.2, haze0=40, hazed=900, hazez=-200, hazeh=260, sky=1.5); S.stars(1.); S.peaks(center=(0, 0, 0), base=-170, r0=240, r1=2600, high=470, glint=False, seed=8, n=300, m=36, low=(.03, .06, .05)); g = S.glint(S.peak + [0, 8, 0], 26, k=7.); beam(S, (-.28, 1.45, -2.05), (-.02, .02, -.55), .42, .66, (.34, .52, 1.), .085, 7); S.window = S.area((0, 1.2, -1.98), (0, .1, 0), 1.3, (.35, .52, 1.), 5.)
 def a2(S):
-    night(S); atlas(S); props(S); hit = 6.55 - S.start; t0 = hit - .62
+    night(S); sh = atlas(S); props(S); hit = 6.55 - S.start; t0 = hit - .62
     candle(S, (-1.02, .012, -1.42), .30, 34., 1); candle(S, (1.33, .0, -.62), .19, 26., 5, r=.065); candle(S, (-1.50, 0, .62), .34, 30., 8); S.area((-1.4, 2.7, 2.6), (0, 0, .2), 1.8, (1., .66, .40), 34.)
     star = np.array([.10, .05, -.42]); goal = np.array([.06, .034, -1.22])
     def path(t): k = ss(.0, 2.35, t); p = mix(star, goal, k); p[1] += .16 * math.sin(math.pi * min(k, 1)) ** 1.2 + .010 * math.sin(2.3 * t); tr = .004 * ss(2.4, 3.0, t); return p + [tr * math.sin(47 * t), 0, tr * math.sin(39 * t)], -.22 * math.sin(math.pi * k), .3 * (k - .5)
     pen(S, path, scale=1.7, tilt=.62, yaw=-.85)
-    tilt = lambda t: 1.80 * min(((max(t - t0, 0)) / (hit - t0)) ** 2.4, 1.) - (.09 * math.sin((t - hit) * 26) * math.exp(-(t - hit) * 14) if t > hit else 0); amp = lambda t: .012 * ss(1.25, 1.9, t) + .055 * ss(1.8, t0, t) * (t < t0 + .2) * (1 - ss(t0, t0 + .2, t)); bottle(S, tilt, lambda t: amp(t) * math.sin(38 * t + 2 * math.sin(3 * t)))
-    d = np.array([-.90, 0, .42]); d /= np.linalg.norm(d); neck = BOT + d * (.105 * BS + .29 * BS)
-    V, F = ico(3); an = np.arctan2(V[:, 2], V[:, 0]); lump = 1 + .08 * np.sin(3 * an + 1) + .06 * np.sin(5 * an + 2.2) + .03 * np.sin(9 * an + .4)
-    def spill(t):
-        k = max(t - hit + .09, 0) / .31; a = .001 + .27 * k ** .7; w = .001 + .15 * k ** .8; X = V * lump[:, None]; sd = np.array([-d[2], 0, d[0]]); P = neck + d * (-.05 + a * .85) + X[:, :1] * d * a + X[:, 2:] * sd * w * (1 + .3 * X[:, :1]); P[:, 1] = BOT[1] + .004 + np.maximum(X[:, 1], -.1) * .016 * min(k * 3, 1); return P
-    deform(S, 'spill', spill, F, [S.mat('ink', lambda N: N('ShaderNodeBsdfPrincipled', 0, Base_Color=(.006, .004, .012), Roughness=.05, Specular_IOR_Level=.8, Coat_Weight=1.))], smooth=False)
+    tilt = lambda t: 1.80 * min(((max(t - t0, 0)) / (hit - t0)) ** 2.4, 1.) - (.09 * math.sin((t - hit) * 26) * math.exp(-(t - hit) * 14) if t > hit else 0); amp = lambda t: .012 * ss(1.25, 1.9, t) + .055 * ss(1.8, t0, t) * (t < t0 + .2) * (1 - ss(t0, t0 + .2, t)); _, bm = bottle(S, tilt, lambda t: amp(t) * math.sin(38 * t + 2 * math.sin(3 * t)))
+    d = np.array([-.90, 0, .42]); d /= np.linalg.norm(d); O, P0, hy, wets = pour(S, [sh[n] for n in ('amberfall', 'bramblewick', 'windmill-rise', 'mirrormere', 'starwatch-peak')], bm, d); spare(S, S.window, wets, 'not the ink'); up = np.array([0, 1., 0]); sd = np.array([-d[2], 0, d[0]])
+    strip(S, O + d * .2 + np.array([.18, .72, -1.20]), O + d * .25, .75, .09, (.50, .30, 1.), 4.5, wets, 'glint'); strip(S, O + d * .1 - sd * .7 + up * .9, O + d * .2, .5, .16, (.46, .24, 1.), 4., wets, 'side')
     drift(S, 'dust', 160, ((-1.6, .05, -1.9), (1.4, 1.5, 1.4)), vel=(.03, .012, .02), size=.005, cols=((.5, .66, 1.), (1., .65, .35)), swirl=.06, spin=1., shape='mote', glow=.6, seed=4)
     foc = lambda t: mix(np.array([.05, .05, -1.1]), BOT + [0, .12, 0], ss(1.35, 2.25, t))
     S.cam(lambda t: dict(eye=curve([(-.6, (-.34, .70, .72)), (1.7, (-.10, 1.36, 2.35)), (S.T + .7, (.02, 1.48, 2.66))], t) + wob(t, .006, 1), at=curve([(-.6, (.0, .06, -1.20)), (1.7, (.06, .05, -.72)), (S.T + .7, (.12, .05, -.60))], t), fov=57, focus=foc(t), fstop=5.6 if 0 else 3.2, roll=.6), clip=(.02, 9000))
@@ -197,25 +281,32 @@ def j1(S):
     drift(S, 'dust', 200, ((-1.6, .05, -1.9), (1.4, 1.5, 1.4)), vel=(.02, .010, .012), size=.005, cols=((.5, .66, 1.), (1., .65, .35)), swirl=.05, spin=1., shape='mote', glow=.6, seed=4)
     S.cam(lambda t: dict(eye=curve([(-.7, (.40, 1.72, 2.02)), (S.T + .9, (.16, 1.36, .62))], t) + wob(t, .004, 1), at=curve([(-.7, (.04, .0, .42)), (S.T + .9, (.0, .0, -1.12))], t), fov=58, focus=curve([(-.7, (0, 0, .4)), (S.T + .9, (0, 0, -1.2))], t), fstop=5.), clip=(.02, 9000))
 def j2(S):
-    c, yaw = spot('blank'); hit = 149.41 - S.start; out = lambda t: 1 - ss(hit + .35, S.T - .12, t); night(S, .55); S.sun.data.angle = math.radians(4.5); atlas(S, flat=True); y0 = .0031; M = TRS((c[0], 0, c[2]), yaw); W = lambda p: (np.c_[np.asarray(p)[:, 0], np.zeros(len(p)), np.asarray(p)[:, 1]] @ M[:3, :3].T + M[:3, 3])[:, [0, 2]]
-    P, s = snake([(.03, .335), (.055, .30), (.09, .255), (.095, .20), (.035, .14), (-.035, .08), (-.045, .01), (.01, -.05), (.055, -.11), (.05, -.17), (.045, -.215)], 1600); end = s[-1]; T0, T1 = .15, hit - .95; bt = lambda x: T0 + (T1 - T0) * (x / end) ** .92; st = []; x = .0; r = np.random.default_rng(2)
+    c, yaw = spot('blank'); hit = 149.41 - S.start; out = lambda t: 1 - ss(hit + .72, S.T - .08, t); night(S, .55); S.sun.data.angle = math.radians(4.5); atlas(S, flat=True); y0 = .0031; M = TRS((c[0], 0, c[2]), yaw); W = lambda p: (np.c_[np.asarray(p)[:, 0], np.zeros(len(p)), np.asarray(p)[:, 1]] @ M[:3, :3].T + M[:3, 3])[:, [0, 2]]
+    P, s = snake([(x, .335 - (.335 - z) * .88) for x, z in ((.03, .335), (.055, .30), (.09, .255), (.095, .20), (.035, .14), (-.035, .08), (-.045, .01), (.01, -.05), (.055, -.11), (.05, -.17), (.045, -.215))], 1600); end = s[-1]; T0, T1 = .15, hit - .95; bt = lambda x: T0 + (T1 - T0) * (x / end) ** .92; st = []; x = .0; r = np.random.default_rng(2)
     while x < end - .012: L_ = .0185 + r.normal() * .0016; q = (s >= x) & (s <= min(x + L_, end)); st.append((W(P[q]), bt(s[q]), 0.0046 * (1 + .12 * r.normal()))); x += L_ + .0145
     a = P[-1]; tip = a + [0, -.052]; b0 = T1 + .02; ln = lambda p, q, t0, t1, w, bow=0.: (lambda u: (W(np.array(p) * (1 - u[:, None]) + np.array(q) * u[:, None] + np.stack([np.sin(u * np.pi) * bow, 0 * u], 1)), t0 + (t1 - t0) * u, w * (1.15 - .5 * u)))(np.linspace(0, 1, 40)); st += [ln(a + [0, .004], tip, b0, b0 + .20, .0050), ln(tip + [.001, -.003], tip + [-.026, .031], b0 + .26, b0 + .42, .0050, -.003), ln(tip + [-.001, -.003], tip + [.026, .030], b0 + .48, b0 + .64, .0050, .003)]
     bead(S, 'teal', st, wet(S, name='teal', col=(.003, .17, .15), dry=(.006, .22, .19), T0=.8, T1=4.), h=.0012, low=.0005, y=y0)
-    drop_at = W(np.array([tip + [.012, -.072]]))[0]; V, F = ico(3); hgt = .62; tf = math.sqrt(2 * hgt / 9.8); n = np.random.default_rng(6); ph = n.random(6) * 6.28; ang = np.arctan2(V[:, 2], V[:, 0]); rim = 1 + .10 * np.sin(3 * ang + ph[0]) + .07 * np.sin(5 * ang + ph[1]) + .05 * np.sin(8 * ang + ph[2]) + .035 * np.sin(13 * ang + ph[3])
+    # the last drop: its shadow tightens, it strikes on 149.41, lies round and wet, and its veins feel their way to the arrow
+    dl = tip + [.012, -.118]; drop_at = W(np.array([dl]))[0]; at3 = np.array([drop_at[0], y0, drop_at[1]]); V, F = ico(4); hgt = .70; tf = math.sqrt(2 * hgt / 9.8); n = np.random.default_rng(6); ph = n.random(6) * 6.28; ang = np.arctan2(V[:, 2], V[:, 0]); rim = .050 * np.sin(3 * ang + ph[0]) + .060 * np.sin(5 * ang + ph[1]) + .055 * np.sin(8 * ang + ph[2]) + .035 * np.sin(13 * ang + ph[5]); black = S.mat('ink', lambda N: N('ShaderNodeBsdfPrincipled', 0, Base_Color=(.0035, .0022, .0065), Roughness=.05, Specular_IOR_Level=.5, Coat_Weight=.4, Coat_Roughness=.02))
+    shade(S, at3 + [0, .0004, 0], lambda t: .017 + .075 * ss(hit, hit - .42, t) ** 1.1, lambda t: .80 * ss(hit - .44, hit - .02, t) ** 1.5 * (t < hit + .06))
     def blot(t):
         a = t - hit
-        if a < 0: y = y0 + .010 + max(hgt - .5 * 9.8 * (tf + a) ** 2 if a > -tf else hgt, 0); w = V * [.0095, .0125, .0095]; w = w if a > -tf else w * 0; w[:, 1] += np.where(V[:, 1] > 0, V[:, 1] ** 3 * .007, 0) * (a > -tf); return w + [drop_at[0], y, drop_at[1]]
-        k = 1 - math.exp(-a * 7.); R = .011 + .026 * k + .010 * ss(.15, 1.4, a); h_ = .0085 * math.exp(-a * 5) + .0021; rr = 1 + (rim - 1) * (k + .6 * ss(.1, 1.4, a)); P_ = np.stack([V[:, 0] * R * rr, np.maximum(V[:, 1], 0) ** .55 * h_, V[:, 2] * R * rr], 1); return P_ + [drop_at[0], y0 - .001, drop_at[1]]
-    ink = S.mat('ink', lambda N: N('ShaderNodeBsdfPrincipled', 0, Base_Color=(.006, .004, .012), Roughness=.05, Specular_IOR_Level=.8, Coat_Weight=1.)); deform(S, 'drop', blot, F, [ink], smooth=False); V2, F2 = ico(1); an = n.random(11) * 6.28; far = n.uniform(.042, .085, 11); sz = n.uniform(.0010, .0032, 11)
-    def specks(t):
-        a = max(t - hit, 0); k = 1 - math.exp(-a * 22); y = [max(.028 * math.sin(min(a / .13, 1) * math.pi) * (.4 + sz[i] / .003), 0) for i in range(11)]; return np.concatenate([V2 * [sz[i], sz[i] * (.35 if a > .13 else .9), sz[i]] * (a > 0) + [drop_at[0] + math.cos(an[i]) * far[i] * k, y0 + y[i], drop_at[1] + math.sin(an[i]) * far[i] * k] for i in range(11)])
-    deform(S, 'specks', specks, np.concatenate([F2 + i * len(V2) for i in range(11)]), [ink], smooth=True); candle(S, (-.86, .0, -1.62), .16, 30., 1, out); props(S, False)
-    for o in [o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type in ('AREA', 'SUN')]:
+        if a < 0: y = .012 + (hgt - .5 * 9.8 * (tf + a) ** 2 if a > -tf else hgt); w = V * [.0120, .0150, .0120]; w[:, 1] += np.where(V[:, 1] > 0, V[:, 1] ** 3 * .010, 0); return w * (a > -tf) + at3 + [0, max(y, .012), 0]
+        k = 1 - math.exp(-a * 15.); R = .014 + .024 * k + .0045 * ss(.1, 1.3, a); h_ = .0100 * math.exp(-a * 7) + .0046 - .0012 * ss(.3, 1.4, a) + .0022 * math.exp(-a * 7) * math.sin(a * 34); rr = 1 + rim * k + ss(.10, .95, a) * .50 * np.exp(-((ang - 1.66) / .115) ** 2); u = np.hypot(V[:, 0], V[:, 2]); up_ = V[:, 1] > -.02; q = np.where(up_, u, 1.); rr = 1 + (rr - 1) * q ** 3; return np.stack([V[:, 0] / np.maximum(u, 1e-6) * q * R * rr, np.where(up_, np.maximum(1 - q ** 2.1, 0) ** .70 * h_, -.0006), V[:, 2] / np.maximum(u, 1e-6) * q * R * rr], 1) + at3
+    import ink; bl = ink.facets(deform(S, 'drop', blot, F, [black], smooth=True), 6); cr = crown(S, at3, hit - .004, mat=black); g_ = np.random.default_rng(9); N_ = 34; an = g_.uniform(0, 6.283, N_); v = g_.uniform(.12, .42, N_) * np.where(np.abs((an + 1.5708) % 6.2832 - 3.1416) < .65, .3, 1);      # (few fly toward the arrow)
+    sp = splats(S, at3 + np.stack([np.cos(an) * .022, 0 * an + .014, np.sin(an) * .022], 1), np.stack([np.cos(an) * v, g_.uniform(.35, .80, N_), np.sin(an) * v], 1), hit + g_.uniform(.0, .10, N_), np.exp(g_.normal(-6.15, .42, N_)), g=5.5, floor=lambda x, z: 0 * x + y0 + .0003, mat=black, wide=1.55, flat=.42, lobe=.35, smooth=True)
+    vs = []; va, vb = hit + .12, S.T - .22; goal = tip - dl; TW = [((-.004, .046), (-.012, .066), (.004, .084), (-.0110, .1130), .0024, 0., 1., 1.8), (None, (.004, .092), (.013, .098), (.0115, .1120), .0014, .62, 1., .3), (None, (-.013, .080), (-.027, .092), (-.0290, .1180), .0014, .42, .97, .3)]
+    for i, (p0, p1, p2, p3, w, k0, k1, root) in enumerate(TW):      # one vein leaves the drop and forks, like a crack in ice, round the tip of the arrow; metres from the middle of the drop
+        p0 = trunk[int(k0 * 109)] if p0 is None else p0; u = np.linspace(0, 1, 110)[:, None]; q = sum(c * np.array(z) for c, z in (((1 - u) ** 3, p0), (3 * u * (1 - u) ** 2, p1), (3 * u * u * (1 - u), p2), (u ** 3, p3))); e = np.gradient(q, axis=0); e /= np.hypot(*e.T)[:, None]; no = np.stack([-e[:, 1], e[:, 0]], 1); u = u[:, 0]; r_ = np.random.default_rng(20 + i); wg = sum(a * np.sin(u * f + r_.uniform(0, 6)) for a, f in ((.0016, 11.), (.0010, 23.), (.0005, 41.))) * ss(0, .2, u) * ss(1.02, .85, u); q = q + no * wg[:, None]; trunk = q if i == 0 else trunk; q = dl + q; bo = va + (vb - va) * (k0 + (k1 - k0) * (u + .035 * np.sin(u * 19 + i))); wd = w * (1.15 - .85 * u + root * np.exp(-(u / .07) ** 2)) * (1 + .15 * np.sin(u * 70 + i)); vs.append((W(q), bo, wd))
+        for k_, sg in ((44, 1), (72, -1))[i > 0:]:      # a finer twig
+            v_ = np.linspace(0, 1, 30)[:, None]; dv = e[k_] * .9 + no[k_] * sg * .7; tw = q[k_] + dv * v_ * .013 * (1.2 - u[k_]) + no[k_] * sg * .002 * np.sin(v_ * 5 + i); vs.append((W(tw), bo[k_] + .16 * v_[:, 0], w * .50 * (1.1 - .7 * v_[:, 0])))
+    ve = bead(S, 'veins', vs, black, h=.0017, low=.0012, y=y0 + .0002); moon_ = strip(S, at3 + [-.030, .125, -.235], at3, .170, .013, (.80, .90, 1.), .34, [bl, cr, ve, sp], 'moonglint', lambda t: out(t) ** 2 * ss(hit + .20, hit + .42, t))
+    candle(S, (-.86, .0, -1.62), .16, 30., 1, out); props(S, False)
+    for o in [o for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type in ('AREA', 'SUN') and o is not moon_]:
         L = o.data; e = L.energy; [setattr(L, 'energy', e * out(fr / FPS)) or L.keyframe_insert('energy', frame=fr) for fr in range(-1, S.sc.frame_end + 2)]; linear(L)
     S.each(S.bg.inputs['Strength'], lambda t: S.k['sky'] * out(t))
     pt = lambda t: W(P[[int(np.clip(np.searchsorted(s, end * np.clip((t - T0) / (T1 - T0), 0, 1)), 0, 1599))]])[0]
-    S.cam(lambda t: dict(eye=curve([(-.8, (-.16, .60, -.62)), (hit, (-.12, .58, -.99)), (S.T + .8, (-.115, .56, -1.01))], t) + wob(t, .0022, 3), at=curve([(-.8, (-.09, .0, -1.20)), (hit, (-.11, .0, -1.555)), (S.T + .8, (-.11, .0, -1.565))], t), fov=48, focus=mix(np.array([pt(t)[0], y0, pt(t)[1]]), np.array([drop_at[0], y0, drop_at[1]]), ss(T1, hit, t)), fstop=4.), clip=(.02, 9000))
+    S.cam(lambda t: dict(eye=curve([(-.8, (-.16, .60, -.62)), (hit - .15, (-.10, .575, -1.062)), (S.T + .8, (-.09, .54, -1.088))], t) + wob(t, .0022, 3), at=curve([(-.8, (-.09, .0, -1.20)), (hit - .15, (-.075, .0, -1.622)), (S.T + .8, (-.065, .0, -1.630))], t), fov=48, focus=mix(np.array([pt(t)[0], y0, pt(t)[1]]), at3, ss(T1, hit - .1, t)), fstop=4.), clip=(.02, 9000))
 SHOT = {'a1': (a1, 'cave'), 'a2': (a2, 'night'), 'j1': (j1, 'night'), 'j2': (j2, 'night')}
 def _quick(f):                                                   # the sky here is a small window: no need to weigh all of it for every picture
     def g(S): f(S); c = S.sc.world.cycles; c.sampling_method = 'MANUAL'; c.sample_map_resolution = 64
