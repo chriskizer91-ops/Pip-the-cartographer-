@@ -157,7 +157,7 @@ const LEVEL = (() => {
       { k: 'europa', x: 16.5, z: 205.5, lookAt: [31, 203] }
     ]
   });
-  DRAW.lake(L, 'windmill-rise', { box: [106, 178, 160, 216], y: POND.y, wet: (cx, cz) => inPoly(cx, cz, LAKE), board: [124, 181.6, 180], ink: 42,
+  DRAW.lake(L, 'windmill-rise', { box: [106, 178, 160, 216], y: POND.y, wet: (cx, cz) => inPoly(cx, cz, LAKE), board: [124, 181.6, 180], ink: 42, hint: 'Bare paper! Nobody ever drew this lake. Try the map board by the well.',
     chests: [[131, 208, 'coins25'], [150, 209.2, 'coins25']], after: () => LAND.traps(L, { start: START }) });
   // a crag west of the way from the south bridge, with bare paper at its foot: a ladder up it, or a mushroom beside it
   DRAW.patch(L, 'windmill-rise', { n: 'crag', box: [54, 140, 82, 168], max: 12.6, land: [{ box: [62, 146, 71, 154], h: 12, k: KIND.ledge, round: 2.4 }], on: (cx, cz) => cz > 153 && ((cx - 66.5) / 6) ** 2 + ((cz - 156.4) / 4) ** 2 < 1, board: [74.4, 157.4, 20],

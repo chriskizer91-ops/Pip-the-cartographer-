@@ -19,7 +19,7 @@ const LADDER = (() => {
   function take(W, l, y, dir, w, t) {
     const p = W.pip.position, u = W.pip.userData; if (u.act) u.act = null; W.atk = null; W.hitAt = undefined;
     W.climb = { of: l, y, dir, k: 'take', t: 0, T: t, from: [p.x, W.py, p.z, W.pip.rotation.y], hold: w.on ? [w.ix, w.iy, dir] : null, step: 0 };
-    W.air = false; W.vy = 0; W.vel.set(0, 0, 0); W.target = null; W.flip = undefined; W.coyote = 0; W.airJumps = 1; W.airDash = 1; W.skyN = 0; W.dashT = 0; snd('step_wood', { gain: .7 });
+    W.air = false; W.vy = 0; W.vel.set(0, 0, 0); W.target = null; W.flip = undefined; W.sprung = false; W.coyote = 0; W.airJumps = 1; W.airDash = 1; W.skyN = 0; W.dashT = 0; snd('step_wood', { gain: .7 });
   }
   function find(W, w) {
     const p = W.pip.position, u = W.pip.userData; if (!w.on || rest > 0 || W.pop || W.respawn !== undefined || W.airAtk || W.dashT > 0 || W.blocking || W.gliding || W.knock || W.ouch > .7 || (u.act && u.act !== 'jump' && u.act !== 'land')) return false;

@@ -248,7 +248,7 @@ const PLAY = (() => {
       const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = COMBAT.swingDone() || (act === 'hurt' && at > .32), hop = !!COMBAT.SOFT[act];
       if (what === 'jump') {
         if (act && !hop && !rollEnd && !hitDone) return false;
-        if (!W.air || W.coyote > 0) { W.vy = JUMP_V; W.airJumps = 1; W.takeY = W.py; W.flip = undefined; }   // off the ground (or just off a ledge)
+        if (!W.air || W.coyote > 0) { W.vy = JUMP_V; W.airJumps = 1; W.sprung = false; W.takeY = W.py; W.flip = undefined; }   // off the ground (or just off a ledge)
         else if (W.airJumps > 0) { W.airJumps--; W.vy = Math.max(W.vy, AIR_V); W.flip = 0; }                 // the one extra jump in the air, with a flip
         else return false;
         W.air = true; W.coyote = 0; W.airT = 0; MODELS.pipPlay(pip, 'jump'); SND('jump'); return true;
@@ -476,7 +476,7 @@ const PLAY = (() => {
       if (W.pop) {
         // the pop back: the view blinks to cream, Pip is moved while nothing can be seen, the view clears again
         const P = W.pop; P.t += dt; if (P.why === 'water' && !P.moved) W.py -= dt * 1.6;                 // he sinks a little into the water first
-        if (!P.moved && P.t >= POP_T / 2) { P.moved = true; pip.position.set(P.to.x, 0, P.to.z); W.py = W.surfAt(P.to.x, P.to.z); W.air = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; W.safeT = 0; u.act = null; W.camPos.set(P.to.x, W.py, P.to.z); W.lead?.set(0, 0, 0); VIEW.snap(W); }
+        if (!P.moved && P.t >= POP_T / 2) { P.moved = true; pip.position.set(P.to.x, 0, P.to.z); W.py = W.surfAt(P.to.x, P.to.z); W.air = W.sprung = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; W.safeT = 0; u.act = null; W.camPos.set(P.to.x, W.py, P.to.z); W.lead?.set(0, 0, 0); VIEW.snap(W); }
         veil.style.opacity = Math.max(0, 1 - Math.abs(P.t - POP_T / 2) / (POP_T / 2)).toFixed(2);
         if (P.t >= POP_T) { W.pop = null; veil.style.opacity = 0; }
       }

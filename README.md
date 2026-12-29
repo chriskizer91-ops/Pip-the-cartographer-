@@ -22,7 +22,7 @@ solid once-over of the gameplay. The rules everyone worked to, and what each sha
 | Screen | Buttons, talking, goals, Bramble's shop, coins that last | `shared/hud.js`, `goals.js`, `shop.js` |
 | New faces | Callisto the hare (a race) and Europa the fox (scarf dyes). No witches, by his word. | `shared/cast.js`, `tools/cast/` |
 | Sky dash | Jump, then keep tapping Dash: he flies level. Sky stones hold treasure only a glide reaches. | `shared/play.js`, `glide.js` |
-| Drawing | A lake that is bare paper: draw a line on the map board's sheet and it becomes a plank bridge (Windmill Rise, past the well). | `shared/draw.js` |
+| Drawing | Patches of bare paper in every level. On the map board's sheet the shape decides: a line over water or a gap is a plank bridge, a line up a cliff a ladder, a circle a bounce mushroom. Where each is: the `DRAW.patch` line in each level's `level.js`. | `shared/draw.js`, `climb.js` |
 | Camera | Feels its way round walls and trees | `shared/view.js` |
 
 **His decisions, Dec 28:** Old Rootback keeps his kind face. He chose "draw it on the map, and it becomes real" as the next idea; Windmill Rise's lake is the first place for it. use the fantasy resources and the animal characters, never the witches. The new Attack stays as it is.
@@ -30,6 +30,8 @@ The dash glide (an old glitch) is a real move, on the Dash button. Pip may stay 
 
 **Not done:** nothing has been measured on a real Pixel 7a. The Ember Acorn and Star Compass work but nobody can find them yet (his plan puts
 them in levels not built). Lantern Deep is still being built (no fight with Grandcap, no Digby).
+
+**Climbing:** walk into a ladder to take hold, stick up and down, Jump lets go; he steps off by himself at both ends (`shared/climb.js`).
 
 **Tests:** `tools/tests/` (each file says how to run it) and `levels/tests/`.
 
