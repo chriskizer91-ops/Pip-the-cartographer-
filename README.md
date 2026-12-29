@@ -31,7 +31,7 @@ The dash glide (an old glitch) is a real move, on the Dash button. Pip may stay 
 **Not done:** nothing has been measured on a real Pixel 7a. The Ember Acorn and Star Compass work but nobody can find them yet (his plan puts
 them in levels not built). Lantern Deep is still being built (no fight with Grandcap, no Digby).
 
-**Climbing:** walk into a ladder to take hold, stick up and down, Jump lets go; he steps off by himself at both ends (`shared/climb.js`).
+**Climbing:** walk into a ladder to take hold, stick up and down, Jump lets go; he steps off by himself at both ends and walks on the way he was going while the thumb stays put (`shared/climb.js`).
 
 **Tests:** `tools/tests/` (each file says how to run it) and `levels/tests/`.
 
