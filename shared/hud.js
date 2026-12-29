@@ -129,7 +129,7 @@ body.gTitle #pipHud,body.still #pipHud{display:none}
 #atkBtn{--s:92px;--x:62px;--y:68px}#jumpBtn{--s:70px;--x:158px;--y:46px}#rollBtn{--s:62px;--x:150px;--y:120px}#dashBtn{--s:62px;--x:96px;--y:163px}#itemBtn{--s:62px;--x:40px;--y:199px}
 #pad #atkBtn .ic{width:61%;height:61%}
 #pad em{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);font-style:normal;font-size:15px;font-weight:600;line-height:1;color:#fff6e0;-webkit-text-stroke:4px #2b1b0e;paint-order:stroke fill;opacity:0;transition:opacity .8s;pointer-events:none}
-#pipHud.hints #pad em{opacity:1}
+#pipHud.hints #pad em,#pipHud.tell #pad em{opacity:1}   /* (tell: a sky race is telling him which buttons) */
 #itemBtn canvas,.ringIt canvas{position:absolute;left:50%;top:50%;width:66%;height:66%;transform:translate(-50%,-50%)}
 #itemBtn::after{content:'';position:absolute;inset:11%;border-radius:50%;background:conic-gradient(#2b1b0e8c var(--cool,0%),#0000 0);pointer-events:none}#itemBtn.live .seal{filter:brightness(1.12) saturate(1.3)}#itemBtn[hidden]{display:none}#itemBtn .more{position:absolute;right:1px;top:1px;width:20px;height:20px;border-radius:50%;background:#2b1b0e;color:#fff6e0;font-size:15px;font-weight:600;line-height:20px;text-align:center}
 #itemRing{position:absolute;inset:0;z-index:4;pointer-events:auto;display:none;background:#1b120855}#itemRing.on{display:block}

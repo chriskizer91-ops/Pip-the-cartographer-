@@ -140,7 +140,7 @@ const SKYRACE = (() => {
 #skyEnd{position:absolute;left:50%;top:calc(14vh + var(--st));width:210px;margin-left:-105px;padding:16px 14px 15px;text-align:center;opacity:0;transform:translateY(-10px);transition:opacity .3s,transform .3s;pointer-events:none;font-variant-numeric:tabular-nums}#skyEnd.on{opacity:1;transform:none}
 #skyEnd .st{display:flex;justify-content:center;gap:4px}#skyEnd .st svg:nth-child(2){margin-top:-7px}#skyEnd b{display:block;font-size:42px;line-height:48px;font-weight:600}#skyEnd p{margin:0;font-size:18px;line-height:25px;font-weight:500;color:#4a3018}#skyEnd p.nb{color:#b04a10;font-weight:600}
 @media (orientation:landscape){#skyTip{top:auto;bottom:17%}}
-@media (max-height:520px){#skyBig{top:12%}#skyEnd{top:calc(8px + var(--st))}}`; document.head.append(css);
+@media (max-height:520px){#skyClock{left:31%}#skyBig{top:12%}#skyEnd{top:calc(8px + var(--st))}}`; document.head.append(css);
     const T = typeof HUD !== 'undefined' ? HUD.torn : () => 'none', arrow = f => `<svg class="${f < 0 ? 'l' : 'r'}" viewBox="0 0 20 26" aria-hidden="true"><path d="${f < 0 ? 'M17 2v22L2 13z' : 'M3 2v22l15-11z'}" fill="#e9741f" stroke="#2b1b0e" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
     const clock = el('skyClock', `${arrow(-1)}${arrow(1)}<b>0.0</b><span></span><i>+3</i>`, 'parch'), end = el('skyEnd', '', 'parch'), tip = el('skyTip', '', 'parch'); clock.style.setProperty('--torn', T(51, 9, 5)); end.style.setProperty('--torn', T(53, 14, 12, 4)); tip.style.setProperty('--torn', T(55, 12, 3)); end.setAttribute('role', 'status');
     // a tap skips the count: anywhere but on the stick and the map. (The same tap still does what the button under it does, so Jump is a flying start)
@@ -170,9 +170,9 @@ const SKYRACE = (() => {
     for (const q of C.at) q.y = q.low; ui.tip.textContent = 'Jump, then keep tapping Dash!'; tell(!val('sky.any')); W.target = null;
   }
   // how it is done: during the count and until his first dash in the air, before his first finish anywhere; later only if he stands there and does not jump
-  const tell = on => { if (R.tip !== on) { R.tip = on; ui.tip.classList.toggle('on', on); } };
+  const tell = on => { if (R.tip !== on) { R.tip = on; ui.tip.classList.toggle('on', on); ui.root.classList.toggle('tell', on); } };
   function go() { R.t = 0; R.skip = .3; big('Go!', .8); SND('swing'); const W = C.W; W.lastSafe = { x: C.from[0], y: C.y0, z: C.from[1] }; W.safeLog.length = 0; }
-  function stop() { if (ui) { ui.root.classList.remove('racing'); ui.clock.classList.remove('on'); ui.tip.classList.remove('on'); ui.pen.classList.remove('on'); side(0); ui.big.getAnimations?.().forEach(a => a.cancel()); } C.W.openView = true; R = null; }   // (openView: the view tilts back to its usual height as he walks: shared/play.js)
+  function stop() { if (ui) { ui.root.classList.remove('racing', 'tell'); ui.clock.classList.remove('on'); ui.tip.classList.remove('on'); ui.pen.classList.remove('on'); side(0); ui.big.getAnimations?.().forEach(a => a.cancel()); } C.W.openView = true; R = null; }   // (openView: the view tilts back to its usual height as he walks: shared/play.js)
   const hideEnd = () => { if (ui) { ui.end.classList.remove('on'); ui.endT = 0; } };
   // over without a finish: nothing lost, and Race is offered again where he stands (at the post, if he was brought back)
   function over(W, where) { C.last = null; if (R.t > 0) SND('sign', { gain: .7 }); stop(); if (where) again = { x: 0, y: null, z: 0, t: 25 }; }
@@ -183,7 +183,7 @@ const SKYRACE = (() => {
     C.last = { t, stars: n, coins, missed: Math.round(R.pen / PEN) }; if (coins) { W.coins += coins - 1; C.host.give('coin'); } if (typeof J !== 'undefined') J.flush();
     SND('find', { k: 'coins25' }); FX.burst('star', W.pip.position.x, W.py + 1.3, W.pip.position.z, { n: 26, power: 2 }); const bt = first || nb ? t : best, aim = n >= 3 || had >= 3 ? null : C.marks[Math.max(n, had) === 1 ? 0 : 1];
     ui.end.innerHTML = `<div class="st">${stars(n, 50)}</div><b>${secs(t)}</b>${nb ? '<p class="nb">New best!</p>' : first ? '' : `<p>Best ${secs(bt)}</p>`}${aim ? `<p>To beat ${secs(aim)}</p>` : ''}`; ui.end.classList.add('on'); ui.endT = 4.6;
-    stop(); const [x, z] = C.land; again = { x: 0, y: null, z: 0, t: 25 }; W.lastSafe = { x, y: W.surfAt(x, z), z }; W.safeLog.length = 0; W.exitCool = Math.max(W.exitCool || 0, 3); C.cheer = n > had || nb ? 3 : 0;   // (a splash after the last ring sets him down by it, not back at the post)
+    stop(); const [x, z] = C.land; again = { x: 0, y: null, z: 0, t: 25 }; W.lastSafe = { x, y: W.surfAt(x, z), z }; W.safeLog.length = 0; W.exitCool = Math.max(W.exitCool || 0, 3); W.grace = Math.max(W.grace || 0, 6); C.cheer = n > had || nb ? 3 : 0;   // (grace: no foe starts on him while he reads how it went. A splash after the last ring sets him down by it, not back at the post)
   }
   function through(W, k) {
     const q = C.at[k]; C.pop[k] = 1; FX.burst('star', W.pip.position.x, W.py + 1.3, W.pip.position.z, { n: 12, power: 1.3 }); FX.burst('spark', q.x, q.y, q.z, { n: 6, power: .8 }); note(R.got); R.got++;

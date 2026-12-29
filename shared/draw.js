@@ -260,7 +260,7 @@ const DRAW = (() => {
       if (L.WET[i]) { quad(q.map(([a, b]) => [x + a, K.y + .13, z + b]), u); continue; }
       const c = L.CY, p = q.map(([a, b], n) => { const j = (z + b) * W1 + x + a; return [x + a + L.JX[j], c[i * 4 + n] + .035, z + b + L.JZ[j]]; });
       if (Math.abs(c[i * 4] - c[i * 4 + 3]) < Math.abs(c[i * 4 + 1] - c[i * 4 + 2]) + (LAND.h1(x, z * 3.7) - .5) * .08) { const n = P.length / 3; for (let a = 0; a < 4; a++) { P.push(...p[a]); U.push(u[a][0] / w, 1 - u[a][1] / H); } I.push(n, n + 2, n + 3, n, n + 3, n + 1); } else quad(p, u); }   // (creased the way the ground is)
-    const M = MEADOWKIT, TP = [], TC = []; for (const f of F) { const { x, z, nx, nz } = f, line = nz ? z + (nz < 0 ? 1 : 0) : x + (nx < 0 ? 1 : 0), top = f.hi - .5, n = Math.max(2, Math.ceil((top - f.lo) / 1.4)), out = (a, y) => .55 + .06 * LAND.h1(Math.round(a) * 3.1, Math.round(y * 2)), at = (a, y) => { const o = y < f.lo + .2 ? .06 : out((nz ? x : z) + a, y); return nz ? [x + a, y, line + nz * o] : [line + nx * o, y, z + a]; };
+    const M = MEADOWKIT, TP = [], TC = []; for (const f of F) { const { x, z, nx, nz } = f, line = nz ? z + (nz < 0 ? 1 : 0) : x + (nx < 0 ? 1 : 0), top = f.hi - .5, n = Math.max(2, Math.ceil((top - f.lo) / 1.4)), out = (a, y) => .55 + .06 * LAND.h1(Math.round(a) * 3.1, Math.round(y * 2)), at = (a, y) => { const o = out((nz ? x : z) + a, y); return nz ? [x + a, y, line + nz * o] : [line + nx * o, y, z + a]; };
       for (let q = 0; q < n; q++) { const ya = f.lo + (top - f.lo) * q / n, yb = f.lo + (top - f.lo) * (q + 1) / n, v = y => f.v + HF - (y - f.lo), p = [at(0, yb), at(1, yb), at(0, ya), at(1, ya)], u = [[f.u, v(yb)], [f.u + 1, v(yb)], [f.u, v(ya)], [f.u + 1, v(ya)]], flip = nz < 0 || nx > 0; quad(flip ? [p[1], p[0], p[3], p[2]] : p, flip ? [u[1], u[0], u[3], u[2]] : u); }
       const a = at(.5, top - .28); M.timber(TP, TC, a, [a[0] + nx * .16, a[1] + .02, a[2] + nz * .16], .17, .17, { k: 1.2 }); }   // a peg through each strip
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); geo.computeVertexNormals();
@@ -309,7 +309,7 @@ const DRAW = (() => {
     for (const k of all) { K = k; if (!k.awake) { if (nap <= 0 && k.wake() && !HUD.busy()) { appear(); const [x, z] = k.board; FX.burst('ink', x, W.surfAt(x, z) + 1.4, z, { n: 10, power: 1.2 }); } continue; } if (k.show) { showing(dt, cam); continue; } one(dt, W); } if (nap <= 0) nap = .5; K = all.find(k => k.show) || was;
   }
   function one(dt, W) {
-    wave(dt); if (!K.paper || has('told.draw') || busy() || W.fighting || (typeof HUD !== 'undefined' && HUD.busy())) { K.near = 0; return; }
+    wave(dt); if (!K.paper || has('told.draw') || busy() || W.fighting || (typeof SKYRACE !== 'undefined' && SKYRACE.on) || (typeof HUD !== 'undefined' && HUD.busy())) { K.near = 0; return; }
     const p = W.pip.position; let d = Math.hypot(p.x - K.board[0], p.z - K.board[1]); if (d >= 13) for (let a = 0; a < 6.2; a += .785) { const i = cell(p.x + Math.sin(a) * 2.6, p.z + Math.cos(a) * 2.6); if (i >= 0 && K.bare[i]) d = 0; }
     K.near = d < 13 && Math.abs(W.py - W.surfAt(K.board[0], K.board[1])) < 5 ? K.near + dt : 0;
     if (K.near > .6 && typeof J !== 'undefined') { J.set('told.draw'); if (typeof HUD !== 'undefined') HUD.say(K.hint || 'Bare paper! Nobody ever drew this. Try the map board.'); }
