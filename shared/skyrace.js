@@ -180,7 +180,7 @@ const SKYRACE = (() => {
   }
   function tick(dt, W) {
     if (!C || C.W !== W) return; C.t += dt; const p = W.pip.position, cam = C.host.cam;
-    { const d = Math.hypot(p.x - C.post[0], p.z - C.post[1]); C.mast.g.userData.must = d < 45; if (d < 100) sway(C.t); }     // (from close by it is always drawn, however full the picture is: shared/play.js)
+    { const d = Math.hypot(p.x - C.post[0], p.z - C.post[1]); C.mast.g.userData.must = d < 45 && !(R && R.got); if (d < 100) sway(C.t); }     // (from close by it is always drawn, however full the picture is: shared/play.js)
     // brought back to the post: he looks down the course
     if (C.back) { if (W.pop !== C.back) C.back = null; else if (W.pop.moved) { C.back = null; W.pip.rotation.y = C.yaw; cam.yaw = C.yaw + Math.PI; if (R) { R.x = C.from[0]; R.z = C.from[1]; } } }
     if (ui) { if (ui.penT > 0 && (ui.penT -= dt) <= 0) ui.pen.classList.remove('on'); if (ui.endT > 0 && (ui.endT -= dt) <= 0) hideEnd(); }
@@ -193,7 +193,7 @@ const SKYRACE = (() => {
     W.grace = Math.max(W.grace || 0, .6);                                                        // (no foe begins on him while he waits)
     if (W.leaving || W.respawn !== undefined || hers(W)) { over(W, false); return; } if (W.pop) return;
     R.t += dt; const k = sm((R.t + COUNT) / .45); p.x = R.x + (C.from[0] - R.x) * k; p.z = R.z + (C.from[1] - R.z) * k; W.vel.set(0, 0, 0); W.dashT = 0; W.target = null; W.knock = null;
-    W.pip.rotation.y += wrap(C.yaw - W.pip.rotation.y) * Math.min(1, dt * 8); cam.yaw += wrap(C.yaw + Math.PI - cam.yaw) * Math.min(1, dt * 4); cam.pitch += ((innerWidth > innerHeight ? .15 : .27) - cam.pitch) * Math.min(1, dt * 3);
+    W.pip.rotation.y += wrap(C.yaw - W.pip.rotation.y) * Math.min(1, dt * 8); cam.yaw += wrap(C.yaw + Math.PI - cam.yaw) * Math.min(1, dt * 4); cam.pitch += ((innerWidth > innerHeight ? .24 : .27) - cam.pitch) * Math.min(1, dt * 3);
     const c = Math.ceil(-R.t / .72); if (c < R.digit && c <= 3 && c > 0) { R.digit = c; big(String(c), .7); SND('sign'); } if (R.t >= 0) go();
   }
   function fly(dt, W, p, cam) {
