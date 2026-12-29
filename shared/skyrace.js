@@ -12,8 +12,8 @@
 
    How it is played, and why:
    - Pip can sink but not climb, so every course goes gently downhill, less than half a metre for each second of flight, for a
-     thumb that taps slowly. Tapping steadily he flies quite level; so the rings still ahead float up to the height he flies
-     at (lift(), never lower than the course was laid). It is the way he steers and how quickly he taps that make his time.
+     thumb that taps slowly. Tapping steadily he flies quite level, and who dashes late starts low; so the rings still ahead
+     float to the height he flies at (lift(): up as far as he can get, down 3 m where the ground leaves room). It is the way he steers and how quickly he taps that make his time.
    - A ring missed costs 3 seconds, and the next one lights up at once. He need not turn back (he may be too low for it by then),
      but if he does, and flies through it, the 3 seconds come off again. The way round is always quicker than any short cut.
    - Touching the ground is no end: he has a second to jump on again. Standing longer, water, leaving the course or fainting
@@ -46,7 +46,7 @@ const SKYRACE = (() => {
     'lantern-deep': { post: [52.3, 81.4], from: [54.4, 84], land: [126, 80], marks: [24.5, 20.5], col: 0,
       rings: [[74, 68, 22.8], [90, 50, 22.5], [111, 45, 22.2], [133, 45, 21.9], [155, 47.4, 21.5], [177, 58, 21.1], [201, 70, 20.7], [208, 93, 20.2], [197, 117, 19.7], [174, 123, 19.2], [150, 119, 18.6], [131, 107, 17.8], [126, 83, 16.4]] }
   };
-  const R0 = 3.9, SLACK = .7, UPTO = 7, LASTK = 1.25, PEN = 3, BREATH = 1, COUNT = 2.7, COL = [[0xffa531, 0xfff3d2, 0xff7a2a], [0x35d0c4, 0xf4fffb, 0x1f9fb0]];   // the rings' size (the last is bigger), how far off still counts, seconds for a miss; the highest a ring floats over the post's ledge
+  const R0 = 3.9, SLACK = .7, UPTO = 7, DOWN = 3, LASTK = 1.25, PEN = 3, BREATH = 1, COUNT = 2.7, COL = [[0xffa531, 0xfff3d2, 0xff7a2a], [0x35d0c4, 0xf4fffb, 0x1f9fb0]];   // the rings' size (the last is bigger), how far off still counts, seconds for a miss; the highest a ring floats over the post's ledge, and how far below its own place it comes
   const val = k => typeof J !== 'undefined' ? J.val(k) : undefined, SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
   const note = k => { if (typeof SOUND === 'undefined' || !SOUND.api) return; const s = [0, 2, 4, 5, 7, 9, 11], r = .6 * Math.pow(2, (s[k % 7] + 12 * Math.floor(k / 7)) / 12); SOUND.api.play('coin', { rate: r, gain: .9 }); };   // the coin's ring, one step up the scale each time
   let C = null, R = null, again = null, was = false;       // the level's course, the race that is on, where Race is offered after one, whether a parchment covered the view
@@ -55,6 +55,7 @@ const SKYRACE = (() => {
   function plan(W, id, s) {
     const n = s.rings.length, y0 = W.surfAt(s.from[0], s.from[1]), at = s.rings.map(([x, z, y], k) => ({ x, y: y + 1.3, low: y + 1.3, z, nx: 0, nz: 1, r: k === n - 1 ? R0 * LASTK : R0 }));
     at.forEach((q, k) => { const a = k ? at[k - 1] : { x: s.from[0], z: s.from[1] }, b = at[k + 1], u = Math.hypot(q.x - a.x, q.z - a.z); let nx = (q.x - a.x) / u, nz = (q.z - a.z) / u; if (b) { const v = Math.hypot(b.x - q.x, b.z - q.z); nx += (b.x - q.x) / v; nz += (b.z - q.z) / v; } const l = Math.hypot(nx, nz); q.nx = nx / l; q.nz = nz / l; });   // each faces halfway between the way in and the way on
+    for (const q of at) { let g = -1e9; for (let z = -5; z <= 5; z += 2.5) for (let x = -5; x <= 5; x += 2.5) g = Math.max(g, W.surfAt(q.x + x, q.z + z)); q.min = Math.min(q.low, Math.max(q.low - DOWN, g + q.r + 1.2)); }   // how far down it may come: clear of the ground all round
     return { ...s, id, W, n, at, y0, yaw: Math.atan2(at[0].x - s.from[0], at[0].z - s.from[1]) };
   }
   function ringGeo(col) {   // a hoop of cut facets in two colours, with four gems on it, so that it is seen to turn
@@ -103,9 +104,10 @@ const SKYRACE = (() => {
   // Callisto's own race is on: then this one waits
   const hers = W => { for (const n of W.npcs || []) if (n.race && n.race()) return true; return false; };
 
-  // the rings still ahead float up to the height he flies at, gently, and down again with him; without a race they go back
+  // the rings still ahead float up or down to the height he flies at, gently (not while he stands, or is on his way up); without a race they go back
   function lift(dt, W) {
-    for (let k = 0; k < C.n; k++) { const q = C.at[k]; if (R && (R.t < 0 || (k < R.next && k !== R.miss))) continue; const to = R && !R.end ? clamp(W.py + .8, q.low, Math.max(q.low, C.y0 + UPTO)) : q.low; q.y += clamp((to - q.y) * 2.5, -5, 5) * dt; }
+    const fly = W.air && (W.dashT > 0 || W.vy <= 0); if (R && !R.end && (R.t < 0 || !fly)) return;
+    for (let k = 0; k < C.n; k++) { const q = C.at[k]; if (R && k < R.next && k !== R.miss) continue; const to = R && !R.end ? clamp(W.py + .8, q.min, Math.max(q.low, C.y0 + UPTO)) : q.low; q.y += clamp((to - q.y) * 2.5, -5, 5) * dt; }
   }
 
   /* ---------------- how the rings look ---------------- */
