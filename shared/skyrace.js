@@ -30,8 +30,8 @@ const SKYRACE = (() => {
      in seconds · rings [x, z, how high his feet fly there]. Every leg is clear of walls, trees and moving things (checked in the test) */
   const COURSES = {
     // once round the windmill and its hill: the creek, home, the lake, the orchard, the broken tower, and in over the spring shelf
-    'windmill-rise': { post: [75.3, 95.2], from: [76.4, 98], land: [40, 43], marks: [27.5, 23], col: 0,
-      rings: [[56, 118.5, 26.8], [43, 141, 26.5], [46, 164, 26.2], [70, 181, 25.9], [98, 187, 25.6], [117, 170, 25.4], [108, 144, 25.2], [102, 121, 25], [111.4, 102, 25], [106.4, 77, 24.8], [83, 65, 24.3], [61, 57, 23.8], [46, 45, 23.4]] },
+    'windmill-rise': { post: [75.3, 95.2], from: [76.4, 98], land: [40, 43], marks: [27, 22.3], col: 0,
+      rings: [[56, 118.5, 26.8], [43, 141, 26.5], [46, 164, 26.2], [70, 181, 25.9], [98, 187, 25.6], [117, 170, 25.4], [108, 144, 25.2], [102, 121, 25], [109.6, 101.5, 25], [105.8, 77, 24.8], [83, 65, 24.3], [61, 57, 23.8], [46, 45, 23.4]] },
     // from the highlands to the falls under the Great Arch, down over the river and the mill, and out across the lagoon
     'conch-cove-1': { post: [70.6, 81.5], from: [72.4, 84], land: [27, 258], marks: [36, 30], col: 0,
       rings: [[92.8, 67.8, 38.9], [101.5, 55, 38.7], [108, 29.5, 38.2], [130, 28, 37.7], [148.5, 51, 37.1], [147, 83, 36.4], [133, 114, 35.8], [120, 150, 35], [134, 182, 34.3], [146, 212, 33.5], [158, 244, 32.6], [132, 262, 31.7], [100, 262, 30.8], [70, 258, 29.8], [38, 258, 28.6]] },
