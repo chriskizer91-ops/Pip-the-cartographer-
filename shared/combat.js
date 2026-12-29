@@ -132,7 +132,7 @@ const COMBAT = (() => {
     if (!best.f && R < 6) {
       for (const c of W.chests) if (c.m.visible && !c.opened && Math.abs(c.m.position.y - W.py) < 2) look(c.m.position.x, c.m.position.z, 1.9, null, 1);
       for (const k of W.cracks) if (k.m.parent && k.crumble === undefined) look(k.cx ?? k.x + .5, k.cz ?? k.z + .5, k.r || 1.9, null, 1);
-      for (const h of W.hits || []) if (!h.off && Math.abs((h.y ?? W.py) - W.py) < 2.5) look(h.x, h.z, h.r || 1.9, null, 1);
+      for (const h of W.hits || []) if (!h.off && !h.quiet && Math.abs((h.y ?? W.py) - W.py) < 2.5) look(h.x, h.z, h.r || 1.9, null, 1);
     }
     return bs < 1e9 ? best : null;
   }

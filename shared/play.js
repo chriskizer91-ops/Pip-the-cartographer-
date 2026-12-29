@@ -475,8 +475,9 @@ const PLAY = (() => {
       const g0 = W.surfAt(pip.position.x, pip.position.z);
       if (W.pop) {
         // the pop back: the view blinks to cream, Pip is moved while nothing can be seen, the view clears again
+        // (the ground is asked for first: until he is moved, a level with walkways answers for the height he is going to, after that for the one he fell to)
         const P = W.pop; P.t += dt; if (P.why === 'water' && !P.moved) W.py -= dt * 1.6;                 // he sinks a little into the water first
-        if (!P.moved && P.t >= POP_T / 2) { P.moved = true; pip.position.set(P.to.x, 0, P.to.z); W.py = W.surfAt(P.to.x, P.to.z); W.air = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; W.safeT = 0; u.act = null; W.camPos.set(P.to.x, W.py, P.to.z); W.lead?.set(0, 0, 0); VIEW.snap(W); }
+        if (!P.moved && P.t >= POP_T / 2) { const top = W.surfAt(P.to.x, P.to.z); P.moved = true; pip.position.set(P.to.x, 0, P.to.z); W.py = top; W.air = false; W.vy = 0; W.airJumps = 1; W.flip = undefined; W.safeT = 0; u.act = null; W.camPos.set(P.to.x, W.py, P.to.z); W.lead?.set(0, 0, 0); VIEW.snap(W); }
         veil.style.opacity = Math.max(0, 1 - Math.abs(P.t - POP_T / 2) / (POP_T / 2)).toFixed(2);
         if (P.t >= POP_T) { W.pop = null; veil.style.opacity = 0; }
       }

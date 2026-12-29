@@ -11,8 +11,9 @@
      SKYRACE.card(id)        levels/game.js: the stars won in a level, for its Atlas card ('' if never flown)
 
    How it is played, and why:
-   - Pip can sink but not climb, so every course goes gently downhill, less than half a metre for each second of flight. The
-     rings are much bigger than he is, so where he takes off and how fast he taps hardly matter; a slow tap or two sinks him.
+   - Pip can sink but not climb, so every course goes gently downhill, less than half a metre for each second of flight, for a
+     thumb that taps slowly. Tapping steadily he flies quite level; so the rings still ahead float up to the height he flies
+     at (lift(), never lower than the course was laid). It is the way he steers and how quickly he taps that make his time.
    - A ring missed costs 3 seconds, and the next one lights up at once. He need not turn back (he may be too low for it by then),
      but if he does, and flies through it, the 3 seconds come off again. The way round is always quicker than any short cut.
    - Touching the ground is no end: he has a second to jump on again. Standing longer, water, leaving the course or fainting
@@ -30,29 +31,29 @@ const SKYRACE = (() => {
      in seconds · rings [x, z, how high his feet fly there]. Every leg is clear of walls, trees and moving things (checked in the test) */
   const COURSES = {
     // out over the creek, home and the lake, then straight at the windmill, close by its yard, round the back, and in over the spring shelf
-    'windmill-rise': { post: [75.3, 95.2], from: [76.4, 98], land: [40, 43], marks: [27, 22.3], col: 0,
+    'windmill-rise': { post: [75.3, 95.2], from: [76.4, 98], land: [40, 43], marks: [26, 21.3], col: 0,
       rings: [[56, 118.5, 26.8], [43, 141, 26.5], [46, 164, 26.2], [70, 181, 25.9], [98, 187, 25.6], [117, 170, 25.4], [108, 144, 25.2], [102, 121, 25], [109.6, 101.5, 25], [105.8, 77, 24.8], [83, 65, 24.3], [61, 57, 23.8], [46, 45, 23.4]] },
     // from the highlands to the falls under the Great Arch, down over the river and the mill, and out across the lagoon
-    'conch-cove-1': { post: [70.6, 81.5], from: [72.4, 84], land: [27, 258], marks: [36, 30], col: 0,
+    'conch-cove-1': { post: [70.6, 81.5], from: [72.4, 84], land: [27, 258], marks: [35, 28.5], col: 0,
       rings: [[92.8, 67.8, 38.9], [101.5, 55, 38.7], [108, 29.5, 38.2], [130, 28, 37.7], [148.5, 51, 37.1], [147, 83, 36.4], [133, 114, 35.8], [120, 150, 35], [134, 182, 34.3], [146, 212, 33.5], [158, 244, 32.6], [132, 262, 31.7], [100, 262, 30.8], [70, 258, 29.8], [38, 258, 28.6]] },
     // past the leaning tower, Willow Isle and the sunken belfry, along the weir's white water, and down on the isle
-    'mirrormere': { post: [172.4, 19], from: [174, 21.6], land: [101, 85], marks: [32, 26], col: 0,
+    'mirrormere': { post: [172.4, 19], from: [174, 21.6], land: [101, 85], marks: [31, 25.5], col: 0,
       rings: [[151, 33, 20.9], [128, 36, 20.6], [106, 57, 20.2], [106, 86, 19.8], [92, 112, 19.4], [86, 138, 19], [66, 154, 18.6], [46, 140, 18.2], [40, 112, 17.8], [36, 82, 17.4], [42, 52, 17], [64, 34, 16.6], [90, 46, 16.2], [100, 72, 15.6]] },
     // out of the mushroom glade, over the falls, down the ravine under the rope bridge, and round a giant to the burnt clearing
-    'amberfall': { post: [74.9, 238.7], from: [77.5, 243.6], land: [286, 266], marks: [27.5, 23.5], col: 1,
+    'amberfall': { post: [74.9, 238.7], from: [77.5, 243.6], land: [286, 266], marks: [27, 22.3], col: 1,
       rings: [[83, 211, 30.4], [92, 176, 29.6], [122, 165, 28.8], [154, 163, 28], [188, 162, 27.2], [220, 164, 26.4], [250, 166, 25.7], [280, 172, 25], [305, 197, 24.2], [304, 227, 23.2], [293, 258, 21.5]] },
     // from the crystal gallery over the dark lake, behind the Vault, under the Echo Hall, and back past the giant glowcaps to the Vault's own door
-    'lantern-deep': { post: [52.3, 81.4], from: [54.4, 84], land: [126, 80], marks: [26, 21.5], col: 0,
+    'lantern-deep': { post: [52.3, 81.4], from: [54.4, 84], land: [126, 80], marks: [24.5, 20.5], col: 0,
       rings: [[74, 68, 22.8], [90, 50, 22.5], [111, 45, 22.2], [133, 45, 21.9], [155, 47.4, 21.5], [177, 58, 21.1], [201, 70, 20.7], [208, 93, 20.2], [197, 117, 19.7], [174, 123, 19.2], [150, 119, 18.6], [131, 107, 17.8], [126, 83, 16.4]] }
   };
-  const R0 = 3.9, SLACK = .7, LASTK = 1.25, PEN = 3, BREATH = 1, COUNT = 2.7, COL = [[0xffa531, 0xfff3d2, 0xff7a2a], [0x35d0c4, 0xf4fffb, 0x1f9fb0]];   // the rings' size (the last is bigger), how far off still counts, seconds for a miss
+  const R0 = 3.9, SLACK = .7, UPTO = 7, LASTK = 1.25, PEN = 3, BREATH = 1, COUNT = 2.7, COL = [[0xffa531, 0xfff3d2, 0xff7a2a], [0x35d0c4, 0xf4fffb, 0x1f9fb0]];   // the rings' size (the last is bigger), how far off still counts, seconds for a miss; the highest a ring floats over the post's ledge
   const val = k => typeof J !== 'undefined' ? J.val(k) : undefined, SND = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
   const note = k => { if (typeof SOUND === 'undefined' || !SOUND.api) return; const s = [0, 2, 4, 5, 7, 9, 11], r = .6 * Math.pow(2, (s[k % 7] + 12 * Math.floor(k / 7)) / 12); SOUND.api.play('coin', { rate: r, gain: .9 }); };   // the coin's ring, one step up the scale each time
-  let C = null, R = null, again = null, low = false, was = false;       // the level's course, the race that is on, where Race is offered after one, whether he last missed for being too high
+  let C = null, R = null, again = null, was = false;       // the level's course, the race that is on, where Race is offered after one, whether a parchment covered the view
 
   /* ---------------- the course: rings, and the post ---------------- */
   function plan(W, id, s) {
-    const n = s.rings.length, y0 = W.surfAt(s.from[0], s.from[1]), at = s.rings.map(([x, z, y], k) => ({ x, y: y + 1.3, z, nx: 0, nz: 1, r: k === n - 1 ? R0 * LASTK : R0 }));
+    const n = s.rings.length, y0 = W.surfAt(s.from[0], s.from[1]), at = s.rings.map(([x, z, y], k) => ({ x, y: y + 1.3, low: y + 1.3, z, nx: 0, nz: 1, r: k === n - 1 ? R0 * LASTK : R0 }));
     at.forEach((q, k) => { const a = k ? at[k - 1] : { x: s.from[0], z: s.from[1] }, b = at[k + 1], u = Math.hypot(q.x - a.x, q.z - a.z); let nx = (q.x - a.x) / u, nz = (q.z - a.z) / u; if (b) { const v = Math.hypot(b.x - q.x, b.z - q.z); nx += (b.x - q.x) / v; nz += (b.z - q.z) / v; } const l = Math.hypot(nx, nz); q.nx = nx / l; q.nz = nz / l; });   // each faces halfway between the way in and the way on
     return { ...s, id, W, n, at, y0, yaw: Math.atan2(at[0].x - s.from[0], at[0].z - s.from[1]) };
   }
@@ -94,12 +95,18 @@ const SKYRACE = (() => {
     if (R) stop(); C = R = again = null; const s = COURSES[W.id]; if (!s || typeof MODELS === 'undefined' || typeof document === 'undefined') return;
     if (W.layers) { const y = W.py; W.py = 1e3; W.layers(W); C = plan(W, W.id, s); W.py = C.y0; C.py = W.surfAt(...s.post); W.py = y; W.layers(W); } else C = plan(W, W.id, s);   // (the post may stand on a walkway: the top floor there)
     C.host = host; C.t = 0; rings(); post(); if (C.py !== undefined) C.mast.g.position.y = C.py; const y = C.mast.g.position.y;
-    // Race, by the post, and for a while where a race has ended. (Worked by the button alone: a swing of the sword starts nothing)
-    const [px, pz] = s.post; (W.hits ||= []).push({ x: px, y: y + .01, z: pz, r: 3.4, dy: 1e-9, label: 'Race', get off() { return !!R || hers(W); }, hit: () => begin(W) },
-      { get x() { return again ? again.x : 0; }, get y() { return W.py + .01; }, get z() { return again ? again.z : 0; }, r: 7, dy: 1e-9, label: 'Race', get off() { return !!R || !again || again.y === null || hers(W); }, hit: () => begin(W) });
+    // Race, by the post (as far as the spot he is brought back to), and for a while where a race has ended. Worked by the button
+    // alone: a swing of the sword starts nothing, and (quiet) is not drawn toward them either
+    const [px, pz] = s.post; (W.hits ||= []).push({ x: px, y: y + .01, z: pz, r: Math.max(3.4, Math.hypot(px - s.from[0], pz - s.from[1]) + 1), dy: 1e-9, label: 'Race', quiet: true, sky: 'post', get off() { return !!R || hers(W); }, hit: () => begin(W) },
+      { get x() { return again ? again.x : 0; }, get y() { return W.py + .01; }, get z() { return again ? again.z : 0; }, r: 7, dy: 1e-9, label: 'Race', quiet: true, sky: 'again', get off() { return !!R || !again || again.y === null || hers(W); }, hit: () => begin(W) });
   }
   // Callisto's own race is on: then this one waits
   const hers = W => { for (const n of W.npcs || []) if (n.race && n.race()) return true; return false; };
+
+  // the rings still ahead float up to the height he flies at, gently, and down again with him; without a race they go back
+  function lift(dt, W) {
+    for (let k = 0; k < C.n; k++) { const q = C.at[k]; if (R && (R.t < 0 || (k < R.next && k !== R.miss))) continue; const to = R && !R.end ? clamp(W.py + .8, q.low, Math.max(q.low, C.y0 + UPTO)) : q.low; q.y += clamp((to - q.y) * 2.5, -5, 5) * dt; }
+  }
 
   /* ---------------- how the rings look ---------------- */
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), qz = new THREE.Quaternion(), UP = new V3(0, 1, 0), FWD = new V3(0, 0, 1), v1 = new V3(), sc = new V3();
@@ -155,16 +162,18 @@ const SKYRACE = (() => {
   function home(W, pop) { const o = pop || (W.pop = { t: 0, why: 'race', moved: false }); o.to = { x: C.from[0], y: C.y0, z: C.from[1] }; o.__up = true; C.back = o; W.target = W.knock = null; W.lastSafe = { x: C.from[0], y: C.y0, z: C.from[1] }; W.safeLog.length = 0; }
   function begin(W) {
     if (R || !C || C.W !== W || hers(W)) return; screen(); const p = W.pip.position; again = null; hideEnd();
-    R = { t: -COUNT, next: 0, got: 0, miss: -1, pen: 0, ground: 0, end: false, digit: 4, x: p.x, z: p.z, px: p.x, py: W.py, pz: p.z, high: 0, skip: 0 };
+    R = { t: -COUNT, next: 0, got: 0, miss: -1, pen: 0, ground: 0, end: false, digit: 4, x: p.x, z: p.z, px: p.x, py: W.py, pz: p.z, skip: 0, tip: null };
     if (Math.hypot(p.x - C.from[0], p.z - C.from[1]) > 7 || Math.abs(W.py - C.y0) > 1.5) home(W);
     ui.root.classList.add('racing'); ui.b.textContent = ui.shown = '0.0'; count(); ui.clock.classList.add('on'); side(0);
-    const t = !val('sky.any') ? 'Jump, then keep tapping Dash!' : low ? 'Tap slower to sink' : ''; low = false; ui.tip.textContent = t; ui.tip.classList.toggle('on', !!t); W.target = null;
+    for (const q of C.at) q.y = q.low; ui.tip.textContent = 'Jump, then keep tapping Dash!'; tell(!val('sky.any')); W.target = null;
   }
-  function go() { R.t = 0; R.skip = .3; ui.tip.classList.remove('on'); big('Go!', .8); SND('swing'); const W = C.W; W.lastSafe = { x: C.from[0], y: C.y0, z: C.from[1] }; W.safeLog.length = 0; }
+  // how it is done: during the count and until his first dash in the air, before his first finish anywhere; later only if he stands there and does not jump
+  const tell = on => { if (R.tip !== on) { R.tip = on; ui.tip.classList.toggle('on', on); } };
+  function go() { R.t = 0; R.skip = .3; big('Go!', .8); SND('swing'); const W = C.W; W.lastSafe = { x: C.from[0], y: C.y0, z: C.from[1] }; W.safeLog.length = 0; }
   function stop() { if (ui) { ui.root.classList.remove('racing'); ui.clock.classList.remove('on'); ui.tip.classList.remove('on'); ui.pen.classList.remove('on'); side(0); ui.big.getAnimations?.().forEach(a => a.cancel()); } C.W.openView = true; R = null; }   // (openView: the view tilts back to its usual height as he walks: shared/play.js)
   const hideEnd = () => { if (ui) { ui.end.classList.remove('on'); ui.endT = 0; } };
   // over without a finish: nothing lost, and Race is offered again where he stands (at the post, if he was brought back)
-  function over(W, where) { C.last = null; if (R.t > 0) { SND('sign', { gain: .7 }); low = R.high > 1; } stop(); if (where) again = { x: 0, y: null, z: 0, t: 25 }; }
+  function over(W, where) { C.last = null; if (R.t > 0) SND('sign', { gain: .7 }); stop(); if (where) again = { x: 0, y: null, z: 0, t: 25 }; }
   function finish(W) {
     const t = Math.round((R.t + R.pen) * 10) / 10, k = 'sky.' + C.id, best = val(k + '.best'), had = val(k + '.stars') || 0, n = t <= C.marks[1] ? 3 : t <= C.marks[0] ? 2 : 1, first = !had, nb = !first && best !== undefined && t < best - .04;
     let coins = first ? 25 : nb ? 5 : 0; coins += 10 * Math.max(0, n - Math.max(1, had));
@@ -186,7 +195,7 @@ const SKYRACE = (() => {
     if (ui) { if (ui.penT > 0 && (ui.penT -= dt) <= 0) ui.pen.classList.remove('on'); if (ui.endT > 0 && (ui.endT -= dt) <= 0) hideEnd(); }
     if (again && !W.pop) { if (again.y === null) { if (!W.air) { again.x = p.x; again.z = p.z; again.y = W.py; } } else if ((again.t -= dt) <= 0 || Math.hypot(p.x - again.x, p.z - again.z) > 16) again = null; }
     if (C.cheer > 0) { C.cheer -= dt; if (!W.air && !W.pop && !W.pip.userData.act && W.gait !== undefined && Math.hypot(W.vel.x, W.vel.z) < .4) { C.cheer = 0; MODELS.pipPlay(W.pip, 'victory'); } }
-    if (R) R.t < 0 ? ready(dt, W, p, cam) : fly(dt, W, p, cam);
+    if (R) R.t < 0 ? ready(dt, W, p, cam) : fly(dt, W, p, cam); if (C.rest && (R || C.rest.visible)) lift(dt, W);
     if (C.rest) draw(dt, W);
   }
   function ready(dt, W, p, cam) {
@@ -206,17 +215,19 @@ const SKYRACE = (() => {
       const t = a / (a - b), hx = R.px + (x - R.px) * t - q.x, hz = R.pz + (z - R.pz) * t - q.z, dy = R.py + (y - R.py) * t + 1.3 - q.y, off = Math.hypot(hx * q.nz - hz * q.nx, dy);
       if (off <= q.r + SLACK) { if (k > R.next) { R.pen += PEN * (k - R.next); late('+' + PEN * (k - R.next), true); } through(W, k); break; }
       // flown past it: 3 seconds, and on to the next. Past the last one, near enough, is a finish too
-      if (k === R.next && a < 0 && off < 30) { if (dy > 0 && dy > q.r) R.high++; if (k === C.n - 1) { if (off < 15) { R.pen += PEN; R.next++; late('+3', true); finish(W); } } else { R.pen += PEN; R.miss = k; R.next++; late('+3', true); SND('clink', { gain: .5 }); } break; } }
+      if (k === R.next && a < 0 && off < 30) { if (k === C.n - 1) { if (off < 15) { R.pen += PEN; R.next++; late('+3', true); finish(W); } } else { R.pen += PEN; R.miss = k; R.next++; late('+3', true); SND('clink', { gain: .5 }); } break; } }
     if (!R) return; R.px = x; R.py = y; R.pz = z;
     // on the ground: free to stand at the post for a while; anywhere else, a second to jump on again
     const start = R.got === 0 && Math.hypot(x - C.from[0], z - C.from[1]) < 13 && Math.abs(y - C.y0) < 3; R.ground = W.air ? 0 : R.ground + dt;
+    tell(!R.got && (W.air ? !!R.tip && !(W.skyN > 0) : !!R.tip || (start && R.t > 2.5)));
     if (start ? R.t > 15 && !W.air : R.ground > BREATH) { if (C.y0 - y > 6) { home(W); over(W, false); } else over(W, !start); return; }
     const q = C.at[R.next], o = R.next ? C.at[R.next - 1] : null, ox = o ? o.x : C.from[0], oz = o ? o.z : C.from[1], ex = q.x - ox, ez = q.z - oz, s = clamp(((x - ox) * ex + (z - oz) * ez) / (ex * ex + ez * ez), 0, 1);
     if (Math.hypot(x - ox - ex * s, z - oz - ez * s) > 42 || R.t > 120) { over(W, true); return; }
-    // the clock, ten times a second; the view, gently round to the next ring and, close to it, the one after
+    // the clock, ten times a second; the view, gently round to the next ring and, close to it, the one after (quicker on
+    // an upright phone, whose picture is narrow: the next ring is out of it for half a second at most)
     const now = Math.floor((R.t + R.pen) * 10); if (now !== R.now) { R.now = now; ui.b.textContent = (now / 10).toFixed(1); }
-    const n = C.at[R.next + 1], d = Math.hypot(q.x - x, q.z - z), f = n ? sm((24 - d) / 24) : 0, tx = q.x + (n ? (n.x - q.x) * f : 0) - x, tz = q.z + (n ? (n.z - q.z) * f : 0) - z, to = Math.atan2(-tx, -tz);
-    if (d > 2.5 || n) { const e = wrap(to - cam.yaw); if (!C.host.hand()) cam.yaw += clamp(e * 4, -3, 3) * dt; const w = wrap(Math.atan2(-(q.x - x), -(q.z - z)) - cam.yaw); side(Math.abs(w) > (innerWidth < innerHeight ? .3 : .62) && d > 6 ? (w > 0 ? -1 : 1) : 0); }
+    const n = C.at[R.next + 1], d = Math.hypot(q.x - x, q.z - z), tall = innerWidth < innerHeight, f = n ? tall ? .75 * sm((28 - d) / 28) : sm((24 - d) / 24) : 0, tx = q.x + (n ? (n.x - q.x) * f : 0) - x, tz = q.z + (n ? (n.z - q.z) * f : 0) - z, to = Math.atan2(-tx, -tz);
+    if (d > 2.5 || n) { const e = wrap(to - cam.yaw); if (!C.host.hand()) cam.yaw += (tall ? clamp(e * 6, -3.6, 3.6) : clamp(e * 4, -3, 3)) * dt; const w = wrap(Math.atan2(-(q.x - x), -(q.z - z)) - cam.yaw); side(Math.abs(w) > (tall ? .3 : .62) && d > 6 ? (w > 0 ? -1 : 1) : 0); }
   }
   const card = id => { const n = val('sky.' + id + '.stars'); return n ? stars(n, 19) : ''; };
   if (typeof window !== 'undefined') window.SKY_TEST = { COURSES, get C() { return C; }, get R() { return R; }, get again() { return again; }, get ui() { return ui; }, begin, go, R0, SLACK };
