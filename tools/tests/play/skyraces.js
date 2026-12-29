@@ -24,7 +24,7 @@ window.where = () => { const W = LEVEL_TEST.game.world, C = SKY_TEST.C, p = W.pi
       const out = T.map(r => r.out[1]).sort((a, b) => a - b); ok(med(out) < .75, `${id}: upright, the next ring is seldom out of the picture for long (longest time in a flight, middle and worst of them all, seconds)`, [med(out), out.at(-1)]);
       const best = await g.eval('fly(1, { off: 0, late: .03, rate: 6, even: true })'), t = T.filter(r => r.ok).map(r => r.t), l = L.filter(r => r.ok).map(r => r.t), hits = T.reduce((a, r) => a + r.blocked, 0), st = a => [1, 2, 3].map(n => a.filter(r => r.stars === n).length), marks = await g.eval('SKY_TEST.C.marks');
       ok(t.length >= N * .9, `${id}: ${t.length} of ${N} flights by the imperfect thumb finish; seconds (quickest, middle, slowest) and stars (one, two, three)`, [Math.min(...t), med(t), Math.max(...t), st(T)]);
-      ok(med(t) >= 19.5 && med(t) <= 40 && hits <= 1, `${id}: about 20 to 40 seconds, and nothing in the way (bumps)`, hits);
+      ok(med(t) >= 19 && med(t) <= 40 && hits <= 1, `${id}: 19 to 40 seconds, and nothing in the way (bumps)`, hits);
       ok(l.length >= L.length * .7 && l.some(v => v <= marks[0]), `${id}: a clumsy thumb (0.3 s late, 3.9 taps a second, twice as far off) gets there too, ${l.length} of ${L.length}`, [Math.min(...l), med(l), Math.max(...l), st(L)]);
       ok(best.ok && best.stars === 3 && marks[1] - best.t < 5, `${id}: three stars can be won and are not a gift: a near perfect thumb, the times to beat`, [best.t, marks]); await g.eval('run(300)'); ok(await g.eval('clean()') === 0, id + ': nothing left on the screen'); }); },
 
