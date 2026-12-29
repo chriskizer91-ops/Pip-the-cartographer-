@@ -295,7 +295,7 @@ body:not(.touch) #toast{bottom:136px}
   function say(text, who) { text = String(text); if (Q.some(q => q.text === text) || (toastT > 0 && $('toast').dataset.t === text)) return; if (Q.length > 3) Q.shift(); Q.push({ text, who }); }
   function toasts(dt) {
     if (toastT > 0) { toastT -= dt * (Q.length > 1 ? 1.6 : 1); if (toastT <= 0) { $('toast').classList.remove('on'); toastGap = .25; } return; }
-    if ((toastGap -= dt) > 0 || !Q.length || busy() || foundT > 0) return; const { text, who } = Q.shift(), t = $('toast'); t.dataset.t = text; t.textContent = '';
+    if ((toastGap -= dt) > 0 || !Q.length || busy() || foundT > 0 || (typeof SKYRACE !== 'undefined' && SKYRACE.on)) return; const { text, who } = Q.shift(), t = $('toast'); t.dataset.t = text; t.textContent = '';
     if (who) { const b = document.createElement('b'); b.textContent = who; t.append(b); } t.append(text); t.classList.add('on'); toastT = 1.9 + text.length * .042; }
 
   /* ---------- a key item ---------- */
@@ -525,7 +525,7 @@ body:not(.touch) #toast{bottom:136px}
   function hold(name, on) { if (on) holds.add(name); else holds.delete(name); if (on && game) { closeRing(); game.setStick(0, 0); showPrompt(null); } }
   let hints = 0, hintSave = 0, lastW = null;
   function update(dt, W, cam) {
-    if (!root || !W) return; clock += dt;
+    if (!root || !W) return; clock += dt; if (typeof SKYRACE !== 'undefined') SKYRACE.page(still());
     if (W !== lastW) { lastW = W; goalNow = null; $('pipGoal').hidden = true; own = null; ownGoal = false; if (hail) hail.visible = false; hail = null; if (typeof GOALS !== 'undefined') GOALS.enter(W); if (typeof SHOP !== 'undefined') SHOP.arm(W); }
     if (document.body.classList.contains('gTitle') || document.body.classList.contains('still')) return;
     counters(dt); talkTick(dt, W, cam); pinTick(dt, W, cam); foundTick(dt); toasts(dt); itemTick(dt); hailTick(dt, W); goalTick(dt, W, cam); edgeTick(W, cam);

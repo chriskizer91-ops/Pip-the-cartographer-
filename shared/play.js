@@ -149,6 +149,7 @@ const PLAY = (() => {
       done.chests.forEach(i => { const c = W.chests[i]; if (c) { c.opened = true; c.open = 1; if (c.hidden) c.m.visible = true; if (c.m.userData.hinge) { c.m.userData.hinge.rotation.x = -1.9; c.m.userData.glow.visible = false; } else c.m.userData.play?.('open'); } });
       done.cracks.forEach(i => { const k = W.cracks[i]; if (k) { k.m.removeFromParent(); for (const [x, z] of k.cells || [[k.x, k.z]]) W.walls[z][x] = '.'; } });
       W.done = done; if (typeof GLIDE !== 'undefined') GLIDE.fill(W); if (typeof DRAW !== 'undefined') DRAW.fill(W);             // the places only the sky dash reaches (shared/glide.js)
+      if (typeof SKYRACE !== 'undefined') SKYRACE.fill(W, { cam, eye: camera.position, give, hand: () => !!drag || handT > 0 || camMode !== 'follow' });   // the sky races (shared/skyrace.js)
       FX.start(W, scene); COMBAT.start(W, { S: () => S, begin, want: readWant, say, give, hud, popBack, pushOut, crackHit, scene, camera });
       hud(); if (typeof SOUND !== 'undefined') SOUND.enter(W); if (typeof CAST !== 'undefined') CAST.enter(W, cam); if (typeof LIFE !== 'undefined') LIFE.enter(W); return W;
     }
@@ -224,7 +225,7 @@ const PLAY = (() => {
     // what the stick or the keys ask for right now, turned to match the camera (forward is away from it):
     // a direction along the ground, and whether it is a walk or a run
     const want = { x: 0, z: 0, on: false, run: false };
-    const busy = () => typeof HUD !== 'undefined' && HUD.busy();   // someone is talking, or a parchment is open: Pip stands still
+    const busy = () => typeof HUD !== 'undefined' && HUD.busy() || typeof SKYRACE !== 'undefined' && SKYRACE.hold;   // someone is talking, or a parchment is open: Pip stands still
     function readWant() {
       if (busy()) { want.on = want.run = false; if (W) W.target = null; return want; }
       const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kf = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
@@ -391,6 +392,7 @@ const PLAY = (() => {
     const faceTo = (x, z) => { W.pip.rotation.y = Math.atan2(x - W.pip.position.x, z - W.pip.position.z); W.vel.set(0, 0, 0); W.target = null; };
     function nearby() {
       if (W.air || W.pop || W.leaving || W.intro < 1 || W.respawn !== undefined || W.dashT > 0) return null;
+      if (typeof SKYRACE !== 'undefined' && SKYRACE.on) return null;
       const p = W.pip.position; let best = null, bd = 9;
       const fx = Math.sin(W.pip.rotation.y), fz = Math.cos(W.pip.rotation.y);   // (with two things close by, the one he looks at wins)
       const near = (d, y, label, x, z, act, icon) => { d += .9 - .9 * ((x - p.x) * fx + (z - p.z) * fz) / (Math.hypot(x - p.x, z - p.z) || 1); if (d < bd && Math.abs(y - W.py) < 2) { bd = d; best = { label, icon, act: () => { faceTo(x, z); act(); } }; } };
@@ -462,7 +464,7 @@ const PLAY = (() => {
       const hops = W.pop ? 0 : Math.max(1, Math.ceil(Math.hypot(ax - x0, az - z0) / .25));   // (during a pop back he is held still)
       for (let h = 0; h < hops; h++) {
         pip.position.x += (ax - x0) / hops; pip.position.z += (az - z0) / hops;
-        for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
+        for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0 && !(W.air && W.py > W.surfAt(x, z) + 13)) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
         for (const c of W.chests) if (c.m.visible) { const dx = pip.position.x - c.m.position.x, dz = pip.position.z - c.m.position.z, dd = Math.hypot(dx, dz); if (dd < .95 && dd > 0) { pip.position.x = c.m.position.x + dx / dd * .95; pip.position.z = c.m.position.z + dz / dd * .95; } }
         pushOut(pip.position, .35, W.py, reach, W.air);
         pip.position.x = THREE.MathUtils.clamp(pip.position.x, .4, rw - .4); pip.position.z = THREE.MathUtils.clamp(pip.position.z, .4, rd - .4);
@@ -537,9 +539,10 @@ const PLAY = (() => {
         if (it.hidden && !it.m.visible && d < 2.6) { it.m.visible = true; it.pop = 0; say('Something was hidden here!'); SND('sign'); }
         if (it.pop !== undefined) { it.pop = Math.min(1, it.pop + dt * 3); it.m.scale.setScalar(sm(it.pop)); if (it.pop >= 1) it.pop = undefined; }
         it.m.rotation.y += dt * 2.2; it.m.position.y = it.m.userData.y0 + Math.sin(t * 3 + it.m.position.x) * .06;
-        if (it.m.visible && d < .9 && (!it.sky || Math.abs(it.m.userData.y0 - W.py) < 2.6)) { it.got = true; it.m.visible = false; if (!it.sky) W.done.items.push(W.items.indexOf(it)); give(it.k); }
+        if (it.m.visible && d < .9 && Math.abs(it.m.userData.y0 - W.py) < (it.sky ? 2.6 : 6.5)) { it.got = true; it.m.visible = false; if (!it.sky) W.done.items.push(W.items.indexOf(it)); give(it.k); }
       }
       if (typeof GLIDE !== 'undefined') GLIDE.tick(dt, W); if (typeof DRAW !== 'undefined') DRAW.tick(dt, W);
+      if (typeof SKYRACE !== 'undefined') SKYRACE.tick(dt, W);
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
         if (c.hidden && !c.m.visible && d < 2.6) { c.m.visible = true; say('A hidden chest!'); SND('sign'); }

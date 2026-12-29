@@ -63,7 +63,7 @@ landtiles = {k: 'data:image/png;base64,' + base64.b64encode(open(os.path.join(RO
 lj = os.path.join(HERE, level, 'level.js')
 level_src = open(lj).read()
 title = re.search(r"name: '([^']+)', subtitle: '([^']*)'", level_src)
-SHARED = ('pipmotion.js', 'coin-art.js', 'look.js', 'pieces.js', 'room.js', 'world.js', 'fx.js', 'view.js', 'play.js', 'combat.js', 'land.js', 'grass.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'glide.js', 'draw.js', 'cast.js', 'sound.js', 'life.js')
+SHARED = ('pipmotion.js', 'coin-art.js', 'look.js', 'pieces.js', 'room.js', 'world.js', 'fx.js', 'view.js', 'play.js', 'combat.js', 'land.js', 'grass.js', 'plants.js', 'folk.js', 'journey.js', 'finds.js', 'glide.js', 'draw.js', 'skyrace.js', 'cast.js', 'sound.js', 'life.js')
 shared_src = {f: open(os.path.join(ROOT, 'shared', f)).read() for f in SHARED}
 kits = {k: open(os.path.join(HERE, k)).read() for k in sorted(os.listdir(HERE)) if k.endswith('-kit.js')}   # every kit: cove-kit.js, and any a level adds
 shared_src.update({f: open(os.path.join(ROOT, 'shared', f)).read() for f in ('hud.js', 'goals.js', 'shop.js')})   # the screen: hearts, buttons, talking, goals, Bramble's shop
