@@ -192,6 +192,7 @@
       const chests = SV.chests[id], rows = fut ? [] : [
         ['Survey pins', `${pinsOf(id)} of 3`], ['Map fragment', j && J.has('fragment.' + j) ? 'found' : '–'],
         ["Teacher's clue", j && J.has('clue.' + j) ? 'found' : '–'], ['Chests', chests ? `${chests[0]} of ${chests[1]}` : '–']];
+      if (SKYRACE.card(id)) rows.push(['Sky race', SKYRACE.card(id)]);
       const here = id === CUR && !isTitleUp();
       sheet.firstElementChild.innerHTML = `<div class="big${!fut && !SV.visited[id] ? ' fog' : ''}">${img && !fut ? `<img src="${img}" alt="${esc(L.name)}, drawn as a map">` : ''}${fut ? '' : blots(id)}</div>
         <h3 class="fell">${esc(L.name)}</h3><div class="s2">${esc(fut ? 'Not surveyed yet. This sheet is still to come.' : (L.sub || ''))}</div>

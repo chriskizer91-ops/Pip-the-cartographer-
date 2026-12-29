@@ -30,7 +30,7 @@ const LADDER = (() => {
     on_ = null; W.air = false; W.vy = 0; W.vel.set(0, 0, 0); W.target = null; W.flip = undefined; W.sprung = false; W.coyote = 0; W.airJumps = 1; W.airDash = 1; W.skyN = 0; W.dashT = 0; snd('step_wood', { gain: .7 });
   }
   function find(W, w) {
-    const p = W.pip.position, u = W.pip.userData; if (!w.on || rest > 0 || W.pop || W.respawn !== undefined || W.airAtk || W.dashT > 0 || W.blocking || W.gliding || W.knock || W.ouch > .7 || (u.act && u.act !== 'jump' && u.act !== 'land')) return false;
+    const p = W.pip.position, u = W.pip.userData; if (!w.on || rest > 0 || (typeof SKYRACE !== 'undefined' && SKYRACE.on) || W.pop || W.respawn !== undefined || W.airAtk || W.dashT > 0 || W.blocking || W.gliding || W.knock || W.ouch > .7 || (u.act && u.act !== 'jump' && u.act !== 'land')) return false;
     for (const l of W.ladders) {
       const dx = p.x - l.x, dz = p.z - l.z, out = dx * l.nx + dz * l.nz, side = Math.abs(dx * l.nz - dz * l.nx); if (side > .95 || out < -1 || out > 1.65) continue; const push = -(w.x * l.nx + w.z * l.nz);
       if (out > .2 && side < .85 && push > .5 && W.py > l.y0 - .5 && W.py < l.y1 - .15 && (!W.air || W.vy < 7)) { take(W, l, clamp(W.py, l.y0, l.y1 - REACH), 1, w, .16); return true; }
