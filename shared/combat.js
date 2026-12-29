@@ -152,9 +152,9 @@ const COMBAT = (() => {
   // a move that is not a cut but holds him the same way (a throw, a gust)
   function gesture(name, out, dur) { play(name, 'attack'); const u = W.pip.userData; W.atk = { n: 9, t: 0, act: u.act, hit: 9, out, dur, push: 0, rate: moves[name] ? 1 : 1.5, cut: false }; W.hitAt = undefined; }
   const SOFT = { jump: 1, land: 1, block: 1, glide: 1 };
-  const free = () => { const u = W.pip.userData, a = u.act; return W.intro >= 1 && !W.pop && W.respawn === undefined && !W.airAtk && !(W.dashT > 0) && (!a || SOFT[a] || swingDone() || (a === 'roll' && u.actT >= .36) || (a === 'hurt' && u.actT > .32) || (a === 'victory' && u.actT > .6)); };
+  const free = () => { const u = W.pip.userData, a = u.act; return W.intro >= 1 && !W.climb && !W.pop && W.respawn === undefined && !W.airAtk && !(W.dashT > 0) && (!a || SOFT[a] || swingDone() || (a === 'roll' && u.actT >= .36) || (a === 'hurt' && u.actT > .32) || (a === 'victory' && u.actT > .6)); };
   function attack() {
-    if (!W || W.intro < 1 || busy()) return; const again = clk - lastPress < TAP2; lastPress = clk;
+    if (!W || W.climb || W.intro < 1 || busy()) return; const again = clk - lastPress < TAP2; lastPress = clk;
     if (W.dashT > 0 && !W.dashAtk) { if (A.begin('dashAttack')) { buf = 0; return; } }
     if (again && !W.air && W.atk && W.atk.cut && W.atk.n === 0 && !aim(W.pip.rotation.y, 4.6, 1.7) && A.begin('dashAttack')) { buf = 0; return; }
     buf = KEEP_PRESS; tryAttack();
@@ -530,7 +530,7 @@ const COMBAT = (() => {
   const models = () => ITEM.filter(it => owned(it.k)).map(it => model(it.k));   // for the warm-up drawing (shared/look.js)
   function warm() { let n = 0; for (const it of ITEM) if (owned(it.k)) { n++; model(it.k); } warmN = n; light(); }
   function use() {
-    if (!W || W.intro < 1 || W.pop || W.respawn !== undefined || busy()) return false; const it = equipped(); if (!it) return false; useHeld = true; const pip = W.pip, p = pip.position;
+    if (!W || W.climb || W.intro < 1 || W.pop || W.respawn !== undefined || busy()) return false; const it = equipped(); if (!it) return false; useHeld = true; const pip = W.pip, p = pip.position;
     if (it.k === 'thistle_shield') return raise();
     if (it.k === 'gale_feather') { if (W.air) return true; if (it.cool > 0 || !free()) return false; it.cool = it.cd; gust(); return true; }
     if (it.cool > 0) return false;

@@ -44,6 +44,12 @@ const PIPMOTION = (() => {
   const P_SIT = pose({ body: [-.1, 0, 0], head: [.06, 0, 0], tail: [.25, .5, 0], L: [-.36, .86, .3], bl: [.9, .12, .42], ed: [0, 0, 1], R: [.5, .8, .2], fL: [-.24, .02, .5], fR: [.26, .02, .47], hip: [0, -.44, -.04] });
   const P_TEETER = pose({ body: [.2, 0, 0], head: [.12, 0, 0], tail: [.5, 0, 0], L: [-.72, 1.36, .05], bl: [-.8, .5, .2], R: [.72, 1.36, .05], fL: [-.17, 0, .04], fR: [.22, .16, -.16], hip: [0, -.02, -.03], ear: [.15, .25], po: [.8, .8] });
   const P_SKID = pose({ body: [-.26, -.15, 0], head: [.2, .1, 0], tail: [.35, 0, 0], L: [-.64, 1.0, .12], bl: [-.6, .35, .7], R: [.66, 1.05, .16], fL: [-.2, 0, .3], fR: [.21, 0, -.06], hip: [0, -.07, -.09], ear: [.25, 0] });
+  // on a ladder (W.climb, shared/climb.js): close to the rungs, looking up it; and hauling himself over the top
+  const P_CLIMB = pose({ body: [.1, 0, 0], head: [-.3, 0, 0], tail: [.3, 0, 0], L: [-.27, 1.4, .42], bl: [-.42, -.72, -.56], ed: [1, 0, 0], R: [.27, 1.4, .42], fL: [-.17, .2, .26], fR: [.17, .2, .26], ear: [-.1, 0], po: [.35, .35] });
+  const P_HAUL = pose({ body: [.62, 0, 0], head: [-.3, 0, 0], tail: [-.1, 0, 0], L: [-.4, .8, .36], bl: [-.7, .1, .7], R: [.4, .8, .36], fL: [-.17, .02, -.16], fR: [.19, .42, .3], hip: [0, -.05, .04], ear: [-.3, 0], po: [.6, .6] });
+  /* the ladder's rungs are .45 m apart. Each paw and boot holds a rung while he passes it, then reaches for the next but one;
+     s: metres up the ladder; o: when in the round this one lets go; hi: how high above his feet it takes hold */
+  function rungs(X, i, s, o, hi) { const f = frac(s / .9 + o), e = f < .5 ? 0 : (f - .5) * 2, k = e * e * (3 - 2 * e); X[i + 1] = f < .5 ? hi - f * .9 : hi - .45 + .45 * k; X[i + 2] -= .15 * Math.sin(PI * e); return e; }
   /* ---------- the moves: for each target, [time, value] keys. A target a move does not name keeps doing what it was doing. ---------- */
   const hold = v => [[0, v]];
   const ACTS = {
@@ -308,6 +314,10 @@ const PIPMOTION = (() => {
     /* ---- special states of the base ---- */
     let key = 'go';
     if (pop) { key = 'splash'; X.set(P_SPLASH); X[10] += .1 * Math.sin(clk * 22); X[19] -= .1 * Math.sin(clk * 22); X[23] += .1 * Math.sin(clk * 18); X[26] -= .1 * Math.sin(clk * 18); }
+    else if (W && W.climb) { const c = W.climb, y = W.py - c.of.y0; key = 'climb'; X.set(P_CLIMB); s.idle = 0; s.fid = null;
+      const a = rungs(X, 18, y, .25, 1.6), b = rungs(X, 9, y, .75, 1.6); rungs(X, 21, y, .5, .5); rungs(X, 24, y, 0, .5); const w = Math.cos(TAU * (y / .9 + .25)); X[2] = .06 * w; X[1] = .07 * w; X[27] = -.03 * w; X[7] = .25 * Math.sin(clk * 2.2); X[28] += c.dir ? .02 * Math.sin(TAU * y / .45) : .008 * Math.sin(clk * 2.1); X[34] -= .1 * (a + b);
+      if (c.dir < 0) { X[3] = .3; X[4] = .55; }                                                            // on the way down he looks over his shoulder
+      if (c.k === 'top') { const q = cl(c.t / .46); lay(X, P_HAUL, st(0, .4, q)); const up = c.of.y1 - W.py; X[10] = X[19] = Math.max(.72, Math.min(1.35, up + .1)); lay(X, P_STAND, st(.72, 1, q)); } }
     else if (dash) { key = air ? 'dashA' : 'dash'; X.set(air ? P_DASHAIR : P_DASH); }
     else if (air) { key = 'air'; const up = st(1.5, 11, vy), dn = st(0, 13, -vy); X.set(P_TOP); lay(X, P_RISE, up); lay(X, P_FALL, dn); X[33] += .05 * st(4, 14, Math.abs(vy)); if (dn > .3) { X[10] += .05 * Math.sin(clk * 17) * dn; X[19] += .05 * Math.sin(clk * 17 + 1.4) * dn; }
       if (W && W.flip !== undefined) { const f = cl(W.flip / .5); lay(X, P_TUCK, st(0, .22, f) * (1 - st(.68, 1, f))); X[30] = f * f * (3 - 2 * f) * TAU; key = 'flip'; } }
@@ -372,7 +382,7 @@ const PIPMOTION = (() => {
     s.earP = Y[34]; s.earR = Y[35]; s.g = g; s.acc = lean; s.jig = jig; s.vf = vf; soften(u, s, dt, v, key);
     const F = s.fid && IDLES[s.fid], PR = A && A.prop ? [A.prop, st(.1, .25, at) * (1 - st(A.dur - .14, A.dur - .02, at))] : F && F.prop ? [F.prop, st(F.from, F.from + .3, s.fidT) * (1 - st(F.to - .25, F.to, s.fidT))] : null; props(u, s, PR && PR[0], PR ? PR[1] : 0, Y);
     let f = 'neutral'; const low = W && W.hearts <= 1;
-    if (A) f = A.face; else if (pop || key === 'flip') f = pop ? 'surprised' : 'happy'; else if (W && W.ouch > .75) f = 'hurt'; else if (u.moodT > 0) f = u.mood; else if (key === 'edge') f = s.edge < 1.4 ? 'worried' : 'neutral'; else if (key === 'sit' && s.sat > 18) f = 'blink'; else if (F && F.face) f = F.face; else if (air && vy < -17) f = 'surprised'; else if (low) f = 'worried'; else if (s.near) f = 'determined'; else if (u.act === 'jump') f = 'happy';
+    if (A) f = A.face; else if (key === 'climb') f = 'determined'; else if (pop || key === 'flip') f = pop ? 'surprised' : 'happy'; else if (W && W.ouch > .75) f = 'hurt'; else if (u.moodT > 0) f = u.mood; else if (key === 'edge') f = s.edge < 1.4 ? 'worried' : 'neutral'; else if (key === 'sit' && s.sat > 18) f = 'blink'; else if (F && F.face) f = F.face; else if (air && vy < -17) f = 'surprised'; else if (low) f = 'worried'; else if (s.near) f = 'determined'; else if (u.act === 'jump') f = 'happy';
     if (u.moodT > 0) u.moodT -= dt; s.first = false; face(m, u, s, dt, f);
   }
   const BALL_B = [[0, .3, -.3], [0, 0, -.27], [0, -.12, -.12], [-.32, .5, -.1], [.32, .5, -.1]].map(p => new V3(...p)), BALL_H = [[0, .72, -.1], [0, .45, -.5], [0, .15, -.45], [-.42, .55, -.35], [.42, .55, -.35], [0, .5, .35], [0, .2, .56]].map(p => new V3(...p)), BALL_F = [[0, -.43, .3], [0, -.43, -.17], [0, -.1, .1]].map(p => new V3(...p));

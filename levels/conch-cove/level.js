@@ -150,6 +150,10 @@ const LEVEL = (() => {
     cast: CAST0,
     ferry: { a: [70.5, 94.3], b: [83.8, 116], via: [[76.5, 104.5]], landA: [70.5, 89], landB: [90, 116] }
   });
+  // beside the rim road home: a bay looking out over the cove, bare paper, and a crag too high to jump. Nothing of it shows until the
+  // great conch has been blown, so the lesson stays the lesson
+  DRAW.patch(L, 'conch-cove', { n: 'bay', box: [2, 3, 22, 19], max: 34.6, land: [{ box: [8, 9, 19, 14], h: 26, k: KIND.ledge }, { box: [2, 9, 8, 15], h: 34, k: KIND.ledge }], on: (cx, cz) => cz > 9 && ((cx - 12.6) / 4.7) ** 2 + ((cz - 11.4) / 2.9) ** 2 < 1, board: [18, 9.6, 180],
+    chests: [[4.8, 12, 'coins25']], help: 'Draw a circle on the paper.', ghost: [DRAW.loop(12.4, 11.5, 1.6)], wake: () => J.has('lesson.conch'), after: () => LAND.traps(L, { start: START }) });
   GLIDE.stones(L, 'conch-cove');                                    // the sky stones (shared/glide.js)
   LAND.traps(L, { start: START });
 

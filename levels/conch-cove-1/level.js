@@ -173,6 +173,9 @@ const LEVEL = (() => {
     folk: [{ k: 'europa', id: 'europa.cove', x: 153, z: 127.5, lookAt: [146, 122], showIf: 'met.europa',
       lines: ["There's my little fox! Odo lent me his washing line. Look how the dyes dry in this sun!", 'Fancy another colour?'], when: [{ if: 'met.europa.cove', lines: ['Fancy another colour?'] }] }]
   });
+  // a crag north of the road to the bridge, bare paper pinned on its face and spread at its foot: a ladder
+  DRAW.patch(L, 'conch-cove-1', { n: 'crag', box: [74, 132, 102, 157], max: 29, land: [{ box: [83, 136, 93, 144], h: 28.5, k: KIND.ledge, round: 2.4 }], on: (cx, cz) => cz > 143 && ((cx - 88) / 6) ** 2 + ((cz - 146) / 3.8) ** 2 < 1, board: [95.6, 147.4, 20],
+    chests: [[88, 139, 'coins25']], help: 'Draw a line up the cliff.', ghost: [[[88, 149], [88, 141]]], after: () => LAND.traps(L, { start: START }) });
   GLIDE.stones(L, 'conch-cove-1');                                    // the sky stones (shared/glide.js)
   LAND.traps(L, { start: START });
 

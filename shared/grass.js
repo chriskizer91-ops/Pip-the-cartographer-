@@ -51,5 +51,7 @@ if (kk.y > 1.5) { float q = floor(fract(iA.z * 91.) * 4.); vCol = kk.y > 2.5 ? v
   }
   const _d = new THREE.Vector3();
   function frame(camera, focus, pip) { if (!U) return; camera.getWorldDirection(_d); const l = Math.hypot(_d.x, _d.z) || 1, k = U.uR.value * .62; U.uCentre.value.set(focus.x + _d.x / l * k, focus.z + _d.z / l * k); U.uPip.value.copy(pip); }
-  return { build, frame, clear() { U = null; } };
+  // no grass on these squares (bare paper lies there), or let it grow again: bare([square, ...], true | false)
+  function bare(cells, on) { if (!U) return; const t = U.uMap.value, a = t.image.data; for (const i of cells) { const o = i * 4 + 3; if (on) { if (a[o] > 500) a[o] = -a[o]; } else if (a[o] < -1000.5) a[o] = -a[o]; } t.needsUpdate = true; }
+  return { build, frame, bare, clear() { U = null; } };
 })();

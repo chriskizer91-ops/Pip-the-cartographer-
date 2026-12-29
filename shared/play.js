@@ -230,7 +230,7 @@ const PLAY = (() => {
       const kx = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft')), kf = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown'));
       let ix = stick.x, iy = stick.y, mag = Math.min(1, Math.hypot(ix, iy)), run = mag > RUN_AT;
       if (kx || kf) { const n = Math.hypot(kx, kf); ix = kx / n; iy = kf / n; mag = 1; run = keyRun || keys.has('shift'); }
-      want.on = mag > DEAD; want.run = run;
+      want.on = mag > DEAD; want.run = run; want.ix = ix; want.iy = iy;
       if (want.on) { const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), x = ix * cy - iy * sy, z = -ix * sy - iy * cy, L = Math.hypot(x, z) || 1; want.x = x / L; want.z = z / L; }
       return want;
     }
@@ -243,6 +243,7 @@ const PLAY = (() => {
        A victory wave cannot be cut short, and a hurt flinch only after its first third of a second. */
     function begin(what) {
       if (!W || W.intro < 1 || W.pop || W.respawn !== undefined || W.airAtk) return false;
+      if (W.climb) return LADDER.press(W, what);                                    // on a ladder (shared/climb.js)
       const pip = W.pip, u = pip.userData, act = u.act, at = u.actT, w = readWant();
       const rollEnd = act === 'roll' && at >= ROLL_OUT, hitDone = COMBAT.swingDone() || (act === 'hurt' && at > .32), hop = !!COMBAT.SOFT[act];
       if (what === 'jump') {
@@ -390,7 +391,7 @@ const PLAY = (() => {
        chest to open, or thing a swing works. Pressing it turns Pip to it. Nothing while he is in the air or being chased. */
     const faceTo = (x, z) => { W.pip.rotation.y = Math.atan2(x - W.pip.position.x, z - W.pip.position.z); W.vel.set(0, 0, 0); W.target = null; };
     function nearby() {
-      if (W.air || W.pop || W.leaving || W.intro < 1 || W.respawn !== undefined || W.dashT > 0) return null;
+      if (W.air || W.climb || W.pop || W.leaving || W.intro < 1 || W.respawn !== undefined || W.dashT > 0) return null;
       const p = W.pip.position; let best = null, bd = 9;
       const fx = Math.sin(W.pip.rotation.y), fz = Math.cos(W.pip.rotation.y);   // (with two things close by, the one he looks at wins)
       const near = (d, y, label, x, z, act, icon) => { d += .9 - .9 * ((x - p.x) * fx + (z - p.z) * fz) / (Math.hypot(x - p.x, z - p.z) || 1); if (d < bd && Math.abs(y - W.py) < 2) { bd = d; best = { label, icon, act: () => { faceTo(x, z); act(); } }; } };
@@ -425,8 +426,8 @@ const PLAY = (() => {
       const fwdV = new V3(Math.sin(pip.rotation.y), 0, Math.cos(pip.rotation.y));
       if (act && act !== 'roll' && !soft) W.target = null;
       // where Pip is asked to go: the stick or the keys first, else the tapped spot. (dx, dz) is the way, sp the speed.
-      const w = readWant(); let dx = 0, dz = 0, sp = 0;
-      if (w.on) { W.target = null; dx = w.x; dz = w.z; sp = w.run ? RUN : WALK; }
+      const w = readWant(), held = typeof LADDER !== 'undefined' && LADDER.step(dt, W, w, cam, camMode === 'follow' && !handT && !drag); let dx = 0, dz = 0, sp = 0;   // held: he is on a ladder, and shared/climb.js moves him
+      if (held) W.target = null; else if (w.on) { W.target = null; dx = w.x; dz = w.z; sp = w.run ? RUN : WALK; }
       else if (W.target) {
         const tx = W.target.x - pip.position.x, tz = W.target.z - pip.position.z, L = Math.hypot(tx, tz);
         if (L > .15) { dx = tx / L; dz = tz / L; sp = Math.min(WALK, L * 10); } else W.target = null;
@@ -440,7 +441,8 @@ const PLAY = (() => {
         W.dashT -= dt; if (W.air) W.vy = 0;
         if (W.dashT <= 0) { W.dashT = 0; W.dashAtk = false; const s = Math.hypot(vel.x, vel.z), k = (sp ? RUN : WALK) / (s || 1); vel.multiplyScalar(Math.min(1, k)); }
       }
-      if (W.pop || W.respawn !== undefined) vel.set(0, 0, 0);
+      if (W.pop || W.respawn !== undefined || W.climb) vel.set(0, 0, 0);
+      else if (held) { /* just off the ladder */ }
       else if (W.dashT > 0) { /* dashing: speed is held */ }
       else if (act === 'roll') vel.copy(fwdV).multiplyScalar(W.rollV);                                   // a roll goes straight, at the speed it started with
       else if (W.air) { if (sp && free) { ease(vel, dx * sp, dz * sp, (W.gliding ? 18 : AIR_ACCEL) * dt); turnTo(pip, tmpV.set(dx, 0, dz), Math.min(1, dt * 8)); } }   // in the air he keeps his speed; the stick only nudges it
@@ -459,7 +461,7 @@ const PLAY = (() => {
       const reach = !W.air ? .75 : W.py >= W.takeY - .01 ? Math.max(LIP, W.takeY + .55 - W.py) : LIP;
       // he goes there in hops of a quarter of a metre at most, each one checked against trees, chests and walls,
       // so that even on a slow frame a fast run or roll cannot slip through a wall
-      const hops = W.pop ? 0 : Math.max(1, Math.ceil(Math.hypot(ax - x0, az - z0) / .25));   // (during a pop back he is held still)
+      const hops = W.pop || held ? 0 : Math.max(1, Math.ceil(Math.hypot(ax - x0, az - z0) / .25));   // (during a pop back he is held still)
       for (let h = 0; h < hops; h++) {
         pip.position.x += (ax - x0) / hops; pip.position.z += (az - z0) / hops;
         for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
@@ -478,6 +480,7 @@ const PLAY = (() => {
         veil.style.opacity = Math.max(0, 1 - Math.abs(P.t - POP_T / 2) / (POP_T / 2)).toFixed(2);
         if (P.t >= POP_T) { W.pop = null; veil.style.opacity = 0; }
       }
+      else if (held) { /* on a ladder: neither falling nor standing */ }
       else if (W.air) {
         W.coyote = Math.max(0, W.coyote - dt); W.airT += dt;
         const g = W.dashT > 0 ? 0 : GRAV;                                                                // an air dash goes level
@@ -492,19 +495,19 @@ const PLAY = (() => {
       for (const b of W.bounces) {
         b.t = Math.max(0, b.t - dt); const sq = b.m.userData.squash; if (sq) sq.scale.y = 1 - Math.sin(Math.min(1, b.t / .3) * Math.PI) * .35;
         // a bounce mushroom throws him as high as before; that throw uses up the extra jump, so a mushroom never reaches higher than it did
-        if (!W.air && !W.airAtk && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < .75 && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; SND('bounce'); if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
+        if (!W.air && !held && !W.airAtk && !W.pop && Math.hypot(pip.position.x - b.x, pip.position.z - b.z) < (b.r || .75) && Math.abs(W.py - b.y) < .4) { W.air = true; W.vy = b.v || 11.5; W.coyote = 0; W.airJumps = 0; W.airT = 0; W.takeY = W.py; b.t = .3; SND('bounce'); if (W.lastMoving && Math.hypot(vel.x, vel.z) < 3.2) vel.copy(fwdV).multiplyScalar(3.2); W.target = null; MODELS.pipPlay(pip, 'jump'); }
       }
       // touching down on water, or where the level says there is no way out, sends him back
-      if (!W.air && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack(W.blankAt?.(pip.position.x, pip.position.z) ? 'blank' : 'water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
+      if (!W.air && !held && !W.pop) { if (wetAt(pip.position.x, pip.position.z)) popBack(W.blankAt?.(pip.position.x, pip.position.z) ? 'blank' : 'water'); else if (W.trapAt?.(pip.position.x, pip.position.z)) popBack('trap'); }
       // remember where he is once he has been on good, still ground for a quarter of a second
       { const gx = Math.floor(pip.position.x), gz = Math.floor(pip.position.z), key = gx + gz * 4096, gs = W.surfAt(gx, gz), lifted = key === W.gKey && Math.abs(gs - W.gLast) > 1e-4; W.gKey = key; W.gLast = gs;
         // (and not at the very brink: a third of a metre every way must also be dry ground with no drop)
         const px = pip.position.x, pz = pip.position.z, firm = (x, z) => !wetAt(x, z) && !W.trapAt?.(x, z) && W.surfAt(x, z) > g0 - .6;
-        const good = !W.air && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && !W.onMover?.(px, pz) && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
+        const good = !W.air && !held && !W.pop && !W.knock && !lifted && act !== 'roll' && act !== 'hurt' && W.respawn === undefined && Math.abs(g0 - W.py) < .08 && !W.onMover?.(px, pz) && firm(px, pz) && firm(px + .3, pz) && firm(px - .3, pz) && firm(px, pz + .3) && firm(px, pz - .3);
         W.safeT = good ? W.safeT + dt : 0;
         if (W.safeT >= SAFE_T) { const s = W.lastSafe ||= {}; s.x = pip.position.x; s.y = g0; s.z = pip.position.z;
           const o = W.safeLog[W.safeLog.length - 1]; if (!o || Math.hypot(o.x - s.x, o.z - s.z) > 2) { W.safeLog.push({ x: s.x, y: s.y, z: s.z }); if (W.safeLog.length > 8) W.safeLog.shift(); } } }
-      const spd = Math.hypot(vel.x, vel.z), moving = !W.pop && (spd > .5 || (sp > 0 && free && act !== 'roll'));
+      const spd = Math.hypot(vel.x, vel.z), moving = !W.pop && !held && (spd > .5 || (sp > 0 && free && act !== 'roll'));
       W.running = spd > WALK + .5;
       pip.position.y = W.py;
       W.shadow.position.set(pip.position.x, g0 + .04, pip.position.z); W.shadow.scale.setScalar(THREE.MathUtils.clamp(1 - (W.py - g0) / 8, .5, 1));   // smaller the higher he is

@@ -19,7 +19,7 @@
    (the drawbridge, raised: needs the Conch Horn). The gorge is 18 to 22 m wide, wider than Pip's best jump
    (15.5 m), so the far bank is cut off on purpose until the bridge comes down. */
 const LEVEL = (() => {
-  const { KIND, clamp, inPoly, lineDist, wob, h1 } = LAND;
+  const { KIND, clamp, inPoly, lineDist, wob, h1 } = LAND, loop = DRAW.loop;
   const W = 168, D = 220;
   const L = LAND.create(W, D), { G, KD, WET, FLOOR, WALK } = L;
   const I = (x, z) => z * W + x, each = fn => LAND.each(L, fn), q = v => Math.round(v * 2) / 2;
@@ -159,6 +159,9 @@ const LEVEL = (() => {
   });
   DRAW.lake(L, 'windmill-rise', { box: [106, 178, 160, 216], y: POND.y, wet: (cx, cz) => inPoly(cx, cz, LAKE), board: [124, 181.6, 180], ink: 42,
     chests: [[131, 208, 'coins25'], [150, 209.2, 'coins25']], after: () => LAND.traps(L, { start: START }) });
+  // a crag west of the way from the south bridge, with bare paper at its foot: a ladder up it, or a mushroom beside it
+  DRAW.patch(L, 'windmill-rise', { n: 'crag', box: [54, 140, 82, 168], max: 12.6, land: [{ box: [62, 146, 71, 154], h: 12, k: KIND.ledge, round: 2.4 }], on: (cx, cz) => cz > 153 && ((cx - 66.5) / 6) ** 2 + ((cz - 156.4) / 4) ** 2 < 1, board: [74.4, 157.4, 20],
+    chests: [[66.5, 149, 'coins25']], help: 'Draw a line up the cliff, or a circle by it.', ghost: [[[66.4, 159.4], [66.6, 151]], loop(66.4, 157.4, 2)], after: () => LAND.traps(L, { start: START }) });
   GLIDE.stones(L, 'windmill-rise');                                    // the sky stones (shared/glide.js)
   LAND.traps(L, { start: START });
 
