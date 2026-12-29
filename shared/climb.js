@@ -13,7 +13,7 @@
      LADDER.press(W, what)                 play.js, a button pressed on a ladder
    While he climbs W.climb is { of, y, k, dir }: k is what he is doing ('take', 'on', 'top'); shared/pipmotion.js poses him by it. */
 const LADDER = (() => {
-  const OFF = 1, SLOW = 2.3, FAST = 3.7, REACH = 1.2, TOP_T = .46, TURN_T = .5, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const OFF = 1.06, SLOW = 2.3, FAST = 3.7, REACH = 1.2, TOP_T = .46, TURN_T = .5, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const snd = (n, o) => { if (typeof SOUND !== 'undefined') SOUND.ev(n, o); };
   let rest = 0;                                            // a moment after letting go before he may take hold again
   function take(W, l, y, dir, w, t) {
@@ -24,7 +24,7 @@ const LADDER = (() => {
   function find(W, w) {
     const p = W.pip.position, u = W.pip.userData; if (!w.on || rest > 0 || W.pop || W.respawn !== undefined || W.airAtk || W.dashT > 0 || W.blocking || W.gliding || W.knock || W.ouch > .7 || (u.act && u.act !== 'jump' && u.act !== 'land')) return false;
     for (const l of W.ladders) {
-      const dx = p.x - l.x, dz = p.z - l.z, out = dx * l.nx + dz * l.nz, side = Math.abs(dx * l.nz - dz * l.nx); if (side > .95 || out < -1 || out > 1.6) continue; const push = -(w.x * l.nx + w.z * l.nz);
+      const dx = p.x - l.x, dz = p.z - l.z, out = dx * l.nx + dz * l.nz, side = Math.abs(dx * l.nz - dz * l.nx); if (side > .95 || out < -1 || out > 1.65) continue; const push = -(w.x * l.nx + w.z * l.nz);
       if (out > .2 && side < .85 && push > .5 && W.py > l.y0 - .5 && W.py < l.y1 - .15 && (!W.air || W.vy < 7)) { take(W, l, clamp(W.py, l.y0, l.y1 - REACH), 1, w, .16); return true; }
       if (!W.air && out < .15 && push < -.5 && Math.abs(W.py - l.y1) < .5) { take(W, l, l.y1 - REACH, -1, w, TURN_T); return true; }
     }

@@ -32,7 +32,7 @@ const DRAW = (() => {
   let K = null, all = [];                                    // K: the patch being worked on; all: every patch of the level that is open
   const rnd = s => () => (s = s * 16807 % 2147483647) / 2147483647;
   const val = k => typeof J !== 'undefined' ? J.val(k) : undefined, has = k => typeof J !== 'undefined' && J.has(k), keep = k => { if (typeof J !== 'undefined') J.set(k); };
-  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]], CLIFF = 1.5, OUT = .58, STEEP = .5;   // CLIFF: a step this high is a cliff on the sheet; OUT: how far a ladder stands off the rock; STEEP: the steepest a bridge may run
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]], CLIFF = 1.5, OUT = .66, STEEP = .5;   // CLIFF: a step this high is a cliff on the sheet; OUT: how far a ladder stands off the rock; STEEP: the steepest a bridge may run
 
   function lake(L, id, s) { (lakes[id] ||= []).push({ L, id, key: id, ink: 40, chests: [], land: [], ...s }); }
   function patch(L, id, s) {
@@ -70,6 +70,8 @@ const DRAW = (() => {
   const taken = (x, z, r) => K.W.solids.some(([a, b, q]) => q < 40 && Math.hypot(a - x, b - z) < q + r) || K.W.chests.some(c => Math.hypot(c.m.position.x - x, c.m.position.z - z) < 1 + r) || Math.hypot(K.board[0] - x, K.board[1] - z) < 1.2 + r;
   const drawnAt = (x, z, r, kind) => K.strokes.flat().some(b => b.kind && (!kind || b.kind === kind) && b.kind !== 'gap' && Math.hypot(b[0][0] - x, b[0][1] - z) < r);
 
+  const spanned = (x, z, r) => K.strokes.flat().some(b => (!b.kind || b.kind === 'gap') && b.some(q => Math.hypot(q[0] - x, q[1] - z) < r));   // a bridge stands there
+
   // is it a loop? How far round its own middle the finger went, and whether it came back to where it began
   function ring(raw) {
     const q = every(raw, .3), n = q.length; let cx = 0, cz = 0; for (const p of q) { cx += p[0] / n; cz += p[1] / n; }
@@ -84,7 +86,7 @@ const DRAW = (() => {
     const base = hs[hs.length >> 1]; if (hs.filter(h => Math.abs(h - base) < 1.3).length < R.q.length * .5) return { why: 'open' };
     let full = false; for (let d = 0; d <= Math.max(1.2, R.rad * .85); d += .3) for (let a = 0; a < (d ? 16 : 1); a++) { const x = R.cx + Math.cos(a / 16 * 6.2832) * d, z = R.cz + Math.sin(a / 16 * 6.2832) * d, h = landAt(x, z) ? LAND.surf(K.L, x, z) : NaN; if (!(Math.abs(h - base) < 1.3)) continue;
       let flat = true; for (let b = 0; b < 12 && flat; b++) for (const r of [.7, 1.35]) { const X = x + Math.cos(b * .5236) * r, Z = z + Math.sin(b * .5236) * r; if (!landAt(X, Z) || Math.abs(LAND.surf(K.L, X, Z) - h) > .55) flat = false; } if (!flat) continue;
-      if (taken(x, z, .8) || drawnAt(x, z, 2.5)) { full = true; continue; }
+      if (taken(x, z, .8) || drawnAt(x, z, 2.5) || spanned(x, z, 2.6)) { full = true; continue; }
       const m = [[x, z]]; m.kind = 'mushroom'; m.r = clamp(R.rad * .55, 1, 2); return { m }; }
     return { why: full ? 'taken' : 'open' };
   }
@@ -97,7 +99,7 @@ const DRAW = (() => {
         const face = u => Math.abs(at(u, 0) - y0) < .5 && Math.abs(at(u, 1) - y1) < .7 && Math.abs(at(u, 2) - y1) < .9; let a = 0, b = 0; while (a > -4 && face(a - 1)) a--; while (b < 4 && face(b + 1)) b++; if (b === a) return;
         const s0 = (nz ? x : z) + a + .8, s1 = (nz ? x : z) + b + .2, e = nz ? E[0] : E[1], line = nz ? z + (nz < 0 ? 1 : 0) : x + (nx < 0 ? 1 : 0);
         for (let k = 0; k < 13; k++) { const s = clamp(e + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * .3, s0, s1), X = nz ? s : line, Z = nz ? line : s, sc = Math.hypot(X - E[0], Z - E[1]) + 1.1 * (1 + nx * up[0] + nz * up[1]) + (b - a < 2 ? .5 : 0); if (sc >= bs) continue;
-          if (taken(X + nx * .95, Z + nz * .95, .5) || taken(X - nx * .8, Z - nz * .8, .4) || drawnAt(X, Z, 1.5, 'ladder') || drawnAt(X + nx, Z + nz, 2.3, 'mushroom')) { full = true; continue; } bs = sc; best = [X, Z, d]; } }); }
+          if (taken(X + nx * .95, Z + nz * .95, .5) || taken(X - nx * .8, Z - nz * .8, .4) || drawnAt(X, Z, 1.5, 'ladder') || spanned(X, Z, 2.5) || drawnAt(X + nx, Z + nz, 2.3, 'mushroom')) { full = true; continue; } bs = sc; best = [X, Z, d]; } }); }
     return best ? rung(...best) : { why: full ? 'taken' : 'cliff' };
   }
   // the ladder at a point of a face: [its foot, its head], with everything shared/climb.js needs; null if there is no cliff there (any more)
@@ -119,7 +121,7 @@ const DRAW = (() => {
       const a = q[Math.max(0, down.a - 1)], b = q[Math.min(q.length - 1, s.b + 1)], span = long(q.slice(down.a, s.b + 1)); let low = -1e9; for (let i = down.b; i <= s.a; i++) low = Math.max(low, hAt(...q[i]) || low);
       if (Math.min(down.lo, s.hi) - low < 1.9 || span < 2) { ladder(s, true); down = null; continue; }
       if (Math.abs(down.lo - s.hi) / Math.max(1, dist(a, b)) > STEEP) { why = 'steep'; down = null; continue; }
-      let l = every([a, ...q.slice(down.a, s.b + 1), b], 1); for (let k = 0; k < 4; k++) l = l.map((p, i) => i === 0 || i === l.length - 1 ? p : [(l[i - 1][0] + p[0] * 2 + l[i + 1][0]) / 4, (l[i - 1][1] + p[1] * 2 + l[i + 1][1]) / 4]); l.kind = 'gap'; pieces.push(l); down = null; }
+      let l = every([a, ...q.slice(down.a, s.b + 1), b], 1); for (let k = 0; k < 4; k++) l = l.map((p, i) => i === 0 || i === l.length - 1 ? p : [(l[i - 1][0] + p[0] * 2 + l[i + 1][0]) / 4, (l[i - 1][1] + p[1] * 2 + l[i + 1][1]) / 4]); l.kind = 'gap'; down = null; if ([l[0], l[l.length - 1]].some(e => drawnAt(e[0], e[1], 3, 'ladder'))) why = 'taken'; else pieces.push(l); }
     if (down && !pieces.length && !why) ladder(down, false);                      // drawn from the top down: the same ladder
     return { pieces: why && !pieces.length ? [] : pieces, why: pieces.length ? '' : why || 'cliff' };
   }
@@ -234,7 +236,7 @@ const DRAW = (() => {
       if (L.WET[i]) { quad(q.map(([a, b]) => [x + a, K.y + .13, z + b]), u); continue; }
       const c = L.CY, p = q.map(([a, b], n) => { const j = (z + b) * W1 + x + a; return [x + a + L.JX[j], c[i * 4 + n] + .035, z + b + L.JZ[j]]; });
       if (Math.abs(c[i * 4] - c[i * 4 + 3]) < Math.abs(c[i * 4 + 1] - c[i * 4 + 2]) + (LAND.h1(x, z * 3.7) - .5) * .08) { const n = P.length / 3; for (let a = 0; a < 4; a++) { P.push(...p[a]); U.push(u[a][0] / w, 1 - u[a][1] / H); } I.push(n, n + 2, n + 3, n, n + 3, n + 1); } else quad(p, u); }   // (creased the way the ground is)
-    const M = MEADOWKIT, TP = [], TC = []; for (const f of F) { const { x, z, nx, nz } = f, line = nz ? z + (nz < 0 ? 1 : 0) : x + (nx < 0 ? 1 : 0), top = f.hi - .5, n = Math.max(2, Math.ceil((top - f.lo) / 1.4)), out = (a, y) => .43 + .08 * LAND.h1(Math.round(a) * 3.1, Math.round(y * 2)), at = (a, y) => { const o = y < f.lo + .2 ? .06 : out((nz ? x : z) + a, y); return nz ? [x + a, y, line + nz * o] : [line + nx * o, y, z + a]; };
+    const M = MEADOWKIT, TP = [], TC = []; for (const f of F) { const { x, z, nx, nz } = f, line = nz ? z + (nz < 0 ? 1 : 0) : x + (nx < 0 ? 1 : 0), top = f.hi - .5, n = Math.max(2, Math.ceil((top - f.lo) / 1.4)), out = (a, y) => .55 + .06 * LAND.h1(Math.round(a) * 3.1, Math.round(y * 2)), at = (a, y) => { const o = y < f.lo + .2 ? .06 : out((nz ? x : z) + a, y); return nz ? [x + a, y, line + nz * o] : [line + nx * o, y, z + a]; };
       for (let q = 0; q < n; q++) { const ya = f.lo + (top - f.lo) * q / n, yb = f.lo + (top - f.lo) * (q + 1) / n, v = y => f.v + HF - (y - f.lo), p = [at(0, yb), at(1, yb), at(0, ya), at(1, ya)], u = [[f.u, v(yb)], [f.u + 1, v(yb)], [f.u, v(ya)], [f.u + 1, v(ya)]], flip = nz < 0 || nx > 0; quad(flip ? [p[1], p[0], p[3], p[2]] : p, flip ? [u[1], u[0], u[3], u[2]] : u); }
       const a = at(.5, top - .28); M.timber(TP, TC, a, [a[0] + nx * .16, a[1] + .02, a[2] + nz * .16], .17, .17, { k: 1.2 }); }   // a peg through each strip
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); geo.computeVertexNormals();

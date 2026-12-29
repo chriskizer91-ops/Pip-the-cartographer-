@@ -50,6 +50,9 @@ Guard optional globals: `typeof HUD !== 'undefined' && HUD.x(...)`.
 - **VIEW** (`shared/view.js`): where the camera may stand. `VIEW.build` makes a coarse block picture of everything built in a
   level behind the loading sheet, so new pieces need nothing special: buildings, bridges and giant trunks turn the camera,
   anything with leaves or sway melts away in dots (`ROOM.seeThrough`, given to every still model in a level on its own).
+- **Drawing** (`shared/draw.js`): `DRAW.patch(L, id, {...})` in a level's plan, before the trap check, is one patch of bare paper with its board,
+  ink, crag and chest; `DRAW_TEST` is its door for tests. What is drawn goes into `W.ladders` (climbed by `shared/climb.js`, `W.climb` while
+  he holds on) and `W.bounces` (`v`: how fast that mushroom throws him). `L.clear` keeps plants off a spot.
 - **Loading**: `levels/shell.html` shows a parchment (`BOOT`) until the land is built, its pictures are in and everything has
   been drawn once (`LOOK.warm`). While a parchment covers the view (`HUD.still()`) the world stands still and is not drawn.
 - **Playtests**: `tools/tests/play/*.js` (feet, camera, walk, tumble, fightview, hands, hearts, roads, options, speed): each
