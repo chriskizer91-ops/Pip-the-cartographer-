@@ -1,19 +1,19 @@
 """The words of the film, in the game's own lettering (IM Fell English, out of the game file) and the studio's sign."""
 import numpy as np, cv2, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-W0 = os.environ.get('PIPFILM', '/tmp/claude-0/s/749283666401/scratchpad'); FN = {'sc': W0 + '/fonts/3.ttf', 'italic': W0 + '/fonts/1.ttf', 'roman': W0 + '/fonts/2.ttf', 'sign': '/usr/share/fonts/opentype/inter/InterDisplay-SemiBold.otf'}; _C = {}
+W0 = os.environ.get('PIPFILM', '/tmp/claude-0/s/749283666401/scratchpad'); FN = {'ink': W0 + '/fonts/1.ttf', 'sc': W0 + '/fonts/3.ttf', 'italic': W0 + '/fonts/1.ttf', 'roman': W0 + '/fonts/2.ttf', 'sign': '/usr/share/fonts/opentype/inter/InterDisplay-SemiBold.otf'}; _C = {}
 ss = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(max((x - a) / (b - a), 0), 1))
 #        from    to      kind      text                                             place (centre, share of the picture), size
-WORDS = [(  1.00,   3.15, 'sign',   'NOIZY STUDIO PRODUCTIONS',                      (.5, .80), .036),
-         (  4.00,   6.35, 'italic', 'Ten sheets. The whole world.',                  (.5, .84), .058),
-         ( 37.70,  40.35, 'italic', 'A map is only true once you\u2019ve stood on it.', (.70, .17), .058),
-         (138.62, 141.80, 'logo',   '',                                              (.5, .47), 1.),
-         (142.80, 145.10, 'italic', 'The last sheet is still blank.',                (.5, .86), .058)]
+WORDS = [(  1.00,   3.15, 'sign',   'NOIZY STUDIO PRODUCTIONS',                      (.5, .82), .042),
+         (  4.00,   6.35, 'italic', 'Ten sheets. The whole world.',                  (.5, .85), .082),
+         ( 38.35,  40.56, 'ink',    'A map is only true once you\u2019ve stood on it.', (.685, .19), .078),
+         (138.62, 141.80, 'logo',   '',                                              (.5, .42), .95),
+         (142.80, 145.10, 'italic', 'The last sheet is still blank.',                (.5, .85), .082)]
 def card(kind, text, size, H):
     """letters as an alpha picture"""
     k = (kind, text, size, H)
     if k in _C: return _C[k]
-    f = ImageFont.truetype(FN[kind], int(size * H)); tr = {'sign': .40, 'italic': .012}.get(kind, .02) * size * H; w = sum(f.getlength(c) + tr for c in text) - tr; h = int(size * H * 1.9); im = Image.new('L', (int(w) + 80, h + 80)); d = ImageDraw.Draw(im); x = 40.
+    f = ImageFont.truetype(FN[kind], int(size * H)); tr = {'sign': .40, 'italic': .012, 'ink': .012}.get(kind, .02) * size * H; w = sum(f.getlength(c) + tr for c in text) - tr; h = int(size * H * 1.9); im = Image.new('L', (int(w) + 80, h + 80)); d = ImageDraw.Draw(im); x = 40.
     if kind == 'sign':
         for c in text: d.text((x, 40 + h * .22), c, 255, f); x += f.getlength(c) + tr
     else: d.text((40, 40 + h * .22), text, 255, f)
@@ -46,8 +46,11 @@ def put(y, T):
     for a, b, kind, text, (cx, cy), size in WORDS:
         if not a <= T <= b: continue
         if kind == 'logo':
-            big, st = logo(H); u = T - a; k1 = ss(0, .10, u) * ss(b, b - .45, T); k2 = ss(.50, .95, u) * ss(b, b - .45, T); z = 1.0 + .022 * u + .10 * np.exp(-u * 7)
+            big, st = logo(H); u = T - a; k1 = ss(0, .10, u) * ss(b, b - .45, T); k2 = ss(.50, .95, u) * ss(b, b - .45, T); z = size + .020 * u + .10 * np.exp(-u * 7)
             y = y * (1 - .34 * ss(0, .3, u) * ss(b, b - .45, T) * np.exp(-(((np.mgrid[0:H, 0:y.shape[1]][0] / H - .46) / .40) ** 2 + ((np.mgrid[0:H, 0:y.shape[1]][1] / y.shape[1] - .5) / .34) ** 2)).astype('f4')[..., None]); y = over(y, big, cx, cy, k1, z, .6, 16); y = over(y, st, cx, cy + .012 * (1 - k2), k2, z, .5, 9)
         else:
-            c = card(kind, text, size, H); k = ss(a, a + .7, T) * ss(b, b - .6, T) * (.92 if kind == 'sign' else .96); col = (.965, .965, .965) if kind == 'sign' else (1., .955, .87); y = over(y, np.dstack([np.full(c.shape + (3,), col, 'f4'), c]), cx, cy, k, 1 + .015 * (T - a), .75, 12)
+            c = card(kind, text, size, H); k = ss(a, a + .7, T) * ss(b, b - .6, T) * (.92 if kind == 'sign' else .96); col = (.965, .965, .965) if kind == 'sign' else (.17, .10, .06) if kind == 'ink' else (1., .955, .87)
+            if kind == 'ink':          # dark letters on a pale sky, with a breath of light behind them
+                g = cv2.GaussianBlur(np.pad(c, 60), (0, 0), 16 * H / 804)[..., None]; y = over(y, np.dstack([np.full(g.shape[:2] + (3,), (1., .95, .88), 'f4'), np.clip(g * 1.5, 0, .7)]), cx, cy, k, 1 + .015 * (T - a), 0)
+            y = over(y, np.dstack([np.full(c.shape + (3,), col, 'f4'), c]), cx, cy, k, 1 + .015 * (T - a), 0 if kind == 'ink' else .8, 12)
     return y
