@@ -30,19 +30,19 @@ const SKYRACE = (() => {
      in seconds · rings [x, z, how high his feet fly there]. Every leg is clear of walls, trees and moving things (checked in the test) */
   const COURSES = {
     // once round the windmill and its hill: the creek, home, the lake, the orchard, the broken tower, and in over the spring shelf
-    'windmill-rise': { post: [75.3, 95.2], from: [76.4, 98], land: [40, 43], marks: [28, 23.5], col: 0,
-      rings: [[53, 113, 26.8], [41, 137, 26.5], [46, 164, 26.2], [70, 181, 25.9], [98, 187, 25.6], [117, 170, 25.4], [108, 144, 25.2], [102, 121, 25], [115, 101, 24.8], [107, 77, 24.5], [83, 66, 24], [61, 58, 23.2], [46, 45, 22.4]] },
+    'windmill-rise': { post: [75.3, 95.2], from: [76.4, 98], land: [40, 43], marks: [27.5, 23], col: 0,
+      rings: [[53, 116, 26.8], [41, 139, 26.5], [46, 164, 26.2], [70, 181, 25.9], [98, 187, 25.6], [117, 170, 25.4], [108, 144, 25.2], [102, 121, 25], [115, 101, 24.8], [107, 77, 24.5], [83, 66, 24], [61, 58, 23.2], [46, 45, 22.4]] },
     // from the highlands to the falls under the Great Arch, down over the river and the mill, and out across the lagoon
-    'conch-cove-1': { post: [70.6, 81.5], from: [72.4, 84], land: [27, 258], marks: [36, 31], col: 0,
-      rings: [[92, 70, 38.9], [103, 54, 38.7], [113, 27, 38.2], [138, 37, 37.4], [153, 64, 36.9], [146, 94, 36.3], [130, 120, 35.7], [120, 150, 35], [134, 182, 34.3], [146, 212, 33.5], [158, 244, 32.6], [132, 262, 31.7], [100, 262, 30.8], [70, 258, 29.8], [38, 258, 28.6]] },
+    'conch-cove-1': { post: [70.6, 81.5], from: [72.4, 84], land: [27, 258], marks: [36, 30], col: 0,
+      rings: [[91, 67.5, 38.9], [102, 54, 38.7], [111.5, 27, 38.2], [138, 37, 37.4], [153, 64, 36.9], [146, 94, 36.3], [130, 120, 35.7], [120, 150, 35], [134, 182, 34.3], [146, 212, 33.5], [158, 244, 32.6], [132, 262, 31.7], [100, 262, 30.8], [70, 258, 29.8], [38, 258, 28.6]] },
     // past the leaning tower, Willow Isle and the sunken belfry, along the weir's white water, and down on the isle
-    'mirrormere': { post: [172.4, 19], from: [174, 21.6], land: [101, 85], marks: [32, 27], col: 0,
+    'mirrormere': { post: [172.4, 19], from: [174, 21.6], land: [101, 85], marks: [32, 26.5], col: 0,
       rings: [[151, 33, 20.9], [128, 36, 20.6], [106, 57, 20.2], [106, 86, 19.8], [92, 112, 19.4], [86, 138, 19], [66, 154, 18.6], [46, 140, 18.2], [40, 112, 17.8], [36, 82, 17.4], [42, 52, 17], [64, 34, 16.6], [90, 46, 16.2], [100, 72, 15.6]] },
     // out of the mushroom glade, over the falls, down the ravine under the rope bridge, and round a giant to the burnt clearing
-    'amberfall': { post: [75.5, 239], from: [77.5, 243.6], land: [286, 266], marks: [29, 24.5], col: 1,
-      rings: [[83, 211, 30.4], [92, 176, 29.6], [122, 165, 28.8], [154, 163, 28], [188, 162, 27.2], [220, 164, 26.4], [250, 166, 25.7], [280, 172, 25], [308, 196, 24.2], [306, 226, 23.2], [293, 258, 21.5]] },
+    'amberfall': { post: [74.9, 238.7], from: [77.5, 243.6], land: [286, 266], marks: [28, 24], col: 1,
+      rings: [[83, 211, 30.4], [92, 176, 29.6], [122, 165, 28.8], [154, 163, 28], [188, 162, 27.2], [220, 164, 26.4], [250, 166, 25.7], [280, 172, 25], [305, 197, 24.2], [304, 227, 23.2], [293, 258, 21.5]] },
     // from the crystal gallery over the dark lake, behind the Vault, under the Echo Hall, and back past the giant glowcaps to the Vault's own door
-    'lantern-deep': { post: [52.3, 81.4], from: [54.4, 84], land: [126, 80], marks: [27, 22], col: 0,
+    'lantern-deep': { post: [52.3, 81.4], from: [54.4, 84], land: [126, 80], marks: [26, 21.5], col: 0,
       rings: [[74, 68, 22.8], [90, 50, 22.5], [111, 45, 22.2], [133, 45, 21.9], [155, 47.4, 21.5], [177, 58, 21.1], [201, 70, 20.7], [208, 93, 20.2], [197, 117, 19.7], [174, 123, 19.2], [150, 119, 18.6], [131, 107, 17.8], [126, 83, 16.4]] }
   };
   const R0 = 3.9, SLACK = .7, LASTK = 1.25, PEN = 3, BREATH = 1, COUNT = 2.7, COL = [[0xffa531, 0xfff3d2, 0xff7a2a], [0x35d0c4, 0xf4fffb, 0x1f9fb0]];   // the rings' size (the last is bigger), how far off still counts, seconds for a miss
@@ -210,7 +210,7 @@ const SKYRACE = (() => {
     if (!R) return; R.px = x; R.py = y; R.pz = z;
     // on the ground: free to stand at the post for a while; anywhere else, a second to jump on again
     const start = R.got === 0 && Math.hypot(x - C.from[0], z - C.from[1]) < 13 && Math.abs(y - C.y0) < 3; R.ground = W.air ? 0 : R.ground + dt;
-    if (start ? R.t > 15 && !W.air : R.ground > BREATH) { if (C.y0 - y > 8) { home(W); over(W, false); } else over(W, !start); return; }
+    if (start ? R.t > 15 && !W.air : R.ground > BREATH) { if (C.y0 - y > 6) { home(W); over(W, false); } else over(W, !start); return; }
     const q = C.at[R.next], o = R.next ? C.at[R.next - 1] : null, ox = o ? o.x : C.from[0], oz = o ? o.z : C.from[1], ex = q.x - ox, ez = q.z - oz, s = clamp(((x - ox) * ex + (z - oz) * ez) / (ex * ex + ez * ez), 0, 1);
     if (Math.hypot(x - ox - ex * s, z - oz - ez * s) > 42 || R.t > 120) { over(W, true); return; }
     // the clock, ten times a second; the view, gently round to the next ring and, close to it, the one after
