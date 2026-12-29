@@ -23,6 +23,7 @@ solid once-over of the gameplay. The rules everyone worked to, and what each sha
 | New faces | Callisto the hare (a race) and Europa the fox (scarf dyes). No witches, by his word. | `shared/cast.js`, `tools/cast/` |
 | Sky dash | Jump, then keep tapping Dash: he flies level. Sky stones hold treasure only a glide reaches. | `shared/play.js`, `glide.js` |
 | Drawing | A lake that is bare paper: draw a line on the map board's sheet and it becomes a plank bridge (Windmill Rise, past the well). | `shared/draw.js` |
+| Sky races | A sport for the dash glide: a windsock post on a high ledge, a trail of big rings, a clock, one to three stars. One course each in Windmill Rise, Conch Cove 1, Mirrormere, Amberfall and Lantern Deep. | `shared/skyrace.js` |
 | Camera | Feels its way round walls and trees | `shared/view.js` |
 
 **His decisions, Dec 28:** Old Rootback keeps his kind face. He chose "draw it on the map, and it becomes real" as the next idea; Windmill Rise's lake is the first place for it. use the fantasy resources and the animal characters, never the witches. The new Attack stays as it is.

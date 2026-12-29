@@ -31,15 +31,15 @@ const SKYRACE = (() => {
   const COURSES = {
     // once round the windmill and its hill: the creek, home, the lake, the orchard, the broken tower, and in over the spring shelf
     'windmill-rise': { post: [75.3, 95.2], from: [76.4, 98], land: [40, 43], marks: [27.5, 23], col: 0,
-      rings: [[53, 116, 26.8], [41, 139, 26.5], [46, 164, 26.2], [70, 181, 25.9], [98, 187, 25.6], [117, 170, 25.4], [108, 144, 25.2], [102, 121, 25], [115, 101, 24.8], [107, 77, 24.5], [83, 66, 24], [61, 58, 23.2], [46, 45, 22.4]] },
+      rings: [[56, 118.5, 26.8], [43, 141, 26.5], [46, 164, 26.2], [70, 181, 25.9], [98, 187, 25.6], [117, 170, 25.4], [108, 144, 25.2], [102, 121, 25], [111.4, 102, 25], [106.4, 77, 24.8], [83, 65, 24.3], [61, 57, 23.8], [46, 45, 23.4]] },
     // from the highlands to the falls under the Great Arch, down over the river and the mill, and out across the lagoon
     'conch-cove-1': { post: [70.6, 81.5], from: [72.4, 84], land: [27, 258], marks: [36, 30], col: 0,
-      rings: [[91, 67.5, 38.9], [102, 54, 38.7], [111.5, 27, 38.2], [138, 37, 37.4], [153, 64, 36.9], [146, 94, 36.3], [130, 120, 35.7], [120, 150, 35], [134, 182, 34.3], [146, 212, 33.5], [158, 244, 32.6], [132, 262, 31.7], [100, 262, 30.8], [70, 258, 29.8], [38, 258, 28.6]] },
+      rings: [[92.8, 67.8, 38.9], [101.5, 55, 38.7], [108, 29.5, 38.2], [130, 28, 37.7], [148.5, 51, 37.1], [147, 83, 36.4], [133, 114, 35.8], [120, 150, 35], [134, 182, 34.3], [146, 212, 33.5], [158, 244, 32.6], [132, 262, 31.7], [100, 262, 30.8], [70, 258, 29.8], [38, 258, 28.6]] },
     // past the leaning tower, Willow Isle and the sunken belfry, along the weir's white water, and down on the isle
-    'mirrormere': { post: [172.4, 19], from: [174, 21.6], land: [101, 85], marks: [32, 26.5], col: 0,
+    'mirrormere': { post: [172.4, 19], from: [174, 21.6], land: [101, 85], marks: [32, 26], col: 0,
       rings: [[151, 33, 20.9], [128, 36, 20.6], [106, 57, 20.2], [106, 86, 19.8], [92, 112, 19.4], [86, 138, 19], [66, 154, 18.6], [46, 140, 18.2], [40, 112, 17.8], [36, 82, 17.4], [42, 52, 17], [64, 34, 16.6], [90, 46, 16.2], [100, 72, 15.6]] },
     // out of the mushroom glade, over the falls, down the ravine under the rope bridge, and round a giant to the burnt clearing
-    'amberfall': { post: [74.9, 238.7], from: [77.5, 243.6], land: [286, 266], marks: [28, 24], col: 1,
+    'amberfall': { post: [74.9, 238.7], from: [77.5, 243.6], land: [286, 266], marks: [27.5, 23.5], col: 1,
       rings: [[83, 211, 30.4], [92, 176, 29.6], [122, 165, 28.8], [154, 163, 28], [188, 162, 27.2], [220, 164, 26.4], [250, 166, 25.7], [280, 172, 25], [305, 197, 24.2], [304, 227, 23.2], [293, 258, 21.5]] },
     // from the crystal gallery over the dark lake, behind the Vault, under the Echo Hall, and back past the giant glowcaps to the Vault's own door
     'lantern-deep': { post: [52.3, 81.4], from: [54.4, 84], land: [126, 80], marks: [26, 21.5], col: 0,
@@ -104,14 +104,14 @@ const SKYRACE = (() => {
   /* ---------------- how the rings look ---------------- */
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), qz = new THREE.Quaternion(), UP = new V3(0, 1, 0), FWD = new V3(0, 0, 1), v1 = new V3(), sc = new V3();
   function draw(dt, W) {
-    const p = W.pip.position, near = !R && Math.hypot(p.x - C.post[0], p.z - C.post[1]) < 13 && Math.abs(W.py - C.y0) < 4 && !hers(W); let any = false; C.spin += FX.calm ? 0 : dt * .55;
+    const p = W.pip.position, near = !R && Math.hypot(p.x - C.post[0], p.z - C.post[1]) < 13 && Math.abs(W.py - C.y0) < 4 && !hers(W); if (!R && !near && !C.rest.visible) return; let any = false; C.spin += FX.calm ? 0 : dt * .55;
     for (let k = 0; k < C.n; k++) { const q = C.at[k]; let want = 0;
       if (R && !R.end) want = k === R.next ? 1 : k === R.miss ? .5 : k === R.next + 1 ? .5 : k > R.next ? .1 : 0; else if (near) want = k === 0 ? .8 : k === 1 ? .32 : .06;
       const solid = R && !R.end && k === R.next && C.a[k] > .9; C.a[k] += (want - C.a[k]) * Math.min(1, dt * (want > C.a[k] ? 7 : 5)); let a = C.a[k], s = q.r / R0;
       if (C.pop[k] > 0) { C.pop[k] = Math.max(0, C.pop[k] - dt / .4); const e = 1 - C.pop[k]; a = .95 * C.pop[k]; if (!FX.calm) s *= 1 + .35 * sm(e); }
       q4.setFromAxisAngle(UP, Math.atan2(q.nx, q.nz)).multiply(qz.setFromAxisAngle(FWD, C.spin + k * .4)); if (solid && !FX.calm) s *= 1 + .03 * Math.sin(C.t * 5);
       m4.compose(v1.set(q.x, q.y, q.z), q4, sc.setScalar(s)); if (R && k === R.next) { C.next.matrixAutoUpdate = false; C.next.matrix.copy(m4); C.next.matrixWorldNeedsUpdate = true; if (solid) a = 0; C.next.visible = solid; }
-      C.rest.setMatrixAt(k, m4); if (a > 0) a *= clamp((C.host.eye.distanceTo(v1) - 8) / 9, 0, 1); C.see.array[k * 2] = a; C.see.array[k * 2 + 1] = R && k === R.miss ? 1 : 0; if (a > .01) any = true; }
+      C.rest.setMatrixAt(k, m4); if (a > 0) a *= clamp((C.host.eye.distanceTo(v1) - 8) / 9, 0, 1); C.see.array[k * 2] = a; C.see.array[k * 2 + 1] = R && k === R.miss ? 1 : 0; if (C.a[k] > .01 || C.pop[k] > 0) any = true; }
     if (!R || R.end) C.next.visible = false; C.rest.visible = any; if (any) { C.rest.instanceMatrix.needsUpdate = true; C.see.needsUpdate = true; }
   }
 
@@ -161,7 +161,7 @@ const SKYRACE = (() => {
     const t = !val('sky.any') ? 'Jump, then keep tapping Dash!' : low ? 'Tap slower to sink' : ''; low = false; ui.tip.textContent = t; ui.tip.classList.toggle('on', !!t); W.target = null;
   }
   function go() { R.t = 0; R.skip = .3; ui.tip.classList.remove('on'); big('Go!', .8); SND('swing'); const W = C.W; W.lastSafe = { x: C.from[0], y: C.y0, z: C.from[1] }; W.safeLog.length = 0; }
-  function stop() { if (ui) { ui.root.classList.remove('racing'); ui.clock.classList.remove('on'); ui.tip.classList.remove('on'); ui.pen.classList.remove('on'); side(0); ui.big.getAnimations?.().forEach(a => a.cancel()); } R = null; }
+  function stop() { if (ui) { ui.root.classList.remove('racing'); ui.clock.classList.remove('on'); ui.tip.classList.remove('on'); ui.pen.classList.remove('on'); side(0); ui.big.getAnimations?.().forEach(a => a.cancel()); } C.W.openView = true; R = null; }   // (openView: the view tilts back to its usual height as he walks: shared/play.js)
   const hideEnd = () => { if (ui) { ui.end.classList.remove('on'); ui.endT = 0; } };
   // over without a finish: nothing lost, and Race is offered again where he stands (at the post, if he was brought back)
   function over(W, where) { C.last = null; if (R.t > 0) { SND('sign', { gain: .7 }); low = R.high > 1; } stop(); if (where) again = { x: 0, y: null, z: 0, t: 25 }; }
@@ -193,7 +193,7 @@ const SKYRACE = (() => {
     W.grace = Math.max(W.grace || 0, .6);                                                        // (no foe begins on him while he waits)
     if (W.leaving || W.respawn !== undefined || hers(W)) { over(W, false); return; } if (W.pop) return;
     R.t += dt; const k = sm((R.t + COUNT) / .45); p.x = R.x + (C.from[0] - R.x) * k; p.z = R.z + (C.from[1] - R.z) * k; W.vel.set(0, 0, 0); W.dashT = 0; W.target = null; W.knock = null;
-    W.pip.rotation.y += wrap(C.yaw - W.pip.rotation.y) * Math.min(1, dt * 8); cam.yaw += wrap(C.yaw + Math.PI - cam.yaw) * Math.min(1, dt * 4); cam.pitch += (.27 - cam.pitch) * Math.min(1, dt * 3);
+    W.pip.rotation.y += wrap(C.yaw - W.pip.rotation.y) * Math.min(1, dt * 8); cam.yaw += wrap(C.yaw + Math.PI - cam.yaw) * Math.min(1, dt * 4); cam.pitch += ((innerWidth > innerHeight ? .15 : .27) - cam.pitch) * Math.min(1, dt * 3);
     const c = Math.ceil(-R.t / .72); if (c < R.digit && c <= 3 && c > 0) { R.digit = c; big(String(c), .7); SND('sign'); } if (R.t >= 0) go();
   }
   function fly(dt, W, p, cam) {

@@ -465,7 +465,7 @@ const PLAY = (() => {
       for (let h = 0; h < hops; h++) {
         pip.position.x += (ax - x0) / hops; pip.position.z += (az - z0) / hops;
         for (const [x, z, r] of W.solids) { const dx = pip.position.x - x, dz = pip.position.z - z, dd = Math.hypot(dx, dz), R = r + .35; if (dd < R && dd > 0 && !(W.air && W.py > W.surfAt(x, z) + 13)) { pip.position.x = x + dx / dd * R; pip.position.z = z + dz / dd * R; } }
-        for (const c of W.chests) if (c.m.visible) { const dx = pip.position.x - c.m.position.x, dz = pip.position.z - c.m.position.z, dd = Math.hypot(dx, dz); if (dd < .95 && dd > 0) { pip.position.x = c.m.position.x + dx / dd * .95; pip.position.z = c.m.position.z + dz / dd * .95; } }
+        for (const c of W.chests) if (c.m.visible && W.py < c.m.position.y + 6) { const dx = pip.position.x - c.m.position.x, dz = pip.position.z - c.m.position.z, dd = Math.hypot(dx, dz); if (dd < .95 && dd > 0) { pip.position.x = c.m.position.x + dx / dd * .95; pip.position.z = c.m.position.z + dz / dd * .95; } }
         pushOut(pip.position, .35, W.py, reach, W.air);
         pip.position.x = THREE.MathUtils.clamp(pip.position.x, .4, rw - .4); pip.position.z = THREE.MathUtils.clamp(pip.position.z, .4, rd - .4);
       }
