@@ -26,7 +26,9 @@ solid once-over of the gameplay. The rules everyone worked to, and what each sha
 | Sky races | A sport for the dash glide: a windsock post on a high ledge, a trail of big rings, a clock, one to three stars. One course each in Windmill Rise, Conch Cove 1, Mirrormere, Amberfall and Lantern Deep. | `shared/skyrace.js` |
 | Camera | Feels its way round walls and trees | `shared/view.js` |
 
-**His decisions, Dec 28:** Old Rootback keeps his kind face. He chose "draw it on the map, and it becomes real" as the next idea; Windmill Rise's lake is the first place for it. use the fantasy resources and the animal characters, never the witches. The new Attack stays as it is.
+**His decisions, Dec 28:** Old Rootback keeps his kind face. He chose "draw it on the map, and it becomes real" as the next idea; Windmill Rise's lake is the first place for it. Use the fantasy resources and the animal characters, never the witches. The new Attack stays as it is.
+
+**Dec 29:** asked to choose between more things to draw and sky races, he chose both.
 The dash glide (an old glitch) is a real move, on the Dash button. Pip may stay on ledges he can only reach by gliding, with treasure there.
 
 **Not done:** nothing has been measured on a real Pixel 7a. The Ember Acorn and Star Compass work but nobody can find them yet (his plan puts
