@@ -232,7 +232,7 @@ const LEVEL = (() => {
   // three giant mushrooms on the south shore, glowing over the lake (shared/cast.js)
   CAST.place(L, { ruins: [{ k: 'shrooms', x: 120, z: 156, y: SHORE, s: .52, rot: 20 }], look: { leafA: 0x3a2a8a, leafB: 0x3fc0c8, tint: 0xffc27a, glow: .8 } });
   // a pillar on the south shore, as high as the south caverns behind it: a bridge from their edge, or a ladder up from the shore
-  DRAW.patch(L, 'lantern-deep', { n: 'pillar', box: [117, 141, 147, 177], max: 13, gap: true, wash: [142, 172, 176], land: [{ box: [127, 144, 137, 152], h: 12.5, k: ROCK, round: 2.4 }], on: (cx, cz) => cz > 152 && cz < 168 && Math.abs(cx - 132) < 5.2 + Math.sin(cz * 1.3), board: [136.8, 171, 0],
+  DRAW.patch(L, 'lantern-deep', { n: 'pillar', box: [117, 141, 147, 177], max: 13, gap: true, throw: 12, wash: [142, 172, 176], land: [{ box: [127, 144, 137, 152], h: 12.5, k: ROCK, round: 2.4 }], on: (cx, cz) => cz > 152 && cz < 168 && Math.abs(cx - 132) < 5.2 + Math.sin(cz * 1.3), board: [136.8, 171, 0],
     ink: 32, chests: [[132, 147, 'coins25']], help: 'Draw a line to the top of the pillar.', ghost: [[[132, 171], [132, 149]], [[132, 163], [132, 149]]], after: () => UPPER.traps(U, { start: START }) });
   GLIDE.stones(L, 'lantern-deep', ROCK);                                    // the sky stones (shared/glide.js)
   const TRAPS = UPPER.traps(U, { start: START });

@@ -15,12 +15,18 @@
         board   [x, z, degrees]      ink  metres in the bottle           chests  [[x, z, holds]] each with a flag of its own
         max     ground higher than this is only a wall on the sheet      throw   how high its mushrooms throw him (10 m)
         wash    the colour of its ground on the sheet, if it is not green   view  [up, back] where the show is seen from
+        gap     true: a line from one height over a drop to another is a bridge (only where both sides are places to be; elsewhere such
+                a line stays in red)
+        glow    how much light the paper has of its own (.3; more where it lies in the shade)
         help    the line under the sheet    ghost  [[[x, z], ...], ...] lines a pale finger shows on a sheet nobody has drawn on
         wake()  until this is true there is nothing here at all          after() called when the floor has changed
      DRAW.lake(L, id, s)    the same for a lake: y the water's height, wet(cx, cz) its squares
      DRAW.fill(W)      play.js, as the level loads: the boards, the paper, the chests, what was drawn before
      DRAW.tick(dt, W)  play.js, every frame
 
+   Nothing useless is made: a circle round the red cross puts the mushroom at the foot, on the paper, where it does throw him up there;
+   none is made as high as the chest, or under Pip's own feet; a bridge never leads from an islet back to itself; and where a giant
+   stem stands in the way of the planks the line stays in red.
    One stroke may be two things: over an islet it is two bridges. Only a bridge's part over water or air uses ink, so a straight
    line is thrifty; a ladder costs its height and a little more. 'Rub out' takes the last stroke back and gives its ink back too.
    Kept in the journey: draw.<key> the strokes (decimetres from the box's corner), drawn.<key> once the paper has turned,
@@ -28,7 +34,7 @@
    ladder and a mushroom. */
 const DRAW = (() => {
   const V3 = THREE.Vector3, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  const lakes = {}, WIDE = 1.55, PAPER = '#efe1bd', INK = '#4a3018', TEAL = '#1f7a72', PX = 20;
+  const lakes = {}, WIDE = 1.55, PAPER = '#efe1bd', INK = '#4a3018', TEAL = '#1f7a72', PX = 20, GLOW = .3;   // GLOW: paper keeps a little light of its own, or in the shade it looks like slate
   let K = null, all = [];                                    // K: the patch being worked on; all: every patch of the level that is open
   const rnd = s => () => (s = s * 16807 % 2147483647) / 2147483647;
   const val = k => typeof J !== 'undefined' ? J.val(k) : undefined, has = k => typeof J !== 'undefined' && J.has(k), keep = k => { if (typeof J !== 'undefined') J.set(k); };
@@ -54,6 +60,8 @@ const DRAW = (() => {
   function every(p, step) { const out = [p[0].slice()]; let left = step; for (let i = 1; i < p.length; i++) { let a = p[i - 1]; const b = p[i]; let d = dist(a, b); while (d >= left && d > 0) { const t = left / d; a = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; out.push(a); d -= left; left = step; } left -= d; }
     const e = p[p.length - 1]; if (dist(out[out.length - 1], e) > .05 || out.length < 2) out.push(e.slice()); else out[out.length - 1] = e.slice(); return out; }
   function shore(p, r = 4.5) { let best = null, bd = r; for (let a = 0; a < 40; a++) for (let d = .5; d <= bd; d += .5) { const q = [p[0] + Math.cos(a / 40 * 6.2832) * d, p[1] + Math.sin(a / 40 * 6.2832) * d]; if (landAt(...q)) { if (d < bd || !best) { bd = d; best = q; } break; } } return best; }
+  // do two spots lie on one small islet? (its squares counted out from the first; a big land is no islet)
+  function sameIslet(a, b, most = 200) { const { L } = K, i0 = cell(...a), i1 = cell(...b), seen = new Set([i0]), q = [i0]; for (let n = 0; n < q.length; n++) { if (seen.size > most) return false; const x = q[n] % L.W, z = (q[n] - x) / L.W; for (const [dx, dz] of DIRS) { const i = cell(x + dx + .5, z + dz + .5); if (i >= 0 && !seen.has(i) && !L.WET[i]) { seen.add(i); q.push(i); } } } return seen.has(i1); }
   // a stroke over water: { bridges: [[x, z]...], why } ; why says what stopped it when there is none
   function plan(raw) {
     if (raw.length < 2) return { bridges: [], why: 'short' }; let p = raw.map(q => q.slice());
@@ -61,7 +69,7 @@ const DRAW = (() => {
     p = every(p, .5); const out = []; let from = null, run = [], open = false;
     for (const q of p) { if (wetAt(...q)) { run.push(q); continue; } const land = landAt(...q); if (run.length) { if (from && land) out.push([from, ...run, q]); else open = true; run = []; } from = land ? q : null; }
     if (run.length) open = true;
-    const bridges = out.map(b => { let s = every(b, 1); for (let k = 0; k < 4; k++) s = s.map((q, i) => i === 0 || i === s.length - 1 ? q : [(s[i - 1][0] + q[0] * 2 + s[i + 1][0]) / 4, (s[i - 1][1] + q[1] * 2 + s[i + 1][1]) / 4]); return s; }).filter(b => long(b) > 2.2);
+    const bridges = out.map(b => { let s = every(b, 1); for (let k = 0; k < 4; k++) s = s.map((q, i) => i === 0 || i === s.length - 1 ? q : [(s[i - 1][0] + q[0] * 2 + s[i + 1][0]) / 4, (s[i - 1][1] + q[1] * 2 + s[i + 1][1]) / 4]); return s; }).filter(b => long(b) > 2.2 && (!sameIslet(b[0], b[b.length - 1]) || (open = true, false)));
     return { bridges, why: bridges.length ? '' : open ? 'bank' : 'short' };
   }
   /* ---------------- what did the finger mean? ---------------- */
@@ -81,14 +89,24 @@ const DRAW = (() => {
     return { loop: round && (turn > 5.5 || (turn > 4.4 && gap < rad * 1.15)), almost: round && turn > 3.5 && rad < 8, cx, cz, rad, q };
   }
   // the best spot for a mushroom inside a loop: flat, dry, nothing on it, on the ground most of the loop lies on
+  const flatAt = (x, z, h) => { for (let b = 0; b < 12; b++) for (const r of [.7, 1.35]) { const X = x + Math.cos(b * .5236) * r, Z = z + Math.sin(b * .5236) * r; if (!landAt(X, Z) || Math.abs(LAND.surf(K.L, X, Z) - h) > .55) return false; } return true; };
+  const freeAt = (x, z, r) => { const p = K.W.pip.position; return !(taken(x, z, .8) || drawnAt(x, z, 2.5) || spanned(x, z, 2.6) || Math.hypot(p.x - x, p.z - z) < r + 1.1); };   // (nor under Pip: he would bounce for ever)
+  const shroom = (x, z, r) => { const m = [[x, z]]; m.kind = 'mushroom'; m.r = r; return { m }; };
   function spot(R) {
-    if (R.rad > 7.5) return { why: 'big' }; const hs = R.q.map(([x, z]) => landAt(x, z) ? hAt(x, z) : NaN).filter(h => h === h).sort((a, b) => a - b); if (hs.length < R.q.length * .5) return { why: 'open' };
-    const base = hs[hs.length >> 1]; if (hs.filter(h => Math.abs(h - base) < 1.3).length < R.q.length * .5) return { why: 'open' };
-    let full = false; for (let d = 0; d <= Math.max(1.2, R.rad * .85); d += .3) for (let a = 0; a < (d ? 16 : 1); a++) { const x = R.cx + Math.cos(a / 16 * 6.2832) * d, z = R.cz + Math.sin(a / 16 * 6.2832) * d, h = landAt(x, z) ? LAND.surf(K.L, x, z) : NaN; if (!(Math.abs(h - base) < 1.3)) continue;
-      let flat = true; for (let b = 0; b < 12 && flat; b++) for (const r of [.7, 1.35]) { const X = x + Math.cos(b * .5236) * r, Z = z + Math.sin(b * .5236) * r; if (!landAt(X, Z) || Math.abs(LAND.surf(K.L, X, Z) - h) > .55) flat = false; } if (!flat) continue;
-      if (taken(x, z, .8) || drawnAt(x, z, 2.5) || spanned(x, z, 2.6)) { full = true; continue; }
-      const m = [[x, z]]; m.kind = 'mushroom'; m.r = clamp(R.rad * .55, 1, 2); return { m }; }
+    if (R.rad > 7.5) return { why: 'big' }; const r = clamp(R.rad * .55, 1, 2), X = K.foot !== undefined && K.chests.find(([x, z]) => Math.hypot(x - R.cx, z - R.cz) < Math.max(R.rad, 1)); if (X) return foot(X, r);
+    // a circle on the islet the cross stands on, before he has been there: only a bridge leads to it
+    if (K.foot === undefined && K.chests.some((c, n) => !has('draw.' + K.key + '.chest.' + n) && sameIslet(c, c) && (dist(c, [R.cx, R.cz]) < R.rad || sameIslet(c, [R.cx, R.cz])))) return { why: 'help' };
+    const hs = R.q.map(([x, z]) => landAt(x, z) ? hAt(x, z) : NaN).filter(h => h === h).sort((a, b) => a - b); if (hs.length < R.q.length * .5) return { why: 'open' };
+    const base = hs[hs.length >> 1]; if (hs.filter(h => Math.abs(h - base) < 1.3).length < R.q.length * .5) return { why: 'open' }; if (K.foot !== undefined && base > K.prize - 1) return { why: 'high' };
+    const near = Math.hypot(K.W.pip.position.x - R.cx, K.W.pip.position.z - R.cz) < R.rad + 1 ? r + 1.4 : 0;   // (a circle round his own face: beside him, then)
+    let full = false; for (let d = 0; d <= Math.max(1.2, R.rad * .85, near); d += .3) for (let a = 0; a < (d ? 16 : 1); a++) { const x = R.cx + Math.cos(a / 16 * 6.2832) * d, z = R.cz + Math.sin(a / 16 * 6.2832) * d, h = landAt(x, z) ? LAND.surf(K.L, x, z) : NaN; if (!(Math.abs(h - base) < 1.3) || !flatAt(x, z, h)) continue;
+      if (freeAt(x, z, r)) return shroom(x, z, r); full = true; }
     return { why: full ? 'taken' : 'open' };
+  }
+  // a circle round the red cross itself: he wants to be up there, so the mushroom stands at the foot, on the paper, as near as there is room
+  function foot([cx, cz], r) {
+    let best = null, bd = 1e9, full = false; for (const i of K.cells) { if (K.L.WET[i]) continue; const x = i % K.L.W + .5, z = Math.floor(i / K.L.W) + .5, d = Math.hypot(x - cx, z - cz), h = LAND.surf(K.L, x, z); if (d >= bd || h > K.prize - 2 || !landAt(x, z) || !flatAt(x, z, h)) continue; if (freeAt(x, z, r)) { bd = d; best = [x, z]; } else full = true; }
+    return best ? shroom(...best, r) : { why: full ? 'taken' : 'help' };
   }
 
   // a ladder at the cliff the line crosses near E: on the flat stretch of face nearest to it, feet and head free. up: which way the ground rises
@@ -107,6 +125,10 @@ const DRAW = (() => {
     const [nx, nz] = DIRS[d] || DIRS[2], a = [X + nx * .9, Z + nz * .9], b = [X - nx * .75, Z - nz * .75]; if (!landAt(...a) || !landAt(...b)) return null;
     const y0 = LAND.surf(K.L, ...a), y1 = LAND.surf(K.L, ...b); if (y1 - y0 < CLIFF - .4 || y1 - y0 > 16) return null; const l = [a, b]; l.kind = 'ladder'; return Object.assign(l, { x: X, z: Z, d, nx, nz, y0, y1 });
   }
+  // does something stand up through the planks of a bridge over a gap, or higher than them? (a giant stem, a wall)
+  function blocked(l) { const y = heights(l), { L } = K; for (let j = 0; j < l.length; j++) { const n = j < l.length - 1 ? 2 : 1; for (let k = 0; k < n; k++) { const t = k / 2, px = l[j][0] + (k ? (l[j + 1][0] - l[j][0]) * t : 0), pz = l[j][1] + (k ? (l[j + 1][1] - l[j][1]) * t : 0); for (let z = Math.floor(pz - 1.3); z <= pz + 1.3; z++) for (let x = Math.floor(px - 1.3); x <= px + 1.3; x++) { if (Math.hypot(clamp(px, x, x + 1) - px, clamp(pz, z, z + 1) - pz) > 1.2) continue; const i = cell(x + .5, z + .5); if (i < 0 || L.WALK[i] >= 90 || L.WALK[i] > y[j] + 1) return true; } } if (K.W.solids.some(([a, b, r, top]) => r < 40 && Math.hypot(a - l[j][0], b - l[j][1]) < r + .6 && (top === undefined || top > y[j]))) return true; } return false; }
+  // is this spot on the same high ground as the chest?
+  const sameTop = (p, [x, z]) => { const h = hAt(x, z); if (!(Math.abs(hAt(...p) - h) < 1.3)) return false; const n = Math.ceil(dist(p, [x, z]) / .5); for (let i = 0; i <= n; i++) if (!(Math.abs(hAt(p[0] + (x - p[0]) * i / n, p[1] + (z - p[1]) * i / n) - h) < 1.6)) return false; return true; };
   // a line over land: the cliffs it goes up are ladders, and where it drops and climbs again it is a bridge over the gap
   function climbs(raw) {
     let q = every(raw, .25); const n0 = q.length, dir = (a, b) => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, off = p => !high(...p) || !(hAt(...p) === hAt(...p));
@@ -119,10 +141,12 @@ const DRAW = (() => {
     const ladder = (s, rise) => { const lo = Math.min(s.lo, s.hi), hi = Math.max(s.lo, s.hi), E = [(q[s.a][0] + q[s.b][0]) / 2, (q[s.a][1] + q[s.b][1]) / 2], g = dir(q[Math.max(0, s.a - 3)], q[Math.min(q.length - 1, s.b + 3)]), r = place(E, lo, hi, rise ? g : [-g[0], -g[1]]); if (r && !r.why) pieces.push(r); else why = (r && r.why) || 'cliff'; };
     for (const s of S) { if (s.hi < s.lo) { down = s; continue; } if (!down) { ladder(s, true); continue; }
       const a = q[Math.max(0, down.a - 1)], b = q[Math.min(q.length - 1, s.b + 1)], span = long(q.slice(down.a, s.b + 1)); let low = -1e9; for (let i = down.b; i <= s.a; i++) low = Math.max(low, hAt(...q[i]) || low);
-      if (Math.min(down.lo, s.hi) - low < 1.9 || span < 2) { ladder(s, true); down = null; continue; }
+      if (Math.min(down.lo, s.hi) - low < 1.9 || span < 2 || (!K.gap && !pieces.length && s.hi - down.lo > 2)) { ladder(s, true); down = null; continue; }
+      if (!K.gap) { if (!pieces.length) why ||= 'help'; down = null; continue; }          // no bridge from height to height here (and past a ladder it is only a thumb's wobble over the brink)
       if (Math.abs(down.lo - s.hi) / Math.max(1, dist(a, b)) > STEEP) { why = 'steep'; down = null; continue; }
-      let l = every([a, ...q.slice(down.a, s.b + 1), b], 1); for (let k = 0; k < 4; k++) l = l.map((p, i) => i === 0 || i === l.length - 1 ? p : [(l[i - 1][0] + p[0] * 2 + l[i + 1][0]) / 4, (l[i - 1][1] + p[1] * 2 + l[i + 1][1]) / 4]); l.kind = 'gap'; down = null; if ([l[0], l[l.length - 1]].some(e => drawnAt(e[0], e[1], 3, 'ladder'))) why = 'taken'; else pieces.push(l); }
-    if (down && !pieces.length && !why) ladder(down, false);                      // drawn from the top down: the same ladder
+      let l = every([a, ...q.slice(down.a, s.b + 1), b], 1); for (let k = 0; k < 4; k++) l = l.map((p, i) => i === 0 || i === l.length - 1 ? p : [(l[i - 1][0] + p[0] * 2 + l[i + 1][0]) / 4, (l[i - 1][1] + p[1] * 2 + l[i + 1][1]) / 4]); l.kind = 'gap'; down = null; if (blocked(l) || [l[0], l[l.length - 1]].some(e => drawnAt(e[0], e[1], 3, 'ladder'))) why = 'taken'; else pieces.push(l); }
+    // drawn from the top down: the same ladder. But over a gap, down from any side but the chest's, it is a bridge that stops short
+    if (down && !pieces.length && !why) { if (K.gap && !K.chests.some(c => sameTop(q[Math.max(0, down.a - 1)], c))) why = 'bank'; else ladder(down, false); }
     return { pieces: why && !pieces.length ? [] : pieces, why: pieces.length ? '' : why || 'cliff' };
   }
   // the whole question: { pieces, why }. why says what is missing when there are none
@@ -138,7 +162,7 @@ const DRAW = (() => {
   const inkOf = strokes => strokes.reduce((n, s) => n + s.reduce((m, b) => m + costOf(b), 0), 0);
   const pack = strokes => { const [x0, z0] = K.box, pt = q => Math.round((q[0] - x0) * 10) + ',' + Math.round((q[1] - z0) * 10); return strokes.map(s => s.map(b => b.kind === 'ladder' ? 'L ' + pt([b.x, b.z]) + ' ' + b.d : b.kind === 'mushroom' ? 'M ' + pt(b[0]) + ' ' + Math.round(b.r * 10) : (b.kind === 'gap' ? 'G ' : '') + b.map(pt).join(' ')).join('|')).join('/'); };
   const unpack = t => { const [x0, z0] = K.box; if (typeof t !== 'string' || !t) return []; const pt = q => { const [a, c] = q.split(',').map(Number); if (!isFinite(a + c)) throw 0; return [x0 + a / 10, z0 + c / 10]; };
-    const one = b => { const w = b.split(' '), k = w[0]; if (k === 'L') { const [x, z] = pt(w[1]); return rung(x, z, +w[2]); } if (k === 'M') { const m = [pt(w[1])]; m.kind = 'mushroom'; m.r = clamp(+w[2] / 10 || 1, 1, 2); return landAt(...m[0]) ? m : null; } if (k === 'G') { const l = w.slice(1).map(pt); l.kind = 'gap'; return l.length > 1 ? l : null; } const l = w.map(pt); return l.length > 1 ? l : null; };
+    const one = b => { const w = b.split(' '), k = w[0]; if (k === 'L') { const [x, z] = pt(w[1]); return rung(x, z, +w[2]); } if (k === 'M') { const m = [pt(w[1])]; m.kind = 'mushroom'; m.r = clamp(+w[2] / 10 || 1, 1, 2); return landAt(...m[0]) ? m : null; } if (k === 'G') { if (!K.gap) return null; const l = w.slice(1).map(pt); l.kind = 'gap'; return l.length > 1 ? l : null; } const l = w.map(pt); return l.length > 1 ? l : null; };
     try { return t.split('/').map(s => s.split('|').map(one).filter(Boolean)).filter(s => s.length); } catch (e) { return []; } };
 
   /* ---------------- the floor ---------------- */
@@ -240,8 +264,9 @@ const DRAW = (() => {
       for (let q = 0; q < n; q++) { const ya = f.lo + (top - f.lo) * q / n, yb = f.lo + (top - f.lo) * (q + 1) / n, v = y => f.v + HF - (y - f.lo), p = [at(0, yb), at(1, yb), at(0, ya), at(1, ya)], u = [[f.u, v(yb)], [f.u + 1, v(yb)], [f.u, v(ya)], [f.u + 1, v(ya)]], flip = nz < 0 || nx > 0; quad(flip ? [p[1], p[0], p[3], p[2]] : p, flip ? [u[1], u[0], u[3], u[2]] : u); }
       const a = at(.5, top - .28); M.timber(TP, TC, a, [a[0] + nx * .16, a[1] + .02, a[2] + nz * .16], .17, .17, { k: 1.2 }); }   // a peg through each strip
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); geo.computeVertexNormals();
+    // (seen from its front only, as the rock is: the camera may stand inside the cliff and look out)
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, alphaTest: .5, side: dry ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: dry, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); mesh.name = 'paper'; mesh.userData.cast = false; mesh.userData.noView = true; K.W.group.add(mesh); LOOK.dress(mesh);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, alphaTest: .5, emissiveMap: tex, emissive: 0xffe6b8, emissiveIntensity: K.glow ?? GLOW, polygonOffset: dry, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); mesh.name = 'paper'; mesh.userData.cast = false; mesh.userData.noView = true; K.W.group.add(mesh); LOOK.dress(mesh);
     let pegs = null; if (TP.length) { pegs = M.mesh(TP, TC); pegs.userData.noView = true; K.W.group.add(pegs); LOOK.dress(pegs); }
     K.paper = { mesh, pegs, cv, g, tex, k, F, HF, H }; if (dry) GRASS.bare(K.cells, true);
   }
@@ -267,7 +292,9 @@ const DRAW = (() => {
   }
   // the board, the chests, the paper; or what was drawn before
   function appear() {
-    const s = K, W = K.W; K.awake = true; K.strokes = unpack(val('draw.' + K.key)); while (K.strokes.length && inkOf(K.strokes) > K.ink + 1) K.strokes.pop();
+    const s = K, W = K.W; K.awake = true;
+    if (K.on && !K.bareWet && K.chests.length) { const hs = K.cells.filter(i => !K.L.WET[i]).map(i => K.L.G[i]).sort((a, b) => a - b), top = LAND.surf(K.L, ...K.chests[0]); if (hs.length && top - hs[hs.length >> 1] > 2.5) { K.foot = hs[hs.length >> 1]; K.prize = top; } }   // (the paper lies at the foot of the chest's ledge)
+    K.strokes = unpack(val('draw.' + K.key)); while (K.strokes.length && inkOf(K.strokes) > K.ink + 1) K.strokes.pop();
     const [bx, bz, rot] = s.board, m = MODELS.makeMapBoard(); m.position.set(bx, W.surfAt(bx, bz), bz); m.rotation.y = rot * Math.PI / 180; W.group.add(m); LOOK.dress(m); K.boardM = m;
     for (const a of [-.7, 0, .7]) W.solids.push([bx + Math.cos(m.rotation.y) * a, bz - Math.sin(m.rotation.y) * a, .3]);
     const me = K; (W.hits ||= []).push({ x: bx + Math.sin(m.rotation.y) * .9, y: m.position.y, z: bz + Math.cos(m.rotation.y) * .9, r: 2.3, label: 'Draw', hit: () => { if (!busy()) { K = me; openMap(); } } });
@@ -277,9 +304,9 @@ const DRAW = (() => {
   }
   const busy = () => all.some(k => k.show);
   let nap = 0;
-  function tick(dt, W) {
+  function tick(dt, W, cam) {
     if (!all.length || all[0].W !== W) return; const was = K; nap -= dt;
-    for (const k of all) { K = k; if (!k.awake) { if (nap <= 0 && k.wake() && !HUD.busy()) { appear(); const [x, z] = k.board; FX.burst('ink', x, W.surfAt(x, z) + 1.4, z, { n: 10, power: 1.2 }); } continue; } if (k.show) { showing(dt); continue; } one(dt, W); } if (nap <= 0) nap = .5; K = all.find(k => k.show) || was;
+    for (const k of all) { K = k; if (!k.awake) { if (nap <= 0 && k.wake() && !HUD.busy()) { appear(); const [x, z] = k.board; FX.burst('ink', x, W.surfAt(x, z) + 1.4, z, { n: 10, power: 1.2 }); } continue; } if (k.show) { showing(dt, cam); continue; } one(dt, W); } if (nap <= 0) nap = .5; K = all.find(k => k.show) || was;
   }
   function one(dt, W) {
     wave(dt); if (!K.paper || has('told.draw') || busy() || W.fighting || (typeof HUD !== 'undefined' && HUD.busy())) { K.near = 0; return; }
@@ -312,7 +339,12 @@ const DRAW = (() => {
     const k = K.paper.k; g.strokeStyle = TEAL; g.lineWidth = (K.bareWet ? .55 : .42) * k; g.lineCap = g.lineJoin = 'round'; g.beginPath(); const run = pts => { const n = Math.floor((pts.length - 1) * u); for (let i = 0; i <= n; i++) { if (i) g.lineTo(...pts[i]); else g.moveTo(...pts[i]); } };
     for (const b of K.show.lines) { run((b.raw || b).map(onPic)); if (b.kind === 'ladder') { const s = strip(...b[0]); if (s) { const H = b.y1 - b.y0, P = Array.from({ length: 24 }, (_, i) => [(s.u + Math.sin(i * .9) * .06) * k, (s.v - H * i / 23) * k]); run(P); } } } if (u > 0) g.stroke();
   }
-  function showing(dt) {
+  // as the view comes down again Pip and the camera already look at what was made
+  function face(cam) {
+    const S = K.show, W = K.W, p = W.pip.position; S.faced = true; if (!cam || W.climb) return; const b = S.lines[0], m = b.kind === 'ladder' ? [b.x, b.z] : b[b.length >> 1], c = K.foot !== undefined && K.chests[0], t = c ? [m[0] * .66 + c[0] * .34, m[1] * .66 + c[1] * .34] : m; if (dist([p.x, p.z], t) < 1.5) return;
+    const a = Math.atan2(t[0] - p.x, t[1] - p.z); W.pip.rotation.y = a; cam.yaw = a + Math.PI; W.swing = 0; W.openView = false; if (typeof VIEW !== 'undefined') VIEW.snap(W);
+  }
+  function showing(dt, cam) {
     const S = K.show, calm = typeof FX !== 'undefined' && FX.calm; S.t += dt; const planksAt = S.ink, end = S.end ||= Math.max(...K.built.filter(B => !B.up).map(B => B.t0 + B.last)), washAt = planksAt + end * .72, WASH = 2.2, done = S.first ? washAt + WASH + .5 : planksAt + end + .5;
     if (S.skip && S.t < done) { S.t = done; for (const B of K.built) { B.up = true; for (const p of B.pieces) p.done = false; B.set(1e6); } if (K.paper) unpaper(); }
     // the camera goes up to see it, and comes back
@@ -323,6 +355,7 @@ const DRAW = (() => {
       if (dirty && K && K.paper) K.paper.tex.needsUpdate = true; }
     S.tick -= dt; for (const B of K.built) { if (B.up) continue; const g = S.t - planksAt - B.t0; if (B.bounce && g > 0 && !B.popped) { B.popped = true; SND_('bounce'); const q = B.at(); FX.burst('poof', q.x, q.y + .5, q.z, { n: 9, power: 1.1 }); FX.burst(S.first ? 'ink' : 'dust', q.x, q.y + .2, q.z, { n: 9, power: 1.4 }); } if (B.set(g)) { B.up = true; continue; }
       const pace = B.pace || PACE; if (!B.bounce && g > FALL * .8 && g < B.len / pace + FALL && S.tick <= 0) { S.tick = .09; const q = B.at(clamp((g - FALL) * pace, 0, B.len)); SND_('clink', { rate: .7 + Math.random() * .25, gain: .5 }); if (typeof FX !== 'undefined') FX.burst(S.first ? 'ink' : 'dust', q.x, q.y + .1, q.z, { n: 4, power: .9 }); } }
+    if (S.t >= done && !S.faced) face(cam);
     if (S.t >= done && !S.told) { S.told = true; SND_('map_pin'); if (S.first) HUD.say(K.key === K.W.id || S.lines.some(b => !b.kind || b.kind === 'gap') ? "It's real! Go and see what's out there." : "It's real! Go and see what's up there."); }
     if (S.t >= done && S.k <= 0) finish();
   }
@@ -341,8 +374,8 @@ const DRAW = (() => {
 #drawMap .side{display:contents}@media (max-height:520px){#drawMap .side{display:flex;flex-direction:column;gap:9px;align-items:stretch}#drawMap h2{font-size:27px}#drawMap p{font-size:16px;min-height:40px}}`;
   const lakeside = () => K.key === K.W.id, HELP = () => K.help || 'Draw a bridge from land to land.', MORE = () => lakeside() ? 'Draw another bridge, or rub one out.' : 'Draw another, or rub one out.';
   // what a line became, and what is missing when it became nothing
-  const MADE = { bridge: 'Done makes it real.', gap: 'A bridge! Done makes it real.', ladder: 'A ladder! Done makes it real.', mushroom: 'A mushroom! Done makes it real.' };
-  const SAY = { bank: 'A bridge needs land at both ends.', flat: 'No water or cliff there to cross.', cliff: 'No room for a ladder there.', steep: 'Too steep for a bridge.', ring: 'Close the circle to make a mushroom.', open: 'A mushroom needs flat, open ground.', big: 'Draw a smaller circle.', taken: 'Something is in the way there.' };
+  const MADE = { bridge: 'A bridge! Done makes it real.', gap: 'A bridge! Done makes it real.', ladder: 'A ladder! Done makes it real.', mushroom: 'A mushroom! Done makes it real.' };
+  const SAY = { bank: 'A bridge needs land at both ends.', flat: 'No water or cliff there to cross.', cliff: 'No room for a ladder there.', steep: 'Too steep for a bridge.', ring: 'Close the circle to make a mushroom.', open: 'A mushroom needs flat, open ground.', big: 'Draw a smaller circle.', taken: 'Something is in the way there.', high: 'Draw the circle lower down.', get help() { return HELP(); } };
   const dryly = () => K.strokes.length ? (lakeside() ? 'Not enough ink left. Rub out a bridge first.' : 'Not enough ink left. Rub one out first.') : 'The ink ran out! Try a straighter line.';
   function mount() {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -359,7 +392,7 @@ const DRAW = (() => {
     const tap = (b, f) => { b.addEventListener('pointerdown', () => { UI.press = b; }); b.addEventListener('pointerup', e => { e.preventDefault(); const mine = UI.press === b; UI.press = null; if (mine && !b.disabled && b.contains(document.elementFromPoint(e.clientX, e.clientY))) f(); }); b.addEventListener('click', e => { if (e.detail === 0) f(); }); };
     UI.takeBack = () => { UI.bad = null; if (K.strokes.pop()) { SND_('map_draw', { rate: 1.3 }); tell(HELP()); paint(); } }; tap(UI.rub, UI.takeBack); tap(UI.done, () => shut());
     document.addEventListener('keydown', e => { if (!UI.on) return; e.stopPropagation(); if (e.repeat || e.timeStamp <= UI.t0) return; if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); shut(); } else if (e.key === 'Backspace' || (e.key === 'z' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); UI.takeBack(); } }, true);
-    addEventListener('resize', () => { if (UI.on) { fit(); paint(); } });
+    addEventListener('resize', () => { if (!UI.on) return; if (UI.line) { UI.line = null; UI.wet = 0; UI.dry = false; tell(HELP()); } fit(); paint(); });   // (the phone turned: a line half drawn is let go, for the sheet has moved under the finger)
   }
   function tell(t, no) { UI.p.textContent = t; UI.p.classList.toggle('no', !!no); }
   function fit() { const w = K.box[2] - K.box[0], h = K.box[3] - K.box[1], low = innerHeight <= 520, W_ = low ? innerWidth - 270 : Math.min(innerWidth - 24, 760), H_ = low ? innerHeight - 30 : innerHeight - 250, k = Math.min(W_ / w, H_ / h), d = Math.min(3, devicePixelRatio || 1);

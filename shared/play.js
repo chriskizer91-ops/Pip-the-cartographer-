@@ -231,7 +231,8 @@ const PLAY = (() => {
       let ix = stick.x, iy = stick.y, mag = Math.min(1, Math.hypot(ix, iy)), run = mag > RUN_AT;
       if (kx || kf) { const n = Math.hypot(kx, kf); ix = kx / n; iy = kf / n; mag = 1; run = keyRun || keys.has('shift'); }
       want.on = mag > DEAD; want.run = run; want.ix = ix; want.iy = iy;
-      if (want.on) { const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), x = ix * cy - iy * sy, z = -ix * sy - iy * cy, L = Math.hypot(x, z) || 1; want.x = x / L; want.z = z / L; }
+      const yaw = typeof LADDER !== 'undefined' ? LADDER.yaw(cam.yaw, ix, iy, want.on) : cam.yaw;   // (just off a ladder the same thumb still means "on": shared/climb.js)
+      if (want.on) { const sy = Math.sin(yaw), cy = Math.cos(yaw), x = ix * cy - iy * sy, z = -ix * sy - iy * cy, L = Math.hypot(x, z) || 1; want.x = x / L; want.z = z / L; }
       return want;
     }
     /* ---------- the three moves: Jump, Roll, Attack ----------
@@ -543,7 +544,7 @@ const PLAY = (() => {
         it.m.rotation.y += dt * 2.2; it.m.position.y = it.m.userData.y0 + Math.sin(t * 3 + it.m.position.x) * .06;
         if (it.m.visible && d < .9 && (!it.sky || Math.abs(it.m.userData.y0 - W.py) < 2.6)) { it.got = true; it.m.visible = false; if (!it.sky) W.done.items.push(W.items.indexOf(it)); give(it.k); }
       }
-      if (typeof GLIDE !== 'undefined') GLIDE.tick(dt, W); if (typeof DRAW !== 'undefined') DRAW.tick(dt, W);
+      if (typeof GLIDE !== 'undefined') GLIDE.tick(dt, W); if (typeof DRAW !== 'undefined') DRAW.tick(dt, W, cam);
       for (const c of W.chests) {
         const d = Math.hypot(pip.position.x - c.m.position.x, pip.position.z - c.m.position.z);
         if (c.hidden && !c.m.visible && d < 2.6) { c.m.visible = true; say('A hidden chest!'); SND('sign'); }

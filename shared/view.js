@@ -94,7 +94,7 @@ const VIEW = (() => {
     if (S.snap) { S.dist = f; S.dv = 0; }
     else { // it gathers speed and eases off, like something with weight: up to 24 m/s in, 8 out; faster only if it stands inside something it could get out of
       const c = Math.cos(pitch), x = o.x + Math.sin(yaw) * c * S.dist, y = o.y + Math.sin(pitch) * S.dist, z = o.z + Math.cos(yaw) * c * S.dist, inside = S.dist > f + .05 && (ground(W, x, z) + .3 > y || (G && G.W === W && has(x, y, z)));
-      const want = clamp((f - S.dist) * (f < S.dist ? (inside ? 12 : 7) : 2.4), inside ? -34 : -22, 8); S.dv += clamp(want - S.dv, -150 * dt, 60 * dt); const go = S.dv * dt; S.dist = (f - S.dist) * go > 0 && Math.abs(go) > Math.abs(f - S.dist) ? f : S.dist + go; }
+      const want = clamp((f - S.dist) * (f < S.dist ? (inside ? 12 : 7) : 2.4), inside ? -34 : -22, 8); S.dv += clamp(want - S.dv, -150 * dt, (S.dv < 0 ? 150 : 60) * dt); const go = S.dv * dt; if ((f - S.dist) * go > 0 && Math.abs(go) > Math.abs(f - S.dist)) { S.dist = f; S.dv = 0; } else S.dist += go; }   // (it brakes as hard as it came, or its own weight would carry it on into Pip's head)
     S.snap = false; o.yaw = yaw; o.pitch = pitch; o.dist = S.dist; return o;
   }
   const snap = W => { if (W.eye) W.eye.snap = true; };
