@@ -29,7 +29,7 @@ const SKYRACE = (() => {
   /* post [x, z] · from [x, z] where he stands to start · land [x, z] good ground by the last ring · marks [two stars, three stars]
      in seconds · rings [x, z, how high his feet fly there]. Every leg is clear of walls, trees and moving things (checked in the test) */
   const COURSES = {
-    // once round the windmill and its hill: the creek, home, the lake, the orchard, the broken tower, and in over the spring shelf
+    // out over the creek, home and the lake, then straight at the windmill, close by its yard, round the back, and in over the spring shelf
     'windmill-rise': { post: [75.3, 95.2], from: [76.4, 98], land: [40, 43], marks: [27, 22.3], col: 0,
       rings: [[56, 118.5, 26.8], [43, 141, 26.5], [46, 164, 26.2], [70, 181, 25.9], [98, 187, 25.6], [117, 170, 25.4], [108, 144, 25.2], [102, 121, 25], [109.6, 101.5, 25], [105.8, 77, 24.8], [83, 65, 24.3], [61, 57, 23.8], [46, 45, 23.4]] },
     // from the highlands to the falls under the Great Arch, down over the river and the mill, and out across the lagoon
