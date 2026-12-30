@@ -331,7 +331,7 @@ def h4(S):
     finer(S, 1.6); T = S.T; world(S, near=2000, far=32000, lawn=15, grass=120000)
     pos = np.array([0, land_h(0., 0.) * 1., 0]); yw = math.pi - .60
     br = lambda t: math.sin(2 * math.pi * t / 1.45) * mix(1., .55, ss(0, T, t))
-    P = Windy(S, 'pip', [(-9, 'idle', 0, 1.)], lambda t: TRS(pos, yaw=yw), faces=[(-9, 'surprised'), (.55, 'blink'), (.66, 'neutral'), (1.5, 'blink'), (1.61, 'neutral')], wind=(-.85, .05, .30), long=1.05, root=(.02, .74, -.24), extra=lambda n, t: TRS((0, .012 * br(t), 0), pitch=-.05 * br(t) + (.10 * (1 - ss(.2, 1.2, t)) if n == 'body/head' else 0), yaw=(mix(-.34, .40, ss(.85, 1.8, t)) if n == 'body/head' else 0)) @ (TRS((0, .025 * ss(2.86, 3.0, t), 0), pitch=-.10 * ss(2.86, 3.02, t)) if n == 'body/head' else np.eye(4)) if n in ('body', 'body/head') else None)
+    P = Windy(S, 'pip', [(-9, 'idle', 0, 1.)], lambda t: TRS(pos, yaw=yw), faces=[(-9, 'surprised'), (.55, 'blink'), (.66, 'neutral'), (1.5, 'blink'), (1.61, 'neutral')], wind=(-.85, .30, .30), long=1.05, root=(.02, .74, -.24), extra=lambda n, t: TRS((0, .012 * br(t), 0), pitch=-.05 * br(t) + (.10 * (1 - ss(.2, 1.2, t)) if n == 'body/head' else 0), yaw=(mix(-.34, .40, ss(.85, 1.8, t)) if n == 'body/head' else 0)) @ (TRS((0, .025 * ss(2.86, 3.0, t), 0), pitch=-.10 * ss(2.86, 3.02, t)) if n == 'body/head' else np.eye(4)) if n in ('body', 'body/head') else None)
     P.ears(lambda t: -.30 * ss(.2, 1.2, t) + .52 * ss(2.86, 2.99, t) - .10 * ss(2.99, 3.2, t))      # one beat after the glint they prick toward it
     halo(S, S.peak - [0, 0, -60], 150, (1., .72, .36), .55); S.glint(S.peak - [0, 20, -40], 85, k=22., f=lambda t: ss(2.28, 2.55, t) * (.55 + .75 * math.exp(-(max(t - 2.55, 0) / .35) ** 2)))
     [S.clouds(az=az, n=n, r=(2600, 6000), y=(520, 1250), size=(130, 380), seed=sd, drift=(4, 0, 1)) for az, n, sd in (((-85, -13), 16, 6), ((19, 70), 10, 7), ((90, 270), 14, 8))]; birds(S, center=(-60, 118, -150), r=34, n=9)
@@ -388,8 +388,10 @@ def i1(S):
     H.ears(lambda t: .30 * ss(hit - .1, hit + .06, t) - .12 * ss(hit + .1, hit + .6, t))
     g = S.glint((0, 0, 0), .42, col=(1., .80, .50), k=30., f=lambda t: ss(hit - .06, hit + .02, t) * math.exp(-max(t - hit - .16, 0) / .28)); S.move(g, lambda t: TRS((H.M('body/armL/elbowL/handL/sword', t) @ [0, mix(.05, .70, ss(hit - .06, hit + .22, t)), .02, 1])[:3] - SUNW * .15), scale=False)      # the third beat runs along the blade, from the hilt to the point
     sundisc(S, 1.9, rad=3.7, k=4.6, col=(1., .42, .12), top=(1., .64, .27)); S.clouds(az=(-112, -76), n=6, r=(4500, 7200), y=(300, 900), size=(90, 260), seed=8, drift=(-6, 0, 0), glow=.03, col=(.62, .50, .52)); S.clouds(az=(-54, -20), n=6, r=(4500, 7200), y=(300, 900), size=(90, 260), seed=12, drift=(-6, 0, 0), glow=.03, col=(.62, .50, .52)); birds(S, n=7, center=pos + SUNW * 160 + SIDE * -40 + [0, 9, 0], r=14, size=.8)
-    drift(S, 'flakes', 90, (pos - [14, 3, 14], pos + [14, 9, 14]), vel=tuple(-SIDE * 2.4 + [0, -.35, 0]), size=.07, cols=((1., .55, .14), (1., .72, .28)), glow=1.6, spin=5.)
     e = lambda t: pos - SUNW * mix(34., 26., ss(-.8, T + .9, t)) + SIDE * mix(-1.9, .10, ss(-1., T + .5, t)) + [0, mix(1.5, 1.05, t / T), 0]
+    def clear(t, p):      # nothing bright passes between the lens and him: two flakes on his dark head looked like eyes
+        a_ = e(t); b_ = pos + [0, 1.35, 0]; d_ = (b_ - a_) / np.linalg.norm(b_ - a_); u = (p - a_) @ d_; r = np.linalg.norm(p - a_ - u[:, None] * d_, axis=1); return np.where(u > np.linalg.norm(b_ - a_) + .5, 1., ss(1.4, 2.0, r))
+    drift(S, 'flakes', 90, (pos - [14, 3, 14], pos + [14, 9, 14]), vel=tuple(-SIDE * 2.4 + [0, -.35, 0]), size=.07, cols=((1., .55, .14), (1., .72, .28)), glow=1.6, spin=5., keep=clear)
     for j, (sx, d, h) in enumerate(((-1.25, 5.6, .80), (1.45, 6.4, .62), (-.75, 5.0, .45))): c = pos - SUNW * (26. - d) + SIDE * sx; c[1] = pos[1] - .42; tuft(S, c, .55, 170, h * 1.2, seed=10 + j)
     S.cam(lambda t: dict(eye=e(t) + wob(t, .02), at=pos + SIDE * mix(.7, .28, t / T) + [0, mix(1.38, 1.72, ss(.2, T, t)), 0], fov=24.5, focus=pos + [0, 1.4, 0], fstop=1.6))
 def i2(S):

@@ -1,5 +1,6 @@
 """Fills in every second picture of a slow shot (RIFE 4.26). Light in, light out.
-   rife/tv/bin/python between.py <frames folder>      0000.exr 0002.exr ... -> 0001.exr ..."""
+   rife/tv/bin/python between.py <frames folder>      0000.exr 0002.exr ... -> 0001.exr ...
+   --flip: upside down, for a shot in which things leave the picture at the bottom (else its last rows smear)"""
 import sys, os, torch, numpy as np, OpenImageIO as oi, time
 W0 = os.environ.get('PIPFILM', '/tmp/claude-0/s/749283666401/scratchpad'); sys.path.insert(0, W0 + '/rife/src')
 import importlib.util, types
@@ -21,8 +22,8 @@ def crisp(y, a, b):
     """the filled-in picture comes out a little soft: give it back exactly as much fine detail as its neighbours have"""
     import cv2; hp = lambda v: v - cv2.GaussianBlur(v, (0, 0), 1.); d = hp(y); k = .5 * (hp(a).std() + hp(b).std()) / max(d.std(), 1e-6); return np.clip(y + d * min(max(k - 1, 0) * 1.05, .6), 0, 1)
 if __name__ == '__main__':
-    d = sys.argv[1]; F = sorted(f for f in os.listdir(d) if f[:4].isdigit() and f.endswith('.exr') and len(f) == 8); I = [int(f[:4]) for f in F]; m = Mid(); t0 = time.time(); n = 0
+    d = sys.argv[1]; up = '--flip' in sys.argv; F = sorted(f for f in os.listdir(d) if f[:4].isdigit() and f.endswith('.exr') and len(f) == 8); I = [int(f[:4]) for f in F]; m = Mid(); t0 = time.time(); n = 0
     for i, j in zip(I, I[1:]):
         if j - i == 2:
-            a, b = rd(f'{d}/{i:04d}.exr'), rd(f'{d}/{j:04d}.exr'); y = m(a, b); wr(f'{d}/{i + 1:04d}.exr', crisp(y, a, b)); n += 1
+            a, b = rd(f'{d}/{i:04d}.exr'), rd(f'{d}/{j:04d}.exr'); y = m(a[::-1], b[::-1])[::-1] if up else m(a, b); wr(f'{d}/{i + 1:04d}.exr', crisp(y, a, b)); n += 1
     print(n, 'pictures filled in', round(time.time() - t0, 1), 's')

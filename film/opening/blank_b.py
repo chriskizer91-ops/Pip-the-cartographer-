@@ -107,8 +107,8 @@ def g4(S):
     arms = [dict(root=root(-5.5, za - 4.5), target=(-.5, y(0, za - 2.2), za - 2.2), hit=h1_, rise=-.35, r=.85, lift=8, side=.4),
             dict(root=root(-5.2, zb + 1.2), target=(4.6, y(4.6, zb + 1.8), zb + 1.8), hit=h2_, rise=.10, r=.80, lift=4.4, side=0., back=.8, after='sink'),
             dict(root=root(7.5, z1 - 13), target=(1.5, y(1.5, z1 - 9), z1 - 9), hit=H[3], rise=.55, r=.9, lift=9, side=-.3),
-            dict(root=root(-15, z1 - 15), target=(-7, y(-7, z1 - 9), z1 - 9), hit=H[0], rise=-.6, r=1.1, lift=11, side=.3, after='recoil'),
-            dict(root=root(9, z1 - 24), target=(3, 0, z1 - 14), hit=T + 2, rise=1.2, r=1.3, lift=15, side=.5)]
+            dict(root=root(-15, z1 - 15), target=(-7, y(-7, z1 - 9), z1 - 9), hit=H[0], rise=-.6, r=1.1, lift=11, side=.3, after='sink'),
+            dict(root=root(14, z1 - 24), target=(3, 0, z1 - 14), hit=T + 2, rise=1.2, r=1.3, lift=15, side=.5)]
     n = len(S.root.objects)
     im = wet_ink(S, thin=.6, gain=1.15)
     with slowmo(S, ck):
@@ -148,7 +148,7 @@ def g6(S):
     hh = ground(W, -170, 170, -170, 170, 3., smooth=9.)
     im = wet_ink(S, thin=.25, rough=.17, top=1.2, vary=.025); fl = ink.flood(S, front, (-95, 100, -55, 95), .85, thick=.95, height=lambda x, z: np.minimum(hh(x, z), 9.), ripple=.05, scale=24., mat=im, flow=.9, rim=.9)
     # one long window of evening sky that slides over the black as it runs
-    a = S.area((60, 150, -70), (0, 0, 14), 26, (.50, .64, .95), 42000), S.area((104, 150, 50), (104, 0, 50), 30, (.40, .44, 1.), 26000); a[0].data.shape = 'RECTANGLE'; a[0].data.size = 14; a[0].data.size_y = 190; only(S, a, [fl.obj], 'ink only')
+    a = S.area((60, 150, -70), (0, 0, 14), 26, (.50, .64, .95), 13000), S.area((104, 150, 50), (104, 0, 50), 30, (.40, .44, 1.), 14000); a[0].data.shape = 'RECTANGLE'; a[0].data.size = 14; a[0].data.size_y = 190; only(S, a, [fl.obj], 'ink only')
     S.move(a[0], lambda t: TRS((mix(-62, -88, t / T) + 5 * t, 150, 24 + 8 * t), yaw=.45), scale=False)
     # the wave's shadow slides over the page: a torn hole of sunlight that follows him and shrinks
     u = np.cross([0, 1, 0], SUN6); u /= np.linalg.norm(u); v = np.cross(SUN6, u); an = np.linspace(0, 2 * np.pi, 121)[:-1]; R = np.random.default_rng(5); jag = 1 + .16 * np.sin(3 * an + 1) + .10 * np.sin(7 * an + 2) + .08 * np.interp(an, np.linspace(0, 2 * np.pi, 34), np.r_[(j := R.uniform(-1, 1, 33)), j[0]]); rg = np.stack([np.cos(an) * jag, np.sin(an) * jag, 0 * an], 1); i = np.arange(120); j = (i + 1) % 120
@@ -264,7 +264,7 @@ def h3_wood(S):
     import amber as A_
     S.sky('amber', sun=(.95, .32, .14), **A_.AIR); eye = (178.5, 27.4, 113.5); L = A_.wood(S, (195, 34, 104), near=55, n=110000, trees=[(236, 84, 1., 1.05), (232, 134, 2.2, 1.), (206, 58, 4., 1.1), (178, 62, 2., .9)], clear=[(192, 100, 26), (183, 107, 9), (180, 114, 14), (216, 92, 14), (200, 120, 10)], light=(200, 102), view=[(eye, (198, 28, 102), 70), ((178.5, 27., 109.), (190, 29, 102), 70)])
     yaw = -math.pi / 2 + .20; C = np.array([199., A_.HY, 101.]); gy = lambda x, z: L.y(x, z, 34) or A_.HY; F = {k: np.array([p[0], gy(p[0], p[2]) - .3, p[2]]) for k, p in A_.feet_at(C[0], C[2], yaw).items()}; C[1] = np.mean([p[1] for p in F.values()]); bump = lambda t, c, w: float(ss(c - w, c - .2 * w, t) * ss(c + w, c + .2 * w, t)); f_ = np.array([math.sin(yaw), 0, math.cos(yaw)]); face = C + f_ * 9.6 + [0, 6.8, 0]; a_ = yaw + .40; eye2 = face + np.array([math.sin(a_), 0, math.cos(a_)]) * 18.5 + [0, .9, 0]; print('face', face, 'eye', eye2, 'ground', gy(eye2[0], eye2[2]))
-    A_.Giant(S, lambda t: (C[0], C[1] + .25, C[2], yaw, -.10, .012 * math.sin(3 * t)), {k: (lambda t, p=p: p) for k, p in F.items()}, lambda t: dict(out=.42, pitch=-.03 + .11 * bump(t, .30, .20), yaw=.16, roll=.02 * math.sin(3 * t), lid=.42 + .58 * bump(t, .20, .115)), sway=lambda t: (.05 * math.sin(6 * t), .05 * math.sin(5 * t + 1)), moss=22000, leaves=26000)
+    A_.Giant(S, lambda t: (C[0], C[1] + .25, C[2], yaw, -.10, .012 * math.sin(3 * t)), {k: (lambda t, p=p: p) for k, p in F.items()}, lambda t: dict(out=.42, pitch=-.03 + .11 * bump(t, .30, .20), yaw=.16, roll=.02 * math.sin(3 * t), lid=.54 + .46 * bump(t, .20, .115)), sway=lambda t: (.05 * math.sin(6 * t), .05 * math.sin(5 * t + 1)), moss=22000, leaves=26000)
     A_.litter(S, L, (188, 22, 108), 16, 9000); A_.rays(S, (206, 40, 92), (24, 8, 16), n=9); A_.fall(S, 'leaves', 520, ((182.5, 21, 88), (214, 44, 122)), lambda t: 1. + t, size=.30, vel=(-1.5, 5.5, 1.2), swirl=2.); S.area(face + np.array([math.sin(a_ + .5), 0, math.cos(a_ + .5)]) * 15 + [0, 6, 0], face, 9, (1., .72, .46), 4200)
     S.eyef = cam = lambda t: dict(eye=mix(eye2, eye2 + (face - eye2) * .07, t / .54), at=face + mix((0, .35, 0), (0, .55, 0), t / .54), fov=54, fstop=6., focus=face, roll=2 - 3 * t); S.cam(cam)
 RIM = {'windmill-rise': 21., 'conch-cove-1': 48., 'mirrormere': 20., 'amberfall': 22., 'lantern-deep': 30.}

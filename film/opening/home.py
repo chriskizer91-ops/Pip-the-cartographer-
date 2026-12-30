@@ -196,12 +196,12 @@ def blotted():
         a = r.random() * 6.283; q = r.uniform(.30, .75); x, y, s_ = c[0] + math.cos(a) * q, c[1] + math.sin(a) * q * 1.2, r.uniform(.05, .17); d = np.maximum(d, s_ - np.hypot(X - x, Y - y))
     for i in range(130): x, y, s_ = r.random(), r.random() * h / w, r.uniform(.002, .012); d = np.maximum(d, (s_ - np.hypot(X - x, Y - y)) if np.hypot(x - c[0], y - c[1]) > .2 else -9)
     d = d + (n - .5) * .12; k = ss(-.004, .004, d)[..., None]; edge = ss(-.05, 0, d)[..., None] * (1 - k); ink = np.array([.055, .025, .035]) * (1 + 1.6 * (fbm(X * 9, Y * 9, 4, 8)[..., None] - .4)); im = im * (1 - .45 * edge) * (1 - k) + ink * k; cv2.imwrite(f, (np.clip(im, 0, 1) * 255).astype('u1'), [1, 93]); return f
-def sheet(S, f, w, path=None, curl=.06, n=14, name='sheet', flap=0., seed=0., rough=.75, leaf=.18):
+def sheet(S, f, w, path=None, curl=.06, n=14, name='sheet', flap=0., seed=0., rough=.75, leaf=.18, mirror=False):
     """a sheet of old paper that lifts a little in the wind. Local space: x right, y up, faces +z. path(t) -> matrix"""
     im = S.img(f); h = w * im.size[1] / im.size[0]; u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n)); U = np.stack([u, v], -1).reshape(-1, 2); i = np.arange(n * n).reshape(n, n); T = np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 3)])
     def g(t):
         x, y = (U[:, 0] - .5), (U[:, 1] - .5); c = (2 * np.abs(x)) ** 3 * (2 * np.abs(y)) ** 2; z = curl * w * (c * 1.4 + .25 * np.sin(5 * x + 3 * y + seed)) + flap * w * np.sin(7 * t + 6 * x + 4 * y + seed) * (.2 + .8 * U[:, 0]) * (.4 + .6 * (1 - U[:, 1])); P = np.stack([x * w, y * h, z], 1); M = path(t) if path else np.eye(4); return P @ M[:3, :3].T + M[:3, 3]
-    return deform(S, name, g, T, [S.paint(f, rough=rough, bump=.1, leaf=leaf, sat=1.)], uv=U)
+    return deform(S, name, g, T, [S.paint(f, rough=rough, bump=.1, leaf=leaf, sat=1.)], uv=np.stack([1 - U[:, 0], U[:, 1]], 1) if mirror else U)
 def turnto(sh, d0, d1, k=1., s=1.):
     """a limb turned about its joint sh so that what pointed along d0 points along d1 (k of the way), and stretched s"""
     a, b = Vector(d0).normalized(), Vector(d1).normalized(); q = Quaternion().slerp(a.rotation_difference(b), k); M = np.eye(4); M[:3, :3] = np.array(q.to_matrix()) * s; M[:3, 3] = np.array(sh) - M[:3, :3] @ np.array(sh); return M
@@ -244,7 +244,7 @@ def b4(S):
     P = Act(S, 'pip', [(-9, 'read', .8, .0), (-8.9, 'idle', 0, 1)], lambda t: TRS(B0, yaw=yaw), pose=[('body/head', head), ('body', lambda t: TRS(pitch=mix(.06, -.05, up(t)), s=(1, 1 + .015 * math.sin(1.9 * t), 1))), ('body/armL', lambda t: TRS(pitch=-.55)), ('body/armR', lambda t: TRS(pitch=-.55))], faces=[(-9, 'neutral'), (.30, 'worried'), (1.62, 'blink'), (1.75, 'worried'), (2.42, 'blink'), (2.54, 'resolve')], hide=('sword', 'handR'))
     ears(P, lambda t: (.12 + .62 * wind(t) * (1 + .22 * math.sin(11 * t)), -.30 * wind(t) * (1 + .3 * math.sin(8 * t + 1))))
     low = lambda t: ss(1.6, 2.7, t); sh = lambda t: TRS(B0, yaw=yaw) @ TRS((.02, mix(.86, .62, low(t)), mix(.88, .76, low(t))), yaw=math.pi, pitch=mix(.66, .92, low(t)), roll=.05 * math.sin(1.3 * t))
-    sheet(S, blotted(), .95, sh, curl=.05, flap=.016, leaf=.55, n=20)
+    sheet(S, blotted(), .95, sh, curl=.05, flap=.016, leaf=.55, n=20, mirror=True)
     n = np.array([math.sin(yaw), 0, math.cos(yaw)]); r = np.array([n[2], 0, -n[0]]); S.area(B0 + n * 4 + r * 1.5 + [0, 2.6, 0], B0 + [0, 1.6, 0], 2.2, (1., .80, .62), 110)
     drift(S, 'petals', 20, (B0 + [-4, .3, -1.6], B0 + [4, 3.4, 1.4]), vel=(-2.6, .25, .9), size=.05, cols=((.95, .60, .62), (.95, .82, .55)), shape='petal'); drift(S, 'pollen', 26, (B0 + [-3, .4, -1.3], B0 + [3, 3.2, 1.2]), vel=(-1.1, .1, .3), size=.014, cols=((1, .75, .4),), shape='mote', glow=2.)
     k = lambda t: glide(0, 1, t, S.T); eye = lambda t: B0 + n * mix(8.0, 5.5, k(t)) + r * mix(.2, -.7, k(t)) + [0, mix(1.25, 1.05, k(t)), 0]; F = lambda t: P.M('body/head', t)[:3, 3] + n * .52 + [0, .45, 0]
@@ -384,9 +384,10 @@ def b8(S):
     S.sky('dawn', sun=az(50, 9), sunc=(1., .64, .34), suni=12, hazed=900, haze0=130, glowk=1.6, hazeh=170, hazez=BASE, haze=(.26, .42, .72), hazes=(1.15, .66, .36), mid=(.19, .42, .80), top=(.03, .14, .52), hor=(1.2, .70, .40), sky=1.1)
     L = rise(S, speed=.4, drop=['prop'], forest=0, sails=False); k = .355; far(S, k, glint=False, r0=1150, base=-34 / k, low=(.12, .20, .06)); spark(S, S.peak + [0, 7, 0], 62, (1., .84, .55), 3., lambda t: .35 * float(ss(1.2, 1.9, t)) + .65 * swell(1.9, 2.75, 3.7)(t))
     sink(S, L, keep=lambda x, z, u: (z < 150) & ~((z < 20) & (np.abs(x - 96) < 95) & (u < .86))); river = lambda d: 9 + 13 * np.sin(d / 165. + 2.2) * (1 - .35 * d / 1750)
-    lowland(S, L, -62, 78, river=river, ridges=((430, 60, 26), (680, 90, 46), (1000, 130, 74), (1380, 170, 112)))
+    R_ = ((430, 60, 26), (680, 90, 46), (1000, 130, 74), (1380, 170, 112)); lowland(S, L, -62, 78, river=river, ridges=R_)
+    lowland(S, L, 77.5, 108, river=lambda d: -120 + 0 * d, ridges=R_, gold=None, woodk=.2)      # and on to the right, past the edge of the first pictures
     sunlamp(S, az(72, 21)); sundisc(S, 1.0, .8, eye=(90, 42, 84))
-    S.clouds(az=(-60, 80), n=13, y=(60, 190), r=(1300, 2100), size=(70, 150), seed=12, col=(.82, .78, .82)); birds(S, center=(104, 40, -10), r=22, n=11, speed=.35, size=1.)
+    S.clouds(az=(-60, 80), n=13, y=(60, 190), r=(1300, 2100), size=(70, 150), seed=12, col=(.82, .78, .82)); birds(S, center=(58, 40, -10), r=20, n=11, speed=.35, size=1.)      # to the left: the caption stands on the right
     import bmesh
     for n, o in L.objs.items():
         if n[:3] in ('014', '015', '016', '017', '018', '019', '020', '021', '022', '011'): o.hide_render = True

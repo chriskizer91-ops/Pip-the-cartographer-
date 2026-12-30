@@ -6,7 +6,7 @@ ss = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(max((x - a) / (b - a), 
 #        from    to      kind      text                                             place (centre, share of the picture), size
 WORDS = [(  1.00,   3.15, 'sign',   'NOIZY STUDIO PRODUCTIONS',                      (.5, .82), .042),
          (  4.00,   6.35, 'italic', 'Ten sheets. The whole world.',                  (.5, .85), .082),
-         ( 38.35,  40.56, 'ink',    'A map is only true once you\u2019ve stood on it.', (.685, .19), .078),
+         ( 37.50,  40.58, 'ink',    'A map is only true once you\u2019ve stood on it.', (.685, .165), .078),
          (138.62, 141.80, 'logo',   '',                                              (.5, .42), .95),
          (142.80, 145.10, 'italic', 'The last sheet is still blank.',                (.5, .85), .082)]
 def card(kind, text, size, H):
@@ -47,9 +47,9 @@ def put(y, T):
         if not a <= T <= b: continue
         if kind == 'logo':
             big, st = logo(H); u = T - a; k1 = ss(0, .10, u) * ss(b, b - .45, T); k2 = ss(.50, .95, u) * ss(b, b - .45, T); z = size + .020 * u + .10 * np.exp(-u * 7)
-            y = y * (1 - .34 * ss(0, .3, u) * ss(b, b - .45, T) * np.exp(-(((np.mgrid[0:H, 0:y.shape[1]][0] / H - .46) / .40) ** 2 + ((np.mgrid[0:H, 0:y.shape[1]][1] / y.shape[1] - .5) / .34) ** 2)).astype('f4')[..., None]); y = over(y, big, cx, cy, k1, z, .6, 16); y = over(y, st, cx, cy + .012 * (1 - k2), k2, z, .5, 9)
+            y = y * (1 - .34 * ss(0, .3, u) * ss(b, b - .45, T) * np.exp(-(((np.mgrid[0:H, 0:y.shape[1]][0] / H - .26) / .26) ** 2 + ((np.mgrid[0:H, 0:y.shape[1]][1] / y.shape[1] - .5) / .34) ** 2)).astype('f4')[..., None]); y = over(y, big, cx, cy, k1, z, .6, 16); y = over(y, st, cx, cy + .012 * (1 - k2), k2, z, .5, 9)
         else:
-            c = card(kind, text, size, H); k = ss(a, a + .7, T) * ss(b, b - .6, T) * (.92 if kind == 'sign' else .96); col = (.965, .965, .965) if kind == 'sign' else (.17, .10, .06) if kind == 'ink' else (1., .955, .87)
+            c = card(kind, text, size, H); k = (ss(a, a + .35, T) * ss(b, b - .25, T) if kind == 'ink' else ss(a, a + .7, T) * ss(b, b - .6, T)) * (.92 if kind == 'sign' else .96); col = (.965, .965, .965) if kind == 'sign' else (.17, .10, .06) if kind == 'ink' else (1., .955, .87)
             if kind == 'ink':          # dark letters on a pale sky, with a breath of light behind them
                 g = cv2.GaussianBlur(np.pad(c, 60), (0, 0), 16 * H / 804)[..., None]; y = over(y, np.dstack([np.full(g.shape[:2] + (3,), (1., .95, .88), 'f4'), np.clip(g * 1.5, 0, .7)]), cx, cy, k, 1 + .015 * (T - a), 0)
             y = over(y, np.dstack([np.full(c.shape + (3,), col, 'f4'), c]), cx, cy, k, 1 + .015 * (T - a), 0 if kind == 'ink' else .8, 12)

@@ -53,9 +53,10 @@ def _glint(S, p, size=10., col=(1., .86, .55), k=14., f=None):
 Stage.glint = _glint; Stage.clouds = clouds; Stage.peaks = peaks
 def _later(S, f): S.hooks.append(f)
 Stage.later = _later
-def drift(S, name, n, box, vel=(1., -.4, .3), size=.09, cols=((.80, .30, .05), (.85, .48, .08), (.65, .16, .04)), swirl=.6, spin=3., shape='leaf', glow=0., seed=1, leaf=.4, burst=None, objs=None):
+def drift(S, name, n, box, vel=(1., -.4, .3), size=.09, cols=((.80, .30, .05), (.85, .48, .08), (.65, .16, .04)), swirl=.6, spin=3., shape='leaf', glow=0., seed=1, leaf=.4, burst=None, objs=None, keep=None):
     """leaves, petals, motes, sparks: n small things moving through a box ((x0,y0,z0),(x1,y1,z1)) and wrapping round it.
     shape: leaf, petal, mote (tiny glowing facet), paper. burst(t, p0, seeds) -> positions replaces the drifting."""
+    # keep(t, p) -> 0..1: how big each thing may be there (0 = a place that stays clear)
     R = np.random.default_rng(seed); lo, hi = np.array(box[0], 'f8'), np.array(box[1], 'f8'); p0 = lo + R.random((n, 3)) * (hi - lo); ph = R.random((n, 4)) * 6.283; sp = R.uniform(.6, 1.4, n); sz = size * R.uniform(.55, 1.35, n); vel = np.array(vel, 'f8')
     if shape == 'mote': V, F = ico(0); V = V * .5
     elif shape == 'paper': V = np.array([[-.5, 0, -.35], [.5, .05, -.35], [.5, -.05, .35], [-.5, .06, .35], [0, .09, 0]]); F = np.array([[0, 4, 1], [1, 4, 2], [2, 4, 3], [3, 4, 0]])
@@ -70,6 +71,7 @@ def drift(S, name, n, box, vel=(1., -.4, .3), size=.09, cols=((.80, .30, .05), (
         if burst is not None: p = burst(t, p0, ph); s_ = 1.
         else: u = p0 + vel * t * sp[:, None] + swirl * np.stack([np.sin(t * 1.1 * sp + ph[:, 0]) + .4 * np.sin(2.7 * t + ph[:, 1]), .5 * np.sin(t * 1.7 * sp + ph[:, 1]), np.cos(t * .9 * sp + ph[:, 2])], 1) * .5; w = (u - lo) / (hi - lo); fr = w - np.floor(w); p = lo + fr * (hi - lo); s_ = np.clip(np.minimum(fr, 1 - fr).min(1) * 14, 0, 1)
         if isinstance(p, tuple): p, s_ = p
+        if keep is not None: s_ = s_ * keep(t, p)
         a, b, c = spin * t * sp + ph[:, 0], spin * .7 * t * sp + ph[:, 1], ph[:, 2]; ca, sa, cb, sb, cc, sc = np.cos(a), np.sin(a), np.cos(b), np.sin(b), np.cos(c), np.sin(c); v = V[None] * (sz * s_)[:, None, None]; x, y, z = v[..., 0], v[..., 1], v[..., 2]
         y, z = ca[:, None] * y - sa[:, None] * z, sa[:, None] * y + ca[:, None] * z; x, z = cb[:, None] * x + sb[:, None] * z, -sb[:, None] * x + cb[:, None] * z; x, y = cc[:, None] * x - sc[:, None] * y, sc[:, None] * x + cc[:, None] * y; Q.append(bv(np.stack([x, y, z], -1).reshape(-1, 3) + np.repeat(p, nv, 0)).astype('<f4'))
     pc2(f, Q); o = S.mesh(name, Q[0], T, [m], col=col, blender=True); cache(S, o, f)

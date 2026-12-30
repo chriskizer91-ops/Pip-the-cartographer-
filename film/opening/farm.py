@@ -26,6 +26,6 @@ def main():
                 if r.returncode: print('   ', n, 'stopped with', r.returncode, flush=True)
             if all(ok(i) for i in W): break
         else: print(n, 'FAILED', flush=True); continue
-        if len(W) < q['n']: subprocess.run([W0 + '/rife/tv/bin/python', H + '/between.py', d], stdout=subprocess.DEVNULL)
+        if len(W) < q['n']: subprocess.run([W0 + '/rife/tv/bin/python', H + '/between.py', d] + (['--flip'] if n == 'j1' else []), stdout=subprocess.DEVNULL)
         m = [i for i in range(q['n']) if not ok(i)]; print('   ', n, f'{(time.time() - t) / 60:.1f} min', f'MISSING {m}' if m else '', flush=True)
 if __name__ == '__main__': main()
