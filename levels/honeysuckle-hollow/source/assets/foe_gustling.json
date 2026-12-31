@@ -1,0 +1,29 @@
+{
+ "id": "gustling",
+ "name": "Gustling",
+ "height": 1.0,
+ "radius": 0.4,
+ "speed": 0.95,
+ "strike": [
+  0.8,
+  1.18
+ ],
+ "reach": 3.2,
+ "extra": {
+  "muzzle": [
+   0,
+   0.42,
+   0.52
+  ],
+  "gustDir": [
+   0,
+   0,
+   1
+  ],
+  "note": "dizzy = deflated on the ground, eyes rolling"
+ },
+ "fur": [
+  "fur_down"
+ ],
+ "furLength": 0.062
+}

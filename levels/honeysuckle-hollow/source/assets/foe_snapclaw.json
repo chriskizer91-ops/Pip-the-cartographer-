@@ -1,0 +1,1 @@
+{"id": "snapclaw", "name": "Snapclaw", "height": 0.95, "radius": 0.48, "speed": 1.35, "strike": [0.56, 0.8], "reach": 1.0, "extra": {"sideways": true, "sidewaysDir": "+X", "hide": "hide", "hidden": "hidden", "pop": "pop"}, "fur": []}

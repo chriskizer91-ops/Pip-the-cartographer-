@@ -1,0 +1,16 @@
+{
+  "name": "pip-in-the-honeysuckle-hollow",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs out/Pip-in-the-Honeysuckle-Hollow.html",
+    "check": "node tools/reach.mjs && node tools/walk_test.mjs --extra 30"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "esbuild": "0.28.2",
+    "gl": "10.0.0-rc.4",
+    "jsdom": "26.1.0",
+    "three": "0.188.0"
+  }
+}

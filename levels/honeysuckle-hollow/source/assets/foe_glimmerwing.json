@@ -1,0 +1,30 @@
+{
+ "id": "glimmerwing",
+ "name": "Glimmerwing",
+ "height": 1.1,
+ "radius": 0.34,
+ "speed": 2.2,
+ "strike": [
+  0.56,
+  0.88
+ ],
+ "reach": 1.5,
+ "extra": {
+  "hover": 0.62,
+  "bodyCentre": 1.05,
+  "muzzle": [
+   0,
+   1.2,
+   0.3
+  ],
+  "perchOnGround": [
+   "perch"
+  ],
+  "note": "idle/move/alert/attack/flash/hurt hover (clips lift it); perch and the end of faint are on the ground",
+  "glow": "wing material has emissive eye-spots: raise emissiveIntensity to 2-3 at strike"
+ },
+ "fur": [
+  "fur_moth"
+ ],
+ "furLength": 0.046
+}

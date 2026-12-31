@@ -1,0 +1,9 @@
+// assets for tests in node (after page.mjs install): the same three calls the game's packed assets offer
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+// glTF pictures: hand the stand-in browser plain pixels (its canvas path gives the driver an empty picture)
+function fixBitmaps() { const f = globalThis.createImageBitmap; if (!f || f.fixed) return; const g = async (...a) => { const b = await f(...a), c = b.__n; if (c && c.getContext) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height); b.__n = { width: c.width, height: c.height, data: d.data }; } return b; }; g.fixed = 1; Object.defineProperty(globalThis, 'createImageBitmap', { value: g, configurable: true, writable: true }); }
+const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
+export async function nodeAssets(dir = DIR) { fixBitmaps(); const THREE = await import('three'); const read = n => { const b = fs.readFileSync(path.join(dir, n)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  return { has: n => fs.existsSync(path.join(dir, n)), bin: async n => read(n), glb: async n => { const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js'); return new GLTFLoader().parseAsync(read(n), ''); },
+    tex: (n, { srgb = false, repeat = false } = {}) => new Promise((ok, no) => { const im = new Image(), t = new THREE.Texture(im); im.onload = () => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; ok(t); }; im.onerror = () => no(new Error('no picture ' + n)); im.src = `data:image/${n.split('.').pop().replace('jpg', 'jpeg')};base64,` + Buffer.from(read(n)).toString('base64'); }) }; }
+export default nodeAssets;

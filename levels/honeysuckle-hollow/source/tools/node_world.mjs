@@ -1,0 +1,4 @@
+// the wood without any drawing, for node tests: real ground, trunks, ledges, water
+import * as L from '../src/layout.js'; import fs from 'fs'; import { readTrees, makeSolids } from '../src/world_solid.js';
+export const ab = f => { const b = fs.readFileSync(new URL('../assets/' + f, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+export function nodeWorld() { L.setLand(ab('land.bin'), ab('terr.bin')); const trees = readTrees(ab('w_trees.bin')), solids = makeSolids(trees); return { L, trees, solids, height: L.height, ledge: L.ledge, water: L.waterLevel, floor: (x, z, y = 1e4, up = .62) => solids.stand(x, z, y, up).y, collide: (p, r = .3, up = .5, tall = 1.3) => solids.collide(p, r, up, tall), surface: () => 'grass', blockedView: () => 0, camClear: (a, b) => a.distanceTo ? a.distanceTo(b) : 9, setHour() { }, setBlot() { }, shake() { }, landmark: () => null }; }

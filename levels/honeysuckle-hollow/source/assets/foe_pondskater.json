@@ -1,0 +1,39 @@
+{
+ "id": "pondskater",
+ "name": "Pondskater",
+ "height": 0.7,
+ "radius": 0.55,
+ "speed": 2.0,
+ "strike": [
+  0.56,
+  0.82
+ ],
+ "reach": 1.45,
+ "extra": {
+  "waterPlane": 0,
+  "pads": [
+   [
+    0.9,
+    0,
+    0.7
+   ],
+   [
+    -0.9,
+    0,
+    0.7
+   ],
+   [
+    0.96,
+    0,
+    -0.74
+   ],
+   [
+    -0.96,
+    0,
+    -0.74
+   ]
+  ],
+  "note": "origin on the water surface; push ripples at the pads; attack darts the body 0.5 m forward inside the clip"
+ },
+ "fur": []
+}

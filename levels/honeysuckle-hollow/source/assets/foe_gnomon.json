@@ -1,0 +1,43 @@
+{
+ "id": "gnomon",
+ "name": "The Gnomon",
+ "height": 4.6,
+ "radius": 1.25,
+ "speed": 0.95,
+ "strike": [
+  0.82,
+  1.05
+ ],
+ "reach": 2.4,
+ "extra": {
+  "aliases": {
+   "pound": "attack",
+   "sleep": "asleep",
+   "friend": "knelt"
+  },
+  "poundStrike": [
+   0.82,
+   1.05
+  ],
+  "poundAt": [
+   0,
+   0,
+   1.9
+  ],
+  "spinStrike": [
+   0.8,
+   1.45
+  ],
+  "spinReach": 2.7,
+  "asleepRadius": 1.5,
+  "loops": [
+   "idle",
+   "move",
+   "asleep",
+   "knelt"
+  ],
+  "eyeMaterial": "glow",
+  "leafMaterial": "leaf"
+ },
+ "fur": []
+}

@@ -1,0 +1,52 @@
+{
+ "id": "rootback",
+ "name": "Old Rootback",
+ "height": 5.2,
+ "totalHeight": 9.0,
+ "radius": 3.4,
+ "speed": 0.9,
+ "strike": [
+  1.22,
+  1.45
+ ],
+ "reach": 5.5,
+ "extra": {
+  "ramStrike": [
+   0.78,
+   1.05
+  ],
+  "ramReach": 6.2,
+  "aliases": {
+   "stomp": "attack",
+   "sleep": "asleep",
+   "shell": "tuck",
+   "friend": "calm"
+  },
+  "stompStrike": [
+   1.22,
+   1.45
+  ],
+  "stompAt": [
+   0,
+   0,
+   2.6
+  ],
+  "stompReach": 5.5,
+  "headAt": [
+   0,
+   2.7,
+   4.6
+  ],
+  "asleepHeight": 3.2,
+  "loops": [
+   "idle",
+   "move",
+   "asleep",
+   "tucked",
+   "calm"
+  ],
+  "leafMaterial": "leaf",
+  "tuckedRadius": 3.9
+ },
+ "fur": []
+}

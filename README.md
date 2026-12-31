@@ -54,6 +54,7 @@ How it gets its look:
 | `tools/` | Chrome screenshot scripts Claude uses to check the work against the reference art; `tools/pip-bake/` is the Pip sculpt, paint and bake pipeline (`run_all.sh` reruns it) |
 | `models/` | Epic-level groups (`covefolk`, `coveworks`, `palms`, `survey`, `homestead`, `mere`) have one folder per model (its task card, scripts and proof pictures) and are packed by `tools/epic/pack.py` (see `tools/epic/BRIEF_EPIC.md` and `docs/models-epic.md`). One folder per creature: its code, texture data, comparison pictures and the scripts that built it. `tools/integrate.py` adds every finished creature and item group to the viewer (`tools/flora_scene.py` plants the new trees in Clover Hill); `tools/BRIEF.md` is the brief each model helper follows. |
 | `docs/` | `image-prompts.md` (every image prompt for the game) and `screens/` (comparison pictures) |
+| `levels/honeysuckle-hollow/` | **Pip in the Honeysuckle Hollow**: a playable level, one mile square, in one `.html` file, with its source and pictures. Start with [its README](levels/honeysuckle-hollow/README.md) |
 | `art/reference/` | The Pip concept art and the reference sheets: turnarounds, head turnarounds, expressions, pose sheets, gear, sword and swatches |
 | `art/clover-hill-packs/` | The seven original Clover Hill sprite and texture packs |
 

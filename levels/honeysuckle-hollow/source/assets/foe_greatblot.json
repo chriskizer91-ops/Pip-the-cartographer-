@@ -1,0 +1,53 @@
+{
+ "id": "greatblot",
+ "name": "The Great Blot",
+ "height": 5.0,
+ "radius": 1.75,
+ "speed": 1.15,
+ "strike": [
+  1.06,
+  1.35
+ ],
+ "reach": 3.6,
+ "extra": {
+  "aliases": {
+   "slam": "attack",
+   "drip": "spit"
+  },
+  "slamStrike": [
+   1.06,
+   1.35
+  ],
+  "slamAt": [
+   0,
+   0,
+   2.6
+  ],
+  "sweepStrike": [
+   0.9,
+   1.25
+  ],
+  "spitAt": 0.74,
+  "muzzle": [
+   0,
+   2.1,
+   1.5
+  ],
+  "core": [
+   0,
+   2.1,
+   1.1
+  ],
+  "coreRadius": 0.55,
+  "openAt": 0.7,
+  "dissolve": 3.0,
+  "loops": [
+   "idle",
+   "move",
+   "opened"
+  ],
+  "coreMaterial": "core",
+  "tiltsWithGround": false
+ },
+ "fur": []
+}

@@ -1,0 +1,21 @@
+{
+ "id": "puffcap",
+ "name": "Puffcap",
+ "height": 1.0,
+ "radius": 0.38,
+ "speed": 0.55,
+ "strike": [
+  0.6,
+  0.95
+ ],
+ "reach": 1.6,
+ "extra": {
+  "muzzle": [
+   0,
+   0.5,
+   0.32
+  ],
+  "puff": "ring all round under the cap; muzzle is its front"
+ },
+ "fur": []
+}
